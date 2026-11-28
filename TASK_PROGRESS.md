@@ -1,4 +1,4 @@
-# Atlas DZ checkpoint — 2026-11-26
+# Atlas DZ checkpoint — 2026-11-28
 
 - State: redesign done; FR/AR/EN everywhere. Migrations 000001–000047 (checksum-locked).
 - Deployed mode: local production rehearsal (release images, vps compose, Caddy TLS on
@@ -17,3 +17,4 @@
   secrets with infra/release/vps/setup.sh (chown lines disabled) and reset role passwords.
 - Remaining (owner): real VPS/domain/SMTP/legal, signed EAS build → Play, push notifications.
   See docs/implementation/REMAINING-RELEASE-WORK.md.
+- Launch assessment: docs/implementation/LAUNCH-READINESS.md (READY WITH LIMITATIONS; staging via tools/deployment/local-staging.sh, journey 28/28, restore drill passed).

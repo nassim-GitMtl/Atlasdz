@@ -17,6 +17,8 @@ const MAIL = process.env.MAIL_API ?? 'http://127.0.0.1:8025/api/v1';
 const SHOTS = process.env.SHOTS ?? new URL('../shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 const tag = Math.random().toString(16).slice(2, 8);
+// A seller discount code unique to this run (letters and digits only).
+const coupon = `JOUR${tag.toUpperCase()}`;
 const password = `Journey ${tag} horse battery`;
 const store = `Atelier ${tag}`;
 const product = { fr: `Tapis berbère ${tag}`, ar: `زربية أمازيغية ${tag}` };
@@ -266,6 +268,14 @@ await step('seller sets a delivery rate for Alger', sp, async () => {
   await sp.getByText(/Couverture active/).first().waitFor({ timeout: 15000 });
 });
 
+await step('seller creates a 10 % discount code', sp, async () => {
+  await sp.goto(`${SELLER}/coupons?lang=fr`);
+  await sp.fill('#coupon-code', coupon);
+  await sp.fill('#coupon-percent', '10');
+  await sp.getByRole('button', { name: 'Créer le code' }).click();
+  await sp.getByText(coupon, { exact: true }).waitFor({ timeout: 15000 });
+});
+
 // --- A guest buys with cash on delivery ---
 const bp = await (await context(390)).newPage();
 let orderUrl;
@@ -311,10 +321,14 @@ await step('guest checks out with delivery to Alger', bp, async () => {
   await bp.fill('#checkout-phone', '0555123456');
   await bp.fill('#checkout-addressLine', '12 rue Didouche Mourad');
   await bp.fill('#checkout-city', 'Alger Centre');
+  await bp.fill('#checkout-note', 'Sonner deux fois, 3e étage');
+  await bp.fill('#checkout-coupon', coupon);
   for (const box of await bp.locator('.order-form input[type=checkbox]').all()) await box.check();
   await bp.click('.order-form button:not([type=button])');
   await bp.waitForURL(/\/checkout\//, { timeout: 20000 });
   await bp.getByText('600').first().waitFor();
+  // The seller's code takes 10 % off its items on the review.
+  await bp.locator('.order-totals__discount', { hasText: coupon }).first().waitFor({ timeout: 15000 });
   for (const box of await bp.locator('main form input[type=checkbox]').all()) await box.check();
   await bp.locator('main form button:not([type=button])').first().click();
   await bp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20000 });
@@ -337,6 +351,20 @@ await step('emails: buyer confirmation and set-password link, seller new-order n
 await step('seller accepts, prepares, ships and reports delivery', sp, async () => {
   await sp.goto(`${SELLER}/orders`);
   await sp.locator('.seller-order-card', { hasText: product.fr }).first().getByRole('link').first().click();
+  // The courier note and the discount are on the order; the call is logged privately.
+  await sp.getByText('Sonner deux fois, 3e étage').waitFor({ timeout: 15000 });
+  await sp.getByText(coupon).first().waitFor();
+  await sp.fill('#note-body', 'Client joint, livraison demain matin');
+  await sp.getByRole('button', { name: 'Confirmée par téléphone' }).click();
+  await sp.locator('.order-notes__list').getByText('Client joint, livraison demain matin').waitFor({ timeout: 15000 });
+  // The parcel copy prints the seller's legal identity and the courier note.
+  const orderPage = sp.url().split('?')[0];
+  const slip = await sp.context().newPage();
+  await slip.goto(`${orderPage}/print?lang=fr`);
+  await slip.getByRole('heading', { name: 'Récapitulatif de commande' }).waitFor({ timeout: 15000 });
+  await slip.getByText('197805010012345').waitFor();
+  await slip.getByText('Sonner deux fois, 3e étage').waitFor();
+  await slip.close();
   for (const action of ['ACCEPT', 'PREPARE', 'SHIP', 'REPORT_DELIVERY']) {
     const button = sp.locator(`button[name=action][value=${action}]`);
     await button.waitFor({ timeout: 15000 });
@@ -450,7 +478,9 @@ await step('staff sees the indicators page', st, async () => {
   await st.getByRole('heading', { name: 'Indicateurs' }).waitFor({ timeout: 15000 });
 });
 
-await step('staff delete the customer account, then the vendor account', st, async () => {
+// KEEP_DATA=1 leaves the vendor, product and buyer in place (e.g. for deployed-shop.mjs).
+if (process.env.KEEP_DATA === '1') console.log('SKIP | account deletion (KEEP_DATA=1)');
+else await step('staff delete the customer account, then the vendor account', st, async () => {
   await st.goto(`${SELLER}/admin/customers?lang=fr&email=${encodeURIComponent(buyerEmail)}`);
   const customer = st.locator('li', { hasText: buyerEmail });
   await customer.locator('input[name=confirm]').check();

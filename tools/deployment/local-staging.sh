@@ -95,10 +95,24 @@ YML
 
 build() {
   local tag; tag="$(git -C "$REPO" rev-parse --short HEAD)"
+  # Same Dockerfile, with install mechanics for flaky networks: IPv4-first DNS, fewer parallel
+  # downloads, retries, and a persistent download cache so an interrupted install keeps its
+  # progress. Image contents are unchanged.
+  local dockerfile="$STAGING_HOME/Dockerfile.staging"
+  perl -pe 's{^RUN pnpm install --frozen-lockfile$}{ENV NODE_OPTIONS=--dns-result-order=ipv4first npm_config_network_concurrency=4 npm_config_fetch_retries=6 npm_config_fetch_timeout=60000\nRUN --mount=type=cache,id=atlas-pnpm,target=/pnpm-cache mkdir -p /workspace/.pnpm-store && cp -a /pnpm-cache/. /workspace/.pnpm-store/; pnpm install --frozen-lockfile; status=\$?; cp -a /workspace/.pnpm-store/. /pnpm-cache/; exit \$status\nENV NODE_OPTIONS=}' \
+    "$REPO/infra/release/Dockerfile" > "$dockerfile"
+  # Docker Desktop's DNS can stall Node's resolver pool: pin the registry hosts as resolved here.
+  local hosts=()
+  for host in registry.npmjs.org nodejs.org; do
+    local ip; ip="$(python3 -c "import socket,sys; print(socket.gethostbyname(sys.argv[1]))" "$host" 2>/dev/null || true)"
+    [ -n "$ip" ] && hosts+=(--add-host "$host:$ip")
+  done
   for target in api migrate customer-web seller-center; do
     echo "building $target:$tag"
-    docker build -q -f "$REPO/infra/release/Dockerfile" --target "$target" \
-      -t "atlas-staging/$target:$tag" "$REPO" >/dev/null
+    if ! docker build --progress=plain "${hosts[@]}" -f "$dockerfile" --target "$target" \
+      -t "atlas-staging/$target:$tag" "$REPO" > "$STAGING_HOME/build-$target.log" 2>&1; then
+      tail -30 "$STAGING_HOME/build-$target.log"; exit 1
+    fi
   done
   set_env ATLAS_API_IMAGE "atlas-staging/api:$tag"
   set_env ATLAS_MIGRATE_IMAGE "atlas-staging/migrate:$tag"

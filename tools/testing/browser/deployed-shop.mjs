@@ -43,10 +43,12 @@ await check('product page carries schema.org data', async () => {
   const list = Array.isArray(parsed) ? parsed : [parsed];
   const data = list.find((item) => item['@type'] === 'Product') ?? {};
   const trail = list.find((item) => item['@type'] === 'BreadcrumbList');
-  if (!String(data.url).startsWith('https://shop.localhost/') || !trail)
+  if (!String(data.url).startsWith(`${SHOP}/`) || !trail)
     throw new Error(`ld+json ${raw?.slice(0, 80)}`);
 });
 await check('favorites page lists a hearted product', async () => {
+  // Hearts sit on product cards (search results work even with a one-product catalogue).
+  await page.goto(`${SHOP}/search`);
   await page.getByRole('button', { name: /Enregistrer sur cet appareil/ }).first().click();
   await page.goto(`${SHOP}/favorites`);
   await page.locator('section[aria-labelledby=favorites-title] .product-card').first().waitFor({

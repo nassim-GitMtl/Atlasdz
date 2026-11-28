@@ -104,6 +104,9 @@ an order; the app's seller order screen shows it; the customer's order view neve
 unknown code (form kept) and applies the valid one on the review and the order (totals checked
 against the API); the app review shows it. Cancels the order and disables the code at the end.
 
+`deployed-journey.mjs` with `KEEP_DATA=1` keeps the vendor, product and buyer (no final deletions), so
+`deployed-shop.mjs` has a catalogue to check; set `ATLAS_SHOP_URL` for a non-default origin.
+
 `deployed-shop.mjs` (production rehearsal, https://shop.localhost): search suggestions, favorites,
 product schema.org data and the live sitemap under the production CSP, with no CSP violations.
 

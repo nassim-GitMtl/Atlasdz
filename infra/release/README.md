@@ -22,6 +22,23 @@ done before setting `ATLAS_LIVE_CHECKOUT=true`:
 - First staff account created and authenticator enrolled; at least one seller onboarded with
   photos, offers and delivery rates for the wilayas it serves.
 
+## Local production-like staging
+
+`tools/deployment/local-staging.sh` runs the same compose files as the VPS with production images,
+PostgreSQL TLS, Caddy HTTPS (local certificates), Mailpit and live COD with clearly marked test
+company facts, on alternate ports (`https://shop.localhost:8443`, `https://vendeur.localhost:8443`,
+emails at `http://127.0.0.1:8026`). Files live in `~/atlas-staging` (outside the repository).
+
+```sh
+bash tools/deployment/local-staging.sh init    # secrets, TLS chain, Mailpit certificate, atlas.env
+bash tools/deployment/local-staging.sh build   # images from the current commit (logs in ~/atlas-staging)
+bash tools/deployment/local-staging.sh up      # migrate from zero, then start everything
+SHOP=https://shop.localhost:8443 SELLER=https://vendeur.localhost:8443 \
+  MAIL_API=http://127.0.0.1:8026/api/v1 ATLAS_CMD="$PWD/tools/deployment/local-staging.sh" \
+  node tools/testing/browser/deployed-journey.mjs
+bash tools/deployment/local-staging.sh down    # or: reset (also deletes staging data)
+```
+
 ## Build and artifact checks
 
 From the repository root, with Docker Compose v2:

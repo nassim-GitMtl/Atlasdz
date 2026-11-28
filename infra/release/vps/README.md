@@ -94,10 +94,14 @@ domains), so you are alerted even if the whole server is down.
 
 ### Restore (test this before launch, then quarterly)
 
+Rehearsed on 2026-11-28 on the local staging stack (`tools/deployment/local-staging.sh`): row
+counts identical after restore, shop checks and a new sign-up (runtime role writes) passed.
+
 ```sh
 atlas stop api customer-web seller-center
 docker cp /opt/atlas/backups/atlas-<stamp>.dump atlas-release-postgres-1:/tmp/r.dump
-docker exec -it atlas-release-postgres-1 sh -c \
+# PostgreSQL asks for the owner password even on its local socket (scram-sha-256).
+docker exec -e PGPASSWORD="$(cat /opt/atlas/secrets/postgres-owner-password)" atlas-release-postgres-1 sh -c \
   'dropdb -U atlas_owner atlas && createdb -U atlas_owner atlas && pg_restore -U atlas_owner -d atlas /tmp/r.dump'
 docker run --rm -v atlas-release_media_data:/photos -v /opt/atlas/backups:/b alpine \
   sh -c 'tar -xzf /b/media-<stamp>.tar.gz -C /photos && chown -R 1000:1000 /photos'
