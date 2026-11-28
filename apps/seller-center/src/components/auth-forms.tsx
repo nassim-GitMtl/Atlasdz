@@ -15,7 +15,7 @@ import {
   type LoginState,
 } from '@/app/auth-actions';
 import { authCopy } from '@/lib/auth-copy';
-import { copy, href, type Locale } from '@/lib/i18n';
+import { copy, href, type Locale, lang } from '@/lib/i18n';
 
 function Field({
   id,
@@ -189,12 +189,51 @@ export function SellerReviewForm({
     <form action={action} className="auth-form">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="sellerId" value={sellerId} />
+      <fieldset className="review-checks">
+        <legend>
+          {lang(locale, 'Avant de valider', 'قبل الموافقة', 'Before approving')}
+        </legend>
+        <label>
+          <input type="checkbox" name="checkRegister" value="yes" />{' '}
+          {lang(
+            locale,
+            'J’ai vu l’extrait du registre (RC, carte d’artisan ou d’auto-entrepreneur) et il correspond au numéro et au nom déclarés.',
+            'اطلعت على مستخرج السجل (السجل التجاري أو بطاقة الحرفي أو المقاول الذاتي) وهو مطابق للرقم والاسم المصرّح بهما.',
+            'I saw the register extract (commerce register, craftsman or auto-entrepreneur card) and it matches the declared number and name.',
+          )}
+        </label>
+        <label>
+          <input type="checkbox" name="checkTaxId" value="yes" />{' '}
+          {lang(
+            locale,
+            'J’ai vu le document du NIF et il correspond au numéro déclaré.',
+            'اطلعت على وثيقة رقم التعريف الجبائي وهي مطابقة للرقم المصرّح به.',
+            'I saw the tax ID (NIF) document and it matches the declared number.',
+          )}
+        </label>
+      </fieldset>
       <Field id={`reason-${sellerId}`} label={t.reason}>
         <input id={`reason-${sellerId}`} name="reason" maxLength={1000} />
       </Field>
       {state.error && (
         <p className="notice error" role="alert">
-          {state.error === 'csrf' ? t.csrf : common[state.error]}
+          {state.error === 'csrf'
+            ? t.csrf
+            : state.error === 'checks'
+              ? lang(
+                  locale,
+                  'Cochez les deux vérifications avant de valider.',
+                  'ضع علامة على التحققين قبل الموافقة.',
+                  'Tick both checks before approving.',
+                )
+              : state.error === 'legal'
+                ? lang(
+                    locale,
+                    'Identité légale incomplète : le vendeur doit la compléter (Statut de la boutique) avant validation.',
+                    'الهوية القانونية ناقصة: على البائع إكمالها قبل الموافقة.',
+                    'Legal identity incomplete: the seller must complete it before approval.',
+                  )
+                : common[state.error]}
         </p>
       )}
       <div className="review-actions">

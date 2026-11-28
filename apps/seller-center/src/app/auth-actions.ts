@@ -47,7 +47,15 @@ export interface RegisterState {
   };
 }
 export interface ReviewState {
-  readonly error?: 'invalid' | 'unauthorized' | 'forbidden' | 'conflict' | 'unavailable' | 'csrf';
+  readonly error?:
+    | 'invalid'
+    | 'checks'
+    | 'legal'
+    | 'unauthorized'
+    | 'forbidden'
+    | 'conflict'
+    | 'unavailable'
+    | 'csrf';
 }
 
 async function validOrigin(): Promise<boolean> {
@@ -152,15 +160,20 @@ export async function reviewSellerAction(
   ) {
     return { error: 'invalid' };
   }
+  // Approval: staff confirm they saw the register extract and the NIF document.
+  if (decision === 'APPROVE' && (form.get('checkRegister') !== 'yes' || form.get('checkTaxId') !== 'yes'))
+    return { error: 'checks' };
   try {
     await reviewSeller(token, sellerId.data, decision, decision === 'REJECT' ? reason : undefined);
   } catch (error) {
     const code = error instanceof AuthApiError ? error.code : 'unavailable';
     return {
       error:
-        code === 'unauthorized' || code === 'forbidden' || code === 'conflict'
-          ? code
-          : 'unavailable',
+        code === 'format' && decision === 'APPROVE'
+          ? 'legal'
+          : code === 'unauthorized' || code === 'forbidden' || code === 'conflict'
+            ? code
+            : 'unavailable',
     };
   }
   revalidatePath('/moderation/sellers');

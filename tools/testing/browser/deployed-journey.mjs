@@ -158,7 +158,11 @@ await step('staff account created on the server and signs in with MFA', st, asyn
 });
 await step('staff approves the seller', st, async () => {
   await st.goto(`${SELLER}/moderation/sellers`);
-  await st.locator('li', { hasText: store }).locator('button[value=APPROVE]').click();
+  const request = st.locator('li', { hasText: store });
+  // Staff confirm they saw the register extract and the NIF document.
+  await request.locator('input[name=checkRegister]').check();
+  await request.locator('input[name=checkTaxId]').check();
+  await request.locator('button[value=APPROVE]').click();
   await st.waitForURL(/reviewed=1/, { timeout: 15000 });
 });
 

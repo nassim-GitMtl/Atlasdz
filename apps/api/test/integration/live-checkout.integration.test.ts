@@ -188,7 +188,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await http()
       .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
       .set(bearer(staff))
-      .send({ decision: 'APPROVE' })
+      .send({ decision: 'APPROVE', checks: { register: true, taxId: true } })
       .expect(200);
 
     // Product proposal on a real launch category, approved by staff.

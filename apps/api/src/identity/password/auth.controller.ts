@@ -511,10 +511,18 @@ export class AdminSellersController {
     if (!UuidSchema.safeParse(sellerId).success) {
       throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     }
-    const raw = object(body, ['decision', 'reason']);
+    const raw = object(body, ['decision', 'reason', 'checks']);
     const rawDecision = raw['decision'];
     if (rawDecision !== 'APPROVE' && rawDecision !== 'REJECT') invalid('decision');
     const decision: 'APPROVE' | 'REJECT' = rawDecision;
+    // Approving requires staff to confirm they checked the register extract and the NIF document.
+    const checks = raw['checks'];
+    const verified =
+      typeof checks === 'object' &&
+      checks !== null &&
+      (checks as Record<string, unknown>)['register'] === true &&
+      (checks as Record<string, unknown>)['taxId'] === true;
+    if (decision === 'APPROVE' && !verified) invalid('checks', 'VERIFICATION_REQUIRED');
     const reason = raw['reason'] === undefined ? undefined : text(raw, 'reason', 1000, true);
     if (decision === 'REJECT' && reason === undefined) invalid('reason');
     const input = { decision, reason };
@@ -524,10 +532,12 @@ export class AdminSellersController {
         decision: input.decision,
         reason: input.reason ?? null,
         staffUserId: principal.userId,
+        ...(decision === 'APPROVE' ? { checks: { register: true as const, taxId: true as const } } : {}),
       },
       { correlationId: request.correlationId },
     );
     if (outcome === 'CONFLICT') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    if (outcome === 'LEGAL_MISSING') invalid('legal', 'LEGAL_MISSING');
     this.notifier.sellerReviewed(sellerId, input.decision === 'APPROVE', input.reason ?? null);
     return { sellerId, status: input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED' };
   }

@@ -682,11 +682,25 @@ export class PasswordIdentityRepository {
       decision: 'APPROVE' | 'REJECT';
       reason: string | null;
       staffUserId: string;
+      /** Approval only: staff saw the register extract and the tax (NIF) document. */
+      checks?: { register: true; taxId: true };
     },
     context: AuditContext,
-  ): Promise<'UPDATED' | 'CONFLICT'> {
+  ): Promise<'UPDATED' | 'CONFLICT' | 'LEGAL_MISSING'> {
     return inTransaction(this.pool, async (client) => {
       const status = input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      if (input.decision === 'APPROVE') {
+        // Law 18-05: a seller goes live only with its complete legal identity on file.
+        const legal = await client.query<{ complete: boolean }>(
+          `SELECT (legal_name IS NOT NULL AND register_kind IS NOT NULL AND register_number IS NOT NULL
+             AND tax_id IS NOT NULL AND legal_address IS NOT NULL AND contact_phone IS NOT NULL
+             AND contact_email IS NOT NULL) AS complete
+           FROM sellers.sellers WHERE id = $1 AND status = 'PENDING_REVIEW' FOR UPDATE`,
+          [input.sellerId],
+        );
+        if (legal.rows[0] === undefined) return 'CONFLICT';
+        if (!legal.rows[0].complete) return 'LEGAL_MISSING';
+      }
       const updated = await client.query<{ row_version: number }>(
         `UPDATE sellers.sellers
          SET status = $2, review_reason = $3, reviewed_by = $4, reviewed_at = clock_timestamp(),
@@ -704,7 +718,7 @@ export class PasswordIdentityRepository {
         entityType: 'seller',
         entityId: input.sellerId,
         correlationId: context.correlationId,
-        after: { status, reason: input.reason },
+        after: { status, reason: input.reason, ...(input.checks ? { checks: input.checks } : {}) },
       });
       return 'UPDATED';
     });

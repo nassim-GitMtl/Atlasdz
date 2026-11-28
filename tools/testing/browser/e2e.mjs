@@ -459,6 +459,11 @@ await check('staff approves the seller and opens the admin page', async () => {
   await st.waitForURL(/moderation\/sellers/, { timeout: 15000 });
   await audit(st, 'seller /moderation/sellers');
   const card = st.locator('li', { hasText: `Boutique ${tag}` });
+  // Without the two document checks the approval is refused.
+  await card.locator('button[value=APPROVE]').click();
+  await card.getByText('Cochez les deux vérifications avant de valider.').waitFor({ timeout: 15000 });
+  await card.locator('input[name=checkRegister]').check();
+  await card.locator('input[name=checkTaxId]').check();
   await card.locator('button[value=APPROVE]').click();
   await st.waitForURL(/reviewed=1/, { timeout: 15000 });
   await st.goto(SELLER + '/admin');

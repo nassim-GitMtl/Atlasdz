@@ -229,11 +229,42 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       .set('Authorization', `Bearer ${staffToken}`)
       .send({ decision: 'REJECT' })
       .expect(422);
+    // A seller whose law 18-05 identity is incomplete cannot be approved.
+    const address = (
+      await pool.query<{ legal_address: string }>('SELECT legal_address FROM sellers.sellers WHERE id = $1', [
+        account.body.sellerId,
+      ])
+    ).rows[0]?.legal_address;
+    await pool.query('UPDATE sellers.sellers SET legal_address = NULL WHERE id = $1', [account.body.sellerId]);
+    const incomplete = await http()
+      .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ decision: 'APPROVE', checks: { register: true, taxId: true } })
+      .expect(422);
+    assert.equal(incomplete.body.details.fields[0].reason, 'LEGAL_MISSING');
+    await pool.query('UPDATE sellers.sellers SET legal_address = $2 WHERE id = $1', [
+      account.body.sellerId,
+      address,
+    ]);
+    // Approval needs staff to confirm both document checks; the confirmation is audited.
+    for (const checks of [undefined, { register: true }, { register: true, taxId: false }]) {
+      await http()
+        .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({ decision: 'APPROVE', ...(checks ? { checks } : {}) })
+        .expect(422);
+    }
     await http()
       .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
       .set('Authorization', `Bearer ${staffToken}`)
-      .send({ decision: 'APPROVE' })
+      .send({ decision: 'APPROVE', checks: { register: true, taxId: true } })
       .expect(200);
+    const reviewed = await pool.query<{ after_data: { checks?: unknown } }>(
+      `SELECT after_data FROM platform.audit_events
+       WHERE action = 'seller.reviewed' AND entity_id = $1 ORDER BY occurred_at DESC LIMIT 1`,
+      [account.body.sellerId],
+    );
+    assert.deepEqual(reviewed.rows[0]?.after_data.checks, { register: true, taxId: true });
     await settle(() =>
       mailer.sent.some((mail) => mail.to === 'shop@example.dz' && /validée/.test(mail.subject)),
     );
@@ -245,7 +276,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     await http()
       .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
       .set('Authorization', `Bearer ${staffToken}`)
-      .send({ decision: 'APPROVE' })
+      .send({ decision: 'APPROVE', checks: { register: true, taxId: true } })
       .expect(404);
     const approved = await http()
       .get('/api/v1/seller/account')

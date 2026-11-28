@@ -72,9 +72,9 @@ Prerequisites: the server is deployed (`infra/release/vps/README.md` §1–3) wi
 3. **Vendor registration.** The vendor opens `https://<seller-domain>/register` and enters the
    shop name, descriptions and the law 18-05 identity (register type and number, NIF, address,
    phone, email), then enrols an authenticator app at first sign-in.
-4. **Approval.** Staff → *Demandes vendeurs*: check the register number and NIF against the
-   vendor's documents (done outside the app — the app stores declared values, it does not verify
-   them), then approve.
+4. **Approval.** Staff → *Demandes vendeurs*: ask the vendor for the register extract and the
+   NIF document, compare them with the declared values, tick both confirmations, then approve
+   (the API refuses an approval without them, or while the legal identity is incomplete).
 5. **Vendor setup.** Delivery rates (wilaya rate plus commune exceptions, COD collector, stated
    days), products with photos (staff review each), offers with stock, optional logo, holiday
    mode off. Optional: team members and discount codes.
@@ -175,7 +175,7 @@ largest local dataset is ~100 seller orders), concurrent multi-node deployment (
 | Severity | Issue | Impact / action |
 | --- | --- | --- |
 | Blocker (external) | No production server/domain, SMTP, legal facts or counsel review | Live checkout cannot be switched on; owner must provide them |
-| High (process) | Vendor legal identity is declared, not verified by the app | Staff must check RC/NIF documents before approving (step 4 above) |
+| Medium (process) | The app cannot check RC/NIF against official registers | Approval now requires staff to confirm they saw both documents (audited) and a complete legal identity; the check itself stays human |
 | Medium | Mobile app not built/signed or tested on devices | Launch on the web shop and Seller Center (both mobile-friendly); app later |
 | Medium | Performance not measured at realistic volume | Watch API latency in logs during the first weeks; seller order lists return the latest 100 |
 | Medium | Off-site backup copy and uptime monitoring not configured | Configure before go-live (VPS README §5) |

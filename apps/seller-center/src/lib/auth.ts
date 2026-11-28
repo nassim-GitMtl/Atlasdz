@@ -194,7 +194,15 @@ export const reviewSeller = (
   call(
     `/api/v1/admin/sellers/${encodeURIComponent(sellerId)}/review`,
     z.object({ sellerId: z.uuid(), status: z.enum(['APPROVED', 'REJECTED']) }),
-    { token, body: { decision, ...(reason ? { reason } : {}) } },
+    {
+      token,
+      body: {
+        decision,
+        ...(reason ? { reason } : {}),
+        // Only sent once staff ticked both document checks in the form.
+        ...(decision === 'APPROVE' ? { checks: { register: true, taxId: true } } : {}),
+      },
+    },
   );
 
 /** First X-Forwarded-For hop set by the TLS proxy; forwarded so the API can throttle per client. */
