@@ -52,6 +52,7 @@ export default function CheckoutScreen() {
   const [selectedWilaya, setWilaya] = useState<Place | null>();
   const [selectedCommune, setCommune] = useState<Place | null>();
   const [contact, setContact] = useState<DeliveryContact>(emptyContact);
+  const [coupon, setCoupon] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -169,11 +170,13 @@ export default function CheckoutScreen() {
         city: contact.city.trim(),
         ...(contact.note?.trim() ? { note: contact.note.trim() } : {}),
       };
+      const code = coupon.trim().toUpperCase();
       const quote = await session.request<CheckoutQuote>('/api/v1/checkout/quotes', {
         body: {
           expectedCartVersion: cart.version,
           destinationId: commune.id,
           deliveryContact,
+          ...(code ? { couponCodes: [code] } : {}),
           ...(acceptPreorder ? { acceptPreorder: true } : {}),
         },
       });
@@ -307,6 +310,16 @@ export default function CheckoutScreen() {
             value={contact.city}
             onChangeText={set('city')}
             error={showErrors && errors.has('city')}
+          />
+          <Field
+            label={t.checkout.coupon}
+            hint={t.checkout.couponHint}
+            value={coupon}
+            onChangeText={setCoupon}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={20}
+            error={coupon.trim() !== '' && !/^[A-Za-z0-9]{4,20}$/.test(coupon.trim())}
           />
           <Field
             label={t.checkout.note}

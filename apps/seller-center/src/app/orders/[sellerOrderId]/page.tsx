@@ -126,6 +126,18 @@ export default async function OrderDetail({
                 <bdi>{money(result.order.snapshot.shippingFeeMinor, locale)}</bdi>
               </dd>
             </div>
+            {result.order.snapshot.discount && (
+              <div>
+                <dt>
+                  {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')}{' '}
+                  <bdi dir="ltr">{result.order.snapshot.discount.code}</bdi> (−
+                  {result.order.snapshot.discount.percentOff} %)
+                </dt>
+                <dd>
+                  <bdi>−{money(result.order.snapshot.discount.amountMinor, locale)}</bdi>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>{t.total}</dt>
               <dd>

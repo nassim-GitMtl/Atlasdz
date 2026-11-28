@@ -23,6 +23,7 @@ import {
   SYNTHETIC_DELIVERY_IDS,
   PostgresOrderNotificationRepository,
   PostgresSupportRepository,
+  PostgresCouponRepository,
 } from '../../src/index.js';
 
 describe('transactional synthetic order routing', () => {
@@ -128,6 +129,54 @@ describe('transactional synthetic order routing', () => {
       correlationId: randomUUID(),
       command,
     });
+
+  it('applies a seller discount code at quote time and counts it once when placed', async () => {
+    const setup = await fixture();
+    await carts.setItem(setup.customerId, offer, { quantity: 1, expectedVersion: 0 });
+    const sellerId = (
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [offer])
+    ).rows[0]?.seller_id as string;
+    const coupons = new PostgresCouponRepository(pool);
+    const coupon = await coupons.create(
+      sellerId,
+      ids.adminUserId,
+      { code: 'PROMO15', percentOff: 15, maxUses: 1 },
+      randomUUID(),
+    );
+    await assert.rejects(
+      setup.repo.createQuote(setup.customerId, 1, destination, contact, false, ['NOPE1234']),
+      failure('COUPON_INVALID'),
+    );
+    const quote = await setup.repo.createQuote(setup.customerId, 1, destination, contact, false, [
+      'promo15',
+    ]);
+    const seller = quote.sellers[0];
+    assert.ok(seller?.discount);
+    assert.equal(seller.discount.code, 'PROMO15');
+    assert.equal(seller.discount.amountMinor, Math.floor((seller.itemsSubtotalMinor * 15) / 100));
+    assert.equal(
+      seller.totalMinor,
+      seller.itemsSubtotalMinor - seller.discount.amountMinor + seller.shippingFeeMinor,
+    );
+    assert.equal(quote.totalMinor, seller.totalMinor);
+    assert.deepEqual(quote.couponCodes, ['PROMO15']);
+    const order = await setup.repo.place(setup.customerId, quote.id, randomUUID());
+    assert.equal(order.sellerOrders[0]?.snapshot.discount?.amountMinor, seller.discount.amountMinor);
+    const used = async () => (await coupons.list(sellerId)).find((c) => c.id === coupon.id)?.usedCount;
+    assert.equal(await used(), 1);
+    // A retried place returns the same order without counting the code again.
+    await setup.repo.place(setup.customerId, quote.id, randomUUID());
+    assert.equal(await used(), 1);
+    // Used up: another buyer cannot price an order with it any more.
+    const other = await fixture();
+    await carts.setItem(other.customerId, offer, { quantity: 1, expectedVersion: 0 });
+    await assert.rejects(
+      other.repo.createQuote(other.customerId, 1, destination, contact, false, ['PROMO15']),
+      failure('COUPON_INVALID'),
+    );
+    await coupons.setActive(sellerId, ids.adminUserId, coupon.id, false, randomUUID());
+    await cancel(setup.repo, setup.customerId, order.sellerOrders[0]?.id as string);
+  });
 
   it('isolates notification history and per-user read markers without changing orders or stock', async () => {
     const setup = await placed();

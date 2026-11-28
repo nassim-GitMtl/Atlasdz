@@ -76,6 +76,8 @@ export function OrderForm({
     readonly wilayaId: string;
   } | null;
 }) {
+  // Kept in state: React resets uncontrolled fields after a refused action.
+  const [coupon, setCoupon] = useState('');
   const [contact, setContact] = useState<DeliveryContact>(
     initial?.contact ?? { recipientName: '', phone: '', addressLine: '', city: '' },
   );
@@ -304,6 +306,25 @@ export function OrderForm({
             </label>
             <p id="contact-phone-hint">{t.phoneHint}</p>
           </fieldset>
+          <label htmlFor="checkout-coupon" className="checkout-coupon">
+            {t.couponLabel}
+            <input
+              id="checkout-coupon"
+              name="coupon"
+              type="text"
+              dir="ltr"
+              autoComplete="off"
+              autoCapitalize="characters"
+              maxLength={20}
+              pattern="[A-Za-z0-9]{4,20}"
+              aria-describedby="checkout-coupon-hint"
+              value={coupon}
+              onChange={(event) => setCoupon(event.target.value)}
+            />
+            <span id="checkout-coupon-hint" className="auth-hint">
+              {t.couponHint}
+            </span>
+          </label>
           {destinations.length === 0 && <p role="status">{t.noDestinations}</p>}
           {preorder && (
             <label className="terms-check preorder-accept">

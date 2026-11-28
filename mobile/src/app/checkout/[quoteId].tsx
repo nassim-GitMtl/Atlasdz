@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Button, Card, Checkbox, LoadState, Notice, Screen, text } from '@/components/ui';
+import { DiscountRow } from '@/components/discount-row';
 import { errorCode } from '@/lib/api';
 import { webPage } from '@/lib/config';
 import { fill, formatMoney, formatTime, localized } from '@/lib/format';
@@ -91,6 +92,7 @@ export default function ReviewScreen() {
                 <Text style={[text.muted, styles.grow]}>{t.review.shipping}</Text>
                 <Text style={text.muted}>{formatMoney(seller.shippingFeeMinor, locale)}</Text>
               </View>
+              <DiscountRow discount={seller.discount} />
             </Card>
           ))}
           <Card>

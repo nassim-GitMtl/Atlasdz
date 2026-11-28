@@ -7,6 +7,7 @@ import {
   PostgresQuestionRepository,
   PostgresReportRepository,
   PostgresOrderNoteRepository,
+  PostgresCouponRepository,
   type CheckoutPolicy,
 } from '@atlas/commerce';
 import { Inject, Injectable } from '@nestjs/common';
@@ -42,6 +43,7 @@ export class OrderInfrastructure {
   readonly questions: PostgresQuestionRepository;
   readonly reports: PostgresReportRepository;
   readonly notes: PostgresOrderNoteRepository;
+  readonly coupons: PostgresCouponRepository;
   constructor(
     @Inject(SharedDatabasePool) database: SharedDatabasePool,
     @Inject(LOCAL_CHECKOUT_POLICY) policy: CheckoutPolicy | null,
@@ -55,5 +57,6 @@ export class OrderInfrastructure {
     this.questions = new PostgresQuestionRepository(pool);
     this.reports = new PostgresReportRepository(pool);
     this.notes = new PostgresOrderNoteRepository(pool);
+    this.coupons = new PostgresCouponRepository(pool);
   }
 }

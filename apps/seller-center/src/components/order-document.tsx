@@ -144,6 +144,17 @@ export function OrderDocument({
             <th scope="row" colSpan={3}>{lang(locale, 'Articles', 'المنتجات', 'Items')}</th>
             <td><bdi>{money(snapshot.itemsSubtotalMinor, locale)}</bdi></td>
           </tr>
+          {snapshot.discount && (
+            <tr>
+              <th scope="row" colSpan={3}>
+                {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')} <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
+                {snapshot.discount.percentOff} %)
+              </th>
+              <td>
+                <bdi>−{money(snapshot.discount.amountMinor, locale)}</bdi>
+              </td>
+            </tr>
+          )}
           <tr>
             <th scope="row" colSpan={3}>{lang(locale, 'Livraison', 'التوصيل', 'Delivery')}</th>
             <td><bdi>{money(snapshot.shippingFeeMinor, locale)}</bdi></td>

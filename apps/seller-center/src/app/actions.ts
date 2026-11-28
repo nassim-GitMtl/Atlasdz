@@ -1,6 +1,10 @@
 'use server';
 
-import { AddSellerOrderNoteInputSchema, UuidSchema } from '@atlas/contracts';
+import {
+  AddSellerOrderNoteInputSchema,
+  CreateSellerCouponInputSchema,
+  UuidSchema,
+} from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -13,6 +17,8 @@ import {
   updateOffer,
   getOffer,
   addOrderNote,
+  createCoupon,
+  setCouponActive,
   answerQuestion,
   hideQuestion,
   resolveProductReports,
@@ -27,6 +33,7 @@ import {
   type OfferValues,
 } from '@/lib/offer-input';
 import { changedRows } from '@/lib/quick-edit';
+import { moneyToMinor } from '@/lib/offer-input';
 import { importRows, parseCsv, type ImportProblem } from '@/lib/csv-import';
 import { localAccountsEnabled, trustedMutationOrigin } from '@/lib/security';
 import { accessToken, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
@@ -244,6 +251,51 @@ export async function quickUpdateOffersAction(
     revalidatePath('/dashboard');
   }
   return { saved, failed };
+}
+
+export interface CouponState {
+  readonly error?: 'invalid' | 'exists' | 'csrf' | 'unauthorized' | 'forbidden' | 'unavailable';
+  readonly done?: number;
+}
+
+/** Creates a seller discount code, or switches one on or off. */
+export async function couponAction(state: CouponState, form: FormData): Promise<CouponState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  try {
+    const toggle = UuidSchema.safeParse(form.get('couponId'));
+    if (toggle.success) {
+      await setCouponActive(token, toggle.data, form.get('active') === 'yes');
+    } else {
+      const text = (name: string) => String(form.get(name) ?? '').trim();
+      const minimum = text('minimum') ? moneyToMinor(text('minimum')) : 0;
+      const uses = text('maxUses');
+      const ends = text('endsAt');
+      const input = CreateSellerCouponInputSchema.safeParse({
+        code: text('code'),
+        percentOff: Number(text('percentOff')),
+        minSubtotalMinor: minimum,
+        ...(uses ? { maxUses: Number(uses) } : {}),
+        // A date means "until the end of that day" in Algiers (UTC+1).
+        ...(ends ? { endsAt: new Date(`${ends}T23:59:00+01:00`).toISOString() } : {}),
+      });
+      if (!input.success || minimum === undefined) return { error: 'invalid' };
+      await createCoupon(token, input.data);
+    }
+  } catch (error) {
+    const code = error instanceof SellerApiError ? error.code : 'unavailable';
+    return {
+      error:
+        code === 'conflict'
+          ? 'exists'
+          : code === 'invalid' || code === 'forbidden' || code === 'unauthorized'
+            ? code
+            : 'unavailable',
+    };
+  }
+  revalidatePath('/coupons');
+  return { done: (state.done ?? 0) + 1 };
 }
 
 export interface NoteState {

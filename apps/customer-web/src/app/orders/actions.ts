@@ -82,6 +82,9 @@ export async function quoteAction(
     },
   });
   if (!input.success) return { error: 'invalid' };
+  // Optional seller discount code: letters and digits only, checked by the API.
+  const coupon = String(form.get('coupon') ?? '').trim().toUpperCase();
+  if (coupon && !/^[A-Z0-9]{4,20}$/.test(coupon)) return { error: 'coupon' };
   let expectedCartVersion = input.data.expectedCartVersion;
   if (!token) {
     // Checkout without an account: the email comes with the delivery details. The account is
@@ -108,6 +111,7 @@ export async function quoteAction(
         input.data.destinationId,
         input.data.deliveryContact,
         form.get('acceptPreorder') === 'yes',
+        coupon,
       )
     ).id;
   } catch (error) {

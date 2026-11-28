@@ -17,6 +17,7 @@ import { customerApiOrigin } from './customer-security';
 
 export type OrderFailure =
   | 'preorder'
+  | 'coupon'
   | 'auth'
   | 'changed'
   | 'expired'
@@ -88,6 +89,7 @@ async function request<T>(
         RESOURCE_NOT_FOUND: 'missing',
         COD_LIMIT_REACHED: 'codLimit',
         PREORDER_ACCEPTANCE_REQUIRED: 'preorder',
+        COUPON_INVALID: 'coupon',
       };
       throw new OrderApiError(
         error.success ? (codes[error.data.code] ?? 'unavailable') : 'unavailable',
@@ -111,12 +113,14 @@ export const createQuote = (
   destinationId: string,
   deliveryContact: DeliveryContact,
   acceptPreorder = false,
+  couponCode = '',
 ) =>
   request('/api/v1/checkout/quotes', CheckoutQuoteSchema, token, {
     expectedCartVersion,
     destinationId,
     deliveryContact,
     ...(acceptPreorder ? { acceptPreorder: true } : {}),
+    ...(couponCode ? { couponCodes: [couponCode] } : {}),
   });
 export const getQuote = (token: string, id: string) =>
   request(`/api/v1/checkout/quotes/${encodeURIComponent(id)}`, CheckoutQuoteSchema, token);

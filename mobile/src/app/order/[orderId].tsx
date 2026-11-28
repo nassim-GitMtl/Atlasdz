@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
+import { DiscountRow } from '@/components/discount-row';
 import { SellerLegal } from '@/components/seller-legal';
 import { errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -158,6 +159,7 @@ export default function OrderScreen() {
                     {formatMoney(sellerOrder.snapshot.shippingFeeMinor, locale)}
                   </Text>
                 </View>
+                <DiscountRow discount={sellerOrder.snapshot.discount} />
                 {sellerOrder.shipment ? (
                   <Text style={text.muted}>
                     {fill(t.order.carrier, { carrier: sellerOrder.shipment.carrier })}

@@ -100,6 +100,10 @@ all) add up, and the search finds an order by its number.
 `order-notes.mjs` (Seller Center, app): the demo seller records a confirmed call with a note on
 an order; the app's seller order screen shows it; the customer's order view never contains it.
 
+`coupons.mjs` (Seller Center, shop, app): the demo seller creates a 10 % code; the shop refuses an
+unknown code (form kept) and applies the valid one on the review and the order (totals checked
+against the API); the app review shows it. Cancels the order and disables the code at the end.
+
 `deployed-shop.mjs` (production rehearsal, https://shop.localhost): search suggestions, favorites,
 product schema.org data and the live sitemap under the production CSP, with no CSP violations.
 

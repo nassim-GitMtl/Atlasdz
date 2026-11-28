@@ -33,6 +33,7 @@ export class OrderWriteError extends Error {
     readonly code:
       | 'CHECKOUT_DISABLED'
       | 'PREORDER_ACCEPTANCE_REQUIRED'
+      | 'COUPON_INVALID'
       | 'QUOTE_CHANGED'
       | 'QUOTE_EXPIRED'
       | 'ORDER_NOT_FOUND'
@@ -121,6 +122,7 @@ async function lockedTerms(
   version: number,
   destinationId: string,
   live: boolean,
+  couponCodes: readonly string[] = [],
 ): Promise<SellerOrderSnapshot[]> {
   const cart = await client.query<{ row_version: number }>(
     'SELECT row_version FROM commerce.carts WHERE customer_id=$1 FOR UPDATE',
@@ -218,6 +220,39 @@ async function lockedTerms(
   for (const group of groups.values()) {
     const found = legal.rows.find((row) => row.id === group.sellerId)?.legal ?? null;
     group.sellerLegal = found === null ? null : SellerLegalSchema.parse(found);
+  }
+  // Seller discount codes: a code takes a percentage off the items of each seller that has an
+  // active coupon with it (best one if several); every typed code must apply somewhere.
+  const codes = [...new Set(couponCodes.map((code) => code.trim().toUpperCase()))];
+  for (const group of groups.values()) group.discount = null;
+  if (codes.length > 0) {
+    const coupons = await client.query<{
+      seller_id: string;
+      code: string;
+      percent_off: number;
+      min_subtotal_minor: string;
+    }>(
+      `SELECT seller_id, code, percent_off, min_subtotal_minor FROM sellers.coupons
+       WHERE seller_id = ANY($1::uuid[]) AND code = ANY($2::text[]) AND active
+         AND (ends_at IS NULL OR ends_at > clock_timestamp())
+         AND (max_uses IS NULL OR used_count < max_uses)
+       ORDER BY seller_id, percent_off DESC, code FOR UPDATE`,
+      [[...groups.keys()], codes],
+    );
+    const applied = new Set<string>();
+    for (const group of groups.values()) {
+      const coupon = coupons.rows.find(
+        (row) =>
+          row.seller_id === group.sellerId &&
+          Number(row.min_subtotal_minor) <= group.itemsSubtotalMinor,
+      );
+      if (!coupon) continue;
+      const amountMinor = Math.floor((group.itemsSubtotalMinor * coupon.percent_off) / 100);
+      group.discount = { code: coupon.code, percentOff: coupon.percent_off, amountMinor };
+      group.totalMinor -= amountMinor;
+      applied.add(coupon.code);
+    }
+    if (codes.some((code) => !applied.has(code))) throw new OrderWriteError('COUPON_INVALID');
   }
   return [...groups.values()]
     .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
@@ -354,6 +389,7 @@ export class PostgresOrderRepository {
     destinationId: string,
     deliveryContact: DeliveryContact,
     acceptPreorder = false,
+    couponCodes: readonly string[] = [],
   ): Promise<CheckoutQuote> {
     const policy = this.enabled(customerId);
     UuidSchema.parse(destinationId);
@@ -367,6 +403,7 @@ export class PostgresOrderRepository {
         expectedVersion,
         destinationId,
         policy.environment === 'live',
+        couponCodes,
       );
       // Pre-order items need the buyer's explicit acceptance of the estimated delay.
       const preorder = sellers.some((seller) => seller.items.some((item) => item.preorder));
@@ -394,6 +431,9 @@ export class PostgresOrderRepository {
           acceptanceWindowSeconds: policy.acceptanceWindowSeconds,
         },
         sellers,
+        ...(couponCodes.length > 0
+          ? { couponCodes: [...new Set(couponCodes.map((code) => code.trim().toUpperCase()))] }
+          : {}),
       });
       await client.query(
         'INSERT INTO commerce.checkout_quotes(id,customer_id,cart_version,snapshot,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6)',
@@ -448,12 +488,23 @@ export class PostgresOrderRepository {
         quote.cartVersion,
         quote.destination.id,
         live,
+        quote.couponCodes ?? [],
       );
       const now = await clock(client);
       if (new Date(quote.expiresAt).getTime() <= now.getTime())
         throw new OrderWriteError('QUOTE_EXPIRED');
       if (JSON.stringify(terms) !== JSON.stringify(quote.sellers))
         throw new OrderWriteError('QUOTE_CHANGED');
+      // Count each discount use now; the coupon rows are locked by lockedTerms above.
+      for (const seller of quote.sellers) {
+        if (!seller.discount) continue;
+        const counted = await client.query(
+          `UPDATE sellers.coupons SET used_count = used_count + 1
+           WHERE seller_id = $1 AND code = $2 AND (max_uses IS NULL OR used_count < max_uses)`,
+          [seller.sellerId, seller.discount.code],
+        );
+        if (counted.rowCount !== 1) throw new OrderWriteError('COUPON_INVALID');
+      }
       const id = randomUUID();
       await client.query(
         'INSERT INTO commerce.orders(id,customer_id,quote_id,payment_state) VALUES($1,$2,$3,$4)',

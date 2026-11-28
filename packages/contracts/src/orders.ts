@@ -9,6 +9,12 @@ import { IsoTimestampSchema, UuidSchema } from './primitives.js';
 import { CodCollectorSchema, DeliveryDaysSchema, DeliveryDestinationSchema } from './delivery.js';
 
 const TotalSchema = z.number().int().min(0).max(10_100_000_000_000);
+/** A seller discount code: 4–20 letters or digits, compared in upper case. */
+export const CouponCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{4,20}$/);
 const contactText = (min: number, max: number) =>
   z
     .string()
@@ -38,6 +44,8 @@ export const CreateCheckoutQuoteInputSchema = z
     deliveryContact: DeliveryContactSchema,
     /** Required when the cart holds pre-order items: the buyer accepts the estimated delay. */
     acceptPreorder: z.literal(true).optional(),
+    /** Seller discount codes typed by the buyer; each must apply to one seller of the cart. */
+    couponCodes: z.array(CouponCodeSchema).min(1).max(10).optional(),
   })
   .strict();
 export const CloseSellerOrderInputSchema = z
@@ -113,6 +121,15 @@ export const SellerOrderSnapshotSchema = z
       .optional(),
     /** The seller's legal identity (law 18-05) when the order was quoted; null if incomplete. */
     sellerLegal: SellerLegalSchema.nullish(),
+    /** A seller discount code applied to this seller's items (already taken off totalMinor). */
+    discount: z
+      .object({
+        code: CouponCodeSchema,
+        percentOff: z.number().int().min(1).max(90),
+        amountMinor: z.number().int().min(0).max(2_000_000_000),
+      })
+      .strict()
+      .nullish(),
   })
   .strict();
 export const CheckoutQuoteSchema = z
@@ -161,6 +178,8 @@ export const CheckoutQuoteSchema = z
         .strict(),
     ]),
     sellers: z.array(SellerOrderSnapshotSchema).min(1).max(50),
+    /** Discount codes the quote was priced with (checked again when the order is placed). */
+    couponCodes: z.array(CouponCodeSchema).max(10).optional(),
   })
   .strict()
   .superRefine((quote, context) => {
@@ -278,3 +297,28 @@ export const SellerOrderNoteSchema = z
   .strict();
 export type SellerOrderNote = z.infer<typeof SellerOrderNoteSchema>;
 export type AddSellerOrderNoteInput = z.infer<typeof AddSellerOrderNoteInputSchema>;
+
+export const SellerCouponSchema = z
+  .object({
+    id: UuidSchema,
+    code: CouponCodeSchema,
+    percentOff: z.number().int().min(1).max(90),
+    minSubtotalMinor: z.number().int().min(0).max(2_000_000_000),
+    maxUses: z.number().int().min(1).max(100_000).nullable(),
+    usedCount: z.number().int().min(0),
+    endsAt: IsoTimestampSchema.nullable(),
+    active: z.boolean(),
+    createdAt: IsoTimestampSchema,
+  })
+  .strict();
+export const CreateSellerCouponInputSchema = z
+  .object({
+    code: CouponCodeSchema,
+    percentOff: z.number().int().min(1).max(90),
+    minSubtotalMinor: z.number().int().min(0).max(2_000_000_000).optional(),
+    maxUses: z.number().int().min(1).max(100_000).nullable().optional(),
+    endsAt: IsoTimestampSchema.nullable().optional(),
+  })
+  .strict();
+export type SellerCoupon = z.infer<typeof SellerCouponSchema>;
+export type CreateSellerCouponInput = z.infer<typeof CreateSellerCouponInputSchema>;

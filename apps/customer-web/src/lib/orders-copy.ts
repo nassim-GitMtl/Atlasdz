@@ -9,6 +9,10 @@ export const orderCopy = {
     noteShown: 'Indications pour le livreur',
     noteHint: 'Point de repère, étage, meilleur moment pour appeler… Sans données sensibles.',
     preorder: 'Cochez la case d’acceptation de la précommande pour continuer.',
+    coupon: 'Ce code promo ne s’applique pas à votre panier (inconnu, expiré, épuisé ou montant minimum non atteint).',
+    couponLabel: 'Code promo (facultatif)',
+    couponHint: 'Code donné par un vendeur ; la réduction porte sur ses articles.',
+    discount: 'Réduction',
     guestEmail: 'Adresse e-mail (pour suivre la commande)',
     guestEmailHint:
       'Pas besoin de compte : nous le créons avec cet e-mail et vous envoyons un lien pour choisir un mot de passe. Déjà client ?',
@@ -129,6 +133,10 @@ export const orderCopy = {
     noteShown: 'Notes for the courier',
     noteHint: 'Landmark, floor, best time to call… No sensitive data.',
     preorder: 'Tick the pre-order acceptance box to continue.',
+    coupon: 'This discount code does not apply to your cart (unknown, ended, used up or below its minimum).',
+    couponLabel: 'Discount code (optional)',
+    couponHint: 'A code given by a seller; the discount applies to that seller’s items.',
+    discount: 'Discount',
     guestEmail: 'Email address (to follow the order)',
     guestEmailHint:
       'No account needed: we create it with this email and send you a link to choose a password. Already a customer?',
@@ -247,6 +255,10 @@ export const orderCopy = {
     noteShown: 'إرشادات لعامل التوصيل',
     noteHint: 'معلم قريب، الطابق، أفضل وقت للاتصال… دون بيانات حساسة.',
     preorder: 'ضع علامة الموافقة على الطلب المسبق للمتابعة.',
+    coupon: 'رمز التخفيض هذا لا ينطبق على سلتك (غير معروف أو منتهٍ أو مستنفد أو دون الحد الأدنى).',
+    couponLabel: 'رمز التخفيض (اختياري)',
+    couponHint: 'رمز يمنحه بائع؛ يُطبَّق التخفيض على منتجاته.',
+    discount: 'تخفيض',
     guestEmail: 'البريد الإلكتروني (لمتابعة الطلب)',
     guestEmailHint:
       'لا حاجة إلى حساب: ننشئه بهذا البريد ونرسل لك رابطًا لاختيار كلمة المرور. لديك حساب؟',

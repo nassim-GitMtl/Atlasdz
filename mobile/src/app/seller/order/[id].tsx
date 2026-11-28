@@ -32,6 +32,7 @@ import type { CustomerSignal, SellerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
+import { DiscountRow } from '@/components/discount-row';
 
 type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL';
 type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT';
@@ -140,6 +141,7 @@ export default function SellerOrderScreen() {
               <Text style={[text.muted, styles.grow]}>{t.order.shipping}</Text>
               <Text style={text.muted}>{formatMoney(data.snapshot.shippingFeeMinor, locale)}</Text>
             </View>
+            <DiscountRow discount={data.snapshot.discount} />
             <View style={styles.row}>
               <Text style={[text.heading, styles.grow]}>{t.order.total}</Text>
               <Text style={text.price}>{formatMoney(data.snapshot.totalMinor, locale)}</Text>

@@ -66,6 +66,11 @@ import { ReadinessState } from './health/readiness-state.js';
 import { PostgresIdentityInfrastructure } from './identity/postgres-identity-infrastructure.js';
 import { SharedDatabasePool } from './shared-database-pool.js';
 import {
+  SELLER_COUPONS,
+  SellerCouponsController,
+  type CouponsPort,
+} from './commerce/coupons.controller.js';
+import {
   ORDER_NOTES,
   SellerOrderNotesController,
   type OrderNotesPort,
@@ -180,6 +185,7 @@ export interface AppModuleOptions {
   readonly questions?: QuestionsPort;
   readonly reports?: ReportsPort;
   readonly notes?: OrderNotesPort;
+  readonly coupons?: CouponsPort;
   readonly localCheckoutPolicy?: SyntheticCheckoutPolicy;
   /** Real cash-on-delivery checkout; requires password identity and excludes the fixture policy. */
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
@@ -283,6 +289,7 @@ export class AppModule {
         ProductReportsController,
         AdminReportsController,
         SellerOrderNotesController,
+        SellerCouponsController,
         SupportController,
         AdminSupportController,
         CatalogReviewsController,
@@ -325,7 +332,8 @@ export class AppModule {
         options.stockAlerts === undefined ||
         options.questions === undefined ||
         options.reports === undefined ||
-        options.notes === undefined
+        options.notes === undefined ||
+        options.coupons === undefined
           ? [OrderInfrastructure]
           : []),
         options.reviews === undefined
@@ -342,6 +350,13 @@ export class AppModule {
               useFactory: (infra: OrderInfrastructure) => infra.support,
             }
           : { provide: ORDER_SUPPORT, useValue: options.support },
+        options.coupons === undefined
+          ? {
+              provide: SELLER_COUPONS,
+              inject: [OrderInfrastructure],
+              useFactory: (infra: OrderInfrastructure) => infra.coupons,
+            }
+          : { provide: SELLER_COUPONS, useValue: options.coupons },
         options.notes === undefined
           ? {
               provide: ORDER_NOTES,

@@ -92,6 +92,7 @@ export class CheckoutController {
           input.data.destinationId,
           input.data.deliveryContact,
           input.data.acceptPreorder === true,
+          input.data.couponCodes ?? [],
         ),
       ),
     );

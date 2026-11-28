@@ -675,6 +675,55 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(customer))
       .send({ quantity: 2, expectedVersion: cart.body.version })
       .expect(200);
+    // Seller discount codes: the seller creates one; a quote applies it to that seller's items.
+    await http().post('/api/v1/seller/coupons').set(bearer(customer)).send({ code: 'MERCI10', percentOff: 10 }).expect(403);
+    await http().post('/api/v1/seller/coupons').set(bearer(seller)).send({ code: 'x', percentOff: 10 }).expect(422);
+    const coupon = await http()
+      .post('/api/v1/seller/coupons')
+      .set(bearer(seller))
+      .send({ code: 'merci10', percentOff: 10, minSubtotalMinor: 100000 })
+      .expect(201);
+    assert.equal(coupon.body.code, 'MERCI10');
+    await http().post('/api/v1/seller/coupons').set(bearer(seller)).send({ code: 'MERCI10', percentOff: 5 }).expect(409);
+    const couponQuote = (code: string) =>
+      http()
+        .post('/api/v1/checkout/quotes')
+        .set(bearer(customer))
+        .send({
+          expectedCartVersion: filled.body.version,
+          destinationId: destination.id,
+          deliveryContact: {
+            recipientName: 'Amina B.',
+            phone: '+213555000000',
+            addressLine: '12 rue des Oliviers',
+            city: 'Tlemcen',
+          },
+          couponCodes: [code],
+        });
+    const refusedCode = await couponQuote('INCONNU1').expect(422);
+    assert.equal(refusedCode.body.code, 'COUPON_INVALID');
+    const discounted = await couponQuote('merci10').expect(201);
+    assert.deepEqual(discounted.body.sellers[0].discount, {
+      code: 'MERCI10',
+      percentOff: 10,
+      amountMinor: 90000,
+    });
+    assert.equal(discounted.body.totalMinor, 2 * 450000 - 90000 + 60000);
+    await http()
+      .post(`/api/v1/seller/coupons/${coupon.body.id}/disable`)
+      .set(bearer(seller))
+      .expect(200);
+    await couponQuote('MERCI10').expect(422);
+    const couponList = await http().get('/api/v1/seller/coupons').set(bearer(seller)).expect(200);
+    assert.deepEqual(
+      couponList.body.items.map((item: { code: string; active: boolean; usedCount: number }) => [
+        item.code,
+        item.active,
+        item.usedCount,
+      ]),
+      [['MERCI10', false, 0]],
+    );
+
     // The courier note is optional and single-line.
     await http()
       .post('/api/v1/checkout/quotes')

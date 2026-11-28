@@ -24,6 +24,8 @@ import {
   type ProcessSellerOrderInput,
   type SellerRejectionReason,
   SellerOrderNoteSchema,
+  SellerCouponSchema,
+  type CreateSellerCouponInput,
   type AddSellerOrderNoteInput,
   SellerQuestionListSchema,
   REPORT_REASONS,
@@ -178,6 +180,17 @@ export const listSellerOrders = (token: string) =>
   );
 export const getSellerOrder = (token: string, id: string) =>
   request(`/api/v1/seller/orders/${encodeURIComponent(id)}`, SellerOrderSchema, token);
+export const listCoupons = (token: string) =>
+  request('/api/v1/seller/coupons', z.object({ items: SellerCouponSchema.array() }), token);
+export const createCoupon = (token: string, input: CreateSellerCouponInput) =>
+  request('/api/v1/seller/coupons', SellerCouponSchema, token, input);
+export const setCouponActive = (token: string, id: string, active: boolean) =>
+  request(
+    `/api/v1/seller/coupons/${encodeURIComponent(id)}/${active ? 'enable' : 'disable'}`,
+    SellerCouponSchema,
+    token,
+    {},
+  );
 export const listOrderNotes = (token: string, id: string) =>
   request(
     `/api/v1/seller/orders/${encodeURIComponent(id)}/notes`,

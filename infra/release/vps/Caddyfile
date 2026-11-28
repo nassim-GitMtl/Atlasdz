@@ -31,9 +31,10 @@
 
 {$SHOP_DOMAIN}, www.{$SHOP_DOMAIN} {
 	import common
-	# Seller photos from the mobile app may reach 5 MiB (the API limit); everything else 2 MB.
-	@photoUpload path_regexp ^/api/v1/seller/products/[^/]+/image$
-	@otherBody not path_regexp ^/api/v1/seller/products/[^/]+/image$
+	# Seller photos from the mobile app (main photo, gallery, store logo) may reach 5 MiB (the
+	# API limit); everything else 2 MB.
+	@photoUpload path_regexp ^/api/v1/seller/(products/[^/]+/(image|gallery)|logo)$
+	@otherBody not path_regexp ^/api/v1/seller/(products/[^/]+/(image|gallery)|logo)$
 	request_body @photoUpload {
 		max_size 7MB
 	}

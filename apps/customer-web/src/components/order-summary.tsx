@@ -100,6 +100,16 @@ export function SellerSummary({
             <bdi>{formatMoney(snapshot.shippingFeeMinor, locale)}</bdi>
           </dd>
         </div>
+        {snapshot.discount && (
+          <div className="order-totals__discount">
+            <dt>
+              {t.discount} <bdi dir="ltr">{snapshot.discount.code}</bdi> (−{snapshot.discount.percentOff} %)
+            </dt>
+            <dd>
+              <bdi>−{formatMoney(snapshot.discount.amountMinor, locale)}</bdi>
+            </dd>
+          </div>
+        )}
         <div>
           <dt>{t.total}</dt>
           <dd>

@@ -14,6 +14,7 @@ import {
   SquaresFour,
   Storefront,
   Tag,
+  Ticket,
   Truck,
   UserCircle,
   Users,
@@ -36,9 +37,9 @@ import { adminCopy } from '@/lib/admin-copy';
 import { accountKind } from '@/lib/session';
 
 const groups = {
-  fr: { shop: 'Ma boutique', staff: 'Équipe Atlas DZ', dashboard: 'Tableau de bord', notifications: 'Notifications', offers: 'Offres à valider', account: 'Mon compte', escalations: 'Demandes escaladées', vendors: 'Comptes vendeurs', customers: 'Comptes clients', reviews: 'Avis clients' , audit: 'Journal d’audit', questions: 'Questions clients', reports: 'Produits signalés', team: 'Équipe' },
-  en: { shop: 'My shop', staff: 'Atlas DZ team', dashboard: 'Dashboard', notifications: 'Notifications', offers: 'Offers to approve', account: 'My account', escalations: 'Escalated requests', vendors: 'Seller accounts', customers: 'Customer accounts', reviews: 'Customer reviews' , audit: 'Audit log', questions: 'Customer questions', reports: 'Reported products', team: 'Team' },
-  ar: { shop: 'متجري', staff: 'فريق Atlas DZ', dashboard: 'لوحة التحكم', notifications: 'الإشعارات', offers: 'عروض للمراجعة', account: 'حسابي', escalations: 'طلبات مُصعَّدة', vendors: 'حسابات البائعين', customers: 'حسابات الزبائن', reviews: 'تقييمات الزبائن' , audit: 'سجل التدقيق', questions: 'أسئلة الزبائن', reports: 'منتجات مُبلَّغ عنها', team: 'الفريق' },
+  fr: { shop: 'Ma boutique', staff: 'Équipe Atlas DZ', dashboard: 'Tableau de bord', notifications: 'Notifications', offers: 'Offres à valider', account: 'Mon compte', escalations: 'Demandes escaladées', vendors: 'Comptes vendeurs', customers: 'Comptes clients', reviews: 'Avis clients' , audit: 'Journal d’audit', questions: 'Questions clients', reports: 'Produits signalés', team: 'Équipe', coupons: 'Codes promo' },
+  en: { shop: 'My shop', staff: 'Atlas DZ team', dashboard: 'Dashboard', notifications: 'Notifications', offers: 'Offers to approve', account: 'My account', escalations: 'Escalated requests', vendors: 'Seller accounts', customers: 'Customer accounts', reviews: 'Customer reviews' , audit: 'Audit log', questions: 'Customer questions', reports: 'Reported products', team: 'Team', coupons: 'Discount codes' },
+  ar: { shop: 'متجري', staff: 'فريق Atlas DZ', dashboard: 'لوحة التحكم', notifications: 'الإشعارات', offers: 'عروض للمراجعة', account: 'حسابي', escalations: 'طلبات مُصعَّدة', vendors: 'حسابات البائعين', customers: 'حسابات الزبائن', reviews: 'تقييمات الزبائن' , audit: 'سجل التدقيق', questions: 'أسئلة الزبائن', reports: 'منتجات مُبلَّغ عنها', team: 'الفريق', coupons: 'رموز التخفيض' },
 } as const;
 
 interface NavItem {
@@ -101,6 +102,7 @@ export async function Shell({
     { path: '/', label: g.dashboard, Icon: SquaresFour },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
     { path: '/offers', label: t.offers, Icon: Tag, prefix: true },
+    { path: '/coupons', label: g.coupons, Icon: Ticket },
     { path: '/products', label: productsCopy[locale].newProduct, Icon: PlusSquare, prefix: true },
     { path: '/delivery', label: deliveryCopy[locale].title, Icon: Truck },
     { path: '/reviews', label: g.reviews, Icon: Star },
