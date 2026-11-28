@@ -183,7 +183,7 @@ design).
 | Blocker (external) | No production server/domain, SMTP, legal facts or counsel review | Live checkout cannot be switched on; owner must provide them |
 | Medium (process) | The app cannot check RC/NIF against official registers | Approval now requires staff to confirm they saw both documents (audited) and a complete legal identity; the check itself stays human |
 | Medium | Mobile app not built/signed or tested on devices | Launch on the web shop and Seller Center (both mobile-friendly); app later |
-| Low | Seller order list returns the latest 100 orders (tabs count those) | Enough for a first vendor; add paging before a vendor passes ~100 open orders |
+| Low | Order history in the inbox shows the latest 100 (export: 500) | Every open order is always listed (up to 500 in progress); add history paging when a vendor needs older orders on screen |
 | Medium | Off-site backup copy and uptime monitoring not configured | Configure before go-live (VPS README §5) |
 | Low | No push notifications, no courier API, no SMS gateway | Email + in-app notices; manual tracking numbers; sellers call to confirm |
 | Low | Rate limits are per API process (in memory) | Fine for the single-VPS design; revisit if scaling out |

@@ -830,6 +830,17 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(seller))
       .expect(200);
     assert.equal(sellerView.body.deliveryContact.note, 'En face de la pharmacie, 2e étage');
+    // The inbox can ask for some statuses only (every open order, never cut off by older ones).
+    const openOrders = await http()
+      .get('/api/v1/seller/orders?status=AWAITING_SELLER,ACCEPTED,PREPARING&limit=500')
+      .set(bearer(seller))
+      .expect(200);
+    assert.ok(openOrders.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
+    assert.ok(openOrders.body.items.every((item: { status: string }) => ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(item.status)));
+    const delivered = await http().get('/api/v1/seller/orders?status=DELIVERED').set(bearer(seller)).expect(200);
+    assert.ok(!delivered.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
+    await http().get('/api/v1/seller/orders?status=BOGUS').set(bearer(seller)).expect(422);
+    await http().get('/api/v1/seller/orders?limit=501').set(bearer(seller)).expect(422);
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;
     assert.deepEqual((await http().get(notes).set(bearer(seller)).expect(200)).body.items, []);

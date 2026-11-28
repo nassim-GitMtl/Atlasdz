@@ -7,7 +7,7 @@ import { accessToken } from '@/lib/session';
 export async function GET() {
   const token = await accessToken();
   if (!token) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  const orders = await listSellerOrders(token)
+  const orders = await listSellerOrders(token, { limit: 500 })
     .then((data) => data.items)
     .catch(() => null);
   if (!orders) return NextResponse.json({ error: 'unavailable' }, { status: 503 });

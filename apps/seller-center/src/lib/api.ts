@@ -172,12 +172,21 @@ export async function revokeSellerSession(token: string): Promise<void> {
     'DELETE',
   );
 }
-export const listSellerOrders = (token: string) =>
-  request(
-    '/api/v1/seller/orders',
-    z.object({ items: SellerOrderSchema.array().max(100) }).strict(),
+/** Newest first; `statuses` limits to some states (every open order), `limit` up to 500. */
+export const listSellerOrders = (
+  token: string,
+  options: { readonly statuses?: readonly string[]; readonly limit?: number } = {},
+) => {
+  const query = new URLSearchParams();
+  if (options.statuses?.length) query.set('status', options.statuses.join(','));
+  if (options.limit) query.set('limit', String(options.limit));
+  const suffix = query.size ? `?${query.toString()}` : '';
+  return request(
+    `/api/v1/seller/orders${suffix}`,
+    z.object({ items: SellerOrderSchema.array().max(500) }).strict(),
     token,
   );
+};
 export const getSellerOrder = (token: string, id: string) =>
   request(`/api/v1/seller/orders/${encodeURIComponent(id)}`, SellerOrderSchema, token);
 export const listCoupons = (token: string) =>
@@ -198,7 +207,12 @@ export const listOrderNotes = (token: string, id: string) =>
     token,
   );
 export const addOrderNote = (token: string, id: string, input: AddSellerOrderNoteInput) =>
-  request(`/api/v1/seller/orders/${encodeURIComponent(id)}/notes`, SellerOrderNoteSchema, token, input);
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(id)}/notes`,
+    SellerOrderNoteSchema,
+    token,
+    input,
+  );
 export const listSupport = (token: string, staff: boolean, cursor?: string) =>
   request(
     `/api/v1/${staff ? 'admin/' : ''}support${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,

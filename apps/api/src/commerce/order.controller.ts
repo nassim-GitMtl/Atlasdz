@@ -6,6 +6,7 @@ import {
   CustomerOrderSchema,
   SafeApplicationError,
   SellerOrderSchema,
+  SellerOrderStatusSchema,
   type SellerOrder,
   RejectSellerOrderInputSchema,
   ProcessSellerOrderInputSchema,
@@ -268,10 +269,20 @@ export class SellerOrdersController {
   @Get()
   @RequirePermission('order.read', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'commerce.seller_orders.read')
-  async list(@Req() req: OrderRequest) {
+  async list(
+    @Req() req: OrderRequest,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+  ) {
+    // Optional filters: ?status=ACCEPTED,PREPARING (open orders are never cut off) & limit ≤ 500.
+    const statuses =
+      status === undefined ? null : SellerOrderStatusSchema.array().min(1).max(10).safeParse(status.split(','));
+    const count = limit === undefined ? 100 : Number(limit);
+    if ((statuses !== null && !statuses.success) || !Number.isInteger(count) || count < 1 || count > 500)
+      throw new SafeApplicationError('VALIDATION_FAILED');
     return {
       items: SellerOrderSchema.array().parse(
-        await this.orders.listSellerOrders(seller(req).sellerId),
+        await this.orders.listSellerOrders(seller(req).sellerId, statuses?.data ?? null, count),
       ),
     };
   }

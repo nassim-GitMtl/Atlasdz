@@ -9,6 +9,9 @@ const TAB_STATUSES: Record<Exclude<OrderTab, 'all'>, readonly SellerOrder['statu
   closed: ['DELIVERED', 'DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'],
 };
 
+/** Orders still in progress: the inbox loads all of them, whatever their age. */
+export const OPEN_STATUSES = [...TAB_STATUSES.todo, ...TAB_STATUSES.shipped];
+
 export const parseTab = (value: unknown): OrderTab =>
   ORDER_TABS.includes(value as OrderTab) ? (value as OrderTab) : 'todo';
 

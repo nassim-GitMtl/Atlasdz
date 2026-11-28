@@ -592,10 +592,17 @@ export class PostgresOrderRepository {
     );
     return orders.filter((order): order is CustomerOrder => order !== null);
   }
-  async listSellerOrders(sellerId: string): Promise<SellerOrder[]> {
+  /** Newest first; optionally only some statuses (e.g. every open order), at most 500. */
+  async listSellerOrders(
+    sellerId: string,
+    statuses: readonly SellerOrder['status'][] | null = null,
+    limit = 100,
+  ): Promise<SellerOrder[]> {
     const result = await this.pool.query<{ order: unknown }>(
-      `SELECT ${SELLER_JSON} AS "order" FROM commerce.seller_orders so WHERE so.seller_id=$1 ORDER BY so.created_at DESC,so.id LIMIT 100`,
-      [UuidSchema.parse(sellerId)],
+      `SELECT ${SELLER_JSON} AS "order" FROM commerce.seller_orders so
+       WHERE so.seller_id=$1 AND ($2::text[] IS NULL OR so.status = ANY($2::text[]))
+       ORDER BY so.created_at DESC,so.id LIMIT $3`,
+      [UuidSchema.parse(sellerId), statuses, Math.min(Math.max(1, Math.trunc(limit)), 500)],
     );
     return result.rows.map((row) => SellerOrderSchema.parse(row.order));
   }

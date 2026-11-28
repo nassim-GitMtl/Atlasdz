@@ -259,3 +259,4 @@ body { background: var(--surface); }
 .review-checks { display: grid; gap: 8px; margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
 .review-checks legend { font-weight: 700; padding: 0 4px; }
 .review-checks label { display: flex; gap: 8px; align-items: flex-start; }
+.order-history-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }

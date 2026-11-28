@@ -14,7 +14,13 @@ import {
   localized,
   lang,
 } from '@/lib/i18n';
-import { filterOrders, ORDER_TABS, parseTab, type OrderTab } from '@/lib/order-filter';
+import {
+  filterOrders,
+  OPEN_STATUSES,
+  ORDER_TABS,
+  parseTab,
+  type OrderTab,
+} from '@/lib/order-filter';
 import { liveCheckoutEnabled, orderText, orderDate } from '@/lib/orders-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -39,8 +45,16 @@ export default async function Orders({
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
   const tab = parseTab(params.tab);
   const query = typeof params.q === 'string' ? params.q.slice(0, 80) : '';
-  const result = await listSellerOrders(token)
-    .then((data) => ({ items: data.items, error: undefined }))
+  // Every open order (never cut off by older history) plus the latest 100 for the history tabs.
+  const result = await Promise.all([
+    listSellerOrders(token, { statuses: OPEN_STATUSES, limit: 500 }),
+    listSellerOrders(token),
+  ])
+    .then(([open, recent]) => {
+      const byId = new Map([...open.items, ...recent.items].map((order) => [order.id, order]));
+      const items = [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return { items, error: undefined };
+    })
     .catch((error: unknown) => ({ items: undefined, error }));
   return (
     <Shell locale={locale} currentPath="/orders" signedIn local={local}>
@@ -130,6 +144,16 @@ function OrderList({
           </button>
         </form>
       </div>
+      {(tab === 'closed' || tab === 'all') && (
+        <p className="muted order-history-note">
+          {lang(
+            locale,
+            'Toutes les commandes en cours sont affichées ; l’historique montre les 100 dernières (l’export CSV en contient 500).',
+            'تُعرض كل الطلبات الجارية؛ ويعرض السجل آخر 100 طلب (يحتوي ملف CSV على 500).',
+            'Every order in progress is shown; history shows the latest 100 (the CSV export holds 500).',
+          )}
+        </p>
+      )}
       <section className="seller-order-list">
         {items.length === 0 && (
           <div className="empty-state">
