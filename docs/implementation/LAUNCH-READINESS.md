@@ -123,7 +123,9 @@ migrate, start; §5 operations, restore, rollback). Summary:
 Stack: images built from commit `9af77b2`, fresh PostgreSQL 17 with TLS, **47/47 migrations
 applied from zero** by the release migration image, Caddy HTTPS, Mailpit over STARTTLS, live COD.
 `tools/testing/browser/deployed-journey.mjs` — **28/28 steps passed**, then **27/27** on a second
-run with `KEEP_DATA=1`:
+run with `KEEP_DATA=1`. After an in-place upgrade to `395e841` (the update path a server takes:
+migrate, recreate services, data kept): **28/28** again, including the new approval checks, and
+`deployed-shop.mjs` 5/5:
 
 - **Vendor:** registers with legal identity → confirms the email link → enrols the authenticator
   → (approved) proposes a product → uploads a photo → creates an offer → is refused with a reason
@@ -163,7 +165,7 @@ restore → identical row counts, shop checks 5/5, a new sign-up succeeds).
 | Browser, local stack, this week's features | coupons 3/3, team 3/3, order-notes 3/3, order-filter 2/2, delivery-note 2/2, offer-import 1/1, quick-update 3/3, commune-filter 3/3, logo 3/3, print-order 2/2, delivery-days 3/3, password-change 3/3, reports 4/4 |
 | Accessibility (axe, WCAG 2.1 AA) on the 8 new pages | 0 violations |
 | Phone width (390 px) on the new Seller Center pages | no horizontal overflow |
-| Staging: deployed-journey / deployed-shop / restore drill | 28/28 + 27/27 · 5/5 · passed |
+| Staging: deployed-journey / deployed-shop / restore drill | 28/28 + 27/27 + 28/28 after upgrade · 5/5 · passed |
 | Release images (api, migrate, customer-web, seller-center) | built |
 | Volume check (5,010 products, 20,001 orders) | all calls < 300 ms p95 at 20 concurrent, pages < 550 ms |
 
