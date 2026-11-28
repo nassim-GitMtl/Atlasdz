@@ -17,4 +17,4 @@
   secrets with infra/release/vps/setup.sh (chown lines disabled) and reset role passwords.
 - Remaining (owner): real VPS/domain/SMTP/legal, signed EAS build → Play, push notifications.
   See docs/implementation/REMAINING-RELEASE-WORK.md.
-- Launch assessment: docs/implementation/LAUNCH-READINESS.md (READY WITH LIMITATIONS; staging via tools/deployment/local-staging.sh, journey 28/28, restore drill passed).
+- Launch assessment: docs/implementation/LAUNCH-READINESS.md (READY WITH LIMITATIONS; staging via tools/deployment/local-staging.sh, journey 28/28, restore drill passed; volume check in tools/testing/perf).

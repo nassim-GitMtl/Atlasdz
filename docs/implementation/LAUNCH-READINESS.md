@@ -165,10 +165,16 @@ restore → identical row counts, shop checks 5/5, a new sign-up succeeds).
 | Phone width (390 px) on the new Seller Center pages | no horizontal overflow |
 | Staging: deployed-journey / deployed-shop / restore drill | 28/28 + 27/27 · 5/5 · passed |
 | Release images (api, migrate, customer-web, seller-center) | built |
+| Volume check (5,010 products, 20,001 orders) | all calls < 300 ms p95 at 20 concurrent, pages < 550 ms |
+
+Volume check (`tools/testing/perf`, throwaway database, 5,010 products, 20,001 seller orders,
+laptop): catalogue list/search/filters 73–107 ms sequential and ≤ 291 ms p95 at 20 concurrent
+requests; order lists 9–13 ms (≤ 177 ms); order details ≤ 12 ms; server-rendered shop pages
+77–158 ms (≤ 531 ms); staff dashboard metrics query 146 ms.
 
 Not tested: physical Android/iOS devices, a real SMTP provider (deliverability, SPF/DKIM), a real
-domain/TLS certificate, `monitor.sh` alerts on a real server, load with realistic volumes (the
-largest local dataset is ~100 seller orders), concurrent multi-node deployment (single VPS only).
+domain/TLS certificate, `monitor.sh` alerts on a real server, load beyond one machine (single VPS
+design).
 
 ## Remaining issues, ranked
 
@@ -177,7 +183,7 @@ largest local dataset is ~100 seller orders), concurrent multi-node deployment (
 | Blocker (external) | No production server/domain, SMTP, legal facts or counsel review | Live checkout cannot be switched on; owner must provide them |
 | Medium (process) | The app cannot check RC/NIF against official registers | Approval now requires staff to confirm they saw both documents (audited) and a complete legal identity; the check itself stays human |
 | Medium | Mobile app not built/signed or tested on devices | Launch on the web shop and Seller Center (both mobile-friendly); app later |
-| Medium | Performance not measured at realistic volume | Watch API latency in logs during the first weeks; seller order lists return the latest 100 |
+| Low | Seller order list returns the latest 100 orders (tabs count those) | Enough for a first vendor; add paging before a vendor passes ~100 open orders |
 | Medium | Off-site backup copy and uptime monitoring not configured | Configure before go-live (VPS README §5) |
 | Low | No push notifications, no courier API, no SMS gateway | Email + in-app notices; manual tracking numbers; sellers call to confirm |
 | Low | Rate limits are per API process (in memory) | Fine for the single-VPS design; revisit if scaling out |
