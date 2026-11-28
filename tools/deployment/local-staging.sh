@@ -8,6 +8,7 @@
 #   bash tools/deployment/local-staging.sh init     # secrets, TLS chain, Mailpit cert, atlas.env
 #   bash tools/deployment/local-staging.sh build    # release images from the current commit
 #   bash tools/deployment/local-staging.sh up       # migrate, then start everything
+#   bash tools/deployment/local-staging.sh monitor  # run the VPS monitor (alerts go to Mailpit)
 #   bash tools/deployment/local-staging.sh down     # stop (data kept)   | reset: also delete data
 #   bash tools/deployment/local-staging.sh <docker compose args…>   e.g. ps, logs api, run --rm api …
 #
@@ -87,7 +88,7 @@ services:
       MP_SMTP_REQUIRE_STARTTLS: 'true'
       MP_SMTP_AUTH_ACCEPT_ANY: 'true'
     volumes: ['$STAGING_HOME/mailpit:/certs:ro']
-    ports: ['127.0.0.1:$MAIL_PORT:8025']
+    ports: ['127.0.0.1:$MAIL_PORT:8025', '127.0.0.1:1026:1025']
     networks: [app, edge]
 YML
   echo "Staging prepared in $STAGING_HOME"
@@ -129,6 +130,13 @@ case "${1:-}" in
     compose run --rm migrate
     compose up -d
     compose ps
+    ;;
+  monitor)
+    # The VPS monitor against staging: local certificates (-k) and Mailpit's SMTP on the host.
+    ATLAS_HOME="$STAGING_HOME" ATLAS_PROJECT=atlas-staging \
+      MONITOR_CURL_OPTS="-k --resolve mailpit:1026:127.0.0.1" \
+      MONITOR_SMTP_URL="smtp://staging:staging@mailpit:1026" \
+      bash "$REPO/infra/release/vps/monitor.sh"
     ;;
   down) compose down ;;
   reset) compose down -v ;;

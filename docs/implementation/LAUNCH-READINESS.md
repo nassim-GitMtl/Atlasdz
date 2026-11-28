@@ -166,6 +166,7 @@ restore → identical row counts, shop checks 5/5, a new sign-up succeeds).
 | Accessibility (axe, WCAG 2.1 AA) on the 8 new pages | 0 violations |
 | Phone width (390 px) on the new Seller Center pages | no horizontal overflow |
 | Staging: deployed-journey / deployed-shop / restore drill | 28/28 + 27/27 + 28/28 after upgrade · 5/5 · passed |
+| Staging: monitor.sh (healthy → shop stopped → recovered) | clean · 2 problems + alert email received · recovered |
 | Release images (api, migrate, customer-web, seller-center) | built |
 | Volume check (5,010 products, 20,001 orders) | all calls < 300 ms p95 at 20 concurrent, pages < 550 ms |
 
@@ -175,8 +176,8 @@ requests; order lists 9–13 ms (≤ 177 ms); order details ≤ 12 ms; server-re
 77–158 ms (≤ 531 ms); staff dashboard metrics query 146 ms.
 
 Not tested: physical Android/iOS devices, a real SMTP provider (deliverability, SPF/DKIM), a real
-domain/TLS certificate, `monitor.sh` alerts on a real server, load beyond one machine (single VPS
-design).
+domain/TLS certificate, the cron schedule of `monitor.sh` on a real server (the script itself was
+run on staging), load beyond one machine (single VPS design).
 
 ## Remaining issues, ranked
 
@@ -190,7 +191,8 @@ design).
 | Low | No push notifications, no courier API, no SMS gateway | Email + in-app notices; manual tracking numbers; sellers call to confirm |
 | Low | Rate limits are per API process (in memory) | Fine for the single-VPS design; revisit if scaling out |
 
-Fixed during this review: Caddy capped app gallery/logo uploads at 2 MB (now 7 MB like main
+Fixed during this review: the monitor's email-outbox check could never alert (its database query
+lacked the password and failed silently; now fixed and reports a failed check); Caddy capped app gallery/logo uploads at 2 MB (now 7 MB like main
 photos); the restore runbook's `dropdb` could not authenticate (now passes the owner password);
 deployed-shop assumed a multi-product catalogue and a fixed origin.
 
