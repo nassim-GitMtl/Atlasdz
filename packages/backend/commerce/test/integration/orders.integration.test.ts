@@ -24,6 +24,9 @@ import {
   PostgresOrderNotificationRepository,
   PostgresSupportRepository,
   PostgresCouponRepository,
+  PostgresOrderNoteRepository,
+  OrderNoteError,
+  CouponError,
 } from '../../src/index.js';
 
 describe('transactional synthetic order routing', () => {
@@ -176,6 +179,59 @@ describe('transactional synthetic order routing', () => {
     );
     await coupons.setActive(sellerId, ids.adminUserId, coupon.id, false, randomUUID());
     await cancel(setup.repo, setup.customerId, order.sellerOrders[0]?.id as string);
+  });
+
+  it('gives a one-use code to exactly one of two buyers placing at the same time', async () => {
+    const sellerId = (
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [offer])
+    ).rows[0]?.seller_id as string;
+    const coupons = new PostgresCouponRepository(pool);
+    const coupon = await coupons.create(sellerId, ids.adminUserId, { code: 'UNSEUL1', percentOff: 5, maxUses: 1 }, randomUUID());
+    const buyers = await Promise.all([fixture(), fixture()]);
+    const quotes: { id: string }[] = [];
+    for (const buyer of buyers) {
+      await carts.setItem(buyer.customerId, offer, { quantity: 1, expectedVersion: 0 });
+      quotes.push(await buyer.repo.createQuote(buyer.customerId, 1, destination, contact, false, ['UNSEUL1']));
+    }
+    const outcomes = await Promise.allSettled(
+      buyers.map((buyer, index) => buyer.repo.place(buyer.customerId, quotes[index]?.id as string, randomUUID())),
+    );
+    assert.equal(outcomes.filter((o) => o.status === 'fulfilled').length, 1);
+    const refused = outcomes.find((o) => o.status === 'rejected');
+    assert.ok(refused && refused.status === 'rejected' && failure('COUPON_INVALID')(refused.reason));
+    assert.equal((await coupons.list(sellerId)).find((c) => c.id === coupon.id)?.usedCount, 1);
+    for (const [index, outcome] of outcomes.entries()) {
+      const buyer = buyers[index];
+      if (outcome.status === 'fulfilled' && buyer)
+        await cancel(buyer.repo, buyer.customerId, outcome.value.sellerOrders[0]?.id as string);
+    }
+    await coupons.setActive(sellerId, ids.adminUserId, coupon.id, false, randomUUID());
+  });
+
+  it('keeps order notes and discount codes private to their seller', async () => {
+    const { sellerOrder } = await placed();
+    const owner = sellerOrder.snapshot.sellerId;
+    const other = ids.sellers.find((id) => id !== owner) as string;
+    const notes = new PostgresOrderNoteRepository(pool);
+    await notes.add(owner, sellerOrder.id, ids.adminUserId, { kind: 'CALL_CONFIRMED' }, randomUUID());
+    // Another seller neither reads nor writes the note thread of this order.
+    assert.equal(await notes.list(other, sellerOrder.id), null);
+    await assert.rejects(
+      notes.add(other, sellerOrder.id, ids.adminUserId, { kind: 'NOTE', body: 'intrusion' }, randomUUID()),
+      (error: unknown) => error instanceof OrderNoteError && error.code === 'NOT_FOUND',
+    );
+    assert.equal((await notes.list(owner, sellerOrder.id))?.length, 1);
+    // Another seller cannot switch this seller's code off, nor see it.
+    const coupons = new PostgresCouponRepository(pool);
+    const coupon = await coupons.create(owner, ids.adminUserId, { code: 'PRIVE20', percentOff: 20 }, randomUUID());
+    await assert.rejects(
+      coupons.setActive(other, ids.adminUserId, coupon.id, false, randomUUID()),
+      (error: unknown) => error instanceof CouponError && error.code === 'NOT_FOUND',
+    );
+    assert.ok(!(await coupons.list(other)).some((c) => c.id === coupon.id));
+    assert.equal((await coupons.list(owner)).find((c) => c.id === coupon.id)?.active, true);
+    // A code belongs to its seller: it never discounts another seller's items.
+    await coupons.setActive(owner, ids.adminUserId, coupon.id, false, randomUUID());
   });
 
   it('isolates notification history and per-user read markers without changing orders or stock', async () => {
