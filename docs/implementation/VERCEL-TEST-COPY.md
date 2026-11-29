@@ -1,0 +1,60 @@
+# Test copy on Vercel + Supabase
+
+A public **test/demo** copy of Atlas DZ, not the real marketplace. Law 18-05 (art. 8) and the
+personal-data rules (18-07) require the live site to be hosted in Algeria, and Vercel's Hobby plan
+excludes commercial use, so this copy has: fictional catalogue data only, cash-on-delivery checkout
+off (`ATLAS_LIVE_CHECKOUT=false`), no payments. The real launch stays on an Algerian server with
+`infra/release/vps`.
+
+| Part          | Where                                                                   |
+| ------------- | ----------------------------------------------------------------------- |
+| Shop          | https://atlas-dz-shop.vercel.app (Vercel project `atlas-dz-shop`)       |
+| Seller Center | https://atlas-dz-vendeur.vercel.app (Vercel project `atlas-dz-vendeur`) |
+| API           | https://atlas-dz-api.vercel.app (Vercel project `atlas-dz-api`)         |
+| Database      | Supabase project `atlas-dz-test` (`blybxnrgrwpzayyjpcof`, Paris)        |
+
+## How it differs from the VPS
+
+- **API as one function** (`apps/api/src/vercel.ts`, `apps/api/api/index.js`, `apps/api/vercel.json`):
+  the Nest app is built once per instance; no timers run between requests.
+- **Background work** (order emails, seller reminders, order expiry when live checkout is on) runs
+  on `POST /internal/tick`, called every minute by Supabase `pg_cron` + `pg_net` (job
+  `atlas-tick`) with a bearer token. The token is in the Vercel variable `CRON_SECRET` and in the
+  private table `deploy.scheduler_secret` (readable by the database admin only, not by the API role).
+- **Photos in the database** (`platform.media_files`, migration 000049) instead of a disk; the VPS
+  still uses its disk. Free Supabase holds 500 MB (about a thousand product photos). Vercel limits
+  a request body to 4.5 MB, so photos above that cannot be uploaded here (the VPS takes 5 MB).
+- **Database roles** as on the VPS: `atlas_owner` (migrations) and `atlas_app` (API, data only),
+  through the Supabase pooler with TLS verified against Supabase's CA (`DATABASE_CA`).
+- **The whole API has a public domain** (on the VPS, Caddy hides staff paths). Staff and seller
+  routes still require their sessions and two-step sign-in.
+- **Security headers** come from `next.config.ts` (web) and the API itself, the same values as
+  the VPS proxy.
+
+## Not working yet
+
+- **Email**: no mail provider is set (`SMTP_URL`), so confirmation and password emails are not sent.
+  Account sign-up therefore cannot be completed. Add an SMTP provider's URL to the API project and
+  redeploy to enable it.
+- The mobile app is not built against this copy.
+
+## Secrets
+
+Generated on the owner's Mac in `~/atlas-vercel` (never in the repository): database passwords,
+identity key, scheduler token, server-action keys, Supabase CA. Vercel stores the secret variables
+as "sensitive" (write-only).
+
+## Redeploy
+
+From any folder outside the repository root (the repository pins Node 24 for npm):
+
+```sh
+VERCEL_ORG_ID=team_ZvQC39RKdk1QPwojfSOUfr7W VERCEL_PROJECT_ID=<project id> \
+  npx vercel@latest deploy --cwd /path/to/Amazon --prod --yes
+```
+
+Project ids: API `prj_O3ds18nomttU1agy7uNUNtn6pH5U`, shop `prj_NcsU3BqexR0XSfOfUmmOqa8HVHKt`,
+Seller Center `prj_ZesrM2oMDY98opHQgXuoZaP2JKop`. New migrations: run `node dist/cli.js migrate`
+in `packages/database` with the `atlas_owner` URL (pooler port 5432) and
+`NODE_EXTRA_CA_CERTS=~/atlas-vercel/supabase-ca.pem`. `.vercelignore` keeps `.env*`, secrets and
+local data out of every upload.

@@ -94,7 +94,14 @@ import {
   type StockAlertsPort,
 } from './commerce/stock-alerts.controller.js';
 import { createMailer, MAILER, type Mailer } from './notifications/mailer.js';
-import { MEDIA_SERVICE, ProductMediaService } from './media/media.js';
+import type { Pool } from 'pg';
+import {
+  DatabaseMediaStore,
+  DiskMediaStore,
+  MEDIA_SERVICE,
+  ProductMediaService,
+  type MediaStore,
+} from './media/media.js';
 import { COD_RISK, CodRiskService, type SmsSender } from './commerce/cod-risk.js';
 import { PhoneVerificationController } from './commerce/phone.controller.js';
 import { ACCOUNT_ADMIN, ADMIN_SERVICE, AccountAdminService, AdminService } from './admin/admin.js';
@@ -194,6 +201,17 @@ export interface AppModuleOptions {
   readonly sms?: SmsSender;
   /** Directory for seller product photos; enables upload and /media serving. */
   readonly mediaDirectory?: string;
+  /** Keep photos in the database instead (no persistent disk, e.g. serverless functions). */
+  readonly mediaInDatabase?: boolean;
+}
+
+/** Where photos are kept: the database, a disk directory, or nowhere (uploads disabled). */
+function mediaStoreFor(
+  options: { readonly mediaDirectory?: string; readonly mediaInDatabase?: boolean },
+  pool: Pool,
+): MediaStore | null {
+  if (options.mediaInDatabase === true) return new DatabaseMediaStore(pool);
+  return options.mediaDirectory === undefined ? null : new DiskMediaStore(options.mediaDirectory);
 }
 
 @Module({})
@@ -305,7 +323,7 @@ export class AppModule {
               AdminController,
               AccountAdminController,
             ]),
-        ...(options.mediaDirectory === undefined
+        ...(options.mediaDirectory === undefined && options.mediaInDatabase !== true
           ? []
           : [
               SellerProductImageController,
@@ -417,14 +435,18 @@ export class AppModule {
         { provide: STRUCTURED_LOGGER, useValue: options.logger },
         databaseProvider,
         SharedDatabasePool,
-        ...(options.mediaDirectory === undefined
+        ...(options.mediaDirectory === undefined && options.mediaInDatabase !== true
           ? []
           : [
               {
                 provide: MEDIA_SERVICE,
                 inject: [SharedDatabasePool],
                 useFactory: (database: SharedDatabasePool) =>
-                  new ProductMediaService(database.pool, options.mediaDirectory as string),
+                  // Non-null here: this provider exists only when photos have a store.
+                  new ProductMediaService(
+                    database.pool,
+                    mediaStoreFor(options, database.pool) as MediaStore,
+                  ),
               },
             ]),
         ...(options.passwordIdentity === undefined
@@ -442,7 +464,7 @@ export class AppModule {
                 provide: ADMIN_SERVICE,
                 inject: [SharedDatabasePool],
                 useFactory: (database: SharedDatabasePool) =>
-                  new AdminService(database.pool, options.mediaDirectory ?? null),
+                  new AdminService(database.pool, mediaStoreFor(options, database.pool)),
               },
               {
                 provide: ACCOUNT_ADMIN,

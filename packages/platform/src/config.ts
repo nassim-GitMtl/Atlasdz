@@ -51,6 +51,13 @@ const environmentSchema = z
       .refine((value) => /^smtps?:\/\//.test(value), 'SMTP_URL must use smtp:// or smtps://')
       .optional(),
     MAIL_FROM: z.string().min(3).max(200).optional(),
+    // Optional PEM certificate(s) trusted for the database TLS connection (a managed database
+    // whose CA is not in Node's store, e.g. Supabase); the system store is used otherwise.
+    DATABASE_CA: z
+      .string()
+      .max(20_000)
+      .refine((value) => value.includes('-----BEGIN CERTIFICATE-----'), 'DATABASE_CA must be PEM')
+      .optional(),
   })
   .strict()
   .transform((value) => ({
@@ -73,6 +80,7 @@ const environmentSchema = z
         : Buffer.from(value.IDENTITY_SECRET_KEY, 'base64'),
     smtpUrl: value.SMTP_URL ?? null,
     mailFrom: value.MAIL_FROM ?? 'Atlas DZ <no-reply@localhost>',
+    databaseCa: value.DATABASE_CA ?? null,
   }));
 
 export type RuntimeConfig = z.infer<typeof environmentSchema>;
@@ -100,6 +108,7 @@ export function loadRuntimeConfig(source: NodeJS.ProcessEnv): RuntimeConfig {
     IDENTITY_SECRET_KEY: source['IDENTITY_SECRET_KEY'],
     SMTP_URL: source['SMTP_URL'],
     MAIL_FROM: source['MAIL_FROM'],
+    DATABASE_CA: source['DATABASE_CA'],
   };
   const result = environmentSchema.safeParse(knownSource);
 

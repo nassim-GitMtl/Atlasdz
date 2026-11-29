@@ -70,6 +70,16 @@ describe('runtime configuration', () => {
     assert.equal(config.realPayoutsEnabled, false);
   });
 
+  it('accepts an optional PEM database CA and refuses anything else', () => {
+    assert.equal(loadRuntimeConfig(validEnvironment).databaseCa, null);
+    const pem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+    assert.equal(loadRuntimeConfig({ ...validEnvironment, DATABASE_CA: pem }).databaseCa, pem);
+    assert.throws(
+      () => loadRuntimeConfig({ ...validEnvironment, DATABASE_CA: 'not a certificate' }),
+      InvalidEnvironmentError,
+    );
+  });
+
   it('fails closed when payment or payout flags are enabled', () => {
     for (const field of ['ENABLE_ELECTRONIC_PAYMENTS', 'ENABLE_REAL_PAYOUTS'] as const) {
       assert.throws(

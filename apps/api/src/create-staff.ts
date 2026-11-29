@@ -32,7 +32,9 @@ if (violation !== null) {
 const config = loadRuntimeConfig(process.env);
 const pool = new Pool({
   connectionString: config.databaseUrl,
-  ssl: config.databaseSsl ? { rejectUnauthorized: true } : false,
+  ssl: config.databaseSsl
+    ? { rejectUnauthorized: true, ...(config.databaseCa ? { ca: config.databaseCa } : {}) }
+    : false,
   max: 1,
 });
 try {

@@ -40,6 +40,7 @@ export interface CreateApiApplicationOptions {
   readonly mailer?: Mailer;
   readonly links?: MarketplaceLinks;
   readonly mediaDirectory?: string;
+  readonly mediaInDatabase?: boolean;
   readonly sms?: SmsSender;
   /** Express `trust proxy` value when running behind the release reverse proxy. */
   readonly trustProxy?: string;
@@ -74,6 +75,11 @@ export async function createApiApplication(
   );
   app.use((_request: express.Request, response: express.Response, next: express.NextFunction) => {
     response.setHeader('Cache-Control', 'no-store');
+    // Also sent by the VPS proxy; set here for hosts without it (e.g. the Vercel test copy).
+    response.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    );
     next();
   });
   // Product photo uploads are the only non-JSON bodies the API accepts.

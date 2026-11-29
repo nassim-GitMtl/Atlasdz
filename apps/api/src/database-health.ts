@@ -15,9 +15,12 @@ export class PostgresDatabaseHealth implements DatabaseHealthPort, OnModuleDestr
   public constructor(@Inject(RUNTIME_CONFIG) config: RuntimeConfig) {
     this.pool = new Pool({
       connectionString: config.databaseUrl,
-      ssl: config.databaseSsl ? { rejectUnauthorized: true } : false,
+      ssl: config.databaseSsl
+        ? { rejectUnauthorized: true, ...(config.databaseCa ? { ca: config.databaseCa } : {}) }
+        : false,
       max: 2,
-      connectionTimeoutMillis: 500,
+      // A new TLS connection to a managed database can take more than half a second.
+      connectionTimeoutMillis: 2_000,
       query_timeout: 500,
       statement_timeout: 500,
       application_name: config.serviceName,

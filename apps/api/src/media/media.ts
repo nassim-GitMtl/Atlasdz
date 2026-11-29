@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Pool } from 'pg';
 import sharp from 'sharp';
@@ -52,16 +52,101 @@ export const smallVariantOf = (file: string) =>
   file.includes(SMALL_SUFFIX) ? null : file.replace(/\.(\w+)$/, `${SMALL_SUFFIX}.$1`);
 
 /**
+ * Where photo files live: a disk directory (the VPS) or the database (serverless deployments
+ * without a persistent disk). File names are random UUIDs, checked against MEDIA_FILE_PATTERN.
+ */
+export interface MediaStore {
+  /** Stores a file that nothing references yet (an upload before its database commit). */
+  stage(file: string, bytes: Buffer): Promise<void>;
+  /** Makes a staged file visible under its name. */
+  publish(file: string): Promise<void>;
+  /** Stores a file directly. */
+  put(file: string, bytes: Buffer): Promise<void>;
+  /** Deletes a file and any staged copy; missing files are ignored. */
+  remove(file: string): Promise<void>;
+  /** The file's bytes, or null when there is none. */
+  read(file: string): Promise<Buffer | null>;
+}
+
+const checkedName = (file: string) => {
+  if (!MEDIA_FILE_PATTERN.test(file)) throw new Error('Invalid media file name');
+  return file;
+};
+
+/** Photos on disk: staged as `<name>.partial`, then renamed so a published file is complete. */
+export class DiskMediaStore implements MediaStore {
+  public constructor(public readonly directory: string) {}
+
+  private path(file: string) {
+    return join(this.directory, checkedName(file));
+  }
+  public async stage(file: string, bytes: Buffer): Promise<void> {
+    await mkdir(this.directory, { recursive: true });
+    await writeFile(`${this.path(file)}.partial`, bytes, { mode: 0o640 });
+  }
+  public async publish(file: string): Promise<void> {
+    await rename(`${this.path(file)}.partial`, this.path(file));
+  }
+  public async put(file: string, bytes: Buffer): Promise<void> {
+    await mkdir(this.directory, { recursive: true });
+    await writeFile(this.path(file), bytes, { mode: 0o640 });
+  }
+  public async remove(file: string): Promise<void> {
+    await rm(`${this.path(file)}.partial`, { force: true });
+    await rm(this.path(file), { force: true });
+  }
+  public async read(file: string): Promise<Buffer | null> {
+    if (!MEDIA_FILE_PATTERN.test(file)) return null;
+    try {
+      return await readFile(this.path(file));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+}
+
+/**
+ * Photos in the database (migration 000049), for serverless deployments. A staged file is
+ * already stored under its final, random name: nothing points to it until the upload commits,
+ * and a failed upload removes it.
+ */
+export class DatabaseMediaStore implements MediaStore {
+  public constructor(private readonly pool: Pool) {}
+
+  public async stage(file: string, bytes: Buffer): Promise<void> {
+    await this.put(file, bytes);
+  }
+  public async publish(): Promise<void> {}
+  public async put(file: string, bytes: Buffer): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO platform.media_files (file, bytes) VALUES ($1, $2)
+       ON CONFLICT (file) DO UPDATE SET bytes = EXCLUDED.bytes`,
+      [checkedName(file), bytes],
+    );
+  }
+  public async remove(file: string): Promise<void> {
+    await this.pool.query('DELETE FROM platform.media_files WHERE file = $1', [checkedName(file)]);
+  }
+  public async read(file: string): Promise<Buffer | null> {
+    if (!MEDIA_FILE_PATTERN.test(file)) return null;
+    const found = await this.pool.query<{ bytes: Buffer }>(
+      'SELECT bytes FROM platform.media_files WHERE file = $1',
+      [file],
+    );
+    return found.rows[0]?.bytes ?? null;
+  }
+}
+
+/**
  * Deletes a removed or replaced photo for good (both sizes). Photos are served as stored, never
  * through a cache that would outlive the file, so a takedown is effective immediately.
  */
 export async function deleteMediaFiles(
-  directory: string,
+  store: MediaStore,
   imageUrl: string | null | undefined,
 ): Promise<void> {
-  await Promise.all(
-    mediaFilesFor(imageUrl).map((file) => rm(join(directory, file), { force: true })),
-  );
+  await Promise.all(mediaFilesFor(imageUrl).map((file) => store.remove(file)));
 }
 
 export type NormalizedImage = { large: Buffer; small: Buffer };
@@ -128,7 +213,7 @@ export const mediaIdOf = (imageUrl: string | null | undefined) =>
  */
 export async function removeGalleryPhoto(
   pool: Pool,
-  directory: string | null,
+  store: MediaStore | null,
   input: {
     productId: string;
     mediaId: string;
@@ -167,15 +252,15 @@ export async function removeGalleryPhoto(
     ],
   );
   // A removal or takedown makes the photo unavailable, not just unlinked.
-  if (directory !== null) await deleteMediaFiles(directory, url);
+  if (store !== null) await deleteMediaFiles(store, url);
   return url;
 }
 
-/** Stores product photos on disk and records them; only the submitting seller may upload. */
+/** Stores product photos (disk or database) and records them; only the submitting seller may upload. */
 export class ProductMediaService {
   public constructor(
     private readonly pool: Pool,
-    public readonly directory: string,
+    public readonly store: MediaStore,
   ) {}
 
   /**
@@ -190,8 +275,7 @@ export class ProductMediaService {
   }): Promise<string | null> {
     const file = `${randomUUID()}.webp`;
     const logoUrl = `/media/${file}`;
-    await mkdir(this.directory, { recursive: true });
-    await writeFile(join(this.directory, file), input.bytes, { mode: 0o640 });
+    await this.store.put(file, input.bytes);
     let previous: string | null;
     try {
       const updated = await this.pool.query<{ previous: string | null }>(
@@ -202,16 +286,16 @@ export class ProductMediaService {
         [input.sellerId, logoUrl],
       );
       if (updated.rowCount !== 1) {
-        await rm(join(this.directory, file), { force: true });
+        await this.store.remove(file);
         return null;
       }
       previous = updated.rows[0]?.previous ?? null;
     } catch (error) {
-      await rm(join(this.directory, file), { force: true });
+      await this.store.remove(file);
       throw error;
     }
     await this.auditLogo(input.sellerId, input.userId, input.correlationId, previous, logoUrl);
-    await deleteMediaFiles(this.directory, previous);
+    await deleteMediaFiles(this.store, previous);
     return logoUrl;
   }
 
@@ -227,7 +311,7 @@ export class ProductMediaService {
     const previous = updated.rows[0]?.previous;
     if (previous === undefined) return false;
     await this.auditLogo(sellerId, userId, correlationId, previous, null);
-    await deleteMediaFiles(this.directory, previous);
+    await deleteMediaFiles(this.store, previous);
     return true;
   }
 
@@ -288,7 +372,7 @@ export class ProductMediaService {
         JSON.stringify({ imageUrl: previous }),
       ],
     );
-    await deleteMediaFiles(this.directory, previous);
+    await deleteMediaFiles(this.store, previous);
     return true;
   }
 
@@ -299,7 +383,7 @@ export class ProductMediaService {
     userId: string;
     correlationId: string;
   }): Promise<string | null> {
-    return removeGalleryPhoto(this.pool, this.directory, {
+    return removeGalleryPhoto(this.pool, this.store, {
       ...input,
       actor: { type: 'seller_user', id: input.userId },
     });
@@ -379,8 +463,9 @@ export class ProductMediaService {
     }
   }
 
-  public filePath(file: string): string | null {
-    return MEDIA_FILE_PATTERN.test(file) ? join(this.directory, file) : null;
+  /** A stored photo's bytes, or null (unknown name or no such file). */
+  public read(file: string): Promise<Buffer | null> {
+    return MEDIA_FILE_PATTERN.test(file) ? this.store.read(file) : Promise.resolve(null);
   }
 
   public async attach(input: {
@@ -399,14 +484,11 @@ export class ProductMediaService {
     const id = randomUUID();
     const file = `${id}.${input.image.ext}`;
     const stored = [
-      { target: join(this.directory, file), bytes: input.bytes },
-      { target: join(this.directory, smallVariantOf(file) ?? file), bytes: input.smallBytes },
+      { file, bytes: input.bytes },
+      { file: smallVariantOf(file) ?? file, bytes: input.smallBytes },
     ];
     const sha256 = createHash('sha256').update(input.bytes).digest('hex');
-    await mkdir(this.directory, { recursive: true });
-    for (const entry of stored) {
-      await writeFile(`${entry.target}.partial`, entry.bytes, { mode: 0o640 });
-    }
+    for (const entry of stored) await this.store.stage(entry.file, entry.bytes);
     let committed = false;
     const client = await this.pool.connect();
     let broken = false;
@@ -479,11 +561,11 @@ export class ProductMediaService {
         ],
       );
       // Publish the files before committing so a committed URL always resolves.
-      for (const entry of stored) await rename(`${entry.target}.partial`, entry.target);
+      for (const entry of stored) await this.store.publish(entry.file);
       await client.query('COMMIT');
       committed = true;
       // The replaced cover is deleted for good (a failure only leaves an unreferenced file).
-      if (!gallery) await deleteMediaFiles(this.directory, row.previous).catch(() => undefined);
+      if (!gallery) await deleteMediaFiles(this.store, row.previous).catch(() => undefined);
       return { outcome: 'ATTACHED', imageUrl, mediaId: id };
     } catch (error) {
       try {
@@ -495,10 +577,7 @@ export class ProductMediaService {
     } finally {
       client.release(broken);
       if (!committed) {
-        for (const entry of stored) {
-          await rm(`${entry.target}.partial`, { force: true });
-          await rm(entry.target, { force: true });
-        }
+        for (const entry of stored) await this.store.remove(entry.file);
       }
     }
   }

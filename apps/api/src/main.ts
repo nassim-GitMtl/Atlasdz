@@ -32,7 +32,9 @@ if (liveCheckout) {
   // Idempotent import of the 69-wilaya / 1541-commune reference register used for delivery rates.
   const seedPool = new Pool({
     connectionString: config.databaseUrl,
-    ssl: config.databaseSsl ? { rejectUnauthorized: true } : false,
+    ssl: config.databaseSsl
+      ? { rejectUnauthorized: true, ...(config.databaseCa ? { ca: config.databaseCa } : {}) }
+      : false,
     max: 1,
   });
   try {

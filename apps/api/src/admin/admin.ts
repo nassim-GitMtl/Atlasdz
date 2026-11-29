@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 
-import { deleteMediaFiles, removeGalleryPhoto } from '../media/media.js';
+import { deleteMediaFiles, removeGalleryPhoto, type MediaStore } from '../media/media.js';
 
 export const ADMIN_SERVICE = Symbol('atlas.admin');
 export const ACCOUNT_ADMIN = Symbol('atlas.admin.accounts');
@@ -21,7 +21,7 @@ export class AdminService {
   public constructor(
     private readonly pool: Pool,
     /** Where seller photos are stored; a takedown deletes the files. */
-    private readonly mediaDirectory: string | null = null,
+    private readonly mediaStore: MediaStore | null = null,
   ) {}
 
   private async audit(
@@ -181,7 +181,7 @@ export class AdminService {
       removedImageUrl: previous,
     });
     // A takedown must make the photo unavailable, not just unlinked.
-    if (this.mediaDirectory !== null) await deleteMediaFiles(this.mediaDirectory, previous);
+    if (this.mediaStore !== null) await deleteMediaFiles(this.mediaStore, previous);
     return true;
   }
 
@@ -192,7 +192,7 @@ export class AdminService {
     actorId: string,
     correlationId: string,
   ): Promise<boolean> {
-    const removed = await removeGalleryPhoto(this.pool, this.mediaDirectory, {
+    const removed = await removeGalleryPhoto(this.pool, this.mediaStore, {
       productId,
       mediaId,
       sellerId: null,

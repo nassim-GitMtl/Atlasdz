@@ -17,7 +17,9 @@ export class SharedDatabasePool implements OnModuleDestroy {
   public constructor(@Inject(RUNTIME_CONFIG) config: RuntimeConfig) {
     this.pool = new Pool({
       connectionString: config.databaseUrl,
-      ssl: config.databaseSsl ? { rejectUnauthorized: true } : false,
+      ssl: config.databaseSsl
+        ? { rejectUnauthorized: true, ...(config.databaseCa ? { ca: config.databaseCa } : {}) }
+        : false,
       max: 16,
       connectionTimeoutMillis: 1_000,
       query_timeout: 5_000,

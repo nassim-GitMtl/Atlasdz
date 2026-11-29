@@ -14,6 +14,7 @@ import {
   contentTypeFor,
   detectImage,
   MAX_IMAGE_BYTES,
+  MEDIA_FILE_PATTERN,
   MEDIA_SERVICE,
   normalizeImage,
   normalizeLogo,
@@ -247,24 +248,22 @@ export class MediaController {
   public constructor(@Inject(MEDIA_SERVICE) private readonly media: ProductMediaService) {}
 
   @Get(':file')
-  public serve(@Param('file') file: string, @Res() response: Response): void {
-    const path = this.media.filePath(file);
-    if (path === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+  public async serve(@Param('file') file: string, @Res() response: Response): Promise<void> {
+    if (!MEDIA_FILE_PATTERN.test(file)) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    // Photos uploaded before small variants existed are served at full size instead.
+    const variantOf = /^(.+)-640(\.\w+)$/.exec(file);
+    const bytes =
+      (await this.media.read(file)) ??
+      (variantOf ? await this.media.read(`${variantOf[1]}${variantOf[2]}`) : null);
+    if (bytes === null) {
+      response.setHeader('Cache-Control', 'no-store');
+      response.status(404).json({ code: 'RESOURCE_NOT_FOUND' });
+      return;
+    }
     response.setHeader('Content-Type', contentTypeFor(file));
     // File names are random and never reused, so responses can be cached forever.
     response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    // Photos uploaded before small variants existed are served at full size instead.
-    const variantOf = /^(.+)-640(\.\w+)$/.exec(file);
-    const fallback = variantOf ? this.media.filePath(`${variantOf[1]}${variantOf[2]}`) : null;
-    const send = (target: string, next: string | null): void => {
-      response.sendFile(target, { dotfiles: 'deny', headers: {} }, (error?: Error) => {
-        if (!error || response.headersSent) return;
-        if (next !== null) return send(next, null);
-        response.setHeader('Cache-Control', 'no-store');
-        response.status(404).json({ code: 'RESOURCE_NOT_FOUND' });
-      });
-    };
-    send(path, fallback);
+    response.status(200).end(bytes);
   }
 }

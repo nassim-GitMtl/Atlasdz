@@ -1,0 +1,21 @@
+# Never uploaded to Vercel: local secrets and data, dependencies, build output, native projects.
+.env
+.env.*
+!.env.example
+!.env.test.example
+**/secrets
+**/*.pem
+**/*.key
+var
+.pnpm-store
+**/node_modules
+**/dist
+**/dist-test
+**/.next
+**/.turbo
+**/coverage
+mobile
+prototypes
+tools/testing/browser/shots
+tools/testing/browser/mobile-shots
+.git

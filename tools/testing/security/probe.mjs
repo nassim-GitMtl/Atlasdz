@@ -4,6 +4,7 @@
 //
 //   SHOP=https://shop.localhost:8443 SELLER=https://vendeur.localhost:8443 \
 //   HTTP_SHOP=http://shop.localhost:8088 NODE_TLS_REJECT_UNAUTHORIZED=0 node probe.mjs
+//   (Vercel test copy: also API_ORIGIN=https://atlas-dz-api.vercel.app)
 //
 // (NODE_TLS_REJECT_UNAUTHORIZED=0 only for local staging, whose certificates are self-issued.)
 import { randomBytes } from 'node:crypto';
@@ -12,7 +13,10 @@ const SHOP = process.env.SHOP ?? 'https://shop.localhost:8443';
 const SELLER = process.env.SELLER ?? 'https://vendeur.localhost:8443';
 const HTTP_SHOP =
   process.env.HTTP_SHOP ?? SHOP.replace('https://', 'http://').replace(':8443', ':8088');
-const API = `${SHOP}/api/v1`;
+// The VPS serves the API under the shop's domain (Caddy); elsewhere (e.g. the Vercel test copy)
+// it has its own origin: API_ORIGIN=https://<api>.
+const API_ORIGIN = process.env.API_ORIGIN ?? SHOP;
+const API = `${API_ORIGIN}/api/v1`;
 const results = [];
 const check = async (area, name, fn) => {
   try {
@@ -100,7 +104,7 @@ await check('XSS', 'search text is escaped in the page', async () => {
 // --- Exposed files and debug surfaces ---------------------------------------------------------
 const secretMarkers =
   /DATABASE_URL|PRIVATE KEY|IDENTITY_SECRET|POSTGRES_PASSWORD|"dependencies"|ref: refs\/|\[core\]|lockfileVersion|smtp:\/\//;
-for (const host of [SHOP, SELLER]) {
+for (const host of [...new Set([SHOP, SELLER, API_ORIGIN])]) {
   await check(
     'Exposed files',
     `${new URL(host).hostname}: no config, source, git or backup files`,
@@ -231,7 +235,7 @@ await check('Admin routes', 'staff API is not reachable from the internet', asyn
   // Seller Center with a staff session (the API checks the permission again).
   const open = [];
   for (const path of ['/admin/sellers', '/admin/customers', '/admin/audit', '/admin/dashboard']) {
-    for (const host of [SHOP, SELLER]) {
+    for (const host of [...new Set([SHOP, SELLER, API_ORIGIN])]) {
       const r = await get(`${host}/api/v1${path}`);
       const body = await r.text();
       if (r.status === 200 && body.trim().startsWith('{')) open.push(`${host}${path}`);
