@@ -166,6 +166,7 @@ restore → identical row counts, shop checks 5/5, a new sign-up succeeds).
 | Accessibility (axe, WCAG 2.1 AA) on the 8 new pages | 0 violations |
 | Phone width (390 px) on the new Seller Center pages | no horizontal overflow |
 | Staging: deployed-journey / deployed-shop / restore drill | 28/28 + 27/27 + 28/28 after upgrade · 5/5 · passed |
+| Staging at `fe8cd13` (latest fixes): journey / shop / monitor | 28/28 · 5/5 · clean |
 | Staging: monitor.sh (healthy → shop stopped → recovered) | clean · 2 problems + alert email received · recovered |
 | Release images (api, migrate, customer-web, seller-center) | built |
 | Volume check (5,010 products, 20,001 orders) | all calls < 300 ms p95 at 20 concurrent, pages < 550 ms |
