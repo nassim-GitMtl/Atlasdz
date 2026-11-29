@@ -62,7 +62,8 @@ export class StockAlertsController {
       await this.alerts.subscribe(customerId(request), slugOf(slug));
     } catch (error) {
       if (error instanceof StockAlertError) {
-        if (error.code === 'PRODUCT_NOT_FOUND') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+        if (error.code === 'PRODUCT_NOT_FOUND')
+          throw new SafeApplicationError('RESOURCE_NOT_FOUND');
         // In stock: buy it now instead. Limit: too many waiting alerts.
         throw new SafeApplicationError('PRODUCT_STATE_CONFLICT');
       }

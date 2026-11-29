@@ -7,10 +7,10 @@ export async function GET() {
     const items = (await getDestinations())
       .filter((d) => d.kind !== 'WILAYA')
       .map((d) => ({
-      id: d.id,
-      name: d.name,
-      wilaya: d.wilaya ? { id: d.wilaya.id, code: d.wilaya.code, name: d.wilaya.name } : null,
-    }));
+        id: d.id,
+        name: d.name,
+        wilaya: d.wilaya ? { id: d.wilaya.id, code: d.wilaya.code, name: d.wilaya.name } : null,
+      }));
     return NextResponse.json({ items }, { headers: { 'cache-control': 'public, max-age=3600' } });
   } catch {
     return NextResponse.json({ error: 'unavailable' }, { status: 503 });

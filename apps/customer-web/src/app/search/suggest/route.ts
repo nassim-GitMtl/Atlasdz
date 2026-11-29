@@ -14,10 +14,7 @@ export async function GET(request: NextRequest) {
       title: text(product.title, locale),
       priceMinor: Math.min(...product.offers.map((offer) => offer.priceMinor)),
     }));
-    return NextResponse.json(
-      { items },
-      { headers: { 'cache-control': 'public, max-age=30' } },
-    );
+    return NextResponse.json({ items }, { headers: { 'cache-control': 'public, max-age=30' } });
   } catch {
     return NextResponse.json({ items: [] }, { status: 503 });
   }

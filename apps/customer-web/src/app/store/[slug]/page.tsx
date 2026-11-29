@@ -74,26 +74,68 @@ export default async function StorePage({
             <p>{text(seller.description, locale)}</p>
             {seller.legal && (
               <details className="seller-legal">
-                <summary>{lang(locale, 'Informations légales du vendeur', 'المعلومات القانونية للبائع', 'Seller legal information')}</summary>
+                <summary>
+                  {lang(
+                    locale,
+                    'Informations légales du vendeur',
+                    'المعلومات القانونية للبائع',
+                    'Seller legal information',
+                  )}
+                </summary>
                 <dl>
-                  <dt>{lang(locale, 'Nom ou raison sociale', 'الاسم أو التسمية التجارية', 'Name or company name')}</dt>
-                  <dd><bdi>{seller.legal.legalName}</bdi></dd>
                   <dt>
-                    {{
-                      COMMERCE: lang(locale, 'Registre du commerce', 'السجل التجاري', 'Commerce register'),
-                      ARTISAN: lang(locale, 'Carte d’artisan', 'بطاقة الحرفي', 'Craftsman card'),
-                      AUTO_ENTREPRENEUR: lang(locale, 'Carte d’auto-entrepreneur', 'بطاقة المقاول الذاتي', 'Auto-entrepreneur card'),
-                    }[seller.legal.registerKind]}
+                    {lang(
+                      locale,
+                      'Nom ou raison sociale',
+                      'الاسم أو التسمية التجارية',
+                      'Name or company name',
+                    )}
                   </dt>
-                  <dd><bdi>{seller.legal.registerNumber}</bdi></dd>
+                  <dd>
+                    <bdi>{seller.legal.legalName}</bdi>
+                  </dd>
+                  <dt>
+                    {
+                      {
+                        COMMERCE: lang(
+                          locale,
+                          'Registre du commerce',
+                          'السجل التجاري',
+                          'Commerce register',
+                        ),
+                        ARTISAN: lang(locale, 'Carte d’artisan', 'بطاقة الحرفي', 'Craftsman card'),
+                        AUTO_ENTREPRENEUR: lang(
+                          locale,
+                          'Carte d’auto-entrepreneur',
+                          'بطاقة المقاول الذاتي',
+                          'Auto-entrepreneur card',
+                        ),
+                      }[seller.legal.registerKind]
+                    }
+                  </dt>
+                  <dd>
+                    <bdi>{seller.legal.registerNumber}</bdi>
+                  </dd>
                   <dt>{lang(locale, 'NIF', 'رقم التعريف الجبائي', 'Tax ID (NIF)')}</dt>
-                  <dd><bdi>{seller.legal.taxId}</bdi></dd>
+                  <dd>
+                    <bdi>{seller.legal.taxId}</bdi>
+                  </dd>
                   <dt>{lang(locale, 'Adresse', 'العنوان', 'Address')}</dt>
-                  <dd><bdi>{seller.legal.address}</bdi></dd>
+                  <dd>
+                    <bdi>{seller.legal.address}</bdi>
+                  </dd>
                   <dt>{lang(locale, 'Téléphone', 'الهاتف', 'Phone')}</dt>
-                  <dd><a href={`tel:${seller.legal.phone}`} dir="ltr">{seller.legal.phone}</a></dd>
+                  <dd>
+                    <a href={`tel:${seller.legal.phone}`} dir="ltr">
+                      {seller.legal.phone}
+                    </a>
+                  </dd>
                   <dt>{lang(locale, 'E-mail', 'البريد الإلكتروني', 'Email')}</dt>
-                  <dd><a href={`mailto:${seller.legal.email}`} dir="ltr">{seller.legal.email}</a></dd>
+                  <dd>
+                    <a href={`mailto:${seller.legal.email}`} dir="ltr">
+                      {seller.legal.email}
+                    </a>
+                  </dd>
                 </dl>
                 <p>
                   {lang(
@@ -107,7 +149,12 @@ export default async function StorePage({
             )}
             {seller.holidayUntil && (
               <p className="notice" role="status">
-                {lang(locale, 'Boutique en congé jusqu’au ', 'المتجر في عطلة حتى ', 'Shop on holiday until ')}
+                {lang(
+                  locale,
+                  'Boutique en congé jusqu’au ',
+                  'المتجر في عطلة حتى ',
+                  'Shop on holiday until ',
+                )}
                 <strong>
                   {new Date(seller.holidayUntil).toLocaleDateString(intlLocale(locale), {
                     dateStyle: 'long',

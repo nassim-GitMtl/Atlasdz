@@ -28,7 +28,9 @@ await check('API: the filter narrows the catalogue to deliverable products', asy
   if (!(filtered.total <= all.total)) throw new Error(`${filtered.total} > ${all.total}`);
 });
 await check('shop: choosing a commune in the search filters applies it', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/search?lang=fr`);
   await page.getByRole('button', { name: 'Choisir ma commune' }).click();
   await page.getByLabel('Wilaya').selectOption('test');
@@ -36,13 +38,19 @@ await check('shop: choosing a commune in the search filters applies it', async (
   await page.getByRole('button', { name: 'Appliquer' }).click();
   await page.waitForURL(new RegExp(`commune=${DESTINATION}`), { timeout: 15000 });
   const count = await page.locator('.result-count strong').innerText();
-  if (Number(count) !== filtered.total) throw new Error(`shop shows ${count}, API ${filtered.total}`);
+  if (Number(count) !== filtered.total)
+    throw new Error(`shop shows ${count}, API ${filtered.total}`);
   // The chosen commune stays selected (name shown) after the reload.
-  await page.getByLabel('Commune').locator(`option[value="${DESTINATION}"]`).waitFor({ state: 'attached' });
+  await page
+    .getByLabel('Commune')
+    .locator(`option[value="${DESTINATION}"]`)
+    .waitFor({ state: 'attached' });
   if ((await page.getByLabel('Commune').inputValue()) !== DESTINATION) throw new Error('not kept');
 });
 await check('app: the filter panel keeps deliverable products', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate(() => localStorage.setItem('atlas.locale', 'fr'));
   await page.goto(APP);

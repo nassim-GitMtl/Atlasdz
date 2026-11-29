@@ -1,4 +1,3 @@
-/* global document, window -- referenced inside page.evaluate (runs in the browser) */
 import { createHmac, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -322,7 +321,9 @@ await check('pre-order: badge, accepted delay, estimated dates on the order', as
   const catalog = (await api('/api/v1/catalog/products?limit=100')).items;
   const demoProducts = new Set(catalog.filter((p) => demo.has(p.slug)).map((p) => p.id));
   const offer = (await api('/api/v1/seller/offers', sellerToken)).items
-    .filter((o) => o.status === 'APPROVED' && o.availableQuantity > 0 && demoProducts.has(o.productId))
+    .filter(
+      (o) => o.status === 'APPROVED' && o.availableQuantity > 0 && demoProducts.has(o.productId),
+    )
     .sort((a, b) => b.availableQuantity - a.availableQuantity)[0];
   const product = catalog.find((p) => p.offers.some((o) => o.id === offer.id));
   const terms = (preorder, expectedVersion) =>
@@ -461,7 +462,9 @@ await check('staff approves the seller and opens the admin page', async () => {
   const card = st.locator('li', { hasText: `Boutique ${tag}` });
   // Without the two document checks the approval is refused.
   await card.locator('button[value=APPROVE]').click();
-  await card.getByText('Cochez les deux vérifications avant de valider.').waitFor({ timeout: 15000 });
+  await card
+    .getByText('Cochez les deux vérifications avant de valider.')
+    .waitFor({ timeout: 15000 });
   await card.locator('input[name=checkRegister]').check();
   await card.locator('input[name=checkTaxId]').check();
   await card.locator('button[value=APPROVE]').click();

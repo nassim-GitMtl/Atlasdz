@@ -17,7 +17,9 @@ export function NotificationReadForm({
       <input type="hidden" name="sellerOrderId" value={input.sellerOrderId} />
       <input type="hidden" name="version" value={input.version} />
       <button type="submit" className="button secondary" disabled={pending}>
-        {pending ? copy[locale].submitting : lang(locale, 'Marquer comme lu', 'تحديد كمقروء', 'Mark as read')}
+        {pending
+          ? copy[locale].submitting
+          : lang(locale, 'Marquer comme lu', 'تحديد كمقروء', 'Mark as read')}
       </button>
       {state.error && (
         <p className="notice error" role="alert">

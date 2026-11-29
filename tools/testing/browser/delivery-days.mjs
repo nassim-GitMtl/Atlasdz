@@ -31,7 +31,9 @@ const session = async (account) =>
   ).accessToken;
 const browser = await chromium.launch();
 await check('Seller Center: the seller states 2 to 4 days for a destination', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/local-login`);
   await page
     .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
@@ -48,7 +50,9 @@ await check('Seller Center: the seller states 2 to 4 days for a destination', as
   await card.getByText('2–4 j').waitFor({ timeout: 15000 });
 });
 await check('shop: the product page shows the stated time with the fee', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/product/${SLUG}?lang=fr`);
   await page.getByRole('button', { name: 'Voir la livraison vers ma commune' }).click();
   await page.getByLabel('Wilaya').selectOption('test');
@@ -73,7 +77,9 @@ await check('app: checkout shows the stated time next to the fee', async () => {
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ quantity: 1, expectedVersion: cart.version }),
     });
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate((value) => {
     localStorage.setItem('atlas.locale', 'fr');

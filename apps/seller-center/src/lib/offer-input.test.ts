@@ -42,7 +42,13 @@ test('DZD conversion preserves fractional centimes exactly and accepts French de
 });
 
 test('a ticked promotion covers whole days in Algiers time and must be complete', () => {
-  const promo = { ...values, promo: 'yes', promoPrice: '9900', promoStart: '2026-12-01', promoEnd: '2026-12-15' };
+  const promo = {
+    ...values,
+    promo: 'yes',
+    promoPrice: '9900',
+    promoStart: '2026-12-01',
+    promoEnd: '2026-12-15',
+  };
   const parsed = parseOfferUpdate(promo, '3');
   assert.equal(parsed.success, true);
   if (parsed.success)

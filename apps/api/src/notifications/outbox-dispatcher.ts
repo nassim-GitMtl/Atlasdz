@@ -54,7 +54,8 @@ export class OutboxDispatcher {
     );
     const row = title.rows[0];
     if (!row) return;
-    const refusal = claim.eventType === 'offer.rejected' && typeof reason === 'string' ? reason : null;
+    const refusal =
+      claim.eventType === 'offer.rejected' && typeof reason === 'string' ? reason : null;
     await this.notifier.offerDecision(sellerId, offerId, row, refusal);
   }
 

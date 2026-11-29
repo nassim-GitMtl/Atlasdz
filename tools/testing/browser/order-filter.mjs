@@ -15,12 +15,17 @@ const check = async (name, fn) => {
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 await page.goto(`${SC}/local-login`);
-await page.locator('form:has(input[value=seller]) button[type=submit], button[value=seller]').first().click();
+await page
+  .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
+  .first()
+  .click();
 await page.waitForTimeout(2000);
 await check('tabs: the three groups add up to « Toutes »', async () => {
   await page.goto(`${SC}/orders?lang=fr&tab=all`);
   await page.locator('.order-filters').waitFor({ timeout: 15000 });
-  const [todo, shipped, closed, all] = (await page.locator('.order-filters .chip-count').allInnerTexts()).map(Number);
+  const [todo, shipped, closed, all] = (
+    await page.locator('.order-filters .chip-count').allInnerTexts()
+  ).map(Number);
   if (todo + shipped + closed !== all) throw new Error(`${todo}+${shipped}+${closed} ≠ ${all}`);
   if ((await page.locator('.seller-order-card').count()) !== all) throw new Error('cards ≠ total');
   await page.getByRole('link', { name: /^À traiter/ }).click();
@@ -51,7 +56,8 @@ await check('older orders load 100 at a time, without repeats, and tabs keep the
   const ids = await page
     .locator('.seller-order-card .mono')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('title')));
-  if (ids.length <= shown) throw new Error(`${ids.length} orders after loading older (${shown} before)`);
+  if (ids.length <= shown)
+    throw new Error(`${ids.length} orders after loading older (${shown} before)`);
   if (new Set(ids).size !== ids.length) throw new Error('an order is listed twice');
   const closedTab = await page.getByRole('link', { name: /^Terminées/ }).getAttribute('href');
   if (!closedTab?.includes('pages=2')) throw new Error(`tab link ${closedTab}`);

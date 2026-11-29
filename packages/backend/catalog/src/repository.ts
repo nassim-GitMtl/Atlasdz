@@ -338,7 +338,8 @@ async function recordMutation(
   context: CatalogWriteContext,
   action: 'offer.created' | 'offer.activated' | 'offer.updated' | 'offer.rejected',
 ): Promise<void> {
-  const actorType = action === 'offer.activated' || action === 'offer.rejected' ? 'staff' : 'seller_user';
+  const actorType =
+    action === 'offer.activated' || action === 'offer.rejected' ? 'staff' : 'seller_user';
   const time = await client.query<{ occurredAt: Date }>('SELECT clock_timestamp() AS "occurredAt"');
   const occurredAt = time.rows[0]?.occurredAt.toISOString();
   const envelope = EventEnvelopeSchema.parse({
@@ -357,29 +358,29 @@ async function recordMutation(
       action === 'offer.rejected'
         ? { offerId: offer.id, sellerId: offer.sellerId, reason: offer.rejectionReason ?? '' }
         : action === 'offer.updated'
-        ? {
-            offerId: offer.id,
-            sellerId: offer.sellerId,
-            priceMinor: offer.priceMinor,
-            availableQuantity: offer.availableQuantity,
-            handlingDays: offer.handlingDays,
-          }
-        : action === 'offer.created'
           ? {
               offerId: offer.id,
               sellerId: offer.sellerId,
-              productId: offer.productId,
-              variantId,
-              fulfillmentMethod: 'SELLER_FULFILLED',
+              priceMinor: offer.priceMinor,
+              availableQuantity: offer.availableQuantity,
+              handlingDays: offer.handlingDays,
             }
-          : {
-              offerId: offer.id,
-              sellerId: offer.sellerId,
-              variantId,
-              price: { amountMinor: offer.priceMinor, currency: offer.currency },
-              fulfillmentMethod: 'SELLER_FULFILLED',
-              activatedAt: occurredAt,
-            },
+          : action === 'offer.created'
+            ? {
+                offerId: offer.id,
+                sellerId: offer.sellerId,
+                productId: offer.productId,
+                variantId,
+                fulfillmentMethod: 'SELLER_FULFILLED',
+              }
+            : {
+                offerId: offer.id,
+                sellerId: offer.sellerId,
+                variantId,
+                price: { amountMinor: offer.priceMinor, currency: offer.currency },
+                fulfillmentMethod: 'SELLER_FULFILLED',
+                activatedAt: occurredAt,
+              },
   });
   await client.query(
     `

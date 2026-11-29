@@ -15,7 +15,8 @@ export function RecentStrip({ locale }: { readonly locale: Locale }) {
     fetch(`/favorites/products?slugs=${slugs.map(encodeURIComponent).join(',')}`)
       .then((response) => (response.ok ? response.json() : { items: [] }))
       .then((data: { items: CatalogProduct[] }) => {
-        if (alive) setItems(slugs.flatMap((slug) => data.items.filter((item) => item.slug === slug)));
+        if (alive)
+          setItems(slugs.flatMap((slug) => data.items.filter((item) => item.slug === slug)));
       })
       .catch(() => undefined);
     return () => {
@@ -26,7 +27,9 @@ export function RecentStrip({ locale }: { readonly locale: Locale }) {
   return (
     <section className="home-section" aria-labelledby="recent-home-title">
       <div className="section-heading">
-        <h2 id="recent-home-title">{lang(locale, 'Vus récemment', 'شوهدت مؤخرًا', 'Recently viewed')}</h2>
+        <h2 id="recent-home-title">
+          {lang(locale, 'Vus récemment', 'شوهدت مؤخرًا', 'Recently viewed')}
+        </h2>
       </div>
       <ProductGrid locale={locale} products={items} />
     </section>

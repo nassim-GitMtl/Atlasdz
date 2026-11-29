@@ -1,7 +1,11 @@
 import { CouponError, type PostgresCouponRepository } from '@atlas/commerce';
 import { CreateSellerCouponInputSchema, SafeApplicationError, UuidSchema } from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
-import { getRequestPrincipal, RequirePermission, type AuthenticatedRequest } from '../auth/index.js';
+import {
+  getRequestPrincipal,
+  RequirePermission,
+  type AuthenticatedRequest,
+} from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
 
@@ -54,8 +58,12 @@ export class SellerCouponsController {
     const input = CreateSellerCouponInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
     if (input.data.endsAt && new Date(input.data.endsAt).getTime() <= Date.now())
-      throw new SafeApplicationError('VALIDATION_FAILED', { fields: [{ path: 'endsAt', reason: 'PAST' }] });
-    return mapped(() => this.coupons.create(actor.sellerId, actor.userId, input.data, req.correlationId));
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'endsAt', reason: 'PAST' }],
+      });
+    return mapped(() =>
+      this.coupons.create(actor.sellerId, actor.userId, input.data, req.correlationId),
+    );
   }
 
   @Post(':couponId/:state')
@@ -71,7 +79,13 @@ export class SellerCouponsController {
     if (!UuidSchema.safeParse(couponId).success || (state !== 'enable' && state !== 'disable'))
       throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     return mapped(() =>
-      this.coupons.setActive(actor.sellerId, actor.userId, couponId, state === 'enable', req.correlationId),
+      this.coupons.setActive(
+        actor.sellerId,
+        actor.userId,
+        couponId,
+        state === 'enable',
+        req.correlationId,
+      ),
     );
   }
 }

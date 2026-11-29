@@ -265,8 +265,8 @@ export function customerOrderStatusMail(
       : locale === 'en'
         ? `\nCarrier: ${shipment.carrier} — tracking: ${shipment.trackingReference}`
         : locale === 'ar'
-        ? `\nالناقل: ${shipment.carrier} — مرجع التتبع: ${shipment.trackingReference}`
-        : `\nTransporteur : ${shipment.carrier} — suivi : ${shipment.trackingReference}`;
+          ? `\nالناقل: ${shipment.carrier} — مرجع التتبع: ${shipment.trackingReference}`
+          : `\nTransporteur : ${shipment.carrier} — suivi : ${shipment.trackingReference}`;
   if (locale === 'en')
     return {
       to,

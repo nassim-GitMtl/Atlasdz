@@ -48,7 +48,9 @@ export function ReportProduct({ slug }: { readonly slug: string }) {
       </Pressable>
     );
   if (!customer)
-    return <Button label={t.report.signIn} variant="secondary" onPress={() => router.push('/login')} />;
+    return (
+      <Button label={t.report.signIn} variant="secondary" onPress={() => router.push('/login')} />
+    );
   if (sent) return <Notice tone="success">{t.report.sent}</Notice>;
   return (
     <Card>

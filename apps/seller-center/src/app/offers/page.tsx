@@ -5,7 +5,16 @@ import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { listOffers, listOfferProducts } from '@/lib/api';
 import { sellerAccount } from '@/lib/auth';
-import { copy, href, localeFrom, money, type SearchParams, localized, lang, intlLocale } from '@/lib/i18n';
+import {
+  copy,
+  href,
+  localeFrom,
+  money,
+  type SearchParams,
+  localized,
+  lang,
+  intlLocale,
+} from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -62,8 +71,17 @@ export default async function Offers({
           </div>
           {holidayUntil && (
             <p role="status" className="notice">
-              {lang(locale, 'Mode congé : vos offres sont masquées jusqu’au ', 'وضع العطلة: عروضك مخفية حتى ', 'Holiday mode: your offers are hidden until ')}
-              {new Date(holidayUntil).toLocaleDateString(intlLocale(locale), { dateStyle: 'long', timeZone: 'Africa/Algiers' })}.{' '}
+              {lang(
+                locale,
+                'Mode congé : vos offres sont masquées jusqu’au ',
+                'وضع العطلة: عروضك مخفية حتى ',
+                'Holiday mode: your offers are hidden until ',
+              )}
+              {new Date(holidayUntil).toLocaleDateString(intlLocale(locale), {
+                dateStyle: 'long',
+                timeZone: 'Africa/Algiers',
+              })}
+              .{' '}
               <Link href={href('/account', locale)}>
                 {lang(locale, 'Rouvrir', 'إعادة الفتح', 'Reopen')}
               </Link>
@@ -122,14 +140,19 @@ export default async function Offers({
                       </div>
                       <div className="offer-identity">
                         <h3>{localized(product?.title, locale) ?? offer.productId}</h3>
-                        <span className={`badge ${offer.status === 'APPROVED' ? 'approved' : offer.status === 'REJECTED' ? 'badge--bad' : ''}`}>
+                        <span
+                          className={`badge ${offer.status === 'APPROVED' ? 'approved' : offer.status === 'REJECTED' ? 'badge--bad' : ''}`}
+                        >
                           {t[offer.status]}
                         </span>
                         {offer.promotion && (
                           <small className="promo-note">
                             {lang(locale, 'Promotion : ', 'تخفيض: ', 'Sale: ')}
                             {money(offer.promotion.priceMinor, locale)} ·{' '}
-                            {new Date(offer.promotion.endsAt).toLocaleDateString(intlLocale(locale), { timeZone: 'Africa/Algiers' })}
+                            {new Date(offer.promotion.endsAt).toLocaleDateString(
+                              intlLocale(locale),
+                              { timeZone: 'Africa/Algiers' },
+                            )}
                           </small>
                         )}
                         {offer.waitingCustomers ? (

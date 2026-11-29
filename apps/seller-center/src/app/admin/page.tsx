@@ -60,7 +60,9 @@ export default async function Admin({
               {result.sellers.items.map((seller) => (
                 <li key={seller.sellerId} className="offers-panel">
                   <h3>
-                    <Link href={href(`/admin/sellers/${seller.sellerId}`, locale)}>{seller.name}</Link>{' '}
+                    <Link href={href(`/admin/sellers/${seller.sellerId}`, locale)}>
+                      {seller.name}
+                    </Link>{' '}
                     <span className="badge">{seller.status}</span>
                   </h3>
                   <p>

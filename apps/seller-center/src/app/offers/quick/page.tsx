@@ -25,7 +25,11 @@ export default async function QuickOffers({
   if (!token) redirect(href('/', locale));
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
   const result = await Promise.all([listOffers(token), listOfferProducts(token)])
-    .then(([offers, products]) => ({ offers: offers.items, products: products.items, error: undefined }))
+    .then(([offers, products]) => ({
+      offers: offers.items,
+      products: products.items,
+      error: undefined,
+    }))
     .catch((error: unknown) => ({ offers: [], products: [], error }));
   // Live and pending offers; refused or suspended ones are corrected from their own page.
   const editable = result.offers.filter(
@@ -56,7 +60,12 @@ export default async function QuickOffers({
           </div>
           {editable.length === 0 ? (
             <p className="notice">
-              {lang(locale, 'Aucune offre à mettre à jour.', 'لا توجد عروض للتحديث.', 'No offers to update.')}
+              {lang(
+                locale,
+                'Aucune offre à mettre à jour.',
+                'لا توجد عروض للتحديث.',
+                'No offers to update.',
+              )}
             </p>
           ) : (
             <QuickEditForm
@@ -64,8 +73,10 @@ export default async function QuickOffers({
               offers={editable.map((offer) => ({
                 id: offer.id,
                 title:
-                  localized(result.products.find((item) => item.id === offer.productId)?.title, locale) ??
-                  offer.productId,
+                  localized(
+                    result.products.find((item) => item.id === offer.productId)?.title,
+                    locale,
+                  ) ?? offer.productId,
                 version: offer.rowVersion,
                 price: dinars(offer.priceMinor),
                 stock: String(offer.availableQuantity),

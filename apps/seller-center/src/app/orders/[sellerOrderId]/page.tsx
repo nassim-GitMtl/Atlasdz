@@ -58,13 +58,26 @@ export default async function OrderDetail({
             <CustomerSignalPanel signal={signal} locale={locale} />
           )}
           <Link href={`${href('/support', locale)}&sellerOrderId=${sellerOrderId}`}>
-            {lang(locale, 'Demandes d’aide et de retour', 'طلبات المساعدة والإرجاع', 'Help and return requests')}
+            {lang(
+              locale,
+              'Demandes d’aide et de retour',
+              'طلبات المساعدة والإرجاع',
+              'Help and return requests',
+            )}
           </Link>
           <p>
             {t.id}: <bdi className="mono">{result.order.id}</bdi>
           </p>
-          <Link className="button secondary small" href={href(`/orders/${sellerOrderId}/print`, locale)}>
-            {lang(locale, 'Imprimer le récapitulatif (à joindre au colis)', 'طباعة ملخص الطلب (يُرفق بالطرد)', 'Print the summary (for the parcel)')}
+          <Link
+            className="button secondary small"
+            href={href(`/orders/${sellerOrderId}/print`, locale)}
+          >
+            {lang(
+              locale,
+              'Imprimer le récapitulatif (à joindre au colis)',
+              'طباعة ملخص الطلب (يُرفق بالطرد)',
+              'Print the summary (for the parcel)',
+            )}
           </Link>
           <ul className="seller-order-items">
             {result.order.snapshot.items.map((item) => (
@@ -95,19 +108,24 @@ export default async function OrderDetail({
                 {(['recipientName', 'phone', 'addressLine', 'city', 'note'] as const)
                   .filter((field) => result.order?.deliveryContact?.[field])
                   .map((field) => (
-                  <div key={field}>
-                    <dt>
-                      {field === 'note'
-                        ? lang(locale, 'Indications pour le livreur', 'إرشادات لعامل التوصيل', 'Notes for the courier')
-                        : t[field]}
-                    </dt>
-                    <dd>
-                      <bdi dir={field === 'phone' ? 'ltr' : 'auto'}>
-                        {result.order?.deliveryContact?.[field]}
-                      </bdi>
-                    </dd>
-                  </div>
-                ))}
+                    <div key={field}>
+                      <dt>
+                        {field === 'note'
+                          ? lang(
+                              locale,
+                              'Indications pour le livreur',
+                              'إرشادات لعامل التوصيل',
+                              'Notes for the courier',
+                            )
+                          : t[field]}
+                      </dt>
+                      <dd>
+                        <bdi dir={field === 'phone' ? 'ltr' : 'auto'}>
+                          {result.order?.deliveryContact?.[field]}
+                        </bdi>
+                      </dd>
+                    </div>
+                  ))}
               </dl>
             ) : (
               <p>{t.contactMissing}</p>

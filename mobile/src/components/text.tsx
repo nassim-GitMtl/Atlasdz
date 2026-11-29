@@ -13,12 +13,22 @@ import { useI18n } from '@/lib/i18n';
 export function Text({ style, ...props }: TextProps) {
   const { rtl } = useI18n();
   const weight = StyleSheet.flatten(style)?.fontWeight;
-  return <NativeText {...props} style={[style, { fontFamily: fontFor(weight, rtl), fontWeight: 'normal' }]} />;
+  return (
+    <NativeText
+      {...props}
+      style={[style, { fontFamily: fontFor(weight, rtl), fontWeight: 'normal' }]}
+    />
+  );
 }
 
 /** React 19 passes `ref` as a normal prop, so focus calls still reach the native input. */
 export function TextInput({ style, ...props }: ComponentProps<typeof NativeTextInput>) {
   const { rtl } = useI18n();
   const weight = StyleSheet.flatten(style)?.fontWeight;
-  return <NativeTextInput {...props} style={[style, { fontFamily: fontFor(weight, rtl), fontWeight: 'normal' }]} />;
+  return (
+    <NativeTextInput
+      {...props}
+      style={[style, { fontFamily: fontFor(weight, rtl), fontWeight: 'normal' }]}
+    />
+  );
 }

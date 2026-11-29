@@ -19,11 +19,22 @@ export function LegalFields({
       <p className="muted">{t.note}</p>
       <div className="field">
         <label htmlFor={id('legal-name')}>{t.legalName}</label>
-        <input id={id('legal-name')} name="legalName" required maxLength={160} defaultValue={values?.legalName} />
+        <input
+          id={id('legal-name')}
+          name="legalName"
+          required
+          maxLength={160}
+          defaultValue={values?.legalName}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('register-kind')}>{t.registerKind}</label>
-        <select id={id('register-kind')} name="registerKind" required defaultValue={values?.registerKind ?? 'COMMERCE'}>
+        <select
+          id={id('register-kind')}
+          name="registerKind"
+          required
+          defaultValue={values?.registerKind ?? 'COMMERCE'}
+        >
           {REGISTER_KINDS.map((kind) => (
             <option key={kind} value={kind}>
               {t[kind]}
@@ -33,23 +44,61 @@ export function LegalFields({
       </div>
       <div className="field">
         <label htmlFor={id('register-number')}>{t.registerNumber}</label>
-        <input id={id('register-number')} name="registerNumber" dir="ltr" required maxLength={40} defaultValue={values?.registerNumber} />
+        <input
+          id={id('register-number')}
+          name="registerNumber"
+          dir="ltr"
+          required
+          maxLength={40}
+          defaultValue={values?.registerNumber}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('tax-id')}>{t.taxId}</label>
-        <input id={id('tax-id')} name="taxId" dir="ltr" inputMode="numeric" required maxLength={30} defaultValue={values?.taxId} />
+        <input
+          id={id('tax-id')}
+          name="taxId"
+          dir="ltr"
+          inputMode="numeric"
+          required
+          maxLength={30}
+          defaultValue={values?.taxId}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('address')}>{t.address}</label>
-        <input id={id('address')} name="address" required maxLength={240} defaultValue={values?.address} />
+        <input
+          id={id('address')}
+          name="address"
+          required
+          maxLength={240}
+          defaultValue={values?.address}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('phone')}>{t.phone}</label>
-        <input id={id('phone')} name="phone" type="tel" dir="ltr" autoComplete="tel" required maxLength={20} defaultValue={values?.phone} />
+        <input
+          id={id('phone')}
+          name="phone"
+          type="tel"
+          dir="ltr"
+          autoComplete="tel"
+          required
+          maxLength={20}
+          defaultValue={values?.phone}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('contact-email')}>{t.email}</label>
-        <input id={id('contact-email')} name="contactEmail" type="email" dir="ltr" required maxLength={254} defaultValue={values?.email} />
+        <input
+          id={id('contact-email')}
+          name="contactEmail"
+          type="email"
+          dir="ltr"
+          required
+          maxLength={254}
+          defaultValue={values?.email}
+        />
       </div>
     </fieldset>
   );

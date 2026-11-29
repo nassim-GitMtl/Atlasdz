@@ -278,7 +278,9 @@ export class SellerOrdersController {
     // Optional filters: ?status=ACCEPTED,PREPARING (open orders are never cut off) & limit ≤ 500;
     // ?before=<order id> continues after the last order of the previous page (older orders).
     const statuses =
-      status === undefined ? null : SellerOrderStatusSchema.array().min(1).max(10).safeParse(status.split(','));
+      status === undefined
+        ? null
+        : SellerOrderStatusSchema.array().min(1).max(10).safeParse(status.split(','));
     const count = limit === undefined ? 100 : Number(limit);
     const cursor = before === undefined ? null : UuidSchema.safeParse(before);
     if (

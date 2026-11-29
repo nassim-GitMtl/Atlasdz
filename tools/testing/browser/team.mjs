@@ -43,9 +43,14 @@ const tag = randomBytes(3).toString('hex');
 const email = `equipe-${tag}@example.dz`;
 const password = 'correct horse battery 42';
 const browser = await chromium.launch();
-const owner = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+const owner = await (
+  await browser.newContext({ viewport: { width: 1280, height: 900 } })
+).newPage();
 await owner.goto(`${SC}/local-login`);
-await owner.locator('form:has(input[value=seller]) button[type=submit], button[value=seller]').first().click();
+await owner
+  .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
+  .first()
+  .click();
 await owner.waitForTimeout(2000);
 await check('the owner invites a team member', async () => {
   await owner.goto(`${SC}/team?lang=fr`);
@@ -54,19 +59,28 @@ await check('the owner invites a team member', async () => {
   await owner.getByRole('button', { name: 'Inviter', exact: true }).click();
   await owner.getByText('Invitation envoyée').waitFor({ timeout: 15000 });
   await owner.getByText(email).waitFor({ timeout: 15000 });
-  await owner.getByText(/invitation en attente/).first().waitFor();
+  await owner
+    .getByText(/invitation en attente/)
+    .first()
+    .waitFor();
 });
-const member = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+const member = await (
+  await browser.newContext({ viewport: { width: 390, height: 844 } })
+).newPage();
 await check('the member sets a password, enrols two-step sign-in and handles orders', async () => {
   let token;
   for (let i = 0; i < 40 && !token; i += 1) {
-    const lines = readFileSync(API_LOG, 'utf8').split('\n').filter((l) => l.includes(email) && l.includes('welcome=1'));
+    const lines = readFileSync(API_LOG, 'utf8')
+      .split('\n')
+      .filter((l) => l.includes(email) && l.includes('welcome=1'));
     token = /token=([A-Za-z0-9_-]{43})/.exec(lines.at(-1) ?? '')?.[1];
     if (!token) await new Promise((r) => setTimeout(r, 250));
   }
   if (!token) throw new Error('invitation mail not logged');
   await member.goto(`${SC}/reset-password?token=${token}&lang=fr&welcome=1`);
-  await member.getByRole('heading', { name: 'Bienvenue dans l’équipe' }).waitFor({ timeout: 15000 });
+  await member
+    .getByRole('heading', { name: 'Bienvenue dans l’équipe' })
+    .waitFor({ timeout: 15000 });
   await member.fill('#reset-password', password);
   await member.click('form:has(#reset-password) button[type=submit]');
   await member.waitForTimeout(1500);
@@ -93,7 +107,8 @@ await check('the owner removes the member, whose session ends', async () => {
   await owner.getByText(email).waitFor({ state: 'detached', timeout: 15000 });
   await member.goto(`${SC}/orders?lang=fr`);
   await member.waitForURL(/\/login|\/$/, { timeout: 15000 }).catch(() => {});
-  if ((await member.locator('table, .seller-order-card').count()) > 0) throw new Error('member still sees orders');
+  if ((await member.locator('table, .seller-order-card').count()) > 0)
+    throw new Error('member still sees orders');
 });
 await browser.close();
 for (const r of results) console.log(r.join(' | '));

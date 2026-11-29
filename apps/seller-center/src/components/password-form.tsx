@@ -9,10 +9,25 @@ export function PasswordForm({ locale }: { readonly locale: Locale }) {
   const [state, action, pending] = useActionState(changePasswordAction, {});
   const message = (error: NonNullable<typeof state.error>) =>
     ({
-      wrong: lang(locale, 'Mot de passe actuel incorrect.', 'كلمة المرور الحالية غير صحيحة.', 'Current password is incorrect.'),
+      wrong: lang(
+        locale,
+        'Mot de passe actuel incorrect.',
+        'كلمة المرور الحالية غير صحيحة.',
+        'Current password is incorrect.',
+      ),
       weak: authCopy[locale].weak,
-      same: lang(locale, 'Choisissez un mot de passe différent de l’actuel.', 'اختر كلمة مرور مختلفة عن الحالية.', 'Choose a password different from the current one.'),
-      mismatch: lang(locale, 'Les deux nouveaux mots de passe ne correspondent pas.', 'كلمتا المرور الجديدتان غير متطابقتين.', 'The two new passwords do not match.'),
+      same: lang(
+        locale,
+        'Choisissez un mot de passe différent de l’actuel.',
+        'اختر كلمة مرور مختلفة عن الحالية.',
+        'Choose a password different from the current one.',
+      ),
+      mismatch: lang(
+        locale,
+        'Les deux nouveaux mots de passe ne correspondent pas.',
+        'كلمتا المرور الجديدتان غير متطابقتين.',
+        'The two new passwords do not match.',
+      ),
       limited: authCopy[locale].limited,
       csrf: copy[locale].csrf,
       unauthorized: copy[locale].unauthorized,
@@ -55,9 +70,29 @@ export function PasswordForm({ locale }: { readonly locale: Locale }) {
               'Change it at any time. Your other devices will be signed out; two-step verification stays on.',
             )}
           </p>
-          {field('password-current', 'current', lang(locale, 'Mot de passe actuel', 'كلمة المرور الحالية', 'Current password'), 'current-password')}
-          {field('password-new', 'password', lang(locale, 'Nouveau mot de passe', 'كلمة المرور الجديدة', 'New password'), 'new-password')}
-          {field('password-confirm', 'confirm', lang(locale, 'Confirmer le nouveau mot de passe', 'تأكيد كلمة المرور الجديدة', 'Confirm the new password'), 'new-password')}
+          {field(
+            'password-current',
+            'current',
+            lang(locale, 'Mot de passe actuel', 'كلمة المرور الحالية', 'Current password'),
+            'current-password',
+          )}
+          {field(
+            'password-new',
+            'password',
+            lang(locale, 'Nouveau mot de passe', 'كلمة المرور الجديدة', 'New password'),
+            'new-password',
+          )}
+          {field(
+            'password-confirm',
+            'confirm',
+            lang(
+              locale,
+              'Confirmer le nouveau mot de passe',
+              'تأكيد كلمة المرور الجديدة',
+              'Confirm the new password',
+            ),
+            'new-password',
+          )}
           {state.error && (
             <p className="notice error" role="alert">
               {message(state.error)}

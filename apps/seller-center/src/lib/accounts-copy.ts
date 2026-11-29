@@ -1,7 +1,8 @@
 export const accountsCopy = {
   fr: {
     sellers: 'Comptes vendeurs',
-    sellersBody: 'Tous les vendeurs, avec leurs offres, commandes et avis. Ouvrez un compte pour agir.',
+    sellersBody:
+      'Tous les vendeurs, avec leurs offres, commandes et avis. Ouvrez un compte pour agir.',
     open: 'Ouvrir le compte',
     closed: 'Supprimé',
     profile: 'Profil',
@@ -19,9 +20,11 @@ export const accountsCopy = {
     suspend: 'Retirer de la vente',
     restore: 'Remettre en vente',
     removeOffer: 'Supprimer l’offre',
-    removeOfferWarn: 'Je confirme : une offre déjà commandée reste dans l’historique mais quitte le site pour de bon.',
+    removeOfferWarn:
+      'Je confirme : une offre déjà commandée reste dans l’historique mais quitte le site pour de bon.',
     removeProduct: 'Retirer le produit',
-    removeProductWarn: 'Je confirme : le produit et toutes ses offres (tous vendeurs) quittent le site.',
+    removeProductWarn:
+      'Je confirme : le produit et toutes ses offres (tous vendeurs) quittent le site.',
     deleteReview: 'Supprimer',
     deleteReviewWarn: 'Je confirme la suppression de cet avis et de la réponse.',
     danger: 'Supprimer le compte vendeur',
@@ -42,7 +45,8 @@ export const accountsCopy = {
   },
   en: {
     sellers: 'Seller accounts',
-    sellersBody: 'All sellers, with their offers, orders and reviews. Open an account to act on it.',
+    sellersBody:
+      'All sellers, with their offers, orders and reviews. Open an account to act on it.',
     open: 'Open the account',
     closed: 'Deleted',
     profile: 'Profile',
@@ -60,7 +64,8 @@ export const accountsCopy = {
     suspend: 'Take off sale',
     restore: 'Put back on sale',
     removeOffer: 'Delete the offer',
-    removeOfferWarn: 'I confirm: an offer already ordered stays in the history but leaves the site for good.',
+    removeOfferWarn:
+      'I confirm: an offer already ordered stays in the history but leaves the site for good.',
     removeProduct: 'Remove the product',
     removeProductWarn: 'I confirm: the product and all its offers (every seller) leave the site.',
     deleteReview: 'Delete',

@@ -36,11 +36,7 @@
       [
         "expo-localization",
         {
-          "supportedLocales": [
-            "fr",
-            "ar",
-            "en"
-          ]
+          "supportedLocales": ["fr", "ar", "en"]
         }
       ],
       "expo-image",

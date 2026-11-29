@@ -55,9 +55,14 @@ const fillCart = async () => {
 };
 const browser = await chromium.launch();
 await check('Seller Center: the seller creates a 10 % code', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/local-login`);
-  await page.locator('form:has(input[value=seller]) button[type=submit], button[value=seller]').first().click();
+  await page
+    .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
+    .first()
+    .click();
   await page.waitForTimeout(2000);
   await page.goto(`${SC}/coupons?lang=fr`);
   await page.fill('#coupon-code', CODE.toLowerCase());
@@ -69,14 +74,20 @@ await check('Seller Center: the seller creates a 10 % code', async () => {
 let orderId = null;
 await check('shop: an unknown code is refused, a valid one discounts the order', async () => {
   await fillCart();
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    locale: 'fr-FR',
+  });
   await context.addCookies([
     { name: 'atlas_customer_session', value: customer, url: SHOP, httpOnly: true, sameSite: 'Lax' },
   ]);
   const page = await context.newPage();
   await page.goto(`${SHOP}/cart?lang=fr`);
   await page.selectOption('#checkout-wilaya', 'test');
-  const value = await page.locator('#checkout-destination option:not([disabled])').first().getAttribute('value');
+  const value = await page
+    .locator('#checkout-destination option:not([disabled])')
+    .first()
+    .getAttribute('value');
   await page.selectOption('#checkout-destination', value);
   await page.fill('#checkout-recipientName', 'Nadia K.');
   await page.fill('#checkout-phone', '0555112233');
@@ -84,8 +95,11 @@ await check('shop: an unknown code is refused, a valid one discounts the order',
   await page.fill('#checkout-city', 'Constantine');
   await page.fill('#checkout-coupon', 'INCONNU99');
   await page.click('.order-form button[type=submit]');
-  await page.getByText('Ce code promo ne s’applique pas à votre panier').waitFor({ timeout: 20000 });
-  if ((await page.inputValue('#checkout-recipientName')) !== 'Nadia K.') throw new Error('form lost');
+  await page
+    .getByText('Ce code promo ne s’applique pas à votre panier')
+    .waitFor({ timeout: 20000 });
+  if ((await page.inputValue('#checkout-recipientName')) !== 'Nadia K.')
+    throw new Error('form lost');
   await page.fill('#checkout-coupon', CODE);
   await page.click('.order-form button[type=submit]');
   await page.waitForURL(/\/checkout\/[0-9a-f-]{36}/, { timeout: 20000 });
@@ -97,13 +111,18 @@ await check('shop: an unknown code is refused, a valid one discounts the order',
   const order = await api(`/api/v1/orders/${orderId}`, customer);
   const so = order.sellerOrders[0];
   if (so.snapshot.discount?.code !== CODE) throw new Error('discount missing on order');
-  if (so.snapshot.totalMinor !== so.snapshot.itemsSubtotalMinor - so.snapshot.discount.amountMinor + so.snapshot.shippingFeeMinor)
+  if (
+    so.snapshot.totalMinor !==
+    so.snapshot.itemsSubtotalMinor - so.snapshot.discount.amountMinor + so.snapshot.shippingFeeMinor
+  )
     throw new Error('total mismatch');
 });
 await check('app: the checkout review shows the discount', async () => {
   // The order above used the only use? No cap was set, so the code applies again.
   await fillCart();
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate((token) => {
     localStorage.setItem('atlas.locale', 'fr');
@@ -130,7 +149,10 @@ await check('app: the checkout review shows the discount', async () => {
   }
   await page.getByRole('button', { name: 'Voir le total' }).click();
   await page.waitForURL(/\/checkout\/[0-9a-f-]{36}/, { timeout: 20000 });
-  await page.getByText(new RegExp(`Code promo ${CODE}`)).first().waitFor({ timeout: 15000 });
+  await page
+    .getByText(new RegExp(`Code promo ${CODE}`))
+    .first()
+    .waitFor({ timeout: 15000 });
 });
 await browser.close();
 // Clean up: cancel the order, disable the code.
@@ -143,6 +165,7 @@ if (orderId) {
     }).catch(() => {});
 }
 const coupon = (await api('/api/v1/seller/coupons', seller)).items.find((c) => c.code === CODE);
-if (coupon) await api(`/api/v1/seller/coupons/${coupon.id}/disable`, seller, { method: 'POST', body: '{}' });
+if (coupon)
+  await api(`/api/v1/seller/coupons/${coupon.id}/disable`, seller, { method: 'POST', body: '{}' });
 for (const r of results) console.log(r.join(' | '));
 process.exitCode = results.some((r) => r[0] === 'FAIL') ? 1 : 0;

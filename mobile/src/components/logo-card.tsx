@@ -71,7 +71,12 @@ export function LogoCard() {
         onPress={() => void choose()}
       />
       {logoUrl ? (
-        <Button label={t.logo.remove} variant="secondary" disabled={busy} onPress={() => void remove()} />
+        <Button
+          label={t.logo.remove}
+          variant="secondary"
+          disabled={busy}
+          onPress={() => void remove()}
+        />
       ) : null}
     </Card>
   );

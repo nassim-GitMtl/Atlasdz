@@ -57,12 +57,21 @@ export default async function Notifications({
           </p>
           <section className="seller-order-list">
             {result.data.items.length === 0 && (
-              <p>{lang(locale, 'Aucune notification à afficher.', 'لا توجد إشعارات لعرضها.', 'No notifications to show.')}</p>
+              <p>
+                {lang(
+                  locale,
+                  'Aucune notification à afficher.',
+                  'لا توجد إشعارات لعرضها.',
+                  'No notifications to show.',
+                )}
+              </p>
             )}
             {result.data.items.map((item) => (
               <article className="seller-order-card" key={`${item.sellerOrderId}:${item.version}`}>
                 <span className="badge">
-                  {item.readAt ? lang(locale, 'Lue', 'مقروءة', 'Read') : lang(locale, 'Nouvelle', 'جديدة', 'New')}
+                  {item.readAt
+                    ? lang(locale, 'Lue', 'مقروءة', 'Read')
+                    : lang(locale, 'Nouvelle', 'جديدة', 'New')}
                 </span>
                 <h2>{orderCopy[locale][item.status]}</h2>
                 <p className="mono">{item.sellerOrderId}</p>

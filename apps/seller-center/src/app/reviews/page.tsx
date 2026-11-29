@@ -43,7 +43,11 @@ const copy = {
   },
 } as const;
 
-export default async function Reviews({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function Reviews({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const query = await searchParams;
   const locale = localeFrom(query.lang);
   const t = copy[locale];
@@ -78,7 +82,10 @@ export default async function Reviews({ searchParams }: { readonly searchParams:
             <article className="seller-order-card" key={review.id}>
               <div className="order-row__head">
                 <h2>
-                  <span aria-label={`${review.rating}/5`}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span>{' '}
+                  <span aria-label={`${review.rating}/5`}>
+                    {'★'.repeat(review.rating)}
+                    {'☆'.repeat(5 - review.rating)}
+                  </span>{' '}
                   {localized(review.productTitle, locale)}
                 </h2>
                 {review.status === 'HIDDEN' ? (
@@ -89,13 +96,21 @@ export default async function Reviews({ searchParams }: { readonly searchParams:
               </div>
               <p className="order-row__meta">{orderDate(review.createdAt, locale)}</p>
               {review.body && <p>{review.body}</p>}
-              <ReviewReplyForm locale={locale} reviewId={review.id} version={review.version} reply={review.reply} />
+              <ReviewReplyForm
+                locale={locale}
+                reviewId={review.id}
+                version={review.version}
+                reply={review.reply}
+              />
             </article>
           ))}
         </section>
       )}
       {page?.nextCursor && (
-        <Link className="button secondary small" href={`${href('/reviews', locale)}&cursor=${encodeURIComponent(page.nextCursor)}`}>
+        <Link
+          className="button secondary small"
+          href={`${href('/reviews', locale)}&cursor=${encodeURIComponent(page.nextCursor)}`}
+        >
           {t.more}
         </Link>
       )}

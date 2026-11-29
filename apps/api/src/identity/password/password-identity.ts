@@ -801,7 +801,13 @@ export class PasswordIdentityRepository {
 
   /** Owner and team members of a seller; `pending` until the member has set up two-step login. */
   public async listTeam(sellerId: string): Promise<
-    readonly { userId: string; email: string; role: 'OWNER' | 'STAFF'; since: string; pending: boolean }[]
+    readonly {
+      userId: string;
+      email: string;
+      role: 'OWNER' | 'STAFF';
+      since: string;
+      pending: boolean;
+    }[]
   > {
     const result = await this.pool.query<{
       user_id: string;

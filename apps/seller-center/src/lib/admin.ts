@@ -63,7 +63,13 @@ export const createCategory = (
 export const updateCategory = (
   token: string,
   id: string,
-  input: { titleFr: string; titleAr: string; titleEn: string; status: string; restrictionClass: string },
+  input: {
+    titleFr: string;
+    titleAr: string;
+    titleEn: string;
+    status: string;
+    restrictionClass: string;
+  },
 ) =>
   call(
     `/api/v1/admin/categories/${encodeURIComponent(id)}`,
@@ -150,7 +156,13 @@ const SellerDetail = z.object({
     closedAt: z.string().nullable(),
   }),
   users: z.array(
-    z.object({ userId: z.uuid(), email: z.string(), phone: z.string().nullable(), status: z.string(), createdAt: z.string() }),
+    z.object({
+      userId: z.uuid(),
+      email: z.string(),
+      phone: z.string().nullable(),
+      status: z.string(),
+      createdAt: z.string(),
+    }),
   ),
   offers: z.array(
     z.object({
@@ -210,7 +222,11 @@ const Customer = z.object({
 });
 export type AdminCustomer = z.infer<typeof Customer>;
 export const findCustomers = (token: string, email: string) =>
-  call(`/api/v1/admin/customers?email=${encodeURIComponent(email)}`, z.object({ items: Customer.array() }), token);
+  call(
+    `/api/v1/admin/customers?email=${encodeURIComponent(email)}`,
+    z.object({ items: Customer.array() }),
+    token,
+  );
 export const closeCustomer = (token: string, id: string) =>
   call(`/api/v1/admin/customers/${path(id)}/close`, Done, token, {});
 

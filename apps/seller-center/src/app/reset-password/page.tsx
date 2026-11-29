@@ -20,7 +20,11 @@ export default async function ResetPassword({
   return (
     <Shell locale={locale} currentPath="/reset-password">
       <section className="login-panel">
-        <h1>{welcome ? lang(locale, 'Bienvenue dans l’équipe', 'مرحبًا بك في الفريق', 'Welcome to the team') : t.resetTitle}</h1>
+        <h1>
+          {welcome
+            ? lang(locale, 'Bienvenue dans l’équipe', 'مرحبًا بك في الفريق', 'Welcome to the team')
+            : t.resetTitle}
+        </h1>
         {welcome && (
           <p>
             {lang(

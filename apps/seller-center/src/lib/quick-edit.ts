@@ -44,7 +44,12 @@ export function changedRows(form: FormData): { rows: QuickEditRow[]; invalid: st
     const version = Number(field('version'));
     const priceMinor = parseDinars(price);
     const availableQuantity = parseStock(stock);
-    if (!Number.isSafeInteger(version) || version < 1 || priceMinor === undefined || availableQuantity === undefined) {
+    if (
+      !Number.isSafeInteger(version) ||
+      version < 1 ||
+      priceMinor === undefined ||
+      availableQuantity === undefined
+    ) {
       invalid.push(id.data);
       continue;
     }

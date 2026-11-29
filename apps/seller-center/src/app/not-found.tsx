@@ -7,7 +7,14 @@ export default async function NotFound() {
   return (
     <main className="empty-state">
       <span className="eyebrow">ATLAS DZ · 404</span>
-      <h1>{lang(locale, 'Cette page n’est pas disponible.', 'الصفحة غير متاحة.', 'This page is not available.')}</h1>
+      <h1>
+        {lang(
+          locale,
+          'Cette page n’est pas disponible.',
+          'الصفحة غير متاحة.',
+          'This page is not available.',
+        )}
+      </h1>
       <Link className="button" href={href('/', locale)}>
         {copy[locale].reconnect}
       </Link>

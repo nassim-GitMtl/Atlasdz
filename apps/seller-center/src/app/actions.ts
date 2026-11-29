@@ -71,7 +71,13 @@ export async function loginAction(_state: ActionState, form: FormData): Promise<
     const session = await createLocalSession(account);
     const expiry = new Date(session.expiresAt);
     if (expiry.getTime() <= Date.now()) return { error: 'unauthorized' };
-    const options = { httpOnly: true, secure: false, sameSite: 'strict', path: '/', expires: expiry } as const;
+    const options = {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'strict',
+      path: '/',
+      expires: expiry,
+    } as const;
     const jar = await cookies();
     jar.set(SESSION_COOKIE, session.accessToken, options);
     jar.set(KIND_COOKIE, account === 'admin' ? 'staff' : 'seller', options);
@@ -139,10 +145,7 @@ export async function approveOfferAction(
 }
 
 /** Staff refuses a pending offer with a reason the seller receives by email and sees. */
-export async function rejectOfferAction(
-  _state: ActionState,
-  form: FormData,
-): Promise<ActionState> {
+export async function rejectOfferAction(_state: ActionState, form: FormData): Promise<ActionState> {
   if (!(await validOrigin())) return { error: 'csrf' };
   const token = await accessToken();
   if (!token) return { error: 'unauthorized' };
@@ -202,7 +205,10 @@ export interface QuickEditState {
   /** Offers saved by the last submission. */
   readonly saved?: number;
   /** Offers not saved, with the reason (others were saved). */
-  readonly failed?: readonly { readonly id: string; readonly reason: 'invalid' | 'conflict' | 'unavailable' }[];
+  readonly failed?: readonly {
+    readonly id: string;
+    readonly reason: 'invalid' | 'conflict' | 'unavailable';
+  }[];
 }
 
 /**
@@ -319,7 +325,14 @@ export async function addOrderNoteAction(state: NoteState, form: FormData): Prom
     await addOrderNote(token, id.data, input.data);
   } catch (error) {
     const code = error instanceof SellerApiError ? error.code : 'unavailable';
-    return { error: code === 'forbidden' || code === 'unauthorized' ? code : code === 'invalid' ? 'invalid' : 'unavailable' };
+    return {
+      error:
+        code === 'forbidden' || code === 'unauthorized'
+          ? code
+          : code === 'invalid'
+            ? 'invalid'
+            : 'unavailable',
+    };
   }
   revalidatePath(`/orders/${id.data}`);
   return { done: (state.done ?? 0) + 1 };
@@ -340,12 +353,16 @@ export interface ImportState {
  * Other columns are ignored; delivery time, pre-order and a running promotion are kept. Bad
  * lines are reported by line number and nothing is sent for them.
  */
-export async function importOffersAction(_state: ImportState, form: FormData): Promise<ImportState> {
+export async function importOffersAction(
+  _state: ImportState,
+  form: FormData,
+): Promise<ImportState> {
   if (!(await validOrigin())) return { error: 'csrf' };
   const token = await accessToken();
   if (!token) return { error: 'unauthorized' };
   const file = form.get('file');
-  if (!(file instanceof File) || file.size === 0 || file.size > 1024 * 1024) return { error: 'file' };
+  if (!(file instanceof File) || file.size === 0 || file.size > 1024 * 1024)
+    return { error: 'file' };
   const { rows, problems } = importRows(parseCsv(await file.text()));
   const reported: NonNullable<ImportState['problems']>[number][] = [...problems];
   let saved = 0;
@@ -353,7 +370,10 @@ export async function importOffersAction(_state: ImportState, form: FormData): P
   for (const row of rows) {
     try {
       const current = await getOffer(token, row.id).catch((error: unknown) => {
-        if (error instanceof SellerApiError && ['forbidden', 'conflict', 'invalid'].includes(error.code))
+        if (
+          error instanceof SellerApiError &&
+          ['forbidden', 'conflict', 'invalid'].includes(error.code)
+        )
           return null;
         throw error;
       });
@@ -361,7 +381,10 @@ export async function importOffersAction(_state: ImportState, form: FormData): P
         reported.push({ line: row.line, reason: 'unknown' });
         continue;
       }
-      if (current.priceMinor === row.priceMinor && current.availableQuantity === row.availableQuantity) {
+      if (
+        current.priceMinor === row.priceMinor &&
+        current.availableQuantity === row.availableQuantity
+      ) {
         unchanged += 1;
         continue;
       }
@@ -375,7 +398,10 @@ export async function importOffersAction(_state: ImportState, form: FormData): P
       saved += 1;
     } catch (error) {
       const code = error instanceof SellerApiError ? error.code : 'unavailable';
-      reported.push({ line: row.line, reason: code === 'unavailable' || code === 'unauthorized' ? 'unavailable' : 'refused' });
+      reported.push({
+        line: row.line,
+        reason: code === 'unavailable' || code === 'unauthorized' ? 'unavailable' : 'refused',
+      });
     }
   }
   if (saved > 0) {
@@ -422,7 +448,8 @@ export async function resolveReportsAction(
   if (!token) return { error: 'unauthorized' };
   const id = UuidSchema.safeParse(form.get('productId'));
   const action = form.get('action');
-  if (!id.success || (action !== 'DISMISS' && action !== 'REMOVE_PRODUCT')) return { error: 'invalid' };
+  if (!id.success || (action !== 'DISMISS' && action !== 'REMOVE_PRODUCT'))
+    return { error: 'invalid' };
   try {
     await resolveProductReports(token, id.data, action);
   } catch {

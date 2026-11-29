@@ -17,7 +17,11 @@ const reasonLabel = (reason: string, locale: Locale) =>
   })[reason] ?? reason;
 
 /** Staff review of listings reported by customers, most reported first. */
-export default async function AdminReports({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function AdminReports({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
@@ -42,7 +46,14 @@ export default async function AdminReports({ searchParams }: { readonly searchPa
       {!result.items ? (
         <ServiceState error={result.error} locale={locale} retryPath="/admin/reports" />
       ) : result.items.length === 0 ? (
-        <p className="notice">{lang(locale, 'Aucun signalement en attente.', 'لا توجد بلاغات معلّقة.', 'No reports waiting.')}</p>
+        <p className="notice">
+          {lang(
+            locale,
+            'Aucun signalement en attente.',
+            'لا توجد بلاغات معلّقة.',
+            'No reports waiting.',
+          )}
+        </p>
       ) : (
         <ul className="plain-list panel-list">
           {result.items.map((item) => (
@@ -50,8 +61,11 @@ export default async function AdminReports({ searchParams }: { readonly searchPa
               <span>
                 <strong>{item.title}</strong>
                 <small>
-                  {item.count} · {Object.entries(item.reasons).map(([reason, n]) => `${reasonLabel(reason, locale)} (${n})`).join(', ')} ·{' '}
-                  {orderDate(item.latestAt, locale)} · {item.slug} · {item.productStatus}
+                  {item.count} ·{' '}
+                  {Object.entries(item.reasons)
+                    .map(([reason, n]) => `${reasonLabel(reason, locale)} (${n})`)
+                    .join(', ')}{' '}
+                  · {orderDate(item.latestAt, locale)} · {item.slug} · {item.productStatus}
                 </small>
                 {item.details.length > 0 && (
                   <ul className="report-details">

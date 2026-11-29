@@ -17,7 +17,9 @@ const check = async (name, fn) => {
 };
 const browser = await chromium.launch();
 await check('typing shows suggestions; keyboard opens the product', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/?lang=fr`);
   const box = page.getByRole('combobox');
   await box.click();
@@ -35,7 +37,9 @@ await check('typing shows suggestions; keyboard opens the product', async () => 
   await page.waitForURL(/\/product\/coffee-maker-compact/, { timeout: 15000 });
 });
 await check('Enter without a highlight still searches', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/?lang=fr`);
   const box = page.getByRole('combobox');
   await box.fill('friteuse');
@@ -43,7 +47,9 @@ await check('Enter without a highlight still searches', async () => {
   await page.waitForURL(/\/search\?query=friteuse/, { timeout: 15000 });
 });
 await check('Arabic: suggestions in RTL without overflow', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 360, height: 800 } })
+  ).newPage();
   await page.goto(`${SHOP}/?lang=ar`);
   const box = page.getByRole('combobox');
   await box.click();
@@ -53,7 +59,9 @@ await check('Arabic: suggestions in RTL without overflow', async () => {
   if (over > 0) throw new Error(`overflow ${over}`);
 });
 await check('app: suggestions under the search box open the product', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate(() => localStorage.setItem('atlas.locale', 'fr'));
   await page.goto(APP);
@@ -61,7 +69,10 @@ await check('app: suggestions under the search box open the product', async () =
   await box.click();
   await box.pressSequentially('ecouteur', { delay: 60 });
   const list = page.getByLabel('Suggestions');
-  await list.getByRole('link', { name: /Écouteurs sans fil/ }).first().click({ timeout: 15000 });
+  await list
+    .getByRole('link', { name: /Écouteurs sans fil/ })
+    .first()
+    .click({ timeout: 15000 });
   await page.waitForURL(/\/product\/earbuds-wireless/, { timeout: 15000 });
 });
 await browser.close();

@@ -8,7 +8,9 @@ import { ProductGrid } from './product-card';
 
 async function load(slugs: readonly string[]): Promise<CatalogProduct[]> {
   if (slugs.length === 0) return [];
-  const response = await fetch(`/favorites/products?slugs=${slugs.map(encodeURIComponent).join(',')}`);
+  const response = await fetch(
+    `/favorites/products?slugs=${slugs.map(encodeURIComponent).join(',')}`,
+  );
   if (!response.ok) throw new Error('unavailable');
   const items = ((await response.json()) as { items: CatalogProduct[] }).items;
   // Keep the saved order (most recent first).
@@ -27,7 +29,9 @@ export function FavoritesView({ locale }: { readonly locale: Locale }) {
       const favorites = readList(FAVORITES_KEY, 60);
       const recent = readList(RECENT_KEY, 20).filter((slug) => !favorites.includes(slug));
       Promise.all([load(favorites), load(recent)])
-        .then(([favoriteItems, recentItems]) => setState({ favorites: favoriteItems, recent: recentItems }))
+        .then(([favoriteItems, recentItems]) =>
+          setState({ favorites: favoriteItems, recent: recentItems }),
+        )
         .catch(() => setState({ error: true }));
     };
     refresh();
@@ -37,10 +41,16 @@ export function FavoritesView({ locale }: { readonly locale: Locale }) {
   if (state.error)
     return (
       <p className="notice error" role="alert">
-        {lang(locale, 'La liste n’a pas pu être chargée. Réessayez.', 'تعذر تحميل القائمة. حاول مجددًا.', 'The list could not be loaded. Try again.')}
+        {lang(
+          locale,
+          'La liste n’a pas pu être chargée. Réessayez.',
+          'تعذر تحميل القائمة. حاول مجددًا.',
+          'The list could not be loaded. Try again.',
+        )}
       </p>
     );
-  if (!state.favorites) return <p role="status">{lang(locale, 'Chargement…', 'جارٍ التحميل…', 'Loading…')}</p>;
+  if (!state.favorites)
+    return <p role="status">{lang(locale, 'Chargement…', 'جارٍ التحميل…', 'Loading…')}</p>;
   return (
     <>
       <section aria-labelledby="favorites-title">
@@ -63,7 +73,9 @@ export function FavoritesView({ locale }: { readonly locale: Locale }) {
       </section>
       {state.recent && state.recent.length > 0 && (
         <section aria-labelledby="recent-title">
-          <h2 id="recent-title">{lang(locale, 'Vus récemment', 'شوهدت مؤخرًا', 'Recently viewed')}</h2>
+          <h2 id="recent-title">
+            {lang(locale, 'Vus récemment', 'شوهدت مؤخرًا', 'Recently viewed')}
+          </h2>
           <ProductGrid products={state.recent} locale={locale} />
         </section>
       )}

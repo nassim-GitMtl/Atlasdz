@@ -10,9 +10,13 @@ export interface QuestionState {
 }
 
 /** Sends a signed-in customer's question about a product (shown without their name). */
-export async function askQuestionAction(_state: QuestionState, form: FormData): Promise<QuestionState> {
+export async function askQuestionAction(
+  _state: QuestionState,
+  form: FormData,
+): Promise<QuestionState> {
   const h = await headers();
-  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host'))) return { result: 'csrf' };
+  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host')))
+    return { result: 'csrf' };
   const token = await customerToken();
   if (!token) return { result: 'auth' };
   const slug = CatalogSlugSchema.safeParse(form.get('slug'));
@@ -20,7 +24,10 @@ export async function askQuestionAction(_state: QuestionState, form: FormData): 
   if (!slug.success || !input.success) return { result: 'invalid' };
   try {
     const response = await fetch(
-      new URL(`/api/v1/catalog/products/${encodeURIComponent(slug.data)}/questions`, customerApiOrigin(process.env)),
+      new URL(
+        `/api/v1/catalog/products/${encodeURIComponent(slug.data)}/questions`,
+        customerApiOrigin(process.env),
+      ),
       {
         method: 'POST',
         cache: 'no-store',

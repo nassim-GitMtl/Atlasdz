@@ -168,7 +168,11 @@ describe('saved products with current prices', () => {
   it('shows today’s lowest price in the saved order and leaves out products off sale', () => {
     const list = currentSummaries(
       [saved('friteuse', 1_250_000), saved('valise', 980_000), saved('retire', 100_000)],
-      [product('valise', [990_000, 1_000_000]), product('friteuse', [1_251_000]), product('vide', [])],
+      [
+        product('valise', [990_000, 1_000_000]),
+        product('friteuse', [1_251_000]),
+        product('vide', []),
+      ],
     );
     assert.deepEqual(
       list.map((item) => [item.slug, item.priceMinor]),

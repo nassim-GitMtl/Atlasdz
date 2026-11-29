@@ -3,7 +3,8 @@ export const dashboardCopy = {
     title: 'À faire aujourd’hui',
     addOffer: 'Ajouter une offre',
     toAccept: 'À accepter',
-    acceptBefore: 'La première expire à {time}. Sans réponse, la commande expire et le client est prévenu.',
+    acceptBefore:
+      'La première expire à {time}. Sans réponse, la commande expire et le client est prévenu.',
     nothingToAccept: 'Aucune commande en attente de votre réponse.',
     preparing: 'En préparation',
     preparingBody: 'Acceptées : préparez, expédiez puis indiquez le suivi.',
@@ -17,7 +18,8 @@ export const dashboardCopy = {
     total: 'Total à encaisser',
     deadline: 'Accepter avant',
     open: 'Traiter',
-    totalNote: 'Total à encaisser = articles + une livraison par commande vendeur. Refuser demande un motif, transmis au client.',
+    totalNote:
+      'Total à encaisser = articles + une livraison par commande vendeur. Refuser demande un motif, transmis au client.',
     lowStock: 'Stock faible',
     left: '{n} en stock',
     update: 'Mettre à jour',
@@ -26,7 +28,8 @@ export const dashboardCopy = {
     awaitingCustomer: 'Attendent le client',
     answer: 'Répondre aux demandes',
     delivered: 'Livré et confirmé · 30 derniers jours',
-    deliveredBody: '{n} commande(s). Payé par les clients à la livraison, livraison incluse. Ce n’est pas un bénéfice.',
+    deliveredBody:
+      '{n} commande(s). Payé par les clients à la livraison, livraison incluse. Ce n’est pas un bénéfice.',
     allOrders: 'Toutes les commandes',
     unavailable: 'Certaines données sont momentanément indisponibles.',
   },
@@ -34,7 +37,8 @@ export const dashboardCopy = {
     title: 'To do today',
     addOffer: 'Add an offer',
     toAccept: 'To accept',
-    acceptBefore: 'The first one expires at {time}. Without an answer, the order expires and the customer is told.',
+    acceptBefore:
+      'The first one expires at {time}. Without an answer, the order expires and the customer is told.',
     nothingToAccept: 'No orders waiting for your answer.',
     preparing: 'Being prepared',
     preparingBody: 'Accepted: prepare, ship, then add the tracking.',
@@ -48,7 +52,8 @@ export const dashboardCopy = {
     total: 'Total to collect',
     deadline: 'Accept before',
     open: 'Handle',
-    totalNote: 'Total to collect = items + one delivery per seller order. Refusing needs a reason, sent to the customer.',
+    totalNote:
+      'Total to collect = items + one delivery per seller order. Refusing needs a reason, sent to the customer.',
     lowStock: 'Low stock',
     left: '{n} in stock',
     update: 'Update',
@@ -57,7 +62,8 @@ export const dashboardCopy = {
     awaitingCustomer: 'Waiting for the customer',
     answer: 'Answer requests',
     delivered: 'Delivered and confirmed · last 30 days',
-    deliveredBody: '{n} order(s). Paid by customers on delivery, delivery included. This is not profit.',
+    deliveredBody:
+      '{n} order(s). Paid by customers on delivery, delivery included. This is not profit.',
     allOrders: 'All orders',
     unavailable: 'Some data is briefly unavailable.',
   },
@@ -79,7 +85,8 @@ export const dashboardCopy = {
     total: 'المبلغ المستحق',
     deadline: 'اقبل قبل',
     open: 'معالجة',
-    totalNote: 'المبلغ المستحق = المنتجات + توصيل واحد لكل طلب بائع. الرفض يتطلب سببًا يُرسل إلى الزبون.',
+    totalNote:
+      'المبلغ المستحق = المنتجات + توصيل واحد لكل طلب بائع. الرفض يتطلب سببًا يُرسل إلى الزبون.',
     lowStock: 'مخزون منخفض',
     left: '{n} في المخزون',
     update: 'تحديث',

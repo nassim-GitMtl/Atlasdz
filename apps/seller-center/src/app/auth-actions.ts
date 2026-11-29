@@ -161,7 +161,10 @@ export async function reviewSellerAction(
     return { error: 'invalid' };
   }
   // Approval: staff confirm they saw the register extract and the NIF document.
-  if (decision === 'APPROVE' && (form.get('checkRegister') !== 'yes' || form.get('checkTaxId') !== 'yes'))
+  if (
+    decision === 'APPROVE' &&
+    (form.get('checkRegister') !== 'yes' || form.get('checkTaxId') !== 'yes')
+  )
     return { error: 'checks' };
   try {
     await reviewSeller(token, sellerId.data, decision, decision === 'REJECT' ? reason : undefined);
@@ -228,7 +231,8 @@ export interface PhotoState {
 }
 
 export interface TeamState {
-  readonly error?: 'invalid' | 'exists' | 'full' | 'forbidden' | 'csrf' | 'unauthorized' | 'unavailable';
+  readonly error?:
+    'invalid' | 'exists' | 'full' | 'forbidden' | 'csrf' | 'unauthorized' | 'unavailable';
   readonly done?: 'invited' | 'removed';
   readonly email?: string;
 }
@@ -246,7 +250,8 @@ export async function teamAction(_state: TeamState, form: FormData): Promise<Tea
       revalidatePath('/team');
       return { done: 'removed' };
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return { error: 'invalid', email };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254)
+      return { error: 'invalid', email };
     await inviteTeamMember(token, email, localeFrom(str(form, 'lang')));
   } catch (error) {
     const code = error instanceof AuthApiError ? error.code : 'unavailable';
@@ -284,7 +289,10 @@ export async function logoAction(_state: LogoState, form: FormData): Promise<Log
     !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
   )
     return { error: 'invalid' };
-  const result = await changeSellerLogo(token, { bytes: await file.arrayBuffer(), contentType: file.type });
+  const result = await changeSellerLogo(token, {
+    bytes: await file.arrayBuffer(),
+    contentType: file.type,
+  });
   if (result !== 'ok') return { error: result };
   revalidatePath('/account');
   return { done: 'uploaded' };
@@ -352,7 +360,8 @@ export interface HolidayState {
  * reopens the shop now (`reopen`).
  */
 export interface PasswordChangeState {
-  readonly error?: 'wrong' | 'weak' | 'same' | 'mismatch' | 'limited' | 'csrf' | 'unauthorized' | 'unavailable';
+  readonly error?:
+    'wrong' | 'weak' | 'same' | 'mismatch' | 'limited' | 'csrf' | 'unauthorized' | 'unavailable';
   readonly done?: boolean;
 }
 

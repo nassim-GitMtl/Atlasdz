@@ -11,9 +11,30 @@ import { getCategories, getProductPage } from '@/lib/catalog-api';
 import { copy, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 
 const editorial = {
-  fr: { title: 'Trouvez votre prochain coup de cœur.', body: 'Les offres de vendeurs algériens, payées à la livraison.', phones: 'Smartphones et écouteurs.', beauty: 'Le rituel beauté.', kitchen: 'Le coin cuisine.', all: 'Tout le catalogue' },
-  en: { title: 'Find your next favourite.', body: 'Offers from Algerian sellers, paid on delivery.', phones: 'Smartphones and earbuds.', beauty: 'The beauty routine.', kitchen: 'The kitchen corner.', all: 'All products' },
-  ar: { title: 'اعثر على قطعتك المفضلة التالية.', body: 'عروض لبائعين جزائريين، والدفع عند الاستلام.', phones: 'هواتف ذكية وسماعات.', beauty: 'روتين الجمال.', kitchen: 'ركن المطبخ.', all: 'كل الكتالوج' },
+  fr: {
+    title: 'Trouvez votre prochain coup de cœur.',
+    body: 'Les offres de vendeurs algériens, payées à la livraison.',
+    phones: 'Smartphones et écouteurs.',
+    beauty: 'Le rituel beauté.',
+    kitchen: 'Le coin cuisine.',
+    all: 'Tout le catalogue',
+  },
+  en: {
+    title: 'Find your next favourite.',
+    body: 'Offers from Algerian sellers, paid on delivery.',
+    phones: 'Smartphones and earbuds.',
+    beauty: 'The beauty routine.',
+    kitchen: 'The kitchen corner.',
+    all: 'All products',
+  },
+  ar: {
+    title: 'اعثر على قطعتك المفضلة التالية.',
+    body: 'عروض لبائعين جزائريين، والدفع عند الاستلام.',
+    phones: 'هواتف ذكية وسماعات.',
+    beauty: 'روتين الجمال.',
+    kitchen: 'ركن المطبخ.',
+    all: 'كل الكتالوج',
+  },
 } as const;
 
 function productCount(count: number, locale: 'fr' | 'ar' | 'en'): string {
@@ -24,7 +45,11 @@ function productCount(count: number, locale: 'fr' | 'ar' | 'en'): string {
   return count <= 10 ? `${count} منتجات` : `${count} منتجًا`;
 }
 
-export default async function HomePage({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function HomePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const params = await searchParams;
   const locale = resolveLocale(params.lang);
   const t = copy[locale];
@@ -39,17 +64,44 @@ export default async function HomePage({ searchParams }: { readonly searchParams
       <div className="home-shell">
         <section className="discovery" aria-labelledby="hero-title">
           <div className="discovery-heading">
-            <div><h1 id="hero-title">{c.title}</h1><p>{c.body}</p></div>
-            <Link className="section-link" href={localizedHref('/search', locale)}>{t.allOffers}<ArrowRight aria-hidden="true" size={18} /></Link>
+            <div>
+              <h1 id="hero-title">{c.title}</h1>
+              <p>{c.body}</p>
+            </div>
+            <Link className="section-link" href={localizedHref('/search', locale)}>
+              {t.allOffers}
+              <ArrowRight aria-hidden="true" size={18} />
+            </Link>
           </div>
           <div className="discovery-tiles">
             {featured.map((category, index) => (
-              <Link className={`discovery-tile discovery-tile--${category.slug} ${index === 0 ? 'discovery-tile--lead' : ''}`} href={localizedHref(`/category/${category.slug}`, locale)} key={category.slug}>
-                <Image src={categoryImage(category.slug)} alt="" width={600} height={600} priority sizes={index === 0 ? '(max-width: 760px) 100vw, 45vw' : '(max-width: 760px) 50vw, 25vw'} />
+              <Link
+                className={`discovery-tile discovery-tile--${category.slug} ${index === 0 ? 'discovery-tile--lead' : ''}`}
+                href={localizedHref(`/category/${category.slug}`, locale)}
+                key={category.slug}
+              >
+                <Image
+                  src={categoryImage(category.slug)}
+                  alt=""
+                  width={600}
+                  height={600}
+                  priority
+                  sizes={
+                    index === 0 ? '(max-width: 760px) 100vw, 45vw' : '(max-width: 760px) 50vw, 25vw'
+                  }
+                />
                 <div className="discovery-tile__copy">
-                  <span>{index === 0 ? `${text(category.title, locale)} · ${productCount(category.productCount, locale)}` : productCount(category.productCount, locale)}</span>
+                  <span>
+                    {index === 0
+                      ? `${text(category.title, locale)} · ${productCount(category.productCount, locale)}`
+                      : productCount(category.productCount, locale)}
+                  </span>
                   <h2>{index === 0 ? category.heading : text(category.title, locale)}</h2>
-                  {index === 0 && <span className="discovery-arrow"><ArrowRight aria-hidden="true" size={22} weight="bold" /></span>}
+                  {index === 0 && (
+                    <span className="discovery-arrow">
+                      <ArrowRight aria-hidden="true" size={22} weight="bold" />
+                    </span>
+                  )}
                 </div>
               </Link>
             ))}
@@ -58,16 +110,32 @@ export default async function HomePage({ searchParams }: { readonly searchParams
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: jsonForScript(websiteJsonLd(process.env['CUSTOMER_WEB_ORIGIN'] ?? '', 'atlas dz')),
+            __html: jsonForScript(
+              websiteJsonLd(process.env['CUSTOMER_WEB_ORIGIN'] ?? '', 'atlas dz'),
+            ),
           }}
         />
         <RecentStrip locale={locale} />
         <section className="home-section home-section--products" aria-labelledby="catalog-title">
           <div className="section-heading">
-            <h2 id="catalog-title">{c.all} <span className="result-count">· {page.total}</span></h2>
+            <h2 id="catalog-title">
+              {c.all} <span className="result-count">· {page.total}</span>
+            </h2>
           </div>
-          {page.items.length ? <ProductGrid locale={locale} products={page.items} /> : <EmptyState locale={locale} />}
-          {page.total > page.items.length && <Link className="button button--secondary catalog-more" href={localizedHref('/search', locale)}>{t.allOffers}<ArrowRight aria-hidden="true" size={18} /></Link>}
+          {page.items.length ? (
+            <ProductGrid locale={locale} products={page.items} />
+          ) : (
+            <EmptyState locale={locale} />
+          )}
+          {page.total > page.items.length && (
+            <Link
+              className="button button--secondary catalog-more"
+              href={localizedHref('/search', locale)}
+            >
+              {t.allOffers}
+              <ArrowRight aria-hidden="true" size={18} />
+            </Link>
+          )}
         </section>
       </div>
     </SiteChrome>

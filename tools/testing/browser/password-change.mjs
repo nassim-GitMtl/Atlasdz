@@ -46,19 +46,24 @@ const second = 'new lantern meadow 77';
 const post = (path, body, token) =>
   fetch(`${API}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(body),
   });
 const customer = async (name) => {
   const email = `${name}-${tag}@example.dz`;
   await post('/api/v1/auth/register/customer', { email, password: first, origin: SHOP });
-  const token = (await (await post('/api/v1/auth/login', { email, password: first })).json()).accessToken;
+  const token = (await (await post('/api/v1/auth/login', { email, password: first })).json())
+    .accessToken;
   return { email, token };
 };
 const swapped = async (email) => {
   const old = await post('/api/v1/auth/login', { email, password: first });
   const fresh = await post('/api/v1/auth/login', { email, password: second });
-  if (old.status !== 401 || fresh.status !== 200) throw new Error(`old ${old.status}, new ${fresh.status}`);
+  if (old.status !== 401 || fresh.status !== 200)
+    throw new Error(`old ${old.status}, new ${fresh.status}`);
 };
 const browser = await chromium.launch();
 await check('shop: a customer changes the password from the account page', async () => {
@@ -73,7 +78,9 @@ await check('shop: a customer changes the password from the account page', async
   await page.fill('#change-new', second);
   await page.fill('#change-confirm', 'something else 12');
   await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
-  await page.getByText('Les deux nouveaux mots de passe ne correspondent pas.').waitFor({ timeout: 15000 });
+  await page
+    .getByText('Les deux nouveaux mots de passe ne correspondent pas.')
+    .waitFor({ timeout: 15000 });
   await page.fill('#change-current', first);
   await page.fill('#change-new', second);
   await page.fill('#change-confirm', second);
@@ -89,7 +96,9 @@ await check('Seller Center: staff change the password from Mon compte', async ()
     cwd: '/Users/nams/Documents/Amazon/apps/api',
     input: first,
   });
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/login`);
   await page.fill('#login-email', email);
   await page.fill('#login-password', first);
@@ -112,11 +121,14 @@ await check('Seller Center: staff change the password from Mon compte', async ()
   await page.getByText('Mot de passe changé.').waitFor({ timeout: 15000 });
   const old = await post('/api/v1/auth/login', { email, password: first });
   const fresh = await post('/api/v1/auth/login', { email, password: second });
-  if (old.status !== 401 || fresh.status !== 200) throw new Error(`old ${old.status}, new ${fresh.status}`);
+  if (old.status !== 401 || fresh.status !== 200)
+    throw new Error(`old ${old.status}, new ${fresh.status}`);
 });
 await check('app: a customer changes the password', async () => {
   const { email, token } = await customer('change-app');
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate((value) => {
     localStorage.setItem('atlas.locale', 'fr');

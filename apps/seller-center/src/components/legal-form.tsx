@@ -28,7 +28,13 @@ export function LegalForm({
         <p className="notice error" role="alert">
           {state.error === 'invalid'
             ? t.invalid
-            : copy[locale][state.error === 'csrf' ? 'csrf' : state.error === 'unauthorized' ? 'unauthorized' : 'unavailable']}
+            : copy[locale][
+                state.error === 'csrf'
+                  ? 'csrf'
+                  : state.error === 'unauthorized'
+                    ? 'unauthorized'
+                    : 'unavailable'
+              ]}
         </p>
       )}
       {state.done && (

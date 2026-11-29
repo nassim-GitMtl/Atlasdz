@@ -7,12 +7,27 @@ import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
-const AREAS = ['identity', 'product', 'offer', 'seller', 'seller_order', 'review', 'support', 'catalog', 'order'] as const;
+const AREAS = [
+  'identity',
+  'product',
+  'offer',
+  'seller',
+  'seller_order',
+  'review',
+  'support',
+  'catalog',
+  'order',
+] as const;
 const ACTORS = ['staff', 'seller_user', 'customer', 'service'] as const;
-const param = (value: string | string[] | undefined) => (typeof value === 'string' ? value.trim() : '');
+const param = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value.trim() : '';
 
 /** Staff accountability: who did what, when, on which record (newest first). */
-export default async function AdminAudit({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function AdminAudit({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const query = await searchParams;
   const locale = localeFrom(query.lang);
   const token = await accessToken();
@@ -52,7 +67,12 @@ export default async function AdminAudit({ searchParams }: { readonly searchPara
           </p>
         </div>
       </div>
-      <form className="panel panel--pad audit-filters" action="/admin/audit" method="get" role="search">
+      <form
+        className="panel panel--pad audit-filters"
+        action="/admin/audit"
+        method="get"
+        role="search"
+      >
         <input type="hidden" name="lang" value={locale} />
         <label>
           <span>{lang(locale, 'Domaine', 'المجال', 'Area')}</span>
@@ -77,7 +97,14 @@ export default async function AdminAudit({ searchParams }: { readonly searchPara
           </select>
         </label>
         <label>
-          <span>{lang(locale, 'Identifiant (enregistrement ou auteur)', 'المعرّف (سجل أو منفّذ)', 'Identifier (record or actor)')}</span>
+          <span>
+            {lang(
+              locale,
+              'Identifiant (enregistrement ou auteur)',
+              'المعرّف (سجل أو منفّذ)',
+              'Identifier (record or actor)',
+            )}
+          </span>
           <input name="entity" dir="ltr" maxLength={36} defaultValue={filters.entity} />
         </label>
         <button className="button small" type="submit">
@@ -87,21 +114,28 @@ export default async function AdminAudit({ searchParams }: { readonly searchPara
       {result.data ? (
         <section className="panel" aria-live="polite">
           {result.data.items.length === 0 ? (
-            <p className="panel-empty">{lang(locale, 'Aucun événement.', 'لا توجد أحداث.', 'No events.')}</p>
+            <p className="panel-empty">
+              {lang(locale, 'Aucun événement.', 'لا توجد أحداث.', 'No events.')}
+            </p>
           ) : (
             <ul className="plain-list panel-list audit-list">
               {result.data.items.map((event) => (
                 <li key={event.id}>
                   <span>
                     <strong className="audit-action">{event.action}</strong>
-                    {event.outcome !== 'SUCCEEDED' && <span className="badge badge--bad">{event.outcome}</span>}
+                    {event.outcome !== 'SUCCEEDED' && (
+                      <span className="badge badge--bad">{event.outcome}</span>
+                    )}
                     <small>
                       {orderDate(event.occurredAt, locale)} · {actorLabel(event.actorType)}
                       {event.actorEmail ? ` (${event.actorEmail})` : ''} · {event.entityType}
                       {event.entityId ? (
                         <>
                           {' '}
-                          <Link className="mono" href={`${href('/admin/audit', locale)}&entity=${event.entityId}`}>
+                          <Link
+                            className="mono"
+                            href={`${href('/admin/audit', locale)}&entity=${event.entityId}`}
+                          >
                             {event.entityId.slice(0, 8)}
                           </Link>
                         </>

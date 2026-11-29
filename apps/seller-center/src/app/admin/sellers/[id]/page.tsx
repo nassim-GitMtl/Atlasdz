@@ -55,7 +55,9 @@ export default async function AdminSeller({
 
           <div className="admin-grid">
             <section className="panel panel--pad" aria-labelledby="profile">
-              <h2 id="profile" className="panel-title">{t.profile}</h2>
+              <h2 id="profile" className="panel-title">
+                {t.profile}
+              </h2>
               <dl className="kv-list">
                 <dt>{t.created}</dt>
                 <dd>{orderDate(d.seller.createdAt, locale)}</dd>
@@ -86,7 +88,9 @@ export default async function AdminSeller({
               )}
             </section>
             <section className="panel panel--pad" aria-labelledby="logins">
-              <h2 id="logins" className="panel-title">{t.users}</h2>
+              <h2 id="logins" className="panel-title">
+                {t.users}
+              </h2>
               <ul className="plain-list">
                 {d.users.map((user) => (
                   <li key={user.userId}>
@@ -121,8 +125,12 @@ export default async function AdminSeller({
                   <thead>
                     <tr>
                       <th scope="col">{t.product}</th>
-                      <th scope="col" className="num">{t.price}</th>
-                      <th scope="col" className="num">{t.stock}</th>
+                      <th scope="col" className="num">
+                        {t.price}
+                      </th>
+                      <th scope="col" className="num">
+                        {t.stock}
+                      </th>
                       <th scope="col">{t.status}</th>
                       <th scope="col">{t.actions}</th>
                     </tr>
@@ -138,18 +146,50 @@ export default async function AdminSeller({
                             </small>
                           )}
                         </td>
-                        <td className="num strong"><bdi>{money(offer.priceMinor, locale)}</bdi></td>
+                        <td className="num strong">
+                          <bdi>{money(offer.priceMinor, locale)}</bdi>
+                        </td>
                         <td className="num">{offer.availableQuantity}</td>
-                        <td><span className={`badge badge--${tone(offer.status)}`}>{offer.status}</span></td>
+                        <td>
+                          <span className={`badge badge--${tone(offer.status)}`}>
+                            {offer.status}
+                          </span>
+                        </td>
                         <td>
                           <div className="decision">
                             {offer.status === 'SUSPENDED' ? (
-                              !closed && <AccountActionForm action="restore-offer" id={offer.offerId} label={t.restore} locale={locale} />
+                              !closed && (
+                                <AccountActionForm
+                                  action="restore-offer"
+                                  id={offer.offerId}
+                                  label={t.restore}
+                                  locale={locale}
+                                />
+                              )
                             ) : (
-                              <AccountActionForm action="suspend-offer" id={offer.offerId} label={t.suspend} locale={locale} />
+                              <AccountActionForm
+                                action="suspend-offer"
+                                id={offer.offerId}
+                                label={t.suspend}
+                                locale={locale}
+                              />
                             )}
-                            <AccountActionForm action="remove-offer" id={offer.offerId} label={t.removeOffer} locale={locale} danger warning={t.removeOfferWarn} />
-                            <AccountActionForm action="remove-product" id={offer.productId} label={t.removeProduct} locale={locale} danger warning={t.removeProductWarn} />
+                            <AccountActionForm
+                              action="remove-offer"
+                              id={offer.offerId}
+                              label={t.removeOffer}
+                              locale={locale}
+                              danger
+                              warning={t.removeOfferWarn}
+                            />
+                            <AccountActionForm
+                              action="remove-product"
+                              id={offer.productId}
+                              label={t.removeProduct}
+                              locale={locale}
+                              danger
+                              warning={t.removeProductWarn}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -173,9 +213,14 @@ export default async function AdminSeller({
                     <li key={order.sellerOrderId}>
                       <span>
                         {order.recipient ?? '—'} · <bdi>{money(order.totalMinor, locale)}</bdi>
-                        <small>{orderDate(order.createdAt, locale)} · <span className="mono">{order.sellerOrderId.slice(0, 8)}</span></small>
+                        <small>
+                          {orderDate(order.createdAt, locale)} ·{' '}
+                          <span className="mono">{order.sellerOrderId.slice(0, 8)}</span>
+                        </small>
                       </span>
-                      <span className={`badge badge--${tone(order.status)}`}>{o[order.status as keyof typeof o] ?? order.status}</span>
+                      <span className={`badge badge--${tone(order.status)}`}>
+                        {o[order.status as keyof typeof o] ?? order.status}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -196,7 +241,14 @@ export default async function AdminSeller({
                         {'★'.repeat(review.rating)} · {review.product}
                         <small>{review.body ?? ''}</small>
                       </span>
-                      <AccountActionForm action="delete-review" id={review.reviewId} label={t.deleteReview} locale={locale} danger warning={t.deleteReviewWarn} />
+                      <AccountActionForm
+                        action="delete-review"
+                        id={review.reviewId}
+                        label={t.deleteReview}
+                        locale={locale}
+                        danger
+                        warning={t.deleteReviewWarn}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -206,9 +258,18 @@ export default async function AdminSeller({
 
           {!closed && (
             <section className="panel panel--pad danger-zone" aria-labelledby="danger">
-              <h2 id="danger" className="panel-title">{t.danger}</h2>
+              <h2 id="danger" className="panel-title">
+                {t.danger}
+              </h2>
               <p>{t.dangerBody}</p>
-              <AccountActionForm action="close-seller" id={d.seller.sellerId} label={t.danger} locale={locale} danger warning={t.dangerWarn} />
+              <AccountActionForm
+                action="close-seller"
+                id={d.seller.sellerId}
+                label={t.danger}
+                locale={locale}
+                danger
+                warning={t.dangerWarn}
+              />
             </section>
           )}
         </div>

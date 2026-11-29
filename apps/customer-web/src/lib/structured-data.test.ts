@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CatalogProduct } from '@atlas/contracts';
-import { breadcrumbJsonLd, jsonForScript, productJsonLd, websiteJsonLd } from './structured-data.ts';
+import {
+  breadcrumbJsonLd,
+  jsonForScript,
+  productJsonLd,
+  websiteJsonLd,
+} from './structured-data.ts';
 
 const offer = (id: string, priceMinor: number, availableQuantity: number, preorder = false) => ({
   id,
@@ -28,7 +33,10 @@ test('offers, prices, availability and images come from the product', () => {
   const data = productJsonLd(product, null, 'en', 'https://shop.example');
   assert.equal(data.name, 'Tray');
   assert.equal(data.description, 'Cuivre.');
-  assert.deepEqual(data.image, ['https://shop.example/media/a.webp', 'https://shop.example/media/b.webp']);
+  assert.deepEqual(data.image, [
+    'https://shop.example/media/a.webp',
+    'https://shop.example/media/b.webp',
+  ]);
   assert.deepEqual(data.brand, { '@type': 'Brand', name: 'Atlas' });
   const offers = data.offers as Record<string, unknown>;
   assert.equal(offers['@type'], 'AggregateOffer');
@@ -44,9 +52,17 @@ test('offers, prices, availability and images come from the product', () => {
 
 test('a rating appears only with real reviews', () => {
   assert.equal(productJsonLd(product, null, 'fr', '').aggregateRating, undefined);
-  const none = { count: 0, average: null, stars: [0, 0, 0, 0, 0] as [number, number, number, number, number] };
+  const none = {
+    count: 0,
+    average: null,
+    stars: [0, 0, 0, 0, 0] as [number, number, number, number, number],
+  };
   assert.equal(productJsonLd(product, none, 'fr', '').aggregateRating, undefined);
-  const some = { count: 3, average: 4.333, stars: [0, 0, 0, 2, 1] as [number, number, number, number, number] };
+  const some = {
+    count: 3,
+    average: 4.333,
+    stars: [0, 0, 0, 2, 1] as [number, number, number, number, number],
+  };
   assert.deepEqual(productJsonLd(product, some, 'fr', '').aggregateRating, {
     '@type': 'AggregateRating',
     ratingValue: 4.3,
@@ -73,7 +89,10 @@ test('site search and breadcrumbs use absolute URLs', () => {
     { name: 'Cuisine', path: '/category/cuisine' },
   ]);
   assert.deepEqual(
-    (trail.itemListElement as { position: number; item: string }[]).map((i) => [i.position, i.item]),
+    (trail.itemListElement as { position: number; item: string }[]).map((i) => [
+      i.position,
+      i.item,
+    ]),
     [
       [1, 'https://shop.example/'],
       [2, 'https://shop.example/category/cuisine'],

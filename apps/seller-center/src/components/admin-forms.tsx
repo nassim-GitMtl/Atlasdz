@@ -269,7 +269,10 @@ export function AccountActionForm({
   const [state, run, pending] = useActionState(accountAction, {});
   const t = actionCopy[locale];
   return (
-    <form action={run} className={danger ? 'account-action account-action--danger' : 'account-action'}>
+    <form
+      action={run}
+      className={danger ? 'account-action account-action--danger' : 'account-action'}
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="action" value={action} />
       {danger ? (
@@ -279,7 +282,11 @@ export function AccountActionForm({
       ) : (
         <input type="hidden" name="confirm" value="yes" />
       )}
-      <button className={danger ? 'button small danger' : 'button secondary small'} disabled={pending} type="submit">
+      <button
+        className={danger ? 'button small danger' : 'button secondary small'}
+        disabled={pending}
+        type="submit"
+      >
         {pending ? '…' : label}
       </button>
       {state.done && <span role="status">{t.done}</span>}

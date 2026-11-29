@@ -10,7 +10,8 @@ import { localizedHref, type SearchParams, resolveLocale } from '@/lib/i18n';
 /** Colour family for a status: done, stopped, or still in progress. */
 function statusTone(status: string): 'good' | 'bad' | 'wait' {
   if (status === 'DELIVERED') return 'good';
-  if (['DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'CLOSED'].includes(status)) return 'bad';
+  if (['DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'CLOSED'].includes(status))
+    return 'bad';
   return 'wait';
 }
 
@@ -47,7 +48,9 @@ export default async function Orders({
                       </bdi>
                     </Link>
                   </h2>
-                  <span className={`status-badge status-badge--${statusTone(orderProgress(order.sellerOrders))}`}>
+                  <span
+                    className={`status-badge status-badge--${statusTone(orderProgress(order.sellerOrders))}`}
+                  >
                     {t[orderProgress(order.sellerOrders)]}
                   </span>
                 </div>

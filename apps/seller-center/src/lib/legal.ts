@@ -16,10 +16,12 @@ export const legalCopy = {
     address: 'Adresse physique',
     phone: 'Téléphone',
     email: 'E-mail de contact',
-    invalid: 'Vérifiez les informations légales : NIF de 15 à 20 chiffres, téléphone de 9 à 15 chiffres, e-mail valide.',
+    invalid:
+      'Vérifiez les informations légales : NIF de 15 à 20 chiffres, téléphone de 9 à 15 chiffres, e-mail valide.',
     save: 'Enregistrer',
     saved: 'Informations légales enregistrées.',
-    missing: 'Complétez vos informations légales : elles sont obligatoires et affichées aux clients.',
+    missing:
+      'Complétez vos informations légales : elles sont obligatoires et affichées aux clients.',
   },
   en: {
     title: 'Legal information',
@@ -34,7 +36,8 @@ export const legalCopy = {
     address: 'Physical address',
     phone: 'Phone',
     email: 'Contact email',
-    invalid: 'Check the legal information: NIF of 15 to 20 digits, phone of 9 to 15 digits, valid email.',
+    invalid:
+      'Check the legal information: NIF of 15 to 20 digits, phone of 9 to 15 digits, valid email.',
     save: 'Save',
     saved: 'Legal information saved.',
     missing: 'Complete your legal information: it is required and shown to customers.',
@@ -52,7 +55,8 @@ export const legalCopy = {
     address: 'العنوان الفعلي',
     phone: 'الهاتف',
     email: 'البريد الإلكتروني للتواصل',
-    invalid: 'تحقق من المعلومات القانونية: رقم جبائي من 15 إلى 20 رقمًا، هاتف من 9 إلى 15 رقمًا، بريد صحيح.',
+    invalid:
+      'تحقق من المعلومات القانونية: رقم جبائي من 15 إلى 20 رقمًا، هاتف من 9 إلى 15 رقمًا، بريد صحيح.',
     save: 'حفظ',
     saved: 'تم حفظ المعلومات القانونية.',
     missing: 'أكمل معلوماتك القانونية: إنها إلزامية وتُعرض للزبائن.',

@@ -14,10 +14,9 @@ export const languageNames: Readonly<Record<Locale, string>> = {
 export const contentLocale = (locale: Locale): 'fr' | 'ar' => (locale === 'ar' ? 'ar' : 'fr');
 /** One short text per language, for strings used in a single place. */
 /** A catalogue text in the reader's language: English when given, otherwise French. */
-export function localized<T extends { fr: string; ar: string; en?: string | undefined } | undefined>(
-  value: T,
-  locale: Locale,
-): T extends undefined ? string | undefined : string {
+export function localized<
+  T extends { fr: string; ar: string; en?: string | undefined } | undefined,
+>(value: T, locale: Locale): T extends undefined ? string | undefined : string {
   if (value === undefined) return undefined as never;
   return (locale === 'en' ? (value.en ?? value.fr) : value[contentLocale(locale)]) as never;
 }
@@ -29,16 +28,18 @@ export function href(path: string, locale: Locale): string {
   return `${path}?lang=${locale}`;
 }
 export function money(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(intlLocale(locale), {
-    style: 'currency',
-    currency: 'DZD',
-    // Whole dinars, or both centime digits (4 750,50 DA), as in the shop and the app.
-    minimumFractionDigits: value % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })
-    .format(value / 100)
-    // The narrow space Intl uses between thousands is nearly invisible in Manrope.
-    .replace(/\u202f/g, '\u00a0');
+  return (
+    new Intl.NumberFormat(intlLocale(locale), {
+      style: 'currency',
+      currency: 'DZD',
+      // Whole dinars, or both centime digits (4 750,50 DA), as in the shop and the app.
+      minimumFractionDigits: value % 100 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    })
+      .format(value / 100)
+      // The narrow space Intl uses between thousands is nearly invisible in Manrope.
+      .replace(/\u202f/g, '\u00a0')
+  );
 }
 export const copy = {
   fr: {
@@ -176,7 +177,8 @@ export const copy = {
     days: 'd',
     free: 'Free',
     createTitle: 'A new offer for your shop.',
-    createBody: 'Add your terms to an existing product. Your offer is reviewed before it goes live.',
+    createBody:
+      'Add your terms to an existing product. Your offer is reviewed before it goes live.',
     selectProduct: 'Choose a product',
     priceHelp: 'Unit price in dinars, up to two decimals.',
     quantityHelp: 'Your available stock, from 0 to 1,000,000.',
@@ -222,7 +224,8 @@ export const copy = {
       'Check the product, price, stock and terms. Use positive amounts with at most two decimals.',
     forbidden: 'This account does not have the required permission.',
     unauthorized: 'Your session expired. Sign in again to continue.',
-    conflict: 'This offer already exists or its status changed. Refresh the list before trying again.',
+    conflict:
+      'This offer already exists or its status changed. Refresh the list before trying again.',
     unavailable: 'The service is not responding. Try again in a moment.',
     csrf: 'The request could not be verified. Reload this page and try again.',
     localDisabled: 'Test accounts are disabled in this environment.',

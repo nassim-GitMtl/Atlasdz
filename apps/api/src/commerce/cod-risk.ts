@@ -207,8 +207,8 @@ export class CodRiskService {
       locale === 'en'
         ? `Atlas DZ: your confirmation code is ${code} (valid 10 min).`
         : locale === 'ar'
-        ? `رمز تأكيد أطلس دي زد: ${code} (صالح 10 دقائق)`
-        : `Atlas DZ : votre code de confirmation est ${code} (valable 10 min).`,
+          ? `رمز تأكيد أطلس دي زد: ${code} (صالح 10 دقائق)`
+          : `Atlas DZ : votre code de confirmation est ${code} (valable 10 min).`,
     );
     return 'SENT';
   }

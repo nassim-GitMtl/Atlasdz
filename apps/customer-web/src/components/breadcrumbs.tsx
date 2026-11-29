@@ -16,8 +16,14 @@ export function Breadcrumbs({
   readonly items: Crumb[];
 }) {
   return (
-    <nav className="breadcrumbs" aria-label={lang(locale, 'Fil d’Ariane', 'مسار التنقل', 'Breadcrumb')}>
-      <Link href={localizedHref('/', locale)} aria-label={lang(locale, 'Accueil', 'الرئيسية', 'Home')}>
+    <nav
+      className="breadcrumbs"
+      aria-label={lang(locale, 'Fil d’Ariane', 'مسار التنقل', 'Breadcrumb')}
+    >
+      <Link
+        href={localizedHref('/', locale)}
+        aria-label={lang(locale, 'Accueil', 'الرئيسية', 'Home')}
+      >
         <House aria-hidden="true" size={17} weight="fill" />
         <span>atlas dz</span>
       </Link>

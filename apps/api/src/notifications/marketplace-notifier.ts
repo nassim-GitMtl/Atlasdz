@@ -186,7 +186,11 @@ export class MarketplaceNotifier {
         contact.email,
         contact.locale,
         link,
-        contact.locale === 'ar' ? title.ar : contact.locale === 'en' ? (title.en ?? title.fr) : title.fr,
+        contact.locale === 'ar'
+          ? title.ar
+          : contact.locale === 'en'
+            ? (title.en ?? title.fr)
+            : title.fr,
         reason,
       ),
     );

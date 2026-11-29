@@ -17,7 +17,8 @@ export async function stockAlertAction(
   form: FormData,
 ): Promise<StockAlertState> {
   const h = await headers();
-  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host'))) return { result: 'csrf' };
+  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host')))
+    return { result: 'csrf' };
   const token = await customerToken();
   if (!token) return { result: 'auth' };
   const slug = CatalogSlugSchema.safeParse(form.get('slug'));

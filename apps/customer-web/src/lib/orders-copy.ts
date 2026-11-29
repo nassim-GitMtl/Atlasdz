@@ -9,7 +9,8 @@ export const orderCopy = {
     noteShown: 'Indications pour le livreur',
     noteHint: 'Point de repère, étage, meilleur moment pour appeler… Sans données sensibles.',
     preorder: 'Cochez la case d’acceptation de la précommande pour continuer.',
-    coupon: 'Ce code promo ne s’applique pas à votre panier (inconnu, expiré, épuisé ou montant minimum non atteint).',
+    coupon:
+      'Ce code promo ne s’applique pas à votre panier (inconnu, expiré, épuisé ou montant minimum non atteint).',
     couponLabel: 'Code promo (facultatif)',
     couponHint: 'Code donné par un vendeur ; la réduction porte sur ses articles.',
     discount: 'Réduction',
@@ -133,7 +134,8 @@ export const orderCopy = {
     noteShown: 'Notes for the courier',
     noteHint: 'Landmark, floor, best time to call… No sensitive data.',
     preorder: 'Tick the pre-order acceptance box to continue.',
-    coupon: 'This discount code does not apply to your cart (unknown, ended, used up or below its minimum).',
+    coupon:
+      'This discount code does not apply to your cart (unknown, ended, used up or below its minimum).',
     couponLabel: 'Discount code (optional)',
     couponHint: 'A code given by a seller; the discount applies to that seller’s items.',
     discount: 'Discount',
@@ -146,8 +148,7 @@ export const orderCopy = {
     limited: 'Too many attempts. Try again in a few minutes.',
     contactHint:
       'Use fictitious details only. They are saved with the order and visible to its sellers, with no real delivery or call.',
-    phoneHint:
-      '7 to 15 digits, optional leading +, no spaces. Fictitious example: +00000000000.',
+    phoneHint: '7 to 15 digits, optional leading +, no spaces. Fictitious example: +00000000000.',
     contactReview:
       'Check these details before confirming. To correct them, go back to the cart and create a new quote. The town you type does not confirm delivery coverage.',
     contactMissing: 'No details saved for this old test order.',

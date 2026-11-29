@@ -229,7 +229,11 @@ export class AccountAdminController {
   @HttpCode(200)
   @RequirePermission('account.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.offer')
-  public async offerStatus(@Req() request: StaffRequest, @Param('id') id: string, @Body() input: unknown) {
+  public async offerStatus(
+    @Req() request: StaffRequest,
+    @Param('id') id: string,
+    @Body() input: unknown,
+  ) {
     const actor = staff(request);
     const status = body(input, ['status'])['status'];
     if (status !== 'SUSPENDED' && status !== 'APPROVED') invalid('status');
@@ -293,7 +297,9 @@ export class AccountAdminController {
     const before =
       beforeAt !== undefined || beforeId !== undefined
         ? {
-            at: IsoTimestampSchema.safeParse(beforeAt).success ? (beforeAt as string) : invalid('beforeAt'),
+            at: IsoTimestampSchema.safeParse(beforeAt).success
+              ? (beforeAt as string)
+              : invalid('beforeAt'),
             id: uuid(beforeId ?? ''),
           }
         : undefined;
@@ -310,7 +316,8 @@ export class AccountAdminController {
   @RateLimited('authenticated', 'admin.accounts.customers')
   public async customers(@Req() request: StaffRequest, @Query('email') email?: string) {
     staff(request);
-    if (typeof email !== 'string' || email.trim().length < 3 || email.length > 254) invalid('email');
+    if (typeof email !== 'string' || email.trim().length < 3 || email.length > 254)
+      invalid('email');
     return { items: await this.accounts.findCustomers(email.trim()) };
   }
 

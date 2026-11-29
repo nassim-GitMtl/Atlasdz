@@ -9,7 +9,11 @@ import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
 /** Staff find a customer by email to see the account or delete it. */
-export default async function AdminCustomers({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function AdminCustomers({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const query = await searchParams;
   const locale = localeFrom(query.lang);
   const t = accountsCopy[locale];
@@ -33,8 +37,18 @@ export default async function AdminCustomers({ searchParams }: { readonly search
       <form className="panel panel--pad" action="/admin/customers" method="get" role="search">
         <input type="hidden" name="lang" value={locale} />
         <label htmlFor="customer-email">{t.email}</label>
-        <input id="customer-email" name="email" type="search" minLength={3} maxLength={254} defaultValue={email} required />
-        <button className="button small" type="submit">{t.search}</button>
+        <input
+          id="customer-email"
+          name="email"
+          type="search"
+          minLength={3}
+          maxLength={254}
+          defaultValue={email}
+          required
+        />
+        <button className="button small" type="submit">
+          {t.search}
+        </button>
       </form>
       {result &&
         (result.items ? (
@@ -48,11 +62,19 @@ export default async function AdminCustomers({ searchParams }: { readonly search
                     <span>
                       {customer.email}
                       <small>
-                        {orderDate(customer.createdAt, locale)} · {customer.status} · {customer.orders} {t.orders.toLowerCase()}
+                        {orderDate(customer.createdAt, locale)} · {customer.status} ·{' '}
+                        {customer.orders} {t.orders.toLowerCase()}
                         {customer.openOrders > 0 ? ` (${customer.openOrders} ${t.openOrders})` : ''}
                       </small>
                     </span>
-                    <AccountActionForm action="close-customer" id={customer.userId} label={t.closeCustomer} locale={locale} danger warning={t.closeCustomerWarn} />
+                    <AccountActionForm
+                      action="close-customer"
+                      id={customer.userId}
+                      label={t.closeCustomer}
+                      locale={locale}
+                      danger
+                      warning={t.closeCustomerWarn}
+                    />
                   </li>
                 ))}
               </ul>

@@ -27,16 +27,27 @@ const token = (
   ).json()
 ).accessToken;
 const offerOf = async (id) =>
-  (await fetch(`${API}/api/v1/seller/offers/${id}`, { headers: { authorization: `Bearer ${token}` } })).json();
+  (
+    await fetch(`${API}/api/v1/seller/offers/${id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+  ).json();
 const offers = (
-  await (await fetch(`${API}/api/v1/seller/offers`, { headers: { authorization: `Bearer ${token}` } })).json()
+  await (
+    await fetch(`${API}/api/v1/seller/offers`, { headers: { authorization: `Bearer ${token}` } })
+  ).json()
 ).items.filter((offer) => offer.status === 'APPROVED' && !offer.preorder);
 const target = offers[0];
 const original = target.availableQuantity;
 const browser = await chromium.launch();
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })).newPage();
+const page = await (
+  await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
+).newPage();
 await page.goto(`${SC}/local-login`);
-await page.locator('form:has(input[value=seller]) button[type=submit], button[value=seller]').first().click();
+await page
+  .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
+  .first()
+  .click();
 await page.waitForTimeout(2000);
 await check('the edited export updates the stock and reports a bad line', async () => {
   await page.goto(`${SC}/offers/quick?lang=fr`);
@@ -45,7 +56,10 @@ await check('the edited export updates the stock and reports a bad line', async 
     page.getByRole('link', { name: 'Télécharger l’export' }).click(),
   ]).then(([event]) => event);
   const text = (await (await download.createReadStream()).toArray()).map(String).join('');
-  const lines = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split(/\r?\n/);
   const header = lines[0].split(',').map((cell) => cell.replace(/"/g, ''));
   const stockAt = header.indexOf('stock');
   const edited = lines.map((line, index) => {
@@ -60,7 +74,9 @@ await check('the edited export updates the stock and reports a bad line', async 
   await page.setInputFiles('#import-file', file);
   await page.getByRole('button', { name: 'Importer', exact: true }).click();
   await page.getByText(/1 offre\(s\) mise\(s\) à jour/).waitFor({ timeout: 30000 });
-  await page.getByText(new RegExp(`Ligne ${lines.length + 1} : Identifiant d’offre invalide`)).waitFor();
+  await page
+    .getByText(new RegExp(`Ligne ${lines.length + 1} : Identifiant d’offre invalide`))
+    .waitFor();
   const after = await offerOf(target.id);
   if (after.availableQuantity !== original + 3) throw new Error(`stock ${after.availableQuantity}`);
 });

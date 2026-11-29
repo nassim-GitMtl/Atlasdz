@@ -155,10 +155,14 @@ export const inviteTeamMember = (token: string, email: string, locale: 'fr' | 'a
     body: { email, locale },
   });
 export const removeTeamMember = (token: string, userId: string) =>
-  call(`/api/v1/seller/team/${encodeURIComponent(userId)}/remove`, z.object({ status: z.string() }), {
-    token,
-    body: {},
-  });
+  call(
+    `/api/v1/seller/team/${encodeURIComponent(userId)}/remove`,
+    z.object({ status: z.string() }),
+    {
+      token,
+      body: {},
+    },
+  );
 /** Updates the legal identity shown to buyers. */
 export const setSellerLegal = (token: string, legal: SellerLegal) =>
   call('/api/v1/seller/account/legal', z.object({ legal: SellerLegalSchema }), {
@@ -229,7 +233,10 @@ export async function changeSellerLogo(
 ): Promise<'ok' | 'invalid' | 'forbidden' | 'unavailable'> {
   try {
     const response = await fetch(
-      new URL(upload ? '/api/v1/seller/logo' : '/api/v1/seller/logo/remove', apiOrigin(process.env)),
+      new URL(
+        upload ? '/api/v1/seller/logo' : '/api/v1/seller/logo/remove',
+        apiOrigin(process.env),
+      ),
       {
         method: 'POST',
         cache: 'no-store',

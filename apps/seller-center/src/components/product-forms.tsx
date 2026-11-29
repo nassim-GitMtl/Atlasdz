@@ -63,7 +63,14 @@ export function ProductForm({
         </select>
       </div>
       {(
-        ['titleFr', 'titleAr', 'titleEn', 'descriptionFr', 'descriptionAr', 'descriptionEn'] as const
+        [
+          'titleFr',
+          'titleAr',
+          'titleEn',
+          'descriptionFr',
+          'descriptionAr',
+          'descriptionEn',
+        ] as const
       ).map((key) => {
         const language = key.endsWith('Ar') ? 'ar' : key.endsWith('En') ? 'en' : 'fr';
         // French and Arabic are required; English is optional (English pages fall back to French).

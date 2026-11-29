@@ -1,7 +1,11 @@
 import { OrderNoteError, type PostgresOrderNoteRepository } from '@atlas/commerce';
 import { AddSellerOrderNoteInputSchema, SafeApplicationError, UuidSchema } from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
-import { getRequestPrincipal, RequirePermission, type AuthenticatedRequest } from '../auth/index.js';
+import {
+  getRequestPrincipal,
+  RequirePermission,
+  type AuthenticatedRequest,
+} from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
 
@@ -43,10 +47,18 @@ export class SellerOrderNotesController {
     const input = AddSellerOrderNoteInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
     try {
-      return await this.notes.add(actor.sellerId, orderId(id), actor.userId, input.data, req.correlationId);
+      return await this.notes.add(
+        actor.sellerId,
+        orderId(id),
+        actor.userId,
+        input.data,
+        req.correlationId,
+      );
     } catch (error) {
       if (error instanceof OrderNoteError)
-        throw new SafeApplicationError(error.code === 'NOT_FOUND' ? 'ORDER_NOT_FOUND' : 'RATE_LIMITED');
+        throw new SafeApplicationError(
+          error.code === 'NOT_FOUND' ? 'ORDER_NOT_FOUND' : 'RATE_LIMITED',
+        );
       throw error;
     }
   }

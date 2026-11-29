@@ -64,7 +64,13 @@ const browser = await chromium.launch();
 await check('shop: a signed-in customer asks', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addCookies([
-    { name: 'atlas_customer_session', value: customerToken, url: SHOP, httpOnly: true, sameSite: 'Lax' },
+    {
+      name: 'atlas_customer_session',
+      value: customerToken,
+      url: SHOP,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
   ]);
   const page = await context.newPage();
   await page.goto(`${SHOP}/product/${SLUG}?lang=fr`);
@@ -74,7 +80,9 @@ await check('shop: a signed-in customer asks', async () => {
   await page.getByText(question).waitFor({ timeout: 15000 });
 });
 await check('Seller Center: the seller answers', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SC}/local-login`);
   await page
     .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
@@ -88,7 +96,9 @@ await check('Seller Center: the seller answers', async () => {
   await card.getByText('Réponse publiée.').waitFor({ timeout: 15000 });
 });
 await check('shop and app show the answer', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/product/${SLUG}?lang=fr`);
   await page.getByText(answer).waitFor({ timeout: 15000 });
   await page.goto(APP);
@@ -113,7 +123,9 @@ await check('dashboards count the open question; the app answers it', async () =
     headers: { 'content-type': 'application/json', authorization: `Bearer ${customerToken}` },
     body: JSON.stringify({ body: second }),
   });
-  const web = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const web = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await web.goto(`${SC}/local-login`);
   await web
     .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
@@ -145,7 +157,8 @@ await check('dashboards count the open question; the app answers it', async () =
   await app.getByText('Réponse publiée.').first().waitFor({ timeout: 15000 });
   const list = await (await fetch(`${API}/api/v1/catalog/products/${SLUG}/questions`)).json();
   const answered = list.items.find((item) => item.body === second);
-  if (!answered?.answers.some((a) => a.body === `Deux ans. ${tag}`)) throw new Error('answer missing');
+  if (!answered?.answers.some((a) => a.body === `Deux ans. ${tag}`))
+    throw new Error('answer missing');
 });
 await check('staff hide the question', async () => {
   const staffEmail = `staff-q-${tag}@example.dz`;
@@ -153,7 +166,9 @@ await check('staff hide the question', async () => {
     cwd: '/Users/nams/Documents/Amazon/apps/api',
     input: password,
   });
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/login`);
   await page.fill('#login-email', staffEmail);
   await page.fill('#login-password', password);

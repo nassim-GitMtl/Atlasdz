@@ -32,7 +32,8 @@ export const supportCopy = {
     STAFF_RESOLVE: 'Enregistrer la décision de support et clôturer',
   },
   en: {
-    loadError: 'These requests could not be loaded. Check the connection and the account permissions.',
+    loadError:
+      'These requests could not be loaded. Check the connection and the account permissions.',
     title: 'Help and returns',
     staff: 'Escalations — administrator',
     seller: 'Seller requests',

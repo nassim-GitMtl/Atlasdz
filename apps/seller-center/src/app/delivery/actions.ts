@@ -25,7 +25,9 @@ export async function saveDeliveryAction(
   const maxDays = String(form.get('maxDays') ?? '').trim();
   // Both empty clears the stated delivery time; a half-filled range is refused.
   const deliveryDays =
-    !enabled || (minDays === '' && maxDays === '') ? null : { min: Number(minDays), max: Number(maxDays) };
+    !enabled || (minDays === '' && maxDays === '')
+      ? null
+      : { min: Number(minDays), max: Number(maxDays) };
   const input = SetSellerDeliveryRateInputSchema.safeParse({
     expectedVersion: Number(form.get('version')),
     enabled,

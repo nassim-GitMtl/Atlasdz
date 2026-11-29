@@ -1,5 +1,4 @@
 // Isolated mobile shipping UI regressions: mocked API, no accounts/orders/database writes.
-/* global document, innerWidth */
 // Run against mobile/dist/web exported with EXPO_PUBLIC_API_URL on the local API origin.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';

@@ -27,9 +27,13 @@ export function PromoPrice({
     : null;
   return (
     <span className="promo-price">
-      <span className="promo-tag">{lang(locale, `Promo −${percent} %`, `تخفيض −${percent}٪`, `Sale −${percent}%`)}</span>
+      <span className="promo-tag">
+        {lang(locale, `Promo −${percent} %`, `تخفيض −${percent}٪`, `Sale −${percent}%`)}
+      </span>
       <s>
-        <span className="sr-only">{lang(locale, 'Prix habituel : ', 'السعر المعتاد: ', 'Usual price: ')}</span>
+        <span className="sr-only">
+          {lang(locale, 'Prix habituel : ', 'السعر المعتاد: ', 'Usual price: ')}
+        </span>
         <bdi>{formatMoney(regularPriceMinor, locale)}</bdi>
       </s>
       {!compact && until && (

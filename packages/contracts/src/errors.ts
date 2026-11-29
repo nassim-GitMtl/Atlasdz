@@ -82,7 +82,8 @@ export const SAFE_ERROR_DEFINITIONS: Readonly<
   REVIEW_CONFLICT: { status: 409, message: 'The review changed. Reload before continuing.' },
   COUPON_INVALID: {
     status: 422,
-    message: 'This discount code does not apply to the cart (unknown, ended, used up or below its minimum).',
+    message:
+      'This discount code does not apply to the cart (unknown, ended, used up or below its minimum).',
   },
   PREORDER_ACCEPTANCE_REQUIRED: {
     status: 422,

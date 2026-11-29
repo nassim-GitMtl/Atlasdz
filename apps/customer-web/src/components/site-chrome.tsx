@@ -47,8 +47,14 @@ const navCopy = {
     actions: 'Compte et panier',
     services: 'Suivi et aide',
     facts: [
-      ['Chaque vendeur prépare et livre sa commande.', 'Plusieurs vendeurs dans un panier : une commande et une livraison par vendeur.'],
-      ['Frais de livraison fixés par le vendeur.', 'Selon votre commune, affichés au récapitulatif avant de confirmer.'],
+      [
+        'Chaque vendeur prépare et livre sa commande.',
+        'Plusieurs vendeurs dans un panier : une commande et une livraison par vendeur.',
+      ],
+      [
+        'Frais de livraison fixés par le vendeur.',
+        'Selon votre commune, affichés au récapitulatif avant de confirmer.',
+      ],
       ['Paiement à la livraison.', 'Vous payez le vendeur ou son livreur, pas Atlas DZ.'],
     ],
     legal: 'Informations légales',
@@ -64,8 +70,14 @@ const navCopy = {
     actions: 'Account and cart',
     services: 'Tracking and help',
     facts: [
-      ['Each seller prepares and delivers its order.', 'Several sellers in one cart: one order and one delivery per seller.'],
-      ['Delivery fees set by the seller.', 'Based on your commune, shown at review before you confirm.'],
+      [
+        'Each seller prepares and delivers its order.',
+        'Several sellers in one cart: one order and one delivery per seller.',
+      ],
+      [
+        'Delivery fees set by the seller.',
+        'Based on your commune, shown at review before you confirm.',
+      ],
       ['Cash on delivery.', 'You pay the seller or its courier, not Atlas DZ.'],
     ],
     legal: 'Legal information',
@@ -115,7 +127,13 @@ async function CartBadge({ locale }: { readonly locale: Locale }) {
 }
 
 /** Real catalogue categories; streams in so the header never waits on them. */
-async function CategoryLinks({ locale, pathname }: { readonly locale: Locale; readonly pathname: string }) {
+async function CategoryLinks({
+  locale,
+  pathname,
+}: {
+  readonly locale: Locale;
+  readonly pathname: string;
+}) {
   const categories = await getCategories().catch(() => []);
   return categories.map((category) => {
     const href = `/category/${category.slug}`;
@@ -215,7 +233,11 @@ export function SiteChrome({
               <UserCircle aria-hidden="true" size={22} />
               <span className="action-label">{nav.account}</span>
             </Link>
-            <Link className="nav-cart" href={localizedHref('/cart', locale)} aria-current={current('/cart')}>
+            <Link
+              className="nav-cart"
+              href={localizedHref('/cart', locale)}
+              aria-current={current('/cart')}
+            >
               <ShoppingCart aria-hidden="true" size={22} />
               <span className="action-label">{nav.cart}</span>
               <Suspense fallback={null}>
@@ -238,7 +260,10 @@ export function SiteChrome({
               <Receipt aria-hidden="true" size={18} />
               {nav.orders}
             </Link>
-            <Link href={localizedHref('/notifications', locale)} aria-current={current('/notifications')}>
+            <Link
+              href={localizedHref('/notifications', locale)}
+              aria-current={current('/notifications')}
+            >
               <Bell aria-hidden="true" size={18} />
               {nav.notifications}
             </Link>

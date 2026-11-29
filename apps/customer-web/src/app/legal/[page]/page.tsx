@@ -33,8 +33,8 @@ export default async function Legal({
         <h1>{content.title}</h1>
         {locale === 'en' && (
           <p className="cart-notice" lang="en">
-            Our legal documents are published in French and Arabic. The French version below is
-            the binding text.
+            Our legal documents are published in French and Arabic. The French version below is the
+            binding text.
           </p>
         )}
         {content.sections.map((section) => (

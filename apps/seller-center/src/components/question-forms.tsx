@@ -5,8 +5,15 @@ import { copy, lang, type Locale } from '@/lib/i18n';
 
 const failure = (locale: Locale, error: string) =>
   error === 'invalid'
-    ? lang(locale, 'Écrivez entre 2 et 1000 caractères.', 'اكتب بين 2 و1000 حرف.', 'Write between 2 and 1000 characters.')
-    : copy[locale][error === 'csrf' ? 'csrf' : error === 'unauthorized' ? 'unauthorized' : 'unavailable'];
+    ? lang(
+        locale,
+        'Écrivez entre 2 et 1000 caractères.',
+        'اكتب بين 2 و1000 حرف.',
+        'Write between 2 and 1000 characters.',
+      )
+    : copy[locale][
+        error === 'csrf' ? 'csrf' : error === 'unauthorized' ? 'unauthorized' : 'unavailable'
+      ];
 
 /** The seller's public answer to one question (editable). */
 export function AnswerForm({
@@ -26,7 +33,15 @@ export function AnswerForm({
       <label htmlFor={id}>
         {lang(locale, 'Votre réponse (publique)', 'ردّك (علني)', 'Your answer (public)')}
       </label>
-      <textarea id={id} name="body" required minLength={2} maxLength={1000} rows={3} defaultValue={current ?? ''} />
+      <textarea
+        id={id}
+        name="body"
+        required
+        minLength={2}
+        maxLength={1000}
+        rows={3}
+        defaultValue={current ?? ''}
+      />
       {state.error && (
         <p className="notice error" role="alert">
           {failure(locale, state.error)}
@@ -47,7 +62,13 @@ export function AnswerForm({
 }
 
 /** Staff hide an unsuitable question. */
-export function HideQuestionForm({ questionId, locale }: { readonly questionId: string; readonly locale: Locale }) {
+export function HideQuestionForm({
+  questionId,
+  locale,
+}: {
+  readonly questionId: string;
+  readonly locale: Locale;
+}) {
   const [state, action, pending] = useActionState(hideQuestionAction, {});
   if (state.done)
     return (

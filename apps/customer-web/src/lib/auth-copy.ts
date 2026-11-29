@@ -58,8 +58,7 @@ export const authCopy = {
     guestBody:
       'Just your email: we create your account and send you a link to choose a password whenever you like.',
     guestSubmit: 'Continue without an account',
-    guestExists:
-      'An account already exists with this email. Sign in or use “Forgot password”.',
+    guestExists: 'An account already exists with this email. Sign in or use “Forgot password”.',
     welcomeTitle: 'Choose your password',
     welcomeBody:
       'Your account was created with your order. Choose a password to sign in again and follow your orders.',

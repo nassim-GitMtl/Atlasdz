@@ -37,8 +37,18 @@ const product = await call(`/api/v1/catalog/products/${SLUG}`);
 let cart = await call('/api/v1/cart', token);
 // Order exactly one unit of the demo offer: empty the cart first.
 for (const item of cart.items ?? [])
-  cart = await call(`/api/v1/cart/items/${item.offerId}`, token, { quantity: 0, expectedVersion: cart.version }, { method: 'PUT' });
-cart = await call(`/api/v1/cart/items/${product.offers[0].id}`, token, { quantity: 1, expectedVersion: cart.version }, { method: 'PUT' });
+  cart = await call(
+    `/api/v1/cart/items/${item.offerId}`,
+    token,
+    { quantity: 0, expectedVersion: cart.version },
+    { method: 'PUT' },
+  );
+cart = await call(
+  `/api/v1/cart/items/${product.offers[0].id}`,
+  token,
+  { quantity: 1, expectedVersion: cart.version },
+  { method: 'PUT' },
+);
 const quote = await call('/api/v1/checkout/quotes', token, {
   expectedCartVersion: cart.version,
   destinationId: DESTINATION,
@@ -49,7 +59,12 @@ const quote = await call('/api/v1/checkout/quotes', token, {
     city: 'Ville de test',
   },
 });
-const order = await call(`/api/v1/checkout/quotes/${quote.id}/place`, token, {}, { headers: { 'idempotency-key': quote.id } });
+const order = await call(
+  `/api/v1/checkout/quotes/${quote.id}/place`,
+  token,
+  {},
+  { headers: { 'idempotency-key': quote.id } },
+);
 const sellerOrder = order.sellerOrders[0];
 const browser = await chromium.launch();
 await check('shop: the order page opens the printable summary', async () => {
@@ -59,8 +74,13 @@ await check('shop: the order page opens the printable summary', async () => {
   ]);
   const page = await context.newPage();
   await page.goto(`${SHOP}/orders/${order.id}?lang=fr`);
-  await page.getByRole('link', { name: /Imprimer le récapitulatif/ }).first().click();
-  await page.getByRole('heading', { name: 'Récapitulatif de commande' }).waitFor({ timeout: 15000 });
+  await page
+    .getByRole('link', { name: /Imprimer le récapitulatif/ })
+    .first()
+    .click();
+  await page
+    .getByRole('heading', { name: 'Récapitulatif de commande' })
+    .waitFor({ timeout: 15000 });
   const legal = sellerOrder.snapshot.sellerLegal;
   if (legal) {
     await page.getByText(legal.legalName).first().waitFor();
@@ -74,7 +94,9 @@ await check('shop: the order page opens the printable summary', async () => {
   if (header !== 0) throw new Error('site chrome shown on the printable page');
 });
 await check('Seller Center: the seller prints the parcel copy', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/local-login`);
   await page
     .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
@@ -83,12 +105,16 @@ await check('Seller Center: the seller prints the parcel copy', async () => {
   await page.waitForTimeout(2000);
   await page.goto(`${SC}/orders/${sellerOrder.id}?lang=fr`);
   await page.getByRole('link', { name: /Imprimer le récapitulatif/ }).click();
-  await page.getByRole('heading', { name: 'Récapitulatif de commande' }).waitFor({ timeout: 15000 });
+  await page
+    .getByRole('heading', { name: 'Récapitulatif de commande' })
+    .waitFor({ timeout: 15000 });
   await page.getByText(/à joindre au colis/).waitFor();
   await page.getByText('12 rue des Essais, Ville de test').waitFor();
 });
 await browser.close();
 // Leave the demo customer without an open test order.
-await call(`/api/v1/orders/seller-orders/${sellerOrder.id}/cancel`, token, { expectedVersion: sellerOrder.version }).catch(() => {});
+await call(`/api/v1/orders/seller-orders/${sellerOrder.id}/cancel`, token, {
+  expectedVersion: sellerOrder.version,
+}).catch(() => {});
 for (const r of results) console.log(r.join(' | '));
 process.exitCode = results.some((r) => r[0] === 'FAIL') ? 1 : 0;

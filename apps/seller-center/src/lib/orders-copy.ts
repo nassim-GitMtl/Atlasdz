@@ -206,7 +206,8 @@ const liveOverrides = {
     tracking: 'Référence de suivi',
   },
   en: {
-    contactHint: 'Details entered by the customer at checkout. Use them only to deliver this order.',
+    contactHint:
+      'Details entered by the customer at checkout. Use them only to deliver this order.',
     contactMissing: 'No details saved for this order.',
     notice:
       'Cash on delivery: you (or your courier) deliver and collect the full amount. Atlas DZ collects no payment. Receipt is confirmed by the customer.',

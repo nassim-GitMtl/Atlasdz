@@ -42,7 +42,5 @@ export async function supportAction(
     return { error: true };
   }
   revalidatePath('/support');
-  redirect(
-    `${localizedHref('/support', resolveLocale(form.get('lang')))}&caseId=${savedId}`,
-  );
+  redirect(`${localizedHref('/support', resolveLocale(form.get('lang')))}&caseId=${savedId}`);
 }

@@ -5,7 +5,8 @@ export interface DeliveryDays {
   readonly max: number;
 }
 
-const arDays = (n: number) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? `${n} أيام` : `${n} يومًا`);
+const arDays = (n: number) =>
+  n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? `${n} أيام` : `${n} يومًا`;
 
 /** "2 à 4 jours" — the delivery time a seller states for a commune (after shipping). */
 export function deliveryDaysLabel(days: DeliveryDays, locale: Locale): string {

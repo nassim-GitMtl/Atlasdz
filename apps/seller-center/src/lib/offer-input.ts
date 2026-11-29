@@ -57,7 +57,8 @@ function preorderOf(values: OfferValues) {
   };
 }
 
-const day = (value: string | undefined) => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : undefined);
+const day = (value: string | undefined) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : undefined;
 /** Promotion when the box is ticked: whole days in Algiers time (start 00:00, end 23:59). */
 function promotionOf(values: OfferValues) {
   if (values.promo !== 'yes') return { promotion: null };

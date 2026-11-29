@@ -171,7 +171,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .post('/api/v1/auth/register/seller')
       .send({ ...registration, legal: { ...legal, taxId: '12AB' } })
       .expect(422);
-    await http().post('/api/v1/auth/register/seller').send({ ...registration, legal }).expect(201);
+    await http()
+      .post('/api/v1/auth/register/seller')
+      .send({ ...registration, legal })
+      .expect(201);
     await identity.createStaff('ops@example.dz', password);
     const seller = await mfaLogin('boutique@example.dz');
     const staff = await mfaLogin('ops@example.dz');
@@ -179,10 +182,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.deepEqual(account.body.legal, legal);
     // The seller corrects its address; buyers see the update once the store is approved.
     const corrected = { ...legal, address: '7 boulevard Colonel Lotfi, Tlemcen' };
-    await http().post('/api/v1/seller/account/legal').set(bearer(seller)).send({ ...corrected, phone: 'x' }).expect(422);
-    await http().post('/api/v1/seller/account/legal').set(bearer(seller)).send(corrected).expect(200);
+    await http()
+      .post('/api/v1/seller/account/legal')
+      .set(bearer(seller))
+      .send({ ...corrected, phone: 'x' })
+      .expect(422);
+    await http()
+      .post('/api/v1/seller/account/legal')
+      .set(bearer(seller))
+      .send(corrected)
+      .expect(200);
     assert.equal(
-      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.legal.address,
+      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.legal
+        .address,
       corrected.address,
     );
     await http()
@@ -370,25 +382,37 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await flush();
     assert.ok(
       mailer.sent.some(
-        (mail) => mail.to === 'boutique@example.dz' && /Votre offre est en ligne/.test(mail.subject),
+        (mail) =>
+          mail.to === 'boutique@example.dz' && /Votre offre est en ligne/.test(mail.subject),
       ),
     );
     // Seller promotion: shoppers see the promotional price and the real regular price.
     const productSlug = (await http().get('/api/v1/catalog/products').expect(200)).body.items[0]
       .slug as string;
-    const current = await http().get(`/api/v1/seller/offers/${offer.body.id}`).set(bearer(seller)).expect(200);
+    const current = await http()
+      .get(`/api/v1/seller/offers/${offer.body.id}`)
+      .set(bearer(seller))
+      .expect(200);
     const startsAt = new Date(Date.now() - 60_000).toISOString();
     const endsAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const base = { priceMinor: 450000, availableQuantity: 3, handlingDays: 2 };
     await http()
       .post(`/api/v1/seller/offers/${offer.body.id}`)
       .set(bearer(seller))
-      .send({ ...base, expectedVersion: current.body.rowVersion, promotion: { priceMinor: 460000, startsAt, endsAt } })
+      .send({
+        ...base,
+        expectedVersion: current.body.rowVersion,
+        promotion: { priceMinor: 460000, startsAt, endsAt },
+      })
       .expect(422);
     const promoted = await http()
       .post(`/api/v1/seller/offers/${offer.body.id}`)
       .set(bearer(seller))
-      .send({ ...base, expectedVersion: current.body.rowVersion, promotion: { priceMinor: 400000, startsAt, endsAt } })
+      .send({
+        ...base,
+        expectedVersion: current.body.rowVersion,
+        promotion: { priceMinor: 400000, startsAt, endsAt },
+      })
       .expect((response) => assert.ok([200, 201].includes(response.status)));
     assert.equal(promoted.body.status, 'APPROVED');
     assert.equal(promoted.body.promotion.priceMinor, 400000);
@@ -435,13 +459,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     ]);
     // The seller states a delivery time; an inverted range is refused, omitting it keeps it.
     const rate = async (body: Record<string, unknown>) =>
-      http().post(`/api/v1/seller/delivery/${destination.id}`).set(bearer(seller)).send({
-        enabled: true,
-        shippingFeeMinor: 60000,
-        codCollector: 'SELLER_COURIER',
-        ...body,
-      });
-    assert.equal((await rate({ expectedVersion: 1, deliveryDays: { min: 4, max: 2 } })).status, 422);
+      http()
+        .post(`/api/v1/seller/delivery/${destination.id}`)
+        .set(bearer(seller))
+        .send({
+          enabled: true,
+          shippingFeeMinor: 60000,
+          codCollector: 'SELLER_COURIER',
+          ...body,
+        });
+    assert.equal(
+      (await rate({ expectedVersion: 1, deliveryDays: { min: 4, max: 2 } })).status,
+      422,
+    );
     const timed = await rate({ expectedVersion: 1, deliveryDays: { min: 2, max: 4 } });
     assert.ok([200, 201].includes(timed.status));
     assert.deepEqual(timed.body.deliveryDays, { min: 2, max: 4 });
@@ -484,7 +514,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // "Tell me when it is back": only for a sold-out product; one email when it is restocked.
     const stockOf = async () =>
       (await http().get(`/api/v1/seller/offers/${offer.body.id}`).set(bearer(seller)).expect(200))
-        .body as { rowVersion: number; availableQuantity: number; priceMinor: number; handlingDays: number };
+        .body as {
+        rowVersion: number;
+        availableQuantity: number;
+        priceMinor: number;
+        handlingDays: number;
+      };
     const restock = async (availableQuantity: number) => {
       const now = await stockOf();
       await http()
@@ -563,7 +598,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await holiday(null).expect(200);
     await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200);
     assert.equal(
-      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.holidayUntil,
+      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body
+        .holidayUntil,
       null,
     );
 
@@ -574,7 +610,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set('Content-Type', 'image/png')
       .send(Buffer.from('<svg onload=alert(1)>'))
       .expect(415);
-    await http().post('/api/v1/seller/logo').set(bearer(customer)).set('Content-Type', 'image/png').send(png).expect(403);
+    await http()
+      .post('/api/v1/seller/logo')
+      .set(bearer(customer))
+      .set('Content-Type', 'image/png')
+      .send(png)
+      .expect(403);
     const logo = await http()
       .post('/api/v1/seller/logo')
       .set(bearer(seller))
@@ -609,7 +650,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // Questions before buying: asked anonymously, answered by the seller, hidden by staff.
     const questions = `/api/v1/catalog/products/${productSlug}/questions`;
     assert.deepEqual((await http().get(questions).expect(200)).body.items, []);
-    await http().post(questions).set(bearer(seller)).send({ body: 'Disponible en rouge ?' }).expect(403);
+    await http()
+      .post(questions)
+      .set(bearer(seller))
+      .send({ body: 'Disponible en rouge ?' })
+      .expect(403);
     await http().post(questions).set(bearer(customer)).send({ body: 'ok' }).expect(422);
     const asked = await http()
       .post(questions)
@@ -618,7 +663,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(201);
     const publicQuestions = (await http().get(questions).expect(200)).body.items;
     assert.equal(publicQuestions.length, 1);
-    assert.deepEqual(Object.keys(publicQuestions[0]).sort(), ['answers', 'body', 'createdAt', 'id']);
+    assert.deepEqual(Object.keys(publicQuestions[0]).sort(), [
+      'answers',
+      'body',
+      'createdAt',
+      'id',
+    ]);
     const inbox = await http().get('/api/v1/seller/questions').set(bearer(seller)).expect(200);
     assert.equal(inbox.body.items[0].id, asked.body.id);
     assert.equal(inbox.body.items[0].answer, null);
@@ -630,8 +680,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const answered = (await http().get(questions).expect(200)).body.items[0];
     assert.equal(answered.answers[0].body, 'Seulement en cuivre naturel.');
     assert.equal(answered.answers[0].sellerName, 'Boutique Tlemcen');
-    await http().post(`/api/v1/admin/questions/${asked.body.id}/hide`).set(bearer(seller)).expect(403);
-    await http().post(`/api/v1/admin/questions/${asked.body.id}/hide`).set(bearer(staff)).expect(200);
+    await http()
+      .post(`/api/v1/admin/questions/${asked.body.id}/hide`)
+      .set(bearer(seller))
+      .expect(403);
+    await http()
+      .post(`/api/v1/admin/questions/${asked.body.id}/hide`)
+      .set(bearer(staff))
+      .expect(200);
     assert.deepEqual((await http().get(questions).expect(200)).body.items, []);
     await http()
       .post(`/api/v1/seller/questions/${asked.body.id}/answer`)
@@ -643,7 +699,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const reports = `/api/v1/catalog/products/${productSlug}/reports`;
     await http().post(reports).set(bearer(seller)).send({ reason: 'COUNTERFEIT' }).expect(403);
     await http().post(reports).set(bearer(customer)).send({ reason: 'FAKE' }).expect(422);
-    await http().post('/api/v1/catalog/products/introuvable-xyz/reports').set(bearer(customer)).send({ reason: 'OTHER' }).expect(404);
+    await http()
+      .post('/api/v1/catalog/products/introuvable-xyz/reports')
+      .set(bearer(customer))
+      .send({ reason: 'OTHER' })
+      .expect(404);
     await http()
       .post(reports)
       .set(bearer(customer))
@@ -651,7 +711,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(201);
     await http().post(reports).set(bearer(customer)).send({ reason: 'COUNTERFEIT' }).expect(201);
     await http().get('/api/v1/admin/reports').set(bearer(seller)).expect(403);
-    const reported = (await http().get('/api/v1/admin/reports').set(bearer(staff)).expect(200)).body.items;
+    const reported = (await http().get('/api/v1/admin/reports').set(bearer(staff)).expect(200)).body
+      .items;
     assert.equal(reported.length, 1);
     assert.equal(reported[0].productId, productId);
     assert.equal(reported[0].count, 1);
@@ -661,7 +722,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(staff))
       .send({ action: 'DISMISS' })
       .expect(200);
-    assert.deepEqual((await http().get('/api/v1/admin/reports').set(bearer(staff)).expect(200)).body.items, []);
+    assert.deepEqual(
+      (await http().get('/api/v1/admin/reports').set(bearer(staff)).expect(200)).body.items,
+      [],
+    );
     await http()
       .post(`/api/v1/admin/reports/${productId}/resolve`)
       .set(bearer(staff))
@@ -676,15 +740,27 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ quantity: 2, expectedVersion: cart.body.version })
       .expect(200);
     // Seller discount codes: the seller creates one; a quote applies it to that seller's items.
-    await http().post('/api/v1/seller/coupons').set(bearer(customer)).send({ code: 'MERCI10', percentOff: 10 }).expect(403);
-    await http().post('/api/v1/seller/coupons').set(bearer(seller)).send({ code: 'x', percentOff: 10 }).expect(422);
+    await http()
+      .post('/api/v1/seller/coupons')
+      .set(bearer(customer))
+      .send({ code: 'MERCI10', percentOff: 10 })
+      .expect(403);
+    await http()
+      .post('/api/v1/seller/coupons')
+      .set(bearer(seller))
+      .send({ code: 'x', percentOff: 10 })
+      .expect(422);
     const coupon = await http()
       .post('/api/v1/seller/coupons')
       .set(bearer(seller))
       .send({ code: 'merci10', percentOff: 10, minSubtotalMinor: 100000 })
       .expect(201);
     assert.equal(coupon.body.code, 'MERCI10');
-    await http().post('/api/v1/seller/coupons').set(bearer(seller)).send({ code: 'MERCI10', percentOff: 5 }).expect(409);
+    await http()
+      .post('/api/v1/seller/coupons')
+      .set(bearer(seller))
+      .send({ code: 'MERCI10', percentOff: 5 })
+      .expect(409);
     const couponQuote = (code: string) =>
       http()
         .post('/api/v1/checkout/quotes')
@@ -836,13 +912,23 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(seller))
       .expect(200);
     assert.ok(openOrders.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
-    assert.ok(openOrders.body.items.every((item: { status: string }) => ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(item.status)));
-    const delivered = await http().get('/api/v1/seller/orders?status=DELIVERED').set(bearer(seller)).expect(200);
+    assert.ok(
+      openOrders.body.items.every((item: { status: string }) =>
+        ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(item.status),
+      ),
+    );
+    const delivered = await http()
+      .get('/api/v1/seller/orders?status=DELIVERED')
+      .set(bearer(seller))
+      .expect(200);
     assert.ok(!delivered.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
     await http().get('/api/v1/seller/orders?status=BOGUS').set(bearer(seller)).expect(422);
     await http().get('/api/v1/seller/orders?limit=501').set(bearer(seller)).expect(422);
     // Older pages continue after the last order seen; a malformed cursor is refused.
-    const older = await http().get(`/api/v1/seller/orders?before=${sellerOrder.id}`).set(bearer(seller)).expect(200);
+    const older = await http()
+      .get(`/api/v1/seller/orders?before=${sellerOrder.id}`)
+      .set(bearer(seller))
+      .expect(200);
     assert.ok(!older.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
     await http().get('/api/v1/seller/orders?before=latest').set(bearer(seller)).expect(422);
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
@@ -865,7 +951,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         ['CALL_CONFIRMED', 'Livraison après 17 h'],
       ],
     );
-    const customerView = await http().get(`/api/v1/orders/${order.body.id}`).set(bearer(customer)).expect(200);
+    const customerView = await http()
+      .get(`/api/v1/orders/${order.body.id}`)
+      .set(bearer(customer))
+      .expect(200);
     assert.ok(!JSON.stringify(customerView.body).includes('Livraison après 17 h'));
     await http()
       .get('/api/v1/seller/orders/00000000-0000-4000-8000-000000000000/notes')
@@ -896,9 +985,15 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       invitation?.text ?? '',
     )?.[1];
     assert.ok(inviteToken, 'invitation link');
-    await http().post('/api/v1/auth/password/reset').send({ token: inviteToken, password }).expect(200);
+    await http()
+      .post('/api/v1/auth/password/reset')
+      .send({ token: inviteToken, password })
+      .expect(200);
     const member = await mfaLogin('equipe@example.dz');
-    const memberAccount = await http().get('/api/v1/seller/account').set(bearer(member)).expect(200);
+    const memberAccount = await http()
+      .get('/api/v1/seller/account')
+      .set(bearer(member))
+      .expect(200);
     assert.equal(memberAccount.body.role, 'STAFF');
     assert.equal(memberAccount.body.sellerId, sellerId);
     assert.equal(
@@ -906,7 +1001,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       'OWNER',
     );
     await http().get(`/api/v1/seller/orders/${sellerOrder.id}`).set(bearer(member)).expect(200);
-    await http().post(`/api/v1/seller/offers/${offer.body.id}`).set(bearer(member)).send({}).expect(403);
+    await http()
+      .post(`/api/v1/seller/offers/${offer.body.id}`)
+      .set(bearer(member))
+      .send({})
+      .expect(403);
     await http().get('/api/v1/seller/team').set(bearer(member)).expect(403);
     const team = await http().get('/api/v1/seller/team').set(bearer(seller)).expect(200);
     assert.deepEqual(
@@ -920,13 +1019,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         ['equipe@example.dz', 'STAFF', false],
       ],
     );
-    await http().post(`/api/v1/seller/team/${invited.body.userId}/remove`).set(bearer(seller)).expect(200);
+    await http()
+      .post(`/api/v1/seller/team/${invited.body.userId}/remove`)
+      .set(bearer(seller))
+      .expect(200);
     await http().get('/api/v1/seller/account').set(bearer(member)).expect(401);
     await http()
       .post('/api/v1/auth/login')
       .send({ email: 'equipe@example.dz', password })
       .expect(401);
-    await http().post(`/api/v1/seller/team/${invited.body.userId}/remove`).set(bearer(seller)).expect(404);
+    await http()
+      .post(`/api/v1/seller/team/${invited.body.userId}/remove`)
+      .set(bearer(seller))
+      .expect(404);
     // The removed member's account is erased: the same address can be invited again.
     const reinvited = await http()
       .post('/api/v1/seller/team/invite')
@@ -936,13 +1041,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.notEqual(reinvited.body.userId, invited.body.userId);
     const teamAfter = await http().get('/api/v1/seller/team').set(bearer(seller)).expect(200);
     assert.deepEqual(
-      teamAfter.body.items.map((item: { email: string; pending: boolean }) => [item.email, item.pending]),
+      teamAfter.body.items.map((item: { email: string; pending: boolean }) => [
+        item.email,
+        item.pending,
+      ]),
       [
         ['boutique@example.dz', false],
         ['equipe@example.dz', true],
       ],
     );
-    await http().post(`/api/v1/seller/team/${reinvited.body.userId}/remove`).set(bearer(seller)).expect(200);
+    await http()
+      .post(`/api/v1/seller/team/${reinvited.body.userId}/remove`)
+      .set(bearer(seller))
+      .expect(200);
     // The order keeps the seller's legal identity and stated delivery time (printed summary).
     assert.equal(sellerOrder.snapshot.sellerLegal.registerNumber, '13/AR-0012345');
     assert.equal(sellerOrder.snapshot.sellerLegal.address, '7 boulevard Colonel Lotfi, Tlemcen');
@@ -1147,10 +1258,16 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send(Buffer.from('<svg onload=alert(1)>'))
       .expect(415);
     await addPhoto(staff).expect(403);
-    const firstPhoto = (await addPhoto(seller).expect(201)).body.photo as { id: string; url: string };
+    const firstPhoto = (await addPhoto(seller).expect(201)).body.photo as {
+      id: string;
+      url: string;
+    };
     assert.match(firstPhoto.url, /^\/media\/[0-9a-f-]{36}\.webp$/);
     await http().get(firstPhoto.url).expect(200).expect('content-type', 'image/webp');
-    const secondPhoto = (await addPhoto(seller).expect(201)).body.photo as { id: string; url: string };
+    const secondPhoto = (await addPhoto(seller).expect(201)).body.photo as {
+      id: string;
+      url: string;
+    };
     // Fill the gallery directly (files are not needed to test the limit).
     for (let index = 0; index < 5; index += 1) {
       await pool.query(
@@ -1183,18 +1300,35 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(own.gallery.length, 7);
     assert.equal(own.imageUrl, '/assets/product-placeholder.svg');
     // Making an extra photo the cover; a previous uploaded cover moves into the gallery.
-    await http().post(gallery(`/${firstPhoto.id}/cover`)).set(bearer(staff)).expect(403);
-    await http().post(gallery(`/${firstPhoto.id}/cover`)).set(bearer(seller)).expect(200);
+    await http()
+      .post(gallery(`/${firstPhoto.id}/cover`))
+      .set(bearer(staff))
+      .expect(403);
+    await http()
+      .post(gallery(`/${firstPhoto.id}/cover`))
+      .set(bearer(seller))
+      .expect(200);
     assert.equal((await page()).imageUrl, firstPhoto.url);
     assert.equal((await page()).gallery.length, 6);
-    await http().post(gallery(`/${secondPhoto.id}/cover`)).set(bearer(seller)).expect(200);
+    await http()
+      .post(gallery(`/${secondPhoto.id}/cover`))
+      .set(bearer(seller))
+      .expect(200);
     const swapped = await page();
     assert.equal(swapped.imageUrl, secondPhoto.url);
-    assert.ok(swapped.gallery.includes(firstPhoto.url) && !swapped.gallery.includes(secondPhoto.url));
+    assert.ok(
+      swapped.gallery.includes(firstPhoto.url) && !swapped.gallery.includes(secondPhoto.url),
+    );
     // Removing an extra photo deletes its files; a secondPhoto attempt finds nothing.
-    await http().post(gallery(`/${firstPhoto.id}/remove`)).set(bearer(seller)).expect(200);
+    await http()
+      .post(gallery(`/${firstPhoto.id}/remove`))
+      .set(bearer(seller))
+      .expect(200);
     await http().get(firstPhoto.url).expect(404);
-    await http().post(gallery(`/${firstPhoto.id}/remove`)).set(bearer(seller)).expect(404);
+    await http()
+      .post(gallery(`/${firstPhoto.id}/remove`))
+      .set(bearer(seller))
+      .expect(404);
     assert.equal((await page()).gallery.length, 5);
     // Staff take down any extra photo.
     const remainingId = /([0-9a-f-]{36})/.exec((await page()).gallery[0] ?? '')?.[1] ?? '';
@@ -1369,7 +1503,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
 
     // Staff see any seller account in full and can remove content or close accounts.
     await http().get(`/api/v1/admin/sellers/${sellerId}/detail`).set(bearer(seller)).expect(403);
-    const detail = await http().get(`/api/v1/admin/sellers/${sellerId}/detail`).set(bearer(staff)).expect(200);
+    const detail = await http()
+      .get(`/api/v1/admin/sellers/${sellerId}/detail`)
+      .set(bearer(staff))
+      .expect(200);
     assert.equal(detail.body.seller.sellerId, sellerId);
     assert.equal(detail.body.users[0].email, 'boutique@example.dz');
     assert.ok(detail.body.offers.some((o: { offerId: string }) => o.offerId === offer.body.id));
@@ -1392,7 +1529,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(removed.body.outcome, 'ARCHIVED');
     // Audit log: staff see who did what (staff and sellers by login email); sellers cannot.
     await http().get('/api/v1/admin/audit').set(bearer(seller)).expect(403);
-    const audit = await http().get('/api/v1/admin/audit?area=product').set(bearer(staff)).expect(200);
+    const audit = await http()
+      .get('/api/v1/admin/audit?area=product')
+      .set(bearer(staff))
+      .expect(200);
     const takedown = audit.body.items.find(
       (item: { action: string }) => item.action === 'product.photo_removed',
     );
@@ -1474,7 +1614,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await http()
       .post(`/api/v1/seller/orders/${guestOrder.body.sellerOrders[0].id}/reject`)
       .set(bearer(seller))
-      .send({ reasonCode: 'OUT_OF_STOCK', expectedVersion: guestOrder.body.sellerOrders[0].version })
+      .send({
+        reasonCode: 'OUT_OF_STOCK',
+        expectedVersion: guestOrder.body.sellerOrders[0].version,
+      })
       .expect((response) => assert.ok([200, 201].includes(response.status)));
     await http()
       .post(`/api/v1/admin/customers/${found.body.items[0].userId}/close`)

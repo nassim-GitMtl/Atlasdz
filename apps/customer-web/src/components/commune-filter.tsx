@@ -9,9 +9,36 @@ type Place = {
 };
 const KEY = 'atlas.commune';
 const copy = {
-  fr: { label: 'Livré dans ma commune', choose: 'Choisir ma commune', any: 'Toutes les communes', wilaya: 'Wilaya', commune: 'Commune', test: 'Destinations de test', loading: 'Chargement…', error: 'Communes indisponibles.' },
-  en: { label: 'Delivered to my commune', choose: 'Choose my commune', any: 'All communes', wilaya: 'Wilaya', commune: 'Commune', test: 'Test destinations', loading: 'Loading…', error: 'Communes unavailable.' },
-  ar: { label: 'يُوصَل إلى بلديتي', choose: 'اختر بلديتي', any: 'كل البلديات', wilaya: 'الولاية', commune: 'البلدية', test: 'وجهات تجريبية', loading: 'جارٍ التحميل…', error: 'البلديات غير متاحة.' },
+  fr: {
+    label: 'Livré dans ma commune',
+    choose: 'Choisir ma commune',
+    any: 'Toutes les communes',
+    wilaya: 'Wilaya',
+    commune: 'Commune',
+    test: 'Destinations de test',
+    loading: 'Chargement…',
+    error: 'Communes indisponibles.',
+  },
+  en: {
+    label: 'Delivered to my commune',
+    choose: 'Choose my commune',
+    any: 'All communes',
+    wilaya: 'Wilaya',
+    commune: 'Commune',
+    test: 'Test destinations',
+    loading: 'Loading…',
+    error: 'Communes unavailable.',
+  },
+  ar: {
+    label: 'يُوصَل إلى بلديتي',
+    choose: 'اختر بلديتي',
+    any: 'كل البلديات',
+    wilaya: 'الولاية',
+    commune: 'البلدية',
+    test: 'وجهات تجريبية',
+    loading: 'جارٍ التحميل…',
+    error: 'البلديات غير متاحة.',
+  },
 } as const;
 
 const fetchPlaces = (): Promise<Place[]> =>
@@ -23,9 +50,17 @@ const fetchPlaces = (): Promise<Place[]> =>
  * Catalogue filter: keep products a seller delivers to one commune. Communes load on demand
  * (the list is long); the choice is submitted with the filter form as `commune`.
  */
-export function CommuneFilter({ value, locale }: { readonly value: string | undefined; readonly locale: Locale }) {
+export function CommuneFilter({
+  value,
+  locale,
+}: {
+  readonly value: string | undefined;
+  readonly locale: Locale;
+}) {
   const t = copy[locale];
-  const [places, setPlaces] = useState<Place[] | 'loading' | 'error' | null>(value ? 'loading' : null);
+  const [places, setPlaces] = useState<Place[] | 'loading' | 'error' | null>(
+    value ? 'loading' : null,
+  );
   const [wilaya, setWilaya] = useState('');
   const [commune, setCommune] = useState(value ?? '');
 
@@ -76,9 +111,11 @@ export function CommuneFilter({ value, locale }: { readonly value: string | unde
       </div>
     );
   const name = (p: { name: { fr: string; ar: string } }) => p.name[contentLocale(locale)];
-  const wilayas = [...new Map(places.flatMap((p) => (p.wilaya ? [[p.wilaya.id, p.wilaya] as const] : []))).values()].sort(
-    (a, b) => a.code.localeCompare(b.code),
-  );
+  const wilayas = [
+    ...new Map(
+      places.flatMap((p) => (p.wilaya ? [[p.wilaya.id, p.wilaya] as const] : [])),
+    ).values(),
+  ].sort((a, b) => a.code.localeCompare(b.code));
   const visible = places
     .filter((p) => (wilaya === 'test' ? !p.wilaya : p.wilaya?.id === wilaya))
     .sort((a, b) => name(a).localeCompare(name(b)));

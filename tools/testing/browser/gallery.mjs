@@ -56,8 +56,7 @@ const image = async (color) => {
   return shotPage.screenshot({ type: 'png' });
 };
 const red = await image('#d33'),
-  green = await image('#2a2'),
-  blue = await image('#33d');
+  green = await image('#2a2');
 
 const session = async (account) =>
   (

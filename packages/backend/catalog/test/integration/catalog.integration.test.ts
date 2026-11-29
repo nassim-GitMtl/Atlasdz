@@ -172,7 +172,9 @@ describe('PostgreSQL seller catalog', () => {
     const slugsFor = async (query: string) =>
       (await repository.listProducts({ query })).items.map((item) => item.slug);
     assert.deepEqual(await slugsFor('MACHINE A CAFE'), ['coffee-maker-compact']);
-    assert.deepEqual(await slugsFor('\u0627\u0644\u0629 \u0642\u0647\u0648\u0647'), ['coffee-maker-compact']);
+    assert.deepEqual(await slugsFor('\u0627\u0644\u0629 \u0642\u0647\u0648\u0647'), [
+      'coffee-maker-compact',
+    ]);
     assert.deepEqual(await slugsFor('\u0642\u064e\u0644\u0627\u064a\u0647'), ['air-fryer-5l']);
     assert.equal((await repository.listProducts({ query: 'caf_' })).items.length, 0);
     // Arabic presentation forms (as some copy-paste sources produce them).
@@ -202,7 +204,10 @@ describe('PostgreSQL seller catalog', () => {
       slugs: ['air-fryer-5l', 'earbuds-wireless', 'no-such-product'],
       limit: 60,
     });
-    assert.deepEqual(picked.items.map((item) => item.slug).sort(), ['air-fryer-5l', 'earbuds-wireless']);
+    assert.deepEqual(picked.items.map((item) => item.slug).sort(), [
+      'air-fryer-5l',
+      'earbuds-wireless',
+    ]);
     for (const query of ['%', '_', "' OR true --", '\\']) {
       assert.equal((await repository.listProducts({ query })).items.length, 0);
     }

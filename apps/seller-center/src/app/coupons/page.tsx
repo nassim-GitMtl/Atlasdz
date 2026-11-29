@@ -8,7 +8,11 @@ import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
 /** The shop's discount codes: buyers type them at checkout; the shop pays the discount. */
-export default async function Coupons({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function Coupons({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
@@ -33,7 +37,9 @@ export default async function Coupons({ searchParams }: { readonly searchParams:
       {result.items ? (
         <>
           {result.items.length === 0 ? (
-            <p className="notice">{lang(locale, 'Aucun code pour l’instant.', 'لا توجد رموز بعد.', 'No codes yet.')}</p>
+            <p className="notice">
+              {lang(locale, 'Aucun code pour l’instant.', 'لا توجد رموز بعد.', 'No codes yet.')}
+            </p>
           ) : (
             <ul className="plain-list panel-list">
               {result.items.map((coupon) => (
@@ -50,10 +56,17 @@ export default async function Coupons({ searchParams }: { readonly searchParams:
                       {coupon.minSubtotalMinor > 0
                         ? ` · ${lang(locale, 'dès', 'ابتداءً من', 'from')} ${money(coupon.minSubtotalMinor, locale)}`
                         : ''}
-                      {coupon.endsAt ? ` · ${lang(locale, 'jusqu’au', 'حتى', 'until')} ${orderDate(coupon.endsAt, locale)}` : ''}
+                      {coupon.endsAt
+                        ? ` · ${lang(locale, 'jusqu’au', 'حتى', 'until')} ${orderDate(coupon.endsAt, locale)}`
+                        : ''}
                     </small>
                   </span>
-                  <ToggleCouponForm couponId={coupon.id} code={coupon.code} active={coupon.active} locale={locale} />
+                  <ToggleCouponForm
+                    couponId={coupon.id}
+                    code={coupon.code}
+                    active={coupon.active}
+                    locale={locale}
+                  />
                 </li>
               ))}
             </ul>

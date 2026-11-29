@@ -48,9 +48,7 @@ export default async function SellerApplications({
                   <h2>{seller.name}</h2>
                   <p dir="ltr">
                     {seller.email} · /{seller.slug} ·{' '}
-                    {new Date(seller.createdAt).toLocaleDateString(
-                      intlLocale(locale),
-                    )}
+                    {new Date(seller.createdAt).toLocaleDateString(intlLocale(locale))}
                   </p>
                   <p lang="fr" dir="ltr">
                     {seller.descriptionFr}

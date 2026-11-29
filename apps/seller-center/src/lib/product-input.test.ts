@@ -74,7 +74,11 @@ test('English texts are optional and left out when empty', () => {
   const without = parseProductValues({ ...values, titleEn: '  ' });
   assert.ok(without.success);
   assert.equal(without.data.title.en, undefined);
-  const withEnglish = parseProductValues({ ...values, titleEn: ' Tray ', descriptionEn: 'Copper.' });
+  const withEnglish = parseProductValues({
+    ...values,
+    titleEn: ' Tray ',
+    descriptionEn: 'Copper.',
+  });
   assert.ok(withEnglish.success);
   assert.equal(withEnglish.data.title.en, 'Tray');
   assert.equal(withEnglish.data.description.en, 'Copper.');

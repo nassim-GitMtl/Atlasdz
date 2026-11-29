@@ -31,7 +31,9 @@ export function OrderNotes({
     });
   return (
     <section className="order-notes" aria-labelledby="notes-title">
-      <h2 id="notes-title">{lang(locale, 'Suivi interne', 'المتابعة الداخلية', 'Internal follow-up')}</h2>
+      <h2 id="notes-title">
+        {lang(locale, 'Suivi interne', 'المتابعة الداخلية', 'Internal follow-up')}
+      </h2>
       <p className="muted">
         {lang(
           locale,
@@ -56,13 +58,31 @@ export function OrderNotes({
       )}
       <form action={action} className="order-notes__form" key={state.done ?? 0}>
         <input type="hidden" name="sellerOrderId" value={sellerOrderId} />
-        <label htmlFor="note-body">{lang(locale, 'Note (facultative pour un appel)', 'ملاحظة (اختيارية للاتصال)', 'Note (optional for a call)')}</label>
+        <label htmlFor="note-body">
+          {lang(
+            locale,
+            'Note (facultative pour un appel)',
+            'ملاحظة (اختيارية للاتصال)',
+            'Note (optional for a call)',
+          )}
+        </label>
         <textarea id="note-body" name="body" rows={2} maxLength={500} />
         {state.error && (
           <p className="notice error" role="alert">
             {state.error === 'invalid'
-              ? lang(locale, 'Écrivez une note (500 caractères au plus).', 'اكتب ملاحظة (500 حرف كحد أقصى).', 'Write a note (500 characters at most).')
-              : copy[locale][state.error === 'csrf' ? 'csrf' : state.error === 'unavailable' ? 'unavailable' : 'unauthorized']}
+              ? lang(
+                  locale,
+                  'Écrivez une note (500 caractères au plus).',
+                  'اكتب ملاحظة (500 حرف كحد أقصى).',
+                  'Write a note (500 characters at most).',
+                )
+              : copy[locale][
+                  state.error === 'csrf'
+                    ? 'csrf'
+                    : state.error === 'unavailable'
+                      ? 'unavailable'
+                      : 'unauthorized'
+                ]}
           </p>
         )}
         <div className="review-actions">
@@ -75,7 +95,9 @@ export function OrderNotes({
               value={kind}
               disabled={pending}
             >
-              {kind === 'NOTE' ? lang(locale, 'Ajouter la note', 'إضافة الملاحظة', 'Add the note') : kindLabel(kind, locale)}
+              {kind === 'NOTE'
+                ? lang(locale, 'Ajouter la note', 'إضافة الملاحظة', 'Add the note')
+                : kindLabel(kind, locale)}
             </button>
           ))}
         </div>

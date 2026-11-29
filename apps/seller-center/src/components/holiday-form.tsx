@@ -19,9 +19,20 @@ export function HolidayForm({
   const max = day(new Date(now + 59 * 86_400_000));
   const error =
     state.error === 'invalid'
-      ? lang(locale, 'Choisissez une date entre demain et 60 jours.', 'اختر تاريخًا بين الغد و60 يومًا.', 'Choose a date between tomorrow and 60 days ahead.')
+      ? lang(
+          locale,
+          'Choisissez une date entre demain et 60 jours.',
+          'اختر تاريخًا بين الغد و60 يومًا.',
+          'Choose a date between tomorrow and 60 days ahead.',
+        )
       : state.error
-        ? copy[locale][state.error === 'csrf' ? 'csrf' : state.error === 'unauthorized' ? 'unauthorized' : 'unavailable']
+        ? copy[locale][
+            state.error === 'csrf'
+              ? 'csrf'
+              : state.error === 'unauthorized'
+                ? 'unauthorized'
+                : 'unavailable'
+          ]
         : null;
   return (
     <section className="holiday-panel" aria-labelledby="holiday-title">
@@ -30,9 +41,17 @@ export function HolidayForm({
         <form action={action}>
           <input type="hidden" name="reopen" value="1" />
           <p role="status" className="notice">
-            {lang(locale, 'Boutique en congé jusqu’au ', 'المتجر في عطلة حتى ', 'Shop on holiday until ')}
+            {lang(
+              locale,
+              'Boutique en congé jusqu’au ',
+              'المتجر في عطلة حتى ',
+              'Shop on holiday until ',
+            )}
             <strong>
-              {new Date(holidayUntil).toLocaleDateString(intlLocale(locale), { dateStyle: 'long', timeZone: 'Africa/Algiers' })}
+              {new Date(holidayUntil).toLocaleDateString(intlLocale(locale), {
+                dateStyle: 'long',
+                timeZone: 'Africa/Algiers',
+              })}
             </strong>
             {lang(
               locale,
@@ -41,7 +60,11 @@ export function HolidayForm({
               ': your offers are hidden and come back on their own. Orders already received still need handling.',
             )}
           </p>
-          {error && <p className="notice error" role="alert">{error}</p>}
+          {error && (
+            <p className="notice error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="button" type="submit" disabled={pending}>
             {lang(locale, 'Rouvrir maintenant', 'إعادة الفتح الآن', 'Reopen now')}
           </button>
@@ -56,9 +79,15 @@ export function HolidayForm({
               'Away for a few days? Hide all your offers until a date; they come back on their own.',
             )}
           </p>
-          <label htmlFor="holiday-until">{lang(locale, 'Fermé jusqu’au (inclus)', 'مغلق حتى (ضمنًا)', 'Closed until (included)')}</label>
+          <label htmlFor="holiday-until">
+            {lang(locale, 'Fermé jusqu’au (inclus)', 'مغلق حتى (ضمنًا)', 'Closed until (included)')}
+          </label>
           <input id="holiday-until" name="until" type="date" min={min} max={max} required />
-          {error && <p className="notice error" role="alert">{error}</p>}
+          {error && (
+            <p className="notice error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="button secondary" type="submit" disabled={pending}>
             {lang(locale, 'Activer le mode congé', 'تفعيل وضع العطلة', 'Start holiday mode')}
           </button>

@@ -8,7 +8,11 @@ import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
 /** Customers' questions on the seller's products; answers are public on the product page. */
-export default async function Questions({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function Questions({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
@@ -32,7 +36,14 @@ export default async function Questions({ searchParams }: { readonly searchParam
       </div>
       {result.items ? (
         result.items.length === 0 ? (
-          <p className="notice">{lang(locale, 'Aucune question pour l’instant.', 'لا توجد أسئلة حتى الآن.', 'No questions yet.')}</p>
+          <p className="notice">
+            {lang(
+              locale,
+              'Aucune question pour l’instant.',
+              'لا توجد أسئلة حتى الآن.',
+              'No questions yet.',
+            )}
+          </p>
         ) : (
           <div className="question-list">
             {result.items.map((question) => (
@@ -41,7 +52,8 @@ export default async function Questions({ searchParams }: { readonly searchParam
                 <p className="question-body">{question.body}</p>
                 <small>
                   {orderDate(question.createdAt, locale)}
-                  {question.answer === null && ` · ${lang(locale, 'Sans réponse', 'دون رد', 'Unanswered')}`}
+                  {question.answer === null &&
+                    ` · ${lang(locale, 'Sans réponse', 'دون رد', 'Unanswered')}`}
                 </small>
                 <AnswerForm questionId={question.id} current={question.answer} locale={locale} />
               </article>

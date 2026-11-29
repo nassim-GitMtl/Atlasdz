@@ -272,7 +272,12 @@ export type ProcessSellerOrderInput = z.infer<typeof ProcessSellerOrderInputSche
 export type SellerRejectionReason = z.infer<typeof SellerRejectionReasonSchema>;
 
 /** Private notes of the seller's team on one order (never shown to the customer). */
-export const SELLER_ORDER_NOTE_KINDS = ['NOTE', 'CALL_NO_ANSWER', 'CALL_CONFIRMED', 'CALL_CALLBACK'] as const;
+export const SELLER_ORDER_NOTE_KINDS = [
+  'NOTE',
+  'CALL_NO_ANSWER',
+  'CALL_CONFIRMED',
+  'CALL_CALLBACK',
+] as const;
 export const AddSellerOrderNoteInputSchema = z
   .object({
     kind: z.enum(SELLER_ORDER_NOTE_KINDS),

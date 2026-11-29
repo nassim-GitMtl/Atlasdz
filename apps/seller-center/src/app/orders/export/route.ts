@@ -11,7 +11,17 @@ export async function GET() {
     .then((data) => data.items)
     .catch(() => null);
   if (!orders) return NextResponse.json({ error: 'unavailable' }, { status: 503 });
-  const header = ['reference', 'date', 'status', 'items', 'items_dzd', 'delivery_dzd', 'total_dzd', 'recipient', 'city'];
+  const header = [
+    'reference',
+    'date',
+    'status',
+    'items',
+    'items_dzd',
+    'delivery_dzd',
+    'total_dzd',
+    'recipient',
+    'city',
+  ];
   const lines = orders.map((o) =>
     [
       o.id,

@@ -202,6 +202,11 @@ export async function getCategories() {
 /** Each seller's delivery fee to one commune, or that it does not deliver there. */
 export async function getDeliveryFees(destinationId: string, sellerIds: readonly string[]) {
   const params = new URLSearchParams({ destinationId, sellerIds: sellerIds.join(',') });
-  return (await requestJson(`/api/v1/delivery/fees?${params.toString()}`, DeliveryFeesSchema, 'delivery fees'))
-    .items;
+  return (
+    await requestJson(
+      `/api/v1/delivery/fees?${params.toString()}`,
+      DeliveryFeesSchema,
+      'delivery fees',
+    )
+  ).items;
 }

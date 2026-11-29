@@ -28,16 +28,23 @@ const session = async (account) =>
   ).accessToken;
 const seller = await session('seller');
 const orders = (
-  await (await fetch(`${API}/api/v1/seller/orders`, { headers: { authorization: `Bearer ${seller}` } })).json()
+  await (
+    await fetch(`${API}/api/v1/seller/orders`, { headers: { authorization: `Bearer ${seller}` } })
+  ).json()
 ).items;
 const target = orders[0];
 const note = `Rappeler après 17 h ${randomBytes(2).toString('hex')}`;
 const browser = await chromium.launch();
 await check('Seller Center: the seller records a confirmed call with a note', async () => {
   if (!target) throw new Error('no seller order');
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/local-login`);
-  await page.locator('form:has(input[value=seller]) button[type=submit], button[value=seller]').first().click();
+  await page
+    .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
+    .first()
+    .click();
   await page.waitForTimeout(2000);
   await page.goto(`${SC}/orders/${target.id}?lang=fr`);
   await page.fill('#note-body', note);
@@ -46,7 +53,9 @@ await check('Seller Center: the seller records a confirmed call with a note', as
   if ((await page.locator('#note-body').inputValue()) !== '') throw new Error('form not cleared');
 });
 await check('app: the seller order screen shows the follow-up', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate((token) => {
     localStorage.setItem('atlas.locale', 'fr');
@@ -58,7 +67,9 @@ await check('app: the seller order screen shows the follow-up', async () => {
 });
 await check('the customer never sees the note', async () => {
   const customer = await session('customer');
-  const view = await fetch(`${API}/api/v1/orders/${target.orderId}`, { headers: { authorization: `Bearer ${customer}` } });
+  const view = await fetch(`${API}/api/v1/orders/${target.orderId}`, {
+    headers: { authorization: `Bearer ${customer}` },
+  });
   const text = await view.text();
   if (text.includes(note)) throw new Error('note leaked to the customer');
 });

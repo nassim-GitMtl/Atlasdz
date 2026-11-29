@@ -133,14 +133,14 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
           descriptionFr: 'Produits',
           descriptionAr: 'منتجات',
           legal: {
-          legalName: 'Épicerie Atlas SARL',
-          registerKind: 'COMMERCE',
-          registerNumber: '16/00-1234567B21',
-          taxId: '000216001234567',
-          address: '12 rue Didouche Mourad, Alger',
-          phone: '+213550000001',
-          email: 'contact@epicerie.example.dz',
-        },
+            legalName: 'Épicerie Atlas SARL',
+            registerKind: 'COMMERCE',
+            registerNumber: '16/00-1234567B21',
+            taxId: '000216001234567',
+            address: '12 rue Didouche Mourad, Alger',
+            phone: '+213550000001',
+            email: 'contact@epicerie.example.dz',
+          },
           ...fields,
         });
     for (const storeName of ['Shop‮etuqi', 'Shop​name', 'Shop\nname', 'Shop\u0000'])
@@ -231,11 +231,14 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       .expect(422);
     // A seller whose law 18-05 identity is incomplete cannot be approved.
     const address = (
-      await pool.query<{ legal_address: string }>('SELECT legal_address FROM sellers.sellers WHERE id = $1', [
-        account.body.sellerId,
-      ])
+      await pool.query<{ legal_address: string }>(
+        'SELECT legal_address FROM sellers.sellers WHERE id = $1',
+        [account.body.sellerId],
+      )
     ).rows[0]?.legal_address;
-    await pool.query('UPDATE sellers.sellers SET legal_address = NULL WHERE id = $1', [account.body.sellerId]);
+    await pool.query('UPDATE sellers.sellers SET legal_address = NULL WHERE id = $1', [
+      account.body.sellerId,
+    ]);
     const incomplete = await http()
       .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
       .set('Authorization', `Bearer ${staffToken}`)
@@ -358,9 +361,18 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     const phone = await signIn(first);
     const laptop = await signIn(first);
     const change = (token: string, body: Record<string, unknown>) =>
-      http().post('/api/v1/auth/password/change').set('Authorization', `Bearer ${token}`).send(body);
-    await http().post('/api/v1/auth/password/change').send({ currentPassword: first, password: 'x' }).expect(401);
-    await change(laptop, { currentPassword: 'wrong guess here 9', password: 'fresh meadow lantern 52' }).expect(401);
+      http()
+        .post('/api/v1/auth/password/change')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    await http()
+      .post('/api/v1/auth/password/change')
+      .send({ currentPassword: first, password: 'x' })
+      .expect(401);
+    await change(laptop, {
+      currentPassword: 'wrong guess here 9',
+      password: 'fresh meadow lantern 52',
+    }).expect(401);
     await change(laptop, { currentPassword: first, password: 'short' }).expect(422);
     await change(laptop, { currentPassword: first, password: first }).expect(422);
     const next = 'fresh meadow lantern 52';
@@ -383,17 +395,24 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       .send({ email: 'guess@example.dz', password: secret })
       .expect(201);
     const token = (
-      await http().post('/api/v1/auth/login').send({ email: 'guess@example.dz', password: secret }).expect(200)
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ email: 'guess@example.dz', password: secret })
+        .expect(200)
     ).body.accessToken as string;
     const change = (current: string) =>
       http()
         .post('/api/v1/auth/password/change')
         .set('Authorization', `Bearer ${token}`)
         .send({ currentPassword: current, password: 'brand new phrase 77' });
-    for (let attempt = 0; attempt < 5; attempt += 1) await change(`wrong guess ${attempt}`).expect(401);
+    for (let attempt = 0; attempt < 5; attempt += 1)
+      await change(`wrong guess ${attempt}`).expect(401);
     // Locked: even the right password is refused for now, and sign-in is locked too.
     await change(secret).expect(429);
-    await http().post('/api/v1/auth/login').send({ email: 'guess@example.dz', password: secret }).expect(401);
+    await http()
+      .post('/api/v1/auth/login')
+      .send({ email: 'guess@example.dz', password: secret })
+      .expect(401);
     await http()
       .post('/api/v1/account/delete')
       .set('Authorization', `Bearer ${token}`)

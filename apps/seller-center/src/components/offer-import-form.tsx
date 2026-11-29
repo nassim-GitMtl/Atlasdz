@@ -4,15 +4,47 @@ import { importOffersAction } from '@/app/actions';
 import { copy, lang, type Locale } from '@/lib/i18n';
 
 const reasons = {
-  columns: ['Colonnes offer_id, price_dzd et stock introuvables.', 'الأعمدة offer_id وprice_dzd وstock غير موجودة.', 'Columns offer_id, price_dzd and stock not found.'],
+  columns: [
+    'Colonnes offer_id, price_dzd et stock introuvables.',
+    'الأعمدة offer_id وprice_dzd وstock غير موجودة.',
+    'Columns offer_id, price_dzd and stock not found.',
+  ],
   id: ['Identifiant d’offre invalide.', 'معرّف العرض غير صالح.', 'Invalid offer id.'],
-  price: ['Prix invalide (ex. 4500.00).', 'سعر غير صالح (مثال 4500.00).', 'Invalid price (e.g. 4500.00).'],
-  stock: ['Stock invalide (nombre entier).', 'مخزون غير صالح (عدد صحيح).', 'Invalid stock (whole number).'],
-  duplicate: ['Offre déjà présente plus haut.', 'العرض مكرر في سطر سابق.', 'Offer already listed above.'],
-  'too-many': ['Plus de 500 lignes : la suite est ignorée.', 'أكثر من 500 سطر: تم تجاهل الباقي.', 'More than 500 lines: the rest is ignored.'],
-  unknown: ['Offre introuvable dans votre boutique.', 'العرض غير موجود في متجرك.', 'Offer not found in your shop.'],
-  refused: ['Refusé (valeur ou offre modifiée entre-temps).', 'مرفوض (قيمة أو عرض تغيّر).', 'Refused (value, or offer changed meanwhile).'],
-  unavailable: ['Service indisponible pour cette ligne.', 'الخدمة غير متاحة لهذا السطر.', 'Service unavailable for this line.'],
+  price: [
+    'Prix invalide (ex. 4500.00).',
+    'سعر غير صالح (مثال 4500.00).',
+    'Invalid price (e.g. 4500.00).',
+  ],
+  stock: [
+    'Stock invalide (nombre entier).',
+    'مخزون غير صالح (عدد صحيح).',
+    'Invalid stock (whole number).',
+  ],
+  duplicate: [
+    'Offre déjà présente plus haut.',
+    'العرض مكرر في سطر سابق.',
+    'Offer already listed above.',
+  ],
+  'too-many': [
+    'Plus de 500 lignes : la suite est ignorée.',
+    'أكثر من 500 سطر: تم تجاهل الباقي.',
+    'More than 500 lines: the rest is ignored.',
+  ],
+  unknown: [
+    'Offre introuvable dans votre boutique.',
+    'العرض غير موجود في متجرك.',
+    'Offer not found in your shop.',
+  ],
+  refused: [
+    'Refusé (valeur ou offre modifiée entre-temps).',
+    'مرفوض (قيمة أو عرض تغيّر).',
+    'Refused (value, or offer changed meanwhile).',
+  ],
+  unavailable: [
+    'Service indisponible pour cette ligne.',
+    'الخدمة غير متاحة لهذا السطر.',
+    'Service unavailable for this line.',
+  ],
 } as const;
 
 /** Bulk price/stock update from the offers CSV export, edited in a spreadsheet. */
@@ -21,7 +53,9 @@ export function OfferImportForm({ locale }: { readonly locale: Locale }) {
   const index = locale === 'fr' ? 0 : locale === 'ar' ? 1 : 2;
   return (
     <section className="holiday-panel" aria-labelledby="import-title">
-      <h2 id="import-title">{lang(locale, 'Importer un fichier CSV', 'استيراد ملف CSV', 'Import a CSV file')}</h2>
+      <h2 id="import-title">
+        {lang(locale, 'Importer un fichier CSV', 'استيراد ملف CSV', 'Import a CSV file')}
+      </h2>
       <p>
         {lang(
           locale,
@@ -41,7 +75,12 @@ export function OfferImportForm({ locale }: { readonly locale: Locale }) {
         {state.error && (
           <p className="notice error" role="alert">
             {state.error === 'file'
-              ? lang(locale, 'Choisissez un fichier CSV de 1 Mo au plus.', 'اختر ملف CSV لا يتجاوز 1 ميغابايت.', 'Choose a CSV file of 1 MB at most.')
+              ? lang(
+                  locale,
+                  'Choisissez un fichier CSV de 1 Mo au plus.',
+                  'اختر ملف CSV لا يتجاوز 1 ميغابايت.',
+                  'Choose a CSV file of 1 MB at most.',
+                )
               : copy[locale][state.error === 'csrf' ? 'csrf' : 'unauthorized']}
           </p>
         )}
@@ -59,7 +98,8 @@ export function OfferImportForm({ locale }: { readonly locale: Locale }) {
               <ul className="import-problems">
                 {state.problems.slice(0, 20).map((problem) => (
                   <li key={`${problem.line}-${problem.reason}`}>
-                    {lang(locale, 'Ligne', 'السطر', 'Line')} {problem.line} : {reasons[problem.reason][index]}
+                    {lang(locale, 'Ligne', 'السطر', 'Line')} {problem.line} :{' '}
+                    {reasons[problem.reason][index]}
                   </li>
                 ))}
               </ul>

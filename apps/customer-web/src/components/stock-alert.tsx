@@ -21,12 +21,24 @@ export function StockAlert({
   if (!signedIn)
     return (
       <div className="stock-alert">
-        <p>{lang(locale, 'Épuisé chez tous les vendeurs.', 'نفد لدى جميع البائعين.', 'Sold out at every seller.')}</p>
+        <p>
+          {lang(
+            locale,
+            'Épuisé chez tous les vendeurs.',
+            'نفد لدى جميع البائعين.',
+            'Sold out at every seller.',
+          )}
+        </p>
         <Link
           className="button button--secondary"
           href={localizedHref('/login', locale, { next: `/product/${slug}` })}
         >
-          {lang(locale, 'Se connecter pour être averti du retour', 'سجّل الدخول ليصلك إشعار بعودته', 'Sign in to hear when it is back')}
+          {lang(
+            locale,
+            'Se connecter pour être averti du retour',
+            'سجّل الدخول ليصلك إشعار بعودته',
+            'Sign in to hear when it is back',
+          )}
         </Link>
       </div>
     );
@@ -36,22 +48,56 @@ export function StockAlert({
       <input type="hidden" name="waiting" value={isWaiting ? 'false' : 'true'} />
       <p role="status">
         {isWaiting
-          ? lang(locale, 'Nous vous écrirons une fois, dès qu’il sera de nouveau disponible.', 'سنراسلك مرة واحدة فور توفره من جديد.', 'We will email you once, as soon as it is available again.')
-          : lang(locale, 'Épuisé chez tous les vendeurs.', 'نفد لدى جميع البائعين.', 'Sold out at every seller.')}
+          ? lang(
+              locale,
+              'Nous vous écrirons une fois, dès qu’il sera de nouveau disponible.',
+              'سنراسلك مرة واحدة فور توفره من جديد.',
+              'We will email you once, as soon as it is available again.',
+            )
+          : lang(
+              locale,
+              'Épuisé chez tous les vendeurs.',
+              'نفد لدى جميع البائعين.',
+              'Sold out at every seller.',
+            )}
       </p>
       {state.result && state.result !== 'ok' && (
         <p className="notice error" role="alert">
           {state.result === 'inStock'
-            ? lang(locale, 'Il est de nouveau en stock : rechargez la page.', 'عاد إلى المخزون: أعد تحميل الصفحة.', 'It is back in stock: reload the page.')
+            ? lang(
+                locale,
+                'Il est de nouveau en stock : rechargez la page.',
+                'عاد إلى المخزون: أعد تحميل الصفحة.',
+                'It is back in stock: reload the page.',
+              )
             : state.result === 'auth'
-              ? lang(locale, 'Reconnectez-vous pour continuer.', 'سجّل الدخول من جديد للمتابعة.', 'Sign in again to continue.')
-              : lang(locale, 'Le service ne répond pas. Réessayez.', 'الخدمة لا تستجيب. حاول مجددًا.', 'The service is not responding. Try again.')}
+              ? lang(
+                  locale,
+                  'Reconnectez-vous pour continuer.',
+                  'سجّل الدخول من جديد للمتابعة.',
+                  'Sign in again to continue.',
+                )
+              : lang(
+                  locale,
+                  'Le service ne répond pas. Réessayez.',
+                  'الخدمة لا تستجيب. حاول مجددًا.',
+                  'The service is not responding. Try again.',
+                )}
         </p>
       )}
-      <button className={isWaiting ? 'button button--secondary' : 'button'} type="submit" disabled={pending}>
+      <button
+        className={isWaiting ? 'button button--secondary' : 'button'}
+        type="submit"
+        disabled={pending}
+      >
         {isWaiting
           ? lang(locale, 'Ne plus m’avertir', 'إلغاء الإشعار', 'Stop the alert')
-          : lang(locale, 'M’avertir du retour en stock', 'أعلمني عند عودته', 'Tell me when it is back')}
+          : lang(
+              locale,
+              'M’avertir du retour en stock',
+              'أعلمني عند عودته',
+              'Tell me when it is back',
+            )}
       </button>
     </form>
   );

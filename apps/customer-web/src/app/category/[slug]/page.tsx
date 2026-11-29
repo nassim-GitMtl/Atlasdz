@@ -32,7 +32,10 @@ export async function generateMetadata({
       languages: { fr: path, ar: `${path}?lang=ar`, en: `${path}?lang=en` },
     },
     // Filtered or sorted variants are not separate pages for search engines.
-    ...(firstParam(query.query) || firstParam(query.sort) || firstParam(query.min) || firstParam(query.max)
+    ...(firstParam(query.query) ||
+    firstParam(query.sort) ||
+    firstParam(query.min) ||
+    firstParam(query.max)
       ? { robots: { index: false, follow: true } }
       : {}),
   };

@@ -12,8 +12,19 @@ const failure = (locale: Locale, error: string) =>
         'Check the code (4–20 letters or digits), the percentage (1–90) and the date (in the future).',
       )
     : error === 'exists'
-      ? lang(locale, 'Ce code existe déjà dans votre boutique.', 'هذا الرمز موجود في متجرك.', 'This code already exists in your shop.')
-      : copy[locale][error === 'csrf' ? 'csrf' : error === 'unauthorized' || error === 'forbidden' ? 'unauthorized' : 'unavailable'];
+      ? lang(
+          locale,
+          'Ce code existe déjà dans votre boutique.',
+          'هذا الرمز موجود في متجرك.',
+          'This code already exists in your shop.',
+        )
+      : copy[locale][
+          error === 'csrf'
+            ? 'csrf'
+            : error === 'unauthorized' || error === 'forbidden'
+              ? 'unauthorized'
+              : 'unavailable'
+        ];
 
 /** Create a discount code (a percentage off this shop's items, paid by the shop). */
 export function CreateCouponForm({ locale }: { readonly locale: Locale }) {
@@ -22,22 +33,69 @@ export function CreateCouponForm({ locale }: { readonly locale: Locale }) {
     <form action={action} className="legal-form" key={state.done ?? 0}>
       <div className="field">
         <label htmlFor="coupon-code">{lang(locale, 'Code', 'الرمز', 'Code')}</label>
-        <input id="coupon-code" name="code" required minLength={4} maxLength={20} pattern="[A-Za-z0-9]{4,20}" dir="ltr" autoCapitalize="characters" />
+        <input
+          id="coupon-code"
+          name="code"
+          required
+          minLength={4}
+          maxLength={20}
+          pattern="[A-Za-z0-9]{4,20}"
+          dir="ltr"
+          autoCapitalize="characters"
+        />
       </div>
       <div className="field">
-        <label htmlFor="coupon-percent">{lang(locale, 'Réduction (%)', 'التخفيض (%)', 'Discount (%)')}</label>
-        <input id="coupon-percent" name="percentOff" type="number" required min={1} max={90} inputMode="numeric" />
+        <label htmlFor="coupon-percent">
+          {lang(locale, 'Réduction (%)', 'التخفيض (%)', 'Discount (%)')}
+        </label>
+        <input
+          id="coupon-percent"
+          name="percentOff"
+          type="number"
+          required
+          min={1}
+          max={90}
+          inputMode="numeric"
+        />
       </div>
       <div className="field">
-        <label htmlFor="coupon-minimum">{lang(locale, 'Montant minimum d’articles (DZD, facultatif)', 'الحد الأدنى للمشتريات (د.ج، اختياري)', 'Minimum items amount (DZD, optional)')}</label>
+        <label htmlFor="coupon-minimum">
+          {lang(
+            locale,
+            'Montant minimum d’articles (DZD, facultatif)',
+            'الحد الأدنى للمشتريات (د.ج، اختياري)',
+            'Minimum items amount (DZD, optional)',
+          )}
+        </label>
         <input id="coupon-minimum" name="minimum" inputMode="decimal" maxLength={12} />
       </div>
       <div className="field">
-        <label htmlFor="coupon-uses">{lang(locale, 'Nombre d’utilisations maximum (facultatif)', 'أقصى عدد للاستعمال (اختياري)', 'Maximum uses (optional)')}</label>
-        <input id="coupon-uses" name="maxUses" type="number" min={1} max={100000} inputMode="numeric" />
+        <label htmlFor="coupon-uses">
+          {lang(
+            locale,
+            'Nombre d’utilisations maximum (facultatif)',
+            'أقصى عدد للاستعمال (اختياري)',
+            'Maximum uses (optional)',
+          )}
+        </label>
+        <input
+          id="coupon-uses"
+          name="maxUses"
+          type="number"
+          min={1}
+          max={100000}
+          inputMode="numeric"
+        />
       </div>
       <div className="field">
-        <label htmlFor="coupon-ends">{lang(locale, 'Valable jusqu’au (inclus, facultatif)', 'صالح حتى (ضمنًا، اختياري)', 'Valid until (included, optional)')}</label>
+        <label htmlFor="coupon-ends">
+          {lang(
+            locale,
+            'Valable jusqu’au (inclus, facultatif)',
+            'صالح حتى (ضمنًا، اختياري)',
+            'Valid until (included, optional)',
+          )}
+        </label>
         <input id="coupon-ends" name="endsAt" type="date" />
       </div>
       {state.error && (
@@ -85,7 +143,9 @@ export function ToggleCouponForm({
         disabled={pending}
         aria-label={`${active ? lang(locale, 'Désactiver', 'تعطيل', 'Disable') : lang(locale, 'Réactiver', 'إعادة التفعيل', 'Enable')} ${code}`}
       >
-        {active ? lang(locale, 'Désactiver', 'تعطيل', 'Disable') : lang(locale, 'Réactiver', 'إعادة التفعيل', 'Enable')}
+        {active
+          ? lang(locale, 'Désactiver', 'تعطيل', 'Disable')
+          : lang(locale, 'Réactiver', 'إعادة التفعيل', 'Enable')}
       </button>
     </form>
   );

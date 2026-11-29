@@ -309,7 +309,8 @@ export class PostgresDeliveryRepository {
         (r) => r.destination.id === destinationId,
       );
       // Omitted days keep what the seller stated before (older clients send none).
-      const days = input.deliveryDays === undefined ? (previous?.deliveryDays ?? null) : input.deliveryDays;
+      const days =
+        input.deliveryDays === undefined ? (previous?.deliveryDays ?? null) : input.deliveryDays;
       const same =
         previous &&
         previous.enabled === input.enabled &&

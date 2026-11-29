@@ -104,9 +104,15 @@ function OfferForm({
   const [preOrigin, setPreOrigin] = useState(offer?.preorder?.origin ?? '');
   // Promotion: a lower price for a dated window; shoppers see both prices.
   const [isPromo, setIsPromo] = useState(Boolean(offer?.promotion));
-  const [promoPrice, setPromoPrice] = useState(offer?.promotion ? dinarsText(offer.promotion.priceMinor) : '');
-  const [promoStart, setPromoStart] = useState(offer?.promotion ? algiersDay(offer.promotion.startsAt) : '');
-  const [promoEnd, setPromoEnd] = useState(offer?.promotion ? algiersDay(offer.promotion.endsAt) : '');
+  const [promoPrice, setPromoPrice] = useState(
+    offer?.promotion ? dinarsText(offer.promotion.priceMinor) : '',
+  );
+  const [promoStart, setPromoStart] = useState(
+    offer?.promotion ? algiersDay(offer.promotion.startsAt) : '',
+  );
+  const [promoEnd, setPromoEnd] = useState(
+    offer?.promotion ? algiersDay(offer.promotion.endsAt) : '',
+  );
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -219,7 +225,11 @@ function OfferForm({
           ) : null}
         </>
       ) : null}
-      <Checkbox checked={isPromo} label={t.promo.toggle} onToggle={() => setIsPromo((value) => !value)} />
+      <Checkbox
+        checked={isPromo}
+        label={t.promo.toggle}
+        onToggle={() => setIsPromo((value) => !value)}
+      />
       {isPromo ? (
         <>
           <Text style={text.muted}>{t.promo.help}</Text>
@@ -244,7 +254,9 @@ function OfferForm({
             placeholder="2026-12-15"
             error={showErrors && promotion === 'invalid'}
           />
-          {showErrors && promotion === 'invalid' ? <Notice tone="error">{t.promo.invalid}</Notice> : null}
+          {showErrors && promotion === 'invalid' ? (
+            <Notice tone="error">{t.promo.invalid}</Notice>
+          ) : null}
         </>
       ) : null}
       {!offer ? <Text style={text.muted}>{t.catalog.offerNote}</Text> : null}

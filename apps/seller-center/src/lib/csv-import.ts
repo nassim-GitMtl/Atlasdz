@@ -10,7 +10,8 @@ export const MAX_IMPORT_ROWS = 500;
 export function parseCsv(input: string): string[][] {
   const text = input.replace(/^\uFEFF/, '');
   const firstLine = text.slice(0, text.search(/\r?\n|$/));
-  const separator = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const separator =
+    (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -65,7 +66,8 @@ export function importRows(table: string[][]): { rows: ImportRow[]; problems: Im
   const idAt = column('offer_id');
   const priceAt = column('price_dzd');
   const stockAt = column('stock');
-  if (idAt < 0 || priceAt < 0 || stockAt < 0) return { rows: [], problems: [{ line: 1, reason: 'columns' }] };
+  if (idAt < 0 || priceAt < 0 || stockAt < 0)
+    return { rows: [], problems: [{ line: 1, reason: 'columns' }] };
   const rows: ImportRow[] = [];
   const problems: ImportProblem[] = [];
   const seen = new Set<string>();

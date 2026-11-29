@@ -308,8 +308,15 @@ export class AccountAdminService {
   /** Everything about one seller account: users, offers, orders, reviews, coverage. */
   public async sellerDetail(sellerId: string) {
     const seller = await this.pool.query<{
-      id: string; slug: string; name: string; status: string; suspended_reason: string | null;
-      description_fr: string; description_ar: string; created_at: Date; closed_at: Date | null;
+      id: string;
+      slug: string;
+      name: string;
+      status: string;
+      suspended_reason: string | null;
+      description_fr: string;
+      description_ar: string;
+      created_at: Date;
+      closed_at: Date | null;
     }>(
       `SELECT id, slug, name, status, suspended_reason, description_fr, description_ar, created_at,
          closed_at FROM sellers.sellers WHERE id = $1`,
@@ -318,7 +325,13 @@ export class AccountAdminService {
     const row = seller.rows[0];
     if (!row) return null;
     const [users, offers, orders, counts, reviews, coverage] = await Promise.all([
-      this.pool.query<{ id: string; email: string; phone: string | null; status: string; created_at: Date }>(
+      this.pool.query<{
+        id: string;
+        email: string;
+        phone: string | null;
+        status: string;
+        created_at: Date;
+      }>(
         `SELECT u.id, c.email, c.phone_e164 AS phone, u.status, u.created_at
          FROM identity.user_role_assignments a
          JOIN identity.users u ON u.id = a.user_id
@@ -328,8 +341,15 @@ export class AccountAdminService {
         [sellerId],
       ),
       this.pool.query<{
-        id: string; title_fr: string; title_ar: string; product_id: string; price_minor: number;
-        available_quantity: number; status: string; promo_price_minor: number | null; promo_ends_at: Date | null;
+        id: string;
+        title_fr: string;
+        title_ar: string;
+        product_id: string;
+        price_minor: number;
+        available_quantity: number;
+        status: string;
+        promo_price_minor: number | null;
+        promo_ends_at: Date | null;
       }>(
         `SELECT o.id, p.title_fr, p.title_ar, p.id AS product_id, o.price_minor,
            o.available_quantity, o.status, o.promo_price_minor, o.promo_ends_at
@@ -337,7 +357,13 @@ export class AccountAdminService {
          WHERE o.seller_id = $1 ORDER BY o.created_at DESC LIMIT 200`,
         [sellerId],
       ),
-      this.pool.query<{ id: string; status: string; total: string; created_at: Date; recipient: string | null }>(
+      this.pool.query<{
+        id: string;
+        status: string;
+        total: string;
+        created_at: Date;
+        recipient: string | null;
+      }>(
         `SELECT so.id, so.status, (so.snapshot->>'totalMinor') AS total, so.created_at,
            cq.snapshot->'deliveryContact'->>'recipientName' AS recipient
          FROM commerce.seller_orders so
@@ -351,17 +377,26 @@ export class AccountAdminService {
         `SELECT status, count(*) FROM commerce.seller_orders WHERE seller_id = $1 GROUP BY status`,
         [sellerId],
       ),
-      this.pool.query<{ id: string; rating: number; body: string | null; status: string; created_at: Date; title_fr: string }>(
+      this.pool.query<{
+        id: string;
+        rating: number;
+        body: string | null;
+        status: string;
+        created_at: Date;
+        title_fr: string;
+      }>(
         `SELECT r.id, r.rating, r.body, r.status, r.created_at, p.title_fr
          FROM commerce.product_reviews r JOIN catalog.products p ON p.id = r.product_id
          WHERE r.seller_id = $1 ORDER BY r.created_at DESC LIMIT 50`,
         [sellerId],
       ),
-      this.pool.query<{ count: string }>(
-        `SELECT (SELECT count(*) FROM sellers.delivery_rates WHERE seller_id = $1 AND enabled)
+      this.pool
+        .query<{ count: string }>(
+          `SELECT (SELECT count(*) FROM sellers.delivery_rates WHERE seller_id = $1 AND enabled)
            + (SELECT count(*) FROM sellers.wilaya_delivery_rates WHERE seller_id = $1 AND enabled) AS count`,
-        [sellerId],
-      ).catch(() => ({ rows: [{ count: '0' }] })),
+          [sellerId],
+        )
+        .catch(() => ({ rows: [{ count: '0' }] })),
     ]);
     return {
       seller: {
@@ -431,7 +466,9 @@ export class AccountAdminService {
       if (updated.rowCount !== 1) return false;
       if (status === 'SUSPENDED')
         await db.query('DELETE FROM commerce.cart_items WHERE offer_id = $1', [offerId]);
-      await this.audit(db, actorId, 'offer.status_changed', 'offer', offerId, correlationId, { status });
+      await this.audit(db, actorId, 'offer.status_changed', 'offer', offerId, correlationId, {
+        status,
+      });
       return true;
     });
   }
@@ -446,7 +483,9 @@ export class AccountAdminService {
     correlationId: string,
   ): Promise<'DELETED' | 'ARCHIVED' | null> {
     return this.transaction(async (db) => {
-      const found = await db.query('SELECT id FROM offers.offers WHERE id = $1 FOR UPDATE', [offerId]);
+      const found = await db.query('SELECT id FROM offers.offers WHERE id = $1 FOR UPDATE', [
+        offerId,
+      ]);
       if (found.rowCount !== 1) return null;
       await db.query('DELETE FROM commerce.cart_items WHERE offer_id = $1', [offerId]);
       await db.query('SAVEPOINT remove_offer');
@@ -468,7 +507,11 @@ export class AccountAdminService {
   }
 
   /** Takes a product off the marketplace with all its offers (orders keep their copy). */
-  public async removeProduct(productId: string, actorId: string, correlationId: string): Promise<boolean> {
+  public async removeProduct(
+    productId: string,
+    actorId: string,
+    correlationId: string,
+  ): Promise<boolean> {
     return this.transaction(async (db) => {
       const updated = await db.query(
         `UPDATE catalog.products SET status = 'INACTIVE' WHERE id = $1 AND status = 'ACTIVE'`,
@@ -490,9 +533,15 @@ export class AccountAdminService {
   }
 
   /** Deletes a customer review and the seller's reply. */
-  public async deleteReview(reviewId: string, actorId: string, correlationId: string): Promise<boolean> {
+  public async deleteReview(
+    reviewId: string,
+    actorId: string,
+    correlationId: string,
+  ): Promise<boolean> {
     return this.transaction(async (db) => {
-      const deleted = await db.query('DELETE FROM commerce.product_reviews WHERE id = $1', [reviewId]);
+      const deleted = await db.query('DELETE FROM commerce.product_reviews WHERE id = $1', [
+        reviewId,
+      ]);
       if (deleted.rowCount !== 1) return false;
       await this.audit(db, actorId, 'review.deleted', 'review', reviewId, correlationId, {});
       return true;
@@ -575,7 +624,12 @@ export class AccountAdminService {
   /** Customers by email (partial match), newest first. */
   public async findCustomers(email: string) {
     const result = await this.pool.query<{
-      id: string; email: string; status: string; created_at: Date; orders: string; open: string;
+      id: string;
+      email: string;
+      status: string;
+      created_at: Date;
+      orders: string;
+      open: string;
     }>(
       `SELECT u.id, c.email, u.status, u.created_at,
          (SELECT count(*) FROM commerce.orders o WHERE o.customer_id = u.id) AS orders,
@@ -612,9 +666,17 @@ export class AccountAdminService {
     readonly before?: { readonly at: string; readonly id: string } | undefined;
   }) {
     const result = await this.pool.query<{
-      id: string; occurred_at: Date; actor_type: string; actor_id: string | null;
-      actor_email: string | null; action: string; outcome: string; entity_type: string;
-      entity_id: string | null; reason: string | null; details: unknown;
+      id: string;
+      occurred_at: Date;
+      actor_type: string;
+      actor_id: string | null;
+      actor_email: string | null;
+      action: string;
+      outcome: string;
+      entity_type: string;
+      entity_id: string | null;
+      reason: string | null;
+      details: unknown;
     }>(
       `SELECT e.event_id AS id, e.occurred_at, e.actor_type, e.actor_id,
          CASE WHEN e.actor_type IN ('staff', 'seller_user') THEN c.email END AS actor_email,

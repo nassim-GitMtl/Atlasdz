@@ -53,7 +53,11 @@ describe('seller tools', () => {
     const waiting = (acceptanceDeadline: string) =>
       order({ status: 'AWAITING_SELLER', acceptanceDeadline } as Partial<SellerOrder>);
     assert.equal(
-      earliestDeadline([waiting('2026-11-15T11:56:00.000Z'), waiting('2026-11-15T11:13:00.000Z'), order()]),
+      earliestDeadline([
+        waiting('2026-11-15T11:56:00.000Z'),
+        waiting('2026-11-15T11:13:00.000Z'),
+        order(),
+      ]),
       '2026-11-15T11:13:00.000Z',
     );
     assert.equal(earliestDeadline([order()]), null);
@@ -108,7 +112,11 @@ describe('seller order list', () => {
   const id = (n: number) => `a1b2c3d4-0000-4000-8000-${String(n).padStart(12, '0')}`;
   it('keeps open orders older than the latest page, once each, newest first', async () => {
     const old = order({ id: id(1), status: 'ACCEPTED', createdAt: '2026-01-02T09:00:00.000Z' });
-    const recent = order({ id: id(2), status: 'AWAITING_SELLER', createdAt: '2026-11-20T09:00:00.000Z' });
+    const recent = order({
+      id: id(2),
+      status: 'AWAITING_SELLER',
+      createdAt: '2026-11-20T09:00:00.000Z',
+    });
     const closed = order({ id: id(3), status: 'DELIVERED', createdAt: '2026-11-21T09:00:00.000Z' });
     const asked: string[] = [];
     const result = await loadSellerOrders(async (path) => {
@@ -119,20 +127,23 @@ describe('seller order list', () => {
       result.items.map((item) => item.id),
       [id(3), id(2), id(1)],
     );
-    assert.ok(asked.some((path) => /status=AWAITING_SELLER,ACCEPTED,PREPARING,SHIPPED,DELIVERY_REPORTED&limit=500$/.test(path)));
+    assert.ok(
+      asked.some((path) =>
+        /status=AWAITING_SELLER,ACCEPTED,PREPARING,SHIPPED,DELIVERY_REPORTED&limit=500$/.test(path),
+      ),
+    );
     assert.ok(asked.includes('/api/v1/seller/orders?limit=100'));
     assert.equal(result.cursor, null);
   });
   it('continues the history after the last order of a full page', async () => {
-    const page = Array.from({ length: 100 }, (_, n) => order({ id: id(100 + n), status: 'DELIVERED' }));
+    const page = Array.from({ length: 100 }, (_, n) =>
+      order({ id: id(100 + n), status: 'DELIVERED' }),
+    );
     const result = await loadSellerOrders(async (path) => ({
       items: path.includes('status=') ? [] : page,
     }));
     assert.equal(result.cursor, id(199));
-    assert.equal(
-      olderOrdersPath(id(199)),
-      `/api/v1/seller/orders?limit=100&before=${id(199)}`,
-    );
+    assert.equal(olderOrdersPath(id(199)), `/api/v1/seller/orders?limit=100&before=${id(199)}`);
     assert.equal(nextCursor(page.slice(0, 99)), null);
   });
   it('keeps the first copy when an order appears twice', () => {

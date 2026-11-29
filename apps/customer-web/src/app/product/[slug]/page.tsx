@@ -15,7 +15,13 @@ import type { Metadata } from 'next';
 import { ReviewsSection } from '@/components/reviews-section';
 import { Money, Truck } from '@phosphor-icons/react/dist/ssr';
 import { ProductGrid } from '@/components/product-card';
-import { CatalogNotFoundError, getProduct, getProductPage, getQuestions, getReviews } from '@/lib/catalog-api';
+import {
+  CatalogNotFoundError,
+  getProduct,
+  getProductPage,
+  getQuestions,
+  getReviews,
+} from '@/lib/catalog-api';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
 import { copy, localizedHref, resolveLocale, text, type SearchParams, lang } from '@/lib/i18n';
@@ -38,7 +44,11 @@ export async function generateMetadata({
     description,
     alternates: {
       canonical: `/product/${slug}`,
-      languages: { fr: `/product/${slug}`, ar: `/product/${slug}?lang=ar`, en: `/product/${slug}?lang=en` },
+      languages: {
+        fr: `/product/${slug}`,
+        ar: `/product/${slug}?lang=ar`,
+        en: `/product/${slug}?lang=en`,
+      },
     },
     openGraph: { title, description, images: [{ url: product.imageUrl }] },
   };
@@ -49,7 +59,8 @@ const factCopy = {
     codTitle: 'Paiement à la livraison.',
     cod: 'Vous payez le vendeur ou son livreur à la réception, pas Atlas DZ.',
     shippingTitle: 'Livraison par le vendeur.',
-    shipping: 'Une seule livraison par vendeur, au tarif de votre commune, affichée avant de confirmer.',
+    shipping:
+      'Une seule livraison par vendeur, au tarif de votre commune, affichée avant de confirmer.',
     related: 'Dans la même catégorie',
   },
   ar: {
@@ -152,12 +163,22 @@ export default async function ProductPage({
             <p className="product-description">{text(product.description, locale)}</p>
             <OfferSelector offers={product.offers} productSlug={product.slug} locale={locale} />
             {soldOut && (
-              <StockAlert slug={product.slug} locale={locale} signedIn={token !== null} waiting={waiting} />
+              <StockAlert
+                slug={product.slug}
+                locale={locale}
+                signedIn={token !== null}
+                waiting={waiting}
+              />
             )}
             <DeliveryEstimate
               locale={locale}
               sellers={[
-                ...new Map(product.offers.map((o) => [o.seller.id, { id: o.seller.id, name: o.seller.name }])).values(),
+                ...new Map(
+                  product.offers.map((o) => [
+                    o.seller.id,
+                    { id: o.seller.id, name: o.seller.name },
+                  ]),
+                ).values(),
               ]}
             />
             <div className="fulfilment-facts">
@@ -177,51 +198,51 @@ export default async function ProductPage({
           </div>
         </section>
         <div className="product-lower">
-        <section className="product-information">
-          <h2>{t.productDetails}</h2>
-          <p>{text(product.description, locale)}</p>
-          {product.specs && product.specs.length > 0 && (
-            <>
-              <h3>{lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}</h3>
-              <dl className="product-specs">
-                {product.specs.map((spec) => (
-                  <div key={spec.key}>
-                    <dt>{PRODUCT_SPEC_LABELS[spec.key][locale]}</dt>
-                    <dd>
-                      <bdi>{spec.value}</bdi>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="product-specs__note">
-                {lang(
-                  locale,
-                  'Caractéristiques indiquées par le vendeur.',
-                  'مواصفات كما ذكرها البائع.',
-                  'Characteristics as stated by the seller.',
-                )}
-              </p>
-            </>
-          )}
-          <p>
-            {lang(
-              locale,
-              'Le délai de préparation ne correspond pas au délai de livraison. Les options de livraison dépendent du vendeur et de votre adresse.',
-              'مدة التحضير ليست موعد الوصول. يحدد البائع خيارات التوصيل حسب العنوان.',
-              'Preparation time is not delivery time. Delivery options depend on the seller and your address.',
+          <section className="product-information">
+            <h2>{t.productDetails}</h2>
+            <p>{text(product.description, locale)}</p>
+            {product.specs && product.specs.length > 0 && (
+              <>
+                <h3>{lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}</h3>
+                <dl className="product-specs">
+                  {product.specs.map((spec) => (
+                    <div key={spec.key}>
+                      <dt>{PRODUCT_SPEC_LABELS[spec.key][locale]}</dt>
+                      <dd>
+                        <bdi>{spec.value}</bdi>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="product-specs__note">
+                  {lang(
+                    locale,
+                    'Caractéristiques indiquées par le vendeur.',
+                    'مواصفات كما ذكرها البائع.',
+                    'Characteristics as stated by the seller.',
+                  )}
+                </p>
+              </>
             )}
-          </p>
-        </section>
-        {reviews && <ReviewsSection page={reviews} locale={locale} />}
-        {questions && (
-          <ProductQuestions
-            slug={product.slug}
-            questions={questions.items}
-            locale={locale}
-            signedIn={Boolean(viewerToken)}
-          />
-        )}
-        <ReportProduct slug={product.slug} locale={locale} signedIn={Boolean(viewerToken)} />
+            <p>
+              {lang(
+                locale,
+                'Le délai de préparation ne correspond pas au délai de livraison. Les options de livraison dépendent du vendeur et de votre adresse.',
+                'مدة التحضير ليست موعد الوصول. يحدد البائع خيارات التوصيل حسب العنوان.',
+                'Preparation time is not delivery time. Delivery options depend on the seller and your address.',
+              )}
+            </p>
+          </section>
+          {reviews && <ReviewsSection page={reviews} locale={locale} />}
+          {questions && (
+            <ProductQuestions
+              slug={product.slug}
+              questions={questions.items}
+              locale={locale}
+              signedIn={Boolean(viewerToken)}
+            />
+          )}
+          <ReportProduct slug={product.slug} locale={locale} signedIn={Boolean(viewerToken)} />
         </div>
         {related.length > 0 && (
           <section className="related-products" aria-labelledby="related-title">

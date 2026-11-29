@@ -8,11 +8,24 @@ const steps = {
 } as const;
 
 /** Where the shopper is in checkout: cart and delivery details, review, then placed. */
-export function CheckoutSteps({ locale, current }: { readonly locale: Locale; readonly current: 0 | 1 }) {
+export function CheckoutSteps({
+  locale,
+  current,
+}: {
+  readonly locale: Locale;
+  readonly current: 0 | 1;
+}) {
   return (
-    <ol className="checkout-progress" aria-label={lang(locale, 'Étapes de la commande', 'مراحل الطلب', 'Order steps')}>
+    <ol
+      className="checkout-progress"
+      aria-label={lang(locale, 'Étapes de la commande', 'مراحل الطلب', 'Order steps')}
+    >
       {steps[locale].map((label, index) => (
-        <li key={label} aria-current={index === current ? 'step' : undefined} className={index < current ? 'is-done' : undefined}>
+        <li
+          key={label}
+          aria-current={index === current ? 'step' : undefined}
+          className={index < current ? 'is-done' : undefined}
+        >
           <span aria-hidden="true">{index + 1}</span>
           {label}
         </li>

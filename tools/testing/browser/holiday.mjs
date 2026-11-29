@@ -38,7 +38,9 @@ const before = await products();
 const browser = await chromium.launch();
 try {
   await check('Seller Center: start holiday mode; the shop hides the offers', async () => {
-    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const page = await (
+      await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
     await page.goto(`${SC}/local-login`);
     await page
       .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
@@ -53,10 +55,14 @@ try {
     if ((await products()) !== 0) throw new Error('offers still listed');
     // The offers page reminds the seller.
     await page.goto(`${SC}/offers?lang=fr`);
-    await page.getByText('Mode congé : vos offres sont masquées jusqu’au').waitFor({ timeout: 15000 });
+    await page
+      .getByText('Mode congé : vos offres sont masquées jusqu’au')
+      .waitFor({ timeout: 15000 });
   });
   await check('shop and app store pages show the holiday date', async () => {
-    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const page = await (
+      await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
     await page.goto(`${SHOP}/store/maison-plus?lang=fr`);
     await page.getByText('Boutique en congé jusqu’au').waitFor({ timeout: 15000 });
     await page.goto(APP);
@@ -65,14 +71,19 @@ try {
     await page.getByText(/Boutique en congé jusqu’au/).waitFor({ timeout: 15000 });
   });
   await check('app seller account: holiday shown, reopen now', async () => {
-    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const page = await (
+      await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
     await page.goto(APP);
     await page.evaluate((value) => {
       localStorage.setItem('atlas.locale', 'fr');
       localStorage.setItem('atlas.session', JSON.stringify({ token: value, actor: 'seller' }));
     }, token);
     await page.goto(`${APP}/dashboard`);
-    await page.getByText(/En congé jusqu’au/).first().waitFor({ timeout: 15000 });
+    await page
+      .getByText(/En congé jusqu’au/)
+      .first()
+      .waitFor({ timeout: 15000 });
     await page.goto(`${APP}/seller-account`);
     await page.getByText(/En congé jusqu’au/).waitFor({ timeout: 15000 });
     await page.getByRole('button', { name: 'Rouvrir maintenant' }).click();

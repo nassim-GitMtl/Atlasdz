@@ -51,7 +51,8 @@ export async function loadSellerOrders(
 
 export function mergeOrders(...lists: readonly (readonly SellerOrder[])[]): SellerOrder[] {
   const byId = new Map<string, SellerOrder>();
-  for (const list of lists) for (const order of list) if (!byId.has(order.id)) byId.set(order.id, order);
+  for (const list of lists)
+    for (const order of list) if (!byId.has(order.id)) byId.set(order.id, order);
   return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 

@@ -5,13 +5,23 @@ import { orderDate } from '@/lib/orders-copy';
 const daysLabel = (days: { min: number; max: number }, locale: Locale) =>
   days.min === days.max
     ? lang(locale, `${days.min} j`, `${days.min} ي`, `${days.min} d`)
-    : lang(locale, `${days.min} à ${days.max} jours`, `من ${days.min} إلى ${days.max} أيام`, `${days.min}–${days.max} days`);
+    : lang(
+        locale,
+        `${days.min} à ${days.max} jours`,
+        `من ${days.min} إلى ${days.max} أيام`,
+        `${days.min}–${days.max} days`,
+      );
 
 const registerLabel = (kind: string, locale: Locale) =>
   ({
     COMMERCE: lang(locale, 'Registre du commerce', 'السجل التجاري', 'Commerce register'),
     ARTISAN: lang(locale, 'Carte d’artisan', 'بطاقة الحرفي', 'Craftsman card'),
-    AUTO_ENTREPRENEUR: lang(locale, 'Carte d’auto-entrepreneur', 'بطاقة المقاول الذاتي', 'Auto-entrepreneur card'),
+    AUTO_ENTREPRENEUR: lang(
+      locale,
+      'Carte d’auto-entrepreneur',
+      'بطاقة المقاول الذاتي',
+      'Auto-entrepreneur card',
+    ),
   })[kind] ?? kind;
 
 /**
@@ -36,9 +46,13 @@ export function OrderDocument({
       <h1>{lang(locale, 'Récapitulatif de commande', 'ملخص الطلب', 'Order summary')}</h1>
       <dl className="order-document__meta">
         <dt>{lang(locale, 'N° de commande vendeur', 'رقم طلب البائع', 'Seller order no.')}</dt>
-        <dd><bdi>{sellerOrder.id}</bdi></dd>
+        <dd>
+          <bdi>{sellerOrder.id}</bdi>
+        </dd>
         <dt>{lang(locale, 'Commande', 'الطلب', 'Order')}</dt>
-        <dd><bdi>{sellerOrder.orderId}</bdi></dd>
+        <dd>
+          <bdi>{sellerOrder.orderId}</bdi>
+        </dd>
         <dt>{lang(locale, 'Passée le', 'تاريخ الطلب', 'Placed on')}</dt>
         <dd>{orderDate(sellerOrder.createdAt, locale)}</dd>
       </dl>
@@ -47,22 +61,43 @@ export function OrderDocument({
           <h2>{lang(locale, 'Vendeur', 'البائع', 'Seller')}</h2>
           {legal ? (
             <dl>
-              <dt>{lang(locale, 'Nom ou raison sociale', 'الاسم أو التسمية التجارية', 'Name or company name')}</dt>
-              <dd><bdi>{legal.legalName}</bdi></dd>
+              <dt>
+                {lang(
+                  locale,
+                  'Nom ou raison sociale',
+                  'الاسم أو التسمية التجارية',
+                  'Name or company name',
+                )}
+              </dt>
+              <dd>
+                <bdi>{legal.legalName}</bdi>
+              </dd>
               <dt>{registerLabel(legal.registerKind, locale)}</dt>
-              <dd><bdi>{legal.registerNumber}</bdi></dd>
+              <dd>
+                <bdi>{legal.registerNumber}</bdi>
+              </dd>
               <dt>{lang(locale, 'NIF', 'رقم التعريف الجبائي', 'Tax ID (NIF)')}</dt>
-              <dd><bdi>{legal.taxId}</bdi></dd>
+              <dd>
+                <bdi>{legal.taxId}</bdi>
+              </dd>
               <dt>{lang(locale, 'Adresse', 'العنوان', 'Address')}</dt>
-              <dd><bdi>{legal.address}</bdi></dd>
+              <dd>
+                <bdi>{legal.address}</bdi>
+              </dd>
               <dt>{lang(locale, 'Téléphone', 'الهاتف', 'Phone')}</dt>
-              <dd><bdi dir="ltr">{legal.phone}</bdi></dd>
+              <dd>
+                <bdi dir="ltr">{legal.phone}</bdi>
+              </dd>
               <dt>{lang(locale, 'E-mail', 'البريد الإلكتروني', 'Email')}</dt>
-              <dd><bdi dir="ltr">{legal.email}</bdi></dd>
+              <dd>
+                <bdi dir="ltr">{legal.email}</bdi>
+              </dd>
             </dl>
           ) : (
             <p>
-              <strong><bdi>{snapshot.sellerName}</bdi></strong>
+              <strong>
+                <bdi>{snapshot.sellerName}</bdi>
+              </strong>
               <br />
               {lang(
                 locale,
@@ -81,9 +116,13 @@ export function OrderDocument({
           {contact ? (
             <dl>
               <dt>{lang(locale, 'Destinataire', 'المستلم', 'Recipient')}</dt>
-              <dd><bdi>{contact.recipientName}</bdi></dd>
+              <dd>
+                <bdi>{contact.recipientName}</bdi>
+              </dd>
               <dt>{lang(locale, 'Téléphone', 'الهاتف', 'Phone')}</dt>
-              <dd><bdi dir="ltr">{contact.phone}</bdi></dd>
+              <dd>
+                <bdi dir="ltr">{contact.phone}</bdi>
+              </dd>
               <dt>{lang(locale, 'Adresse', 'العنوان', 'Address')}</dt>
               <dd>
                 <bdi>
@@ -93,7 +132,9 @@ export function OrderDocument({
               {contact.note && (
                 <>
                   <dt>{lang(locale, 'Indications', 'إرشادات', 'Notes')}</dt>
-                  <dd><bdi>{contact.note}</bdi></dd>
+                  <dd>
+                    <bdi>{contact.note}</bdi>
+                  </dd>
                 </>
               )}
               {destination && (
@@ -101,7 +142,9 @@ export function OrderDocument({
                   <dt>{lang(locale, 'Commune', 'البلدية', 'Commune')}</dt>
                   <dd>
                     {localized(destination.name, locale)}
-                    {destination.wilaya ? ` (${destination.wilaya.code} — ${localized(destination.wilaya.name, locale)})` : ''}
+                    {destination.wilaya
+                      ? ` (${destination.wilaya.code} — ${localized(destination.wilaya.name, locale)})`
+                      : ''}
                   </dd>
                 </>
               )}
@@ -110,13 +153,25 @@ export function OrderDocument({
                   <dt>{lang(locale, 'Délai annoncé', 'المدة المعلنة', 'Stated time')}</dt>
                   <dd>
                     {daysLabel(days, locale)}{' '}
-                    {lang(locale, 'après expédition (selon le vendeur)', 'بعد الشحن (حسب البائع)', 'after shipping (per the seller)')}
+                    {lang(
+                      locale,
+                      'après expédition (selon le vendeur)',
+                      'بعد الشحن (حسب البائع)',
+                      'after shipping (per the seller)',
+                    )}
                   </dd>
                 </>
               )}
             </dl>
           ) : (
-            <p>{lang(locale, 'Coordonnées non disponibles.', 'المعلومات غير متوفرة.', 'Details not available.')}</p>
+            <p>
+              {lang(
+                locale,
+                'Coordonnées non disponibles.',
+                'المعلومات غير متوفرة.',
+                'Details not available.',
+              )}
+            </p>
           )}
         </section>
       </div>
@@ -132,22 +187,33 @@ export function OrderDocument({
         <tbody>
           {snapshot.items.map((item) => (
             <tr key={item.offerId}>
-              <td><bdi>{localized(item.title, locale)}</bdi></td>
+              <td>
+                <bdi>{localized(item.title, locale)}</bdi>
+              </td>
               <td>{item.quantity}</td>
-              <td><bdi>{money(item.unitPriceMinor, locale)}</bdi></td>
-              <td><bdi>{money(item.unitPriceMinor * item.quantity, locale)}</bdi></td>
+              <td>
+                <bdi>{money(item.unitPriceMinor, locale)}</bdi>
+              </td>
+              <td>
+                <bdi>{money(item.unitPriceMinor * item.quantity, locale)}</bdi>
+              </td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row" colSpan={3}>{lang(locale, 'Articles', 'المنتجات', 'Items')}</th>
-            <td><bdi>{money(snapshot.itemsSubtotalMinor, locale)}</bdi></td>
+            <th scope="row" colSpan={3}>
+              {lang(locale, 'Articles', 'المنتجات', 'Items')}
+            </th>
+            <td>
+              <bdi>{money(snapshot.itemsSubtotalMinor, locale)}</bdi>
+            </td>
           </tr>
           {snapshot.discount && (
             <tr>
               <th scope="row" colSpan={3}>
-                {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')} <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
+                {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')}{' '}
+                <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
                 {snapshot.discount.percentOff} %)
               </th>
               <td>
@@ -156,16 +222,32 @@ export function OrderDocument({
             </tr>
           )}
           <tr>
-            <th scope="row" colSpan={3}>{lang(locale, 'Livraison', 'التوصيل', 'Delivery')}</th>
-            <td><bdi>{money(snapshot.shippingFeeMinor, locale)}</bdi></td>
+            <th scope="row" colSpan={3}>
+              {lang(locale, 'Livraison', 'التوصيل', 'Delivery')}
+            </th>
+            <td>
+              <bdi>{money(snapshot.shippingFeeMinor, locale)}</bdi>
+            </td>
           </tr>
           <tr className="order-document__total">
             <th scope="row" colSpan={3}>
               {live
-                ? lang(locale, 'Montant à encaisser à la livraison', 'المبلغ المستحق عند الاستلام', 'Amount to collect on delivery')
-                : lang(locale, 'Total (commande de test)', 'المجموع (طلب تجريبي)', 'Total (test order)')}
+                ? lang(
+                    locale,
+                    'Montant à encaisser à la livraison',
+                    'المبلغ المستحق عند الاستلام',
+                    'Amount to collect on delivery',
+                  )
+                : lang(
+                    locale,
+                    'Total (commande de test)',
+                    'المجموع (طلب تجريبي)',
+                    'Total (test order)',
+                  )}
             </th>
-            <td><bdi>{money(snapshot.totalMinor, locale)}</bdi></td>
+            <td>
+              <bdi>{money(snapshot.totalMinor, locale)}</bdi>
+            </td>
           </tr>
         </tfoot>
       </table>
@@ -177,7 +259,12 @@ export function OrderDocument({
               'الدفع نقدًا عند الاستلام للبائع أو لمندوب التوصيل.',
               'Cash payment on receipt, to the seller or its courier.',
             )
-          : lang(locale, 'Commande de test : aucun paiement ni livraison.', 'طلب تجريبي: لا دفع ولا توصيل.', 'Test order: no payment or delivery.')}
+          : lang(
+              locale,
+              'Commande de test : aucun paiement ni livraison.',
+              'طلب تجريبي: لا دفع ولا توصيل.',
+              'Test order: no payment or delivery.',
+            )}
       </p>
       <p className="order-document__note">
         {lang(

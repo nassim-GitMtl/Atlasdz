@@ -18,9 +18,18 @@ export function ProductQuestions({
 }) {
   return (
     <section className="product-questions" aria-labelledby="questions-title">
-      <h2 id="questions-title">{lang(locale, 'Questions et réponses', 'أسئلة وأجوبة', 'Questions and answers')}</h2>
+      <h2 id="questions-title">
+        {lang(locale, 'Questions et réponses', 'أسئلة وأجوبة', 'Questions and answers')}
+      </h2>
       {questions.length === 0 ? (
-        <p>{lang(locale, 'Aucune question pour l’instant.', 'لا توجد أسئلة حتى الآن.', 'No questions yet.')}</p>
+        <p>
+          {lang(
+            locale,
+            'Aucune question pour l’instant.',
+            'لا توجد أسئلة حتى الآن.',
+            'No questions yet.',
+          )}
+        </p>
       ) : (
         <ul>
           {questions.map((question) => (
@@ -29,11 +38,17 @@ export function ProductQuestions({
                 <strong>{lang(locale, 'Question', 'سؤال', 'Question')} :</strong> {question.body}
               </p>
               <small>
-                {lang(locale, 'Client', 'زبون', 'Customer')} · {orderDate(question.createdAt, locale)}
+                {lang(locale, 'Client', 'زبون', 'Customer')} ·{' '}
+                {orderDate(question.createdAt, locale)}
               </small>
               {question.answers.length === 0 ? (
                 <p className="answer pending">
-                  {lang(locale, 'En attente de réponse du vendeur.', 'في انتظار رد البائع.', 'Waiting for the seller’s answer.')}
+                  {lang(
+                    locale,
+                    'En attente de réponse du vendeur.',
+                    'في انتظار رد البائع.',
+                    'Waiting for the seller’s answer.',
+                  )}
                 </p>
               ) : (
                 question.answers.map((answer) => (
@@ -50,7 +65,12 @@ export function ProductQuestions({
         <AskQuestionForm slug={slug} locale={locale} />
       ) : (
         <Link href={localizedHref('/login', locale, { next: `/product/${slug}` })}>
-          {lang(locale, 'Se connecter pour poser une question', 'سجّل الدخول لطرح سؤال', 'Sign in to ask a question')}
+          {lang(
+            locale,
+            'Se connecter pour poser une question',
+            'سجّل الدخول لطرح سؤال',
+            'Sign in to ask a question',
+          )}
         </Link>
       )}
     </section>

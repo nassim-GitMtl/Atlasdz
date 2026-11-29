@@ -8,7 +8,11 @@ import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
 /** Staff moderation of customer questions (latest 50). */
-export default async function AdminQuestions({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function AdminQuestions({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
@@ -37,10 +41,13 @@ export default async function AdminQuestions({ searchParams }: { readonly search
               <span>
                 {question.body}
                 <small>
-                  {orderDate(question.createdAt, locale)} · {question.productSlug} · {question.status}
+                  {orderDate(question.createdAt, locale)} · {question.productSlug} ·{' '}
+                  {question.status}
                 </small>
               </span>
-              {question.status === 'PUBLISHED' && <HideQuestionForm questionId={question.id} locale={locale} />}
+              {question.status === 'PUBLISHED' && (
+                <HideQuestionForm questionId={question.id} locale={locale} />
+              )}
             </li>
           ))}
         </ul>

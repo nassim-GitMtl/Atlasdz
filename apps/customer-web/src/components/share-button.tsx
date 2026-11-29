@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { lang, type Locale } from '@/lib/i18n';
 
 /** Shares the product page (phone share sheet), or copies its link where sharing is missing. */
-export function ShareButton({ title, locale }: { readonly title: string; readonly locale: Locale }) {
+export function ShareButton({
+  title,
+  locale,
+}: {
+  readonly title: string;
+  readonly locale: Locale;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <>

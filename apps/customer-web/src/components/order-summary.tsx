@@ -22,13 +22,13 @@ export function DeliveryContactSummary({
           {(['recipientName', 'phone', 'addressLine', 'city', 'note'] as const)
             .filter((field) => contact[field])
             .map((field) => (
-            <div key={field}>
-              <dt>{field === 'note' ? t.noteShown : t[field]}</dt>
-              <dd>
-                <bdi dir={field === 'phone' ? 'ltr' : 'auto'}>{contact[field]}</bdi>
-              </dd>
-            </div>
-          ))}
+              <div key={field}>
+                <dt>{field === 'note' ? t.noteShown : t[field]}</dt>
+                <dd>
+                  <bdi dir={field === 'phone' ? 'ltr' : 'auto'}>{contact[field]}</bdi>
+                </dd>
+              </div>
+            ))}
         </dl>
       ) : (
         <p>{t.contactMissing}</p>
@@ -103,7 +103,8 @@ export function SellerSummary({
         {snapshot.discount && (
           <div className="order-totals__discount">
             <dt>
-              {t.discount} <bdi dir="ltr">{snapshot.discount.code}</bdi> (−{snapshot.discount.percentOff} %)
+              {t.discount} <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
+              {snapshot.discount.percentOff} %)
             </dt>
             <dd>
               <bdi>−{formatMoney(snapshot.discount.amountMinor, locale)}</bdi>

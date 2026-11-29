@@ -28,9 +28,18 @@ export default async function PrintSellerOrder({
         <Link href={href(`/orders/${sellerOrderId}`, locale)}>
           {lang(locale, 'Retour à la commande', 'العودة إلى الطلب', 'Back to the order')}
         </Link>
-        <PrintButton label={lang(locale, 'Imprimer / enregistrer en PDF', 'طباعة / حفظ PDF', 'Print / save as PDF')} />
+        <PrintButton
+          label={lang(
+            locale,
+            'Imprimer / enregistrer en PDF',
+            'طباعة / حفظ PDF',
+            'Print / save as PDF',
+          )}
+        />
       </div>
-      <p className="print-page__brand" dir="ltr">atlas dz</p>
+      <p className="print-page__brand" dir="ltr">
+        atlas dz
+      </p>
       <OrderDocument sellerOrder={order} locale={locale} />
     </main>
   );

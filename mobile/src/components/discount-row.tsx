@@ -9,7 +9,10 @@ import { colors } from '@/lib/theme';
 export function DiscountRow({
   discount,
 }: {
-  readonly discount: { readonly code: string; readonly percentOff: number; readonly amountMinor: number } | null | undefined;
+  readonly discount:
+    | { readonly code: string; readonly percentOff: number; readonly amountMinor: number }
+    | null
+    | undefined;
 }) {
   const { t, locale } = useI18n();
   if (!discount) return null;

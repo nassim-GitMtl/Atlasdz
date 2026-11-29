@@ -64,7 +64,14 @@ export default async function Account({
           )}
           {alerts.length > 0 && (
             <div className="cart-empty">
-              <h2>{lang(locale, 'Alertes de retour en stock', 'تنبيهات العودة إلى المخزون', 'Back-in-stock alerts')}</h2>
+              <h2>
+                {lang(
+                  locale,
+                  'Alertes de retour en stock',
+                  'تنبيهات العودة إلى المخزون',
+                  'Back-in-stock alerts',
+                )}
+              </h2>
               <ul className="stock-alert-list">
                 {alerts.map((alert) => (
                   <li key={alert.slug}>

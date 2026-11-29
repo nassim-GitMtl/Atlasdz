@@ -5,7 +5,9 @@ import { getDeliveryFees } from '@/lib/catalog-api';
 /** Public lookup used by the cart and product pages before checkout (no account needed). */
 export async function GET(request: NextRequest) {
   const destinationId = UuidSchema.safeParse(request.nextUrl.searchParams.get('destinationId'));
-  const sellerIds = (request.nextUrl.searchParams.get('sellerIds') ?? '').split(',').filter(Boolean);
+  const sellerIds = (request.nextUrl.searchParams.get('sellerIds') ?? '')
+    .split(',')
+    .filter(Boolean);
   if (
     !destinationId.success ||
     sellerIds.length === 0 ||

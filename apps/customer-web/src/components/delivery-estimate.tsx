@@ -75,7 +75,10 @@ export function DeliveryEstimate({
       // Remembering the commune is only a convenience.
     }
     setFees('loading');
-    const query = new URLSearchParams({ destinationId: id, sellerIds: sellers.map((s) => s.id).join(',') });
+    const query = new URLSearchParams({
+      destinationId: id,
+      sellerIds: sellers.map((s) => s.id).join(','),
+    });
     fetch(`/delivery-fees?${query.toString()}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('fees'))))
       .then((data: { items: Fee[] }) => setFees(data.items))
@@ -104,15 +107,25 @@ export function DeliveryEstimate({
 
   if (places === null)
     return (
-      <button type="button" className="button button--secondary delivery-estimate__open" onClick={open}>
+      <button
+        type="button"
+        className="button button--secondary delivery-estimate__open"
+        onClick={open}
+      >
         {t.open}
       </button>
     );
   if (places === 'loading' || places === 'error')
-    return <p className="delivery-estimate" role="status">{places === 'loading' ? t.loading : t.error}</p>;
-  const wilayas = [...new Map(places.flatMap((p) => (p.wilaya ? [[p.wilaya.id, p.wilaya] as const] : []))).values()].sort(
-    (a, b) => a.code.localeCompare(b.code),
-  );
+    return (
+      <p className="delivery-estimate" role="status">
+        {places === 'loading' ? t.loading : t.error}
+      </p>
+    );
+  const wilayas = [
+    ...new Map(
+      places.flatMap((p) => (p.wilaya ? [[p.wilaya.id, p.wilaya] as const] : [])),
+    ).values(),
+  ].sort((a, b) => a.code.localeCompare(b.code));
   const visible = places
     .filter((p) => (wilaya === 'test' ? !p.wilaya : p.wilaya?.id === wilaya))
     .sort((a, b) => a.name[contentLocale(locale)].localeCompare(b.name[contentLocale(locale)]));
@@ -169,7 +182,9 @@ export function DeliveryEstimate({
                       )}
                     </strong>
                     {fee?.available && fee.deliveryDays && (
-                      <small className="fee-days">{deliveryDaysLabel(fee.deliveryDays, locale)}</small>
+                      <small className="fee-days">
+                        {deliveryDaysLabel(fee.deliveryDays, locale)}
+                      </small>
                     )}
                   </li>
                 );
@@ -177,9 +192,9 @@ export function DeliveryEstimate({
             </ul>
           )}
           <p>{t.note}</p>
-          {fees !== 'loading' && fees !== 'error' && fees.some((f) => f.available && f.deliveryDays) && (
-            <p>{deliveryDaysNote(locale)}</p>
-          )}
+          {fees !== 'loading' &&
+            fees !== 'error' &&
+            fees.some((f) => f.available && f.deliveryDays) && <p>{deliveryDaysNote(locale)}</p>}
         </div>
       )}
     </div>

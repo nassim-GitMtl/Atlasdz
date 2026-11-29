@@ -16,7 +16,8 @@ export const cartCopy = {
     price: 'Prix unitaire',
     soldBy: 'Vendu et livré par',
     sellerSubtotal: 'Articles de ce vendeur',
-    sellerShipping: 'Une livraison pour ce vendeur, au tarif de votre commune, affichée au récapitulatif.',
+    sellerShipping:
+      'Une livraison pour ce vendeur, au tarif de votre commune, affichée au récapitulatif.',
     add: 'Ajouter au panier',
     added: 'Ajouté au panier.',
     busy: 'Enregistrement…',

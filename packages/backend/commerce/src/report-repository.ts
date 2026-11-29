@@ -99,7 +99,12 @@ export class PostgresReportRepository {
         `INSERT INTO platform.audit_events
            (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id, correlation_id, after_data)
          VALUES ('staff', $1, '{"type":"GLOBAL"}', 'product_reports.resolved', 'SUCCEEDED', 'product', $2, $3, $4)`,
-        [staffUserId, productId, correlationId, JSON.stringify({ outcome, reports: updated.rowCount })],
+        [
+          staffUserId,
+          productId,
+          correlationId,
+          JSON.stringify({ outcome, reports: updated.rowCount }),
+        ],
       );
       await client.query('COMMIT');
       return updated.rowCount ?? 0;

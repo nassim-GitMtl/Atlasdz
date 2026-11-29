@@ -48,16 +48,18 @@ export function parseSort(value: string | undefined): ProductSort {
 }
 
 export function formatMoney(amountMinor: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale === 'ar' ? 'ar-DZ' : 'fr-DZ', {
-    style: 'currency',
-    currency: 'DZD',
-    // Whole dinars, or both centime digits (4 500,50 DA, not 4 500,5 DA), as in the app.
-    minimumFractionDigits: amountMinor % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })
-    .format(amountMinor / 100)
-    // The narrow space Intl uses between thousands is nearly invisible in Manrope.
-    .replace(/\u202f/g, '\u00a0');
+  return (
+    new Intl.NumberFormat(locale === 'ar' ? 'ar-DZ' : 'fr-DZ', {
+      style: 'currency',
+      currency: 'DZD',
+      // Whole dinars, or both centime digits (4 500,50 DA, not 4 500,5 DA), as in the app.
+      minimumFractionDigits: amountMinor % 100 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    })
+      .format(amountMinor / 100)
+      // The narrow space Intl uses between thousands is nearly invisible in Manrope.
+      .replace(/\u202f/g, '\u00a0')
+  );
 }
 
 export function categoryImage(slug: string): string {
@@ -69,7 +71,9 @@ export function categoryImage(slug: string): string {
 /** A commune id from the URL (the API checks it exists). */
 export function parseCommune(value: string | undefined): string | undefined {
   const id = value?.trim().toLowerCase();
-  return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? id : undefined;
+  return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+    ? id
+    : undefined;
 }
 
 export function parsePriceBound(value: string | undefined): number | undefined {

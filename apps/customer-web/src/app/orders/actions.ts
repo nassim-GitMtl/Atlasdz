@@ -83,7 +83,9 @@ export async function quoteAction(
   });
   if (!input.success) return { error: 'invalid' };
   // Optional seller discount code: letters and digits only, checked by the API.
-  const coupon = String(form.get('coupon') ?? '').trim().toUpperCase();
+  const coupon = String(form.get('coupon') ?? '')
+    .trim()
+    .toUpperCase();
   if (coupon && !/^[A-Z0-9]{4,20}$/.test(coupon)) return { error: 'coupon' };
   let expectedCartVersion = input.data.expectedCartVersion;
   if (!token) {
@@ -138,9 +140,7 @@ export async function placeAction(
   }
   revalidatePath('/cart');
   revalidatePath('/orders');
-  redirect(
-    `${localizedHref(`/orders/${orderId}`, resolveLocale(form.get('lang')))}&placed=1`,
-  );
+  redirect(`${localizedHref(`/orders/${orderId}`, resolveLocale(form.get('lang')))}&placed=1`);
 }
 export async function cancelAction(
   _state: OrderActionState,

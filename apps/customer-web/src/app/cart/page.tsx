@@ -24,14 +24,20 @@ type CartLine = NonNullable<Awaited<ReturnType<typeof getCart>>>['items'][number
 function sellerGroups(lines: readonly CartLine[]) {
   const groups = new Map<
     string,
-    { key: string; seller: NonNullable<CartLine['offer']>['seller'] | undefined; lines: CartLine[]; subtotalMinor: number }
+    {
+      key: string;
+      seller: NonNullable<CartLine['offer']>['seller'] | undefined;
+      lines: CartLine[];
+      subtotalMinor: number;
+    }
   >();
   for (const line of lines) {
     const seller = line.offer?.seller;
     const key = seller?.id ?? 'unavailable';
     const group = groups.get(key) ?? { key, seller, lines: [], subtotalMinor: 0 };
     group.lines.push(line);
-    if (line.offer && line.state === 'AVAILABLE') group.subtotalMinor += line.offer.priceMinor * line.quantity;
+    if (line.offer && line.state === 'AVAILABLE')
+      group.subtotalMinor += line.offer.priceMinor * line.quantity;
     groups.set(key, group);
   }
   return [...groups.values()];
@@ -112,52 +118,59 @@ export default async function CartPage({
                         )}
                       </h2>
                       {group.lines.map((line) => (
-                    <article className="cart-line" key={line.offerId}>
-                      {line.product && (
-                        <ProductPhoto src={line.product.imageUrl} alt="" width={100} height={100} />
-                      )}
-                      <div className="cart-line-body">
-                        <h3>
-                          {line.product ? (
-                            <Link href={localizedHref(`/product/${line.product.slug}`, locale)}>
-                              {line.product.title[contentLocale(locale)]}
-                            </Link>
-                          ) : (
-                            t.unavailableLine
+                        <article className="cart-line" key={line.offerId}>
+                          {line.product && (
+                            <ProductPhoto
+                              src={line.product.imageUrl}
+                              alt=""
+                              width={100}
+                              height={100}
+                            />
                           )}
-                        </h3>
-                        {line.offer && (
-                          <>
-                            <p>
-                              {t.price}: <bdi>{formatMoney(line.offer.priceMinor, locale)}</bdi>{' '}
-                              <PromoPrice
-                                priceMinor={line.offer.priceMinor}
-                                regularPriceMinor={line.offer.regularPriceMinor}
-                                endsAt={line.offer.promotionEndsAt}
-                                locale={locale}
-                              />
-                            </p>
-                          </>
-                        )}
-                        {line.offer?.preorder && (
-                          <p className="preorder-note">
-                            <strong className="preorder-badge">{preorderCopy[locale].badge}</strong>{' '}
-                            {preorderText(line.offer.preorder, locale)}
-                          </p>
-                        )}
-                        {line.state !== 'AVAILABLE' && (
-                          <p className="cart-feedback" role="status">
-                            {line.state === 'UNAVAILABLE' ? t.unavailableLine : t.insufficient}
-                          </p>
-                        )}
-                        <CartQuantityForm
-                          key={`${line.offerId}:${result.cart.version}`}
-                          line={line}
-                          version={result.cart.version}
-                          locale={locale}
-                        />
-                      </div>
-                    </article>
+                          <div className="cart-line-body">
+                            <h3>
+                              {line.product ? (
+                                <Link href={localizedHref(`/product/${line.product.slug}`, locale)}>
+                                  {line.product.title[contentLocale(locale)]}
+                                </Link>
+                              ) : (
+                                t.unavailableLine
+                              )}
+                            </h3>
+                            {line.offer && (
+                              <>
+                                <p>
+                                  {t.price}: <bdi>{formatMoney(line.offer.priceMinor, locale)}</bdi>{' '}
+                                  <PromoPrice
+                                    priceMinor={line.offer.priceMinor}
+                                    regularPriceMinor={line.offer.regularPriceMinor}
+                                    endsAt={line.offer.promotionEndsAt}
+                                    locale={locale}
+                                  />
+                                </p>
+                              </>
+                            )}
+                            {line.offer?.preorder && (
+                              <p className="preorder-note">
+                                <strong className="preorder-badge">
+                                  {preorderCopy[locale].badge}
+                                </strong>{' '}
+                                {preorderText(line.offer.preorder, locale)}
+                              </p>
+                            )}
+                            {line.state !== 'AVAILABLE' && (
+                              <p className="cart-feedback" role="status">
+                                {line.state === 'UNAVAILABLE' ? t.unavailableLine : t.insufficient}
+                              </p>
+                            )}
+                            <CartQuantityForm
+                              key={`${line.offerId}:${result.cart.version}`}
+                              line={line}
+                              version={result.cart.version}
+                              locale={locale}
+                            />
+                          </div>
+                        </article>
                       ))}
                       {group.seller && (
                         <div className="seller-cart-subtotal">

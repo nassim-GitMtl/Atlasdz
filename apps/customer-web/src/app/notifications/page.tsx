@@ -43,11 +43,22 @@ export default async function Notifications({
             </p>
             <div className="order-groups">
               {result.data.items.length === 0 && (
-                <p>{lang(locale, 'Aucune notification à afficher.', 'لا توجد إشعارات لعرضها.', 'No notifications to show.')}</p>
+                <p>
+                  {lang(
+                    locale,
+                    'Aucune notification à afficher.',
+                    'لا توجد إشعارات لعرضها.',
+                    'No notifications to show.',
+                  )}
+                </p>
               )}
               {result.data.items.map((item) => (
                 <article className="order-card" key={`${item.sellerOrderId}:${item.version}`}>
-                  <p>{item.readAt ? lang(locale, 'Lue', 'مقروءة', 'Read') : lang(locale, 'Nouvelle', 'جديدة', 'New')}</p>
+                  <p>
+                    {item.readAt
+                      ? lang(locale, 'Lue', 'مقروءة', 'Read')
+                      : lang(locale, 'Nouvelle', 'جديدة', 'New')}
+                  </p>
                   <h2>
                     {item.sellerName} · {orderCopy[locale][item.status]}
                   </h2>
@@ -77,7 +88,12 @@ export default async function Notifications({
                 className="button button--secondary"
                 href={`${localizedHref('/notifications', locale)}&cursor=${encodeURIComponent(result.data.nextCursor)}`}
               >
-                {lang(locale, 'Notifications plus anciennes', 'إشعارات أقدم', 'Older notifications')}
+                {lang(
+                  locale,
+                  'Notifications plus anciennes',
+                  'إشعارات أقدم',
+                  'Older notifications',
+                )}
               </Link>
             )}
           </>

@@ -5,7 +5,9 @@ import type { Pool } from 'pg';
 export const COUPONS_PER_SELLER = 50;
 
 export class CouponError extends Error {
-  public constructor(public readonly code: 'CONFLICT' | 'LIMIT_REACHED' | 'NOT_FOUND' | 'FORBIDDEN') {
+  public constructor(
+    public readonly code: 'CONFLICT' | 'LIMIT_REACHED' | 'NOT_FOUND' | 'FORBIDDEN',
+  ) {
     super(code);
   }
 }
@@ -65,10 +67,18 @@ export class PostgresCouponRepository {
       );
       const coupon = inserted.rows[0]?.coupon;
       if (!coupon) throw new CouponError('CONFLICT');
-      await this.audit(client, sellerId, actorId, coupon.id, 'seller_coupon.created', correlationId, {
-        code: coupon.code,
-        percentOff: coupon.percentOff,
-      });
+      await this.audit(
+        client,
+        sellerId,
+        actorId,
+        coupon.id,
+        'seller_coupon.created',
+        correlationId,
+        {
+          code: coupon.code,
+          percentOff: coupon.percentOff,
+        },
+      );
       await client.query('COMMIT');
       return coupon;
     } catch (error) {
@@ -130,7 +140,14 @@ export class PostgresCouponRepository {
          (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
           correlation_id, after_data)
        VALUES ('seller_user', $1, $2, $3, 'SUCCEEDED', 'seller_coupon', $4, $5, $6)`,
-      [actorId, JSON.stringify({ type: 'SELLER', id: sellerId }), action, couponId, correlationId, JSON.stringify(after)],
+      [
+        actorId,
+        JSON.stringify({ type: 'SELLER', id: sellerId }),
+        action,
+        couponId,
+        correlationId,
+        JSON.stringify(after),
+      ],
     );
   }
 }

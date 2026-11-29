@@ -27,7 +27,9 @@ test('the offers export reads back (BOM, quotes, CRLF)', () => {
 
 test('semicolon files from Excel and decimal commas are accepted', () => {
   const table = parseCsv(`offer_id;price_dzd;stock\n${A};4 500,50;7\n`);
-  assert.deepEqual(importRows(table).rows, [{ line: 2, id: A, priceMinor: 450050, availableQuantity: 7 }]);
+  assert.deepEqual(importRows(table).rows, [
+    { line: 2, id: A, priceMinor: 450050, availableQuantity: 7 },
+  ]);
 });
 
 test('bad lines are reported, never sent', () => {
@@ -41,6 +43,9 @@ test('bad lines are reported, never sent', () => {
     { line: 4, reason: 'stock' },
     { line: 6, reason: 'duplicate' },
   ]);
-  assert.deepEqual(result.rows.map((row) => row.line), [5]);
+  assert.deepEqual(
+    result.rows.map((row) => row.line),
+    [5],
+  );
   assert.deepEqual(importRows(parseCsv('a,b\n1,2\n')).problems, [{ line: 1, reason: 'columns' }]);
 });

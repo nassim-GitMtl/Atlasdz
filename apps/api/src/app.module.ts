@@ -97,12 +97,7 @@ import { createMailer, MAILER, type Mailer } from './notifications/mailer.js';
 import { MEDIA_SERVICE, ProductMediaService } from './media/media.js';
 import { COD_RISK, CodRiskService, type SmsSender } from './commerce/cod-risk.js';
 import { PhoneVerificationController } from './commerce/phone.controller.js';
-import {
-  ACCOUNT_ADMIN,
-  ADMIN_SERVICE,
-  AccountAdminService,
-  AdminService,
-} from './admin/admin.js';
+import { ACCOUNT_ADMIN, ADMIN_SERVICE, AccountAdminService, AdminService } from './admin/admin.js';
 import { AccountAdminController, AdminController } from './admin/admin.controller.js';
 import {
   MediaController,
@@ -452,7 +447,8 @@ export class AppModule {
               {
                 provide: ACCOUNT_ADMIN,
                 inject: [SharedDatabasePool],
-                useFactory: (database: SharedDatabasePool) => new AccountAdminService(database.pool),
+                useFactory: (database: SharedDatabasePool) =>
+                  new AccountAdminService(database.pool),
               },
               {
                 provide: COD_RISK,

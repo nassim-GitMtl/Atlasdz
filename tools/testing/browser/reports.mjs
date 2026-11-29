@@ -60,7 +60,9 @@ const customer = async (name) => {
 const details = `La photo montre un autre modèle. ${tag}`;
 const browser = await chromium.launch();
 await check('shop: signed-out visitors are asked to sign in', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/product/${SLUG}?lang=fr`);
   await page.getByText('Signaler un problème avec ce produit').click();
   await page.getByRole('link', { name: 'Se connecter pour signaler ce produit' }).waitFor();
@@ -81,7 +83,9 @@ await check('shop: a signed-in customer reports the product', async () => {
 });
 await check('app: a signed-in customer reports the product', async () => {
   const token = await customer('report-app');
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(APP);
   await page.evaluate((value) => {
     localStorage.setItem('atlas.locale', 'fr');
@@ -99,7 +103,9 @@ await check('staff see both reports and dismiss them', async () => {
     cwd: '/Users/nams/Documents/Amazon/apps/api',
     input: password,
   });
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/login`);
   await page.fill('#login-email', staffEmail);
   await page.fill('#login-password', password);

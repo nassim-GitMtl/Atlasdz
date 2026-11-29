@@ -14,8 +14,6 @@ export function formatMoney(amountMinor: number, locale: Locale): string {
   }).format(amountMinor / 100);
 }
 
-
-
 /** Dates as in Algeria; times on the 24-hour clock (14:30), which CLDR's fr-DZ does not default to. */
 export function formatDate(iso: string, locale: Locale, withTime = false): string {
   const date = new Intl.DateTimeFormat(region(locale), { dateStyle: 'medium' }).format(
@@ -50,7 +48,11 @@ const arDays = (n: number) =>
 export function formatDeliveryDays(days: { min: number; max: number }, locale: Locale): string {
   const { min, max } = days;
   if (min === max)
-    return locale === 'ar' ? arDays(min) : locale === 'en' ? `${min} day${min > 1 ? 's' : ''}` : `${min} jour${min > 1 ? 's' : ''}`;
+    return locale === 'ar'
+      ? arDays(min)
+      : locale === 'en'
+        ? `${min} day${min > 1 ? 's' : ''}`
+        : `${min} jour${min > 1 ? 's' : ''}`;
   if (locale === 'ar') return `من ${min} إلى ${max} ${max <= 10 ? 'أيام' : 'يومًا'}`;
   return locale === 'en' ? `${min}–${max} days` : `${min} à ${max} jours`;
 }

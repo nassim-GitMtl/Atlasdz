@@ -59,7 +59,8 @@ export const productsCopy = {
     back: 'Back to products',
     review: 'Product moderation',
     body: 'Create a product page in French and Arabic. Once approved, add your offer and set your delivery rates.',
-    photo: 'You add the product photo after approval (JPEG, PNG or WebP, 5 MB max). No external links.',
+    photo:
+      'You add the product photo after approval (JPEG, PNG or WebP, 5 MB max). No external links.',
     category: 'Category',
     choose: 'Choose a category',
     titleFr: 'Product name — French',
@@ -104,7 +105,8 @@ export const productsCopy = {
     back: 'العودة إلى المنتجات',
     review: 'مراجعة المنتجات',
     body: 'أنشئ صفحة المنتج بالفرنسية والعربية. بعد الموافقة، أضف عرضك واضبط أسعار الشحن.',
-    photo: 'تضيف صورة المنتج بعد الموافقة عليه (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى). بدون روابط خارجية.',
+    photo:
+      'تضيف صورة المنتج بعد الموافقة عليه (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى). بدون روابط خارجية.',
     category: 'الفئة',
     choose: 'اختر فئة',
     titleFr: 'اسم المنتج بالفرنسية',

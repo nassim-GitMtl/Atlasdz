@@ -8,7 +8,11 @@ import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
 /** The shop's team: the owner invites members who handle orders, delivery and support. */
-export default async function Team({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function Team({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
@@ -54,7 +58,9 @@ export default async function Team({ searchParams }: { readonly searchParams: Pr
             ))}
           </ul>
           <section className="holiday-panel" aria-labelledby="invite-title">
-            <h2 id="invite-title">{lang(locale, 'Inviter un membre', 'دعوة عضو', 'Invite a member')}</h2>
+            <h2 id="invite-title">
+              {lang(locale, 'Inviter un membre', 'دعوة عضو', 'Invite a member')}
+            </h2>
             <p>
               {lang(
                 locale,

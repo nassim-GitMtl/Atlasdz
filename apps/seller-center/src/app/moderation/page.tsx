@@ -115,10 +115,16 @@ export default async function Moderation({
                     <tr>
                       <th scope="col">{q.product}</th>
                       <th scope="col">{t.seller}</th>
-                      <th scope="col" className="num">{q.price}</th>
-                      <th scope="col" className="num">{q.stock}</th>
+                      <th scope="col" className="num">
+                        {q.price}
+                      </th>
+                      <th scope="col" className="num">
+                        {q.stock}
+                      </th>
                       <th scope="col">{q.terms}</th>
-                      <th scope="col"><span className="sr-only">{q.action}</span></th>
+                      <th scope="col">
+                        <span className="sr-only">{q.action}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -142,7 +148,10 @@ export default async function Moderation({
                           <td className="num">{offer.availableQuantity}</td>
                           <td>
                             {offer.preorder
-                              ? fill(q.preorder, { min: offer.preorder.minDays, max: offer.preorder.maxDays })
+                              ? fill(q.preorder, {
+                                  min: offer.preorder.minDays,
+                                  max: offer.preorder.maxDays,
+                                })
                               : fill(q.handling, { n: offer.handlingDays })}
                           </td>
                           <td className="end">

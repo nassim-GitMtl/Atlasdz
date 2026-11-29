@@ -37,4 +37,9 @@ export default tseslint.config(
     files: ['**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Browser tests run some callbacks inside the page (page.evaluate): browser globals too.
+    files: ['tools/testing/browser/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
 );

@@ -9,9 +9,13 @@ export interface ReportState {
 }
 
 /** Sends a signed-in customer's report about a listing to the Atlas DZ team (not to the seller). */
-export async function reportProductAction(_state: ReportState, form: FormData): Promise<ReportState> {
+export async function reportProductAction(
+  _state: ReportState,
+  form: FormData,
+): Promise<ReportState> {
   const h = await headers();
-  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host'))) return { result: 'csrf' };
+  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host')))
+    return { result: 'csrf' };
   const token = await customerToken();
   if (!token) return { result: 'auth' };
   const slug = CatalogSlugSchema.safeParse(form.get('slug'));
@@ -23,7 +27,10 @@ export async function reportProductAction(_state: ReportState, form: FormData): 
   if (!slug.success || !input.success) return { result: 'invalid' };
   try {
     const response = await fetch(
-      new URL(`/api/v1/catalog/products/${encodeURIComponent(slug.data)}/reports`, customerApiOrigin(process.env)),
+      new URL(
+        `/api/v1/catalog/products/${encodeURIComponent(slug.data)}/reports`,
+        customerApiOrigin(process.env),
+      ),
       {
         method: 'POST',
         cache: 'no-store',

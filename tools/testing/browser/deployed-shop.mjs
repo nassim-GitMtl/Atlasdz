@@ -49,7 +49,10 @@ await check('product page carries schema.org data', async () => {
 await check('favorites page lists a hearted product', async () => {
   // Hearts sit on product cards (search results work even with a one-product catalogue).
   await page.goto(`${SHOP}/search`);
-  await page.getByRole('button', { name: /Enregistrer sur cet appareil/ }).first().click();
+  await page
+    .getByRole('button', { name: /Enregistrer sur cet appareil/ })
+    .first()
+    .click();
   await page.goto(`${SHOP}/favorites`);
   await page.locator('section[aria-labelledby=favorites-title] .product-card').first().waitFor({
     timeout: 15000,

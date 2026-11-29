@@ -18,7 +18,11 @@ import {
   Req,
 } from '@nestjs/common';
 import { ACCOUNT_ADMIN, type AccountAdminService } from '../admin/admin.js';
-import { getRequestPrincipal, RequirePermission, type AuthenticatedRequest } from '../auth/index.js';
+import {
+  getRequestPrincipal,
+  RequirePermission,
+  type AuthenticatedRequest,
+} from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
 
@@ -47,7 +51,9 @@ export class ProductReportsController {
       await this.reports.report(principal.userId, parsedSlug.data, input.data);
     } catch (error) {
       if (error instanceof ReportError)
-        throw new SafeApplicationError(error.code === 'NOT_FOUND' ? 'RESOURCE_NOT_FOUND' : 'RATE_LIMITED');
+        throw new SafeApplicationError(
+          error.code === 'NOT_FOUND' ? 'RESOURCE_NOT_FOUND' : 'RATE_LIMITED',
+        );
       throw error;
     }
     return { status: 'REPORTED' };

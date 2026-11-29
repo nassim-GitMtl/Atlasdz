@@ -538,7 +538,8 @@ const fr = {
     REJECTED: 'Boutique refusée',
     SUSPENDED: 'Boutique suspendue',
     pendingNote: 'Vous pourrez vendre dès que l’équipe aura validé votre boutique.',
-    teamMember: 'Vous êtes membre de l’équipe : vous traitez les commandes, la livraison et l’aide. Les réglages de la boutique sont réservés au propriétaire.',
+    teamMember:
+      'Vous êtes membre de l’équipe : vous traitez les commandes, la livraison et l’aide. Les réglages de la boutique sont réservés au propriétaire.',
     notesTitle: 'Suivi interne',
     notesHint: 'Visible par votre équipe uniquement, jamais par le client.',
     noteField: 'Note (facultative pour un appel)',
@@ -704,7 +705,8 @@ const fr = {
     EMAIL_NOT_VERIFIED: 'Confirmez votre adresse e-mail avant de commander.',
     PHONE_NOT_VERIFIED: 'Confirmez votre numéro de téléphone avant de commander.',
     COD_LIMIT_REACHED: 'Vous avez atteint le nombre maximal de commandes en cours.',
-    COUPON_INVALID: 'Ce code promo ne s’applique pas à votre panier (inconnu, expiré, épuisé ou montant minimum non atteint).',
+    COUPON_INVALID:
+      'Ce code promo ne s’applique pas à votre panier (inconnu, expiré, épuisé ou montant minimum non atteint).',
     COD_BLOCKED: 'Le paiement à la livraison n’est plus disponible pour ce compte.',
     QUOTE_EXPIRED: 'Le récapitulatif a expiré. Recommencez la commande.',
     QUOTE_CHANGED: 'Le panier ou les prix ont changé. Recommencez la commande.',
@@ -1425,7 +1427,8 @@ const ar: Strings = {
     EMAIL_NOT_VERIFIED: 'أكّد بريدك الإلكتروني قبل الطلب.',
     PHONE_NOT_VERIFIED: 'أكّد رقم هاتفك قبل الطلب.',
     COD_LIMIT_REACHED: 'بلغت الحد الأقصى للطلبات الجارية.',
-    COUPON_INVALID: 'رمز التخفيض هذا لا ينطبق على سلتك (غير معروف أو منتهٍ أو مستنفد أو دون الحد الأدنى).',
+    COUPON_INVALID:
+      'رمز التخفيض هذا لا ينطبق على سلتك (غير معروف أو منتهٍ أو مستنفد أو دون الحد الأدنى).',
     COD_BLOCKED: 'الدفع عند الاستلام لم يعد متاحًا لهذا الحساب.',
     QUOTE_EXPIRED: 'انتهت صلاحية الملخص. أعد الطلب.',
     QUOTE_CHANGED: 'تغيرت السلة أو الأسعار. أعد الطلب.',
@@ -1986,7 +1989,8 @@ const en: Strings = {
     REJECTED: 'Shop refused',
     SUSPENDED: 'Shop suspended',
     pendingNote: 'You can sell as soon as the team approves your shop.',
-    teamMember: 'You are a team member: you handle orders, delivery and help. Shop settings are for the owner.',
+    teamMember:
+      'You are a team member: you handle orders, delivery and help. Shop settings are for the owner.',
     notesTitle: 'Internal follow-up',
     notesHint: 'Visible to your team only, never to the customer.',
     noteField: 'Note (optional for a call)',
@@ -2151,7 +2155,8 @@ const en: Strings = {
     EMAIL_NOT_VERIFIED: 'Confirm your email address before ordering.',
     PHONE_NOT_VERIFIED: 'Confirm your phone number before ordering.',
     COD_LIMIT_REACHED: 'You have reached the maximum number of open orders.',
-    COUPON_INVALID: 'This discount code does not apply to your cart (unknown, ended, used up or below its minimum).',
+    COUPON_INVALID:
+      'This discount code does not apply to your cart (unknown, ended, used up or below its minimum).',
     COD_BLOCKED: 'Cash on delivery is no longer available for this account.',
     QUOTE_EXPIRED: 'The summary expired. Start the order again.',
     QUOTE_CHANGED: 'The cart or prices changed. Start the order again.',

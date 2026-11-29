@@ -116,7 +116,10 @@ export function OrderForm({
   const loadFees = (id: string) => {
     if (!id || sellers.length === 0) return setFees(null);
     setFees('loading');
-    const query = new URLSearchParams({ destinationId: id, sellerIds: sellers.map((s) => s.id).join(',') });
+    const query = new URLSearchParams({
+      destinationId: id,
+      sellerIds: sellers.map((s) => s.id).join(','),
+    });
     fetch(`/delivery-fees?${query.toString()}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('fees'))))
       .then((data: { items: Fee[] }) => setFees(data.items))
@@ -217,7 +220,9 @@ export function OrderForm({
                           )}
                         </strong>
                         {fee?.available && fee.deliveryDays && (
-                          <small className="fee-days">{deliveryDaysLabel(fee.deliveryDays, locale)}</small>
+                          <small className="fee-days">
+                            {deliveryDaysLabel(fee.deliveryDays, locale)}
+                          </small>
                         )}
                       </li>
                     );
@@ -226,7 +231,9 @@ export function OrderForm({
               )}
               {fees !== 'loading' &&
                 fees !== 'error' &&
-                fees.some((f) => f.available && f.deliveryDays) && <p>{deliveryDaysNote(locale)}</p>}
+                fees.some((f) => f.available && f.deliveryDays) && (
+                  <p>{deliveryDaysNote(locale)}</p>
+                )}
               {blocked && (
                 <p role="alert" className="cart-feedback">
                   {c.blocked}

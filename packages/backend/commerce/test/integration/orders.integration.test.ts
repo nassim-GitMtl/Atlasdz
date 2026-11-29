@@ -137,7 +137,9 @@ describe('transactional synthetic order routing', () => {
     const setup = await fixture();
     await carts.setItem(setup.customerId, offer, { quantity: 1, expectedVersion: 0 });
     const sellerId = (
-      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [offer])
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [
+        offer,
+      ])
     ).rows[0]?.seller_id as string;
     const coupons = new PostgresCouponRepository(pool);
     const coupon = await coupons.create(
@@ -164,8 +166,12 @@ describe('transactional synthetic order routing', () => {
     assert.equal(quote.totalMinor, seller.totalMinor);
     assert.deepEqual(quote.couponCodes, ['PROMO15']);
     const order = await setup.repo.place(setup.customerId, quote.id, randomUUID());
-    assert.equal(order.sellerOrders[0]?.snapshot.discount?.amountMinor, seller.discount.amountMinor);
-    const used = async () => (await coupons.list(sellerId)).find((c) => c.id === coupon.id)?.usedCount;
+    assert.equal(
+      order.sellerOrders[0]?.snapshot.discount?.amountMinor,
+      seller.discount.amountMinor,
+    );
+    const used = async () =>
+      (await coupons.list(sellerId)).find((c) => c.id === coupon.id)?.usedCount;
     assert.equal(await used(), 1);
     // A retried place returns the same order without counting the code again.
     await setup.repo.place(setup.customerId, quote.id, randomUUID());
@@ -183,22 +189,35 @@ describe('transactional synthetic order routing', () => {
 
   it('gives a one-use code to exactly one of two buyers placing at the same time', async () => {
     const sellerId = (
-      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [offer])
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [
+        offer,
+      ])
     ).rows[0]?.seller_id as string;
     const coupons = new PostgresCouponRepository(pool);
-    const coupon = await coupons.create(sellerId, ids.adminUserId, { code: 'UNSEUL1', percentOff: 5, maxUses: 1 }, randomUUID());
+    const coupon = await coupons.create(
+      sellerId,
+      ids.adminUserId,
+      { code: 'UNSEUL1', percentOff: 5, maxUses: 1 },
+      randomUUID(),
+    );
     const buyers = await Promise.all([fixture(), fixture()]);
     const quotes: { id: string }[] = [];
     for (const buyer of buyers) {
       await carts.setItem(buyer.customerId, offer, { quantity: 1, expectedVersion: 0 });
-      quotes.push(await buyer.repo.createQuote(buyer.customerId, 1, destination, contact, false, ['UNSEUL1']));
+      quotes.push(
+        await buyer.repo.createQuote(buyer.customerId, 1, destination, contact, false, ['UNSEUL1']),
+      );
     }
     const outcomes = await Promise.allSettled(
-      buyers.map((buyer, index) => buyer.repo.place(buyer.customerId, quotes[index]?.id as string, randomUUID())),
+      buyers.map((buyer, index) =>
+        buyer.repo.place(buyer.customerId, quotes[index]?.id as string, randomUUID()),
+      ),
     );
     assert.equal(outcomes.filter((o) => o.status === 'fulfilled').length, 1);
     const refused = outcomes.find((o) => o.status === 'rejected');
-    assert.ok(refused && refused.status === 'rejected' && failure('COUPON_INVALID')(refused.reason));
+    assert.ok(
+      refused && refused.status === 'rejected' && failure('COUPON_INVALID')(refused.reason),
+    );
     assert.equal((await coupons.list(sellerId)).find((c) => c.id === coupon.id)?.usedCount, 1);
     for (const [index, outcome] of outcomes.entries()) {
       const buyer = buyers[index];
@@ -213,17 +232,34 @@ describe('transactional synthetic order routing', () => {
     const owner = sellerOrder.snapshot.sellerId;
     const other = ids.sellers.find((id) => id !== owner) as string;
     const notes = new PostgresOrderNoteRepository(pool);
-    await notes.add(owner, sellerOrder.id, ids.adminUserId, { kind: 'CALL_CONFIRMED' }, randomUUID());
+    await notes.add(
+      owner,
+      sellerOrder.id,
+      ids.adminUserId,
+      { kind: 'CALL_CONFIRMED' },
+      randomUUID(),
+    );
     // Another seller neither reads nor writes the note thread of this order.
     assert.equal(await notes.list(other, sellerOrder.id), null);
     await assert.rejects(
-      notes.add(other, sellerOrder.id, ids.adminUserId, { kind: 'NOTE', body: 'intrusion' }, randomUUID()),
+      notes.add(
+        other,
+        sellerOrder.id,
+        ids.adminUserId,
+        { kind: 'NOTE', body: 'intrusion' },
+        randomUUID(),
+      ),
       (error: unknown) => error instanceof OrderNoteError && error.code === 'NOT_FOUND',
     );
     assert.equal((await notes.list(owner, sellerOrder.id))?.length, 1);
     // Another seller cannot switch this seller's code off, nor see it.
     const coupons = new PostgresCouponRepository(pool);
-    const coupon = await coupons.create(owner, ids.adminUserId, { code: 'PRIVE20', percentOff: 20 }, randomUUID());
+    const coupon = await coupons.create(
+      owner,
+      ids.adminUserId,
+      { code: 'PRIVE20', percentOff: 20 },
+      randomUUID(),
+    );
     await assert.rejects(
       coupons.setActive(other, ids.adminUserId, coupon.id, false, randomUUID()),
       (error: unknown) => error instanceof CouponError && error.code === 'NOT_FOUND',

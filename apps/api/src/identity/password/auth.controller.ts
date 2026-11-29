@@ -316,7 +316,10 @@ export class SellerTeamController {
   @Post('invite')
   @HttpCode(201)
   @RateLimited('authenticated', 'sellers.team.invite')
-  public async invite(@Req() request: AuthenticatedRequest & CorrelatedRequest, @Body() body: unknown) {
+  public async invite(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
     const { sellerId, userId } = this.owner(request);
     const raw = object(body, ['email', 'locale']);
     const address = email(raw);
@@ -331,7 +334,12 @@ export class SellerTeamController {
       invalid('email', 'TEAM_FULL');
     }
     const [store] = await this.identity.sellerContacts([sellerId]);
-    this.notifier.sellerInvitation(address, language, store?.name ?? 'Atlas DZ', outcome.setPasswordToken);
+    this.notifier.sellerInvitation(
+      address,
+      language,
+      store?.name ?? 'Atlas DZ',
+      outcome.setPasswordToken,
+    );
     return { userId: outcome.userId, status: 'INVITED' };
   }
 
@@ -384,13 +392,9 @@ export class PasswordChangeController {
     if (account === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     const violation = passwordPolicyViolation(next, account.email);
     if (violation) policyFailure(violation);
-    const outcome = await this.identity.changePassword(
-      principal.userId,
-      actor,
-      current,
-      next,
-      { correlationId: request.correlationId },
-    );
+    const outcome = await this.identity.changePassword(principal.userId, actor, current, next, {
+      correlationId: request.correlationId,
+    });
     if (outcome === 'INVALID_PASSWORD') throw new SafeApplicationError('INVALID_CREDENTIALS');
     // Too many wrong current passwords: same 15-minute lock as sign-in.
     if (outcome === 'LOCKED') throw new SafeApplicationError('RATE_LIMITED');
@@ -470,7 +474,8 @@ export class SellerAccountController {
     const until = parsed.data.until;
     if (until !== null) {
       const at = Date.parse(until);
-      if (!(at > Date.now() + 60_000) || at > Date.now() + 60 * 86_400_000) invalid('until', 'RANGE');
+      if (!(at > Date.now() + 60_000) || at > Date.now() + 60 * 86_400_000)
+        invalid('until', 'RANGE');
     }
     await this.identity.setSellerHoliday(principal.scope.id, until, {
       actorUserId: principal.userId,
@@ -534,7 +539,9 @@ export class AdminSellersController {
         decision: input.decision,
         reason: input.reason ?? null,
         staffUserId: principal.userId,
-        ...(decision === 'APPROVE' ? { checks: { register: true as const, taxId: true as const } } : {}),
+        ...(decision === 'APPROVE'
+          ? { checks: { register: true as const, taxId: true as const } }
+          : {}),
       },
       { correlationId: request.correlationId },
     );

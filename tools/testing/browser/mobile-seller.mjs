@@ -282,10 +282,13 @@ await check('submit a new product', async () => {
   await page.getByText('En vérification').first().waitFor();
   submissionId = /product\/([0-9a-f-]{36})/.exec(page.url())[1];
   const sent = await call(`/api/v1/seller/products/${submissionId}`, sellerToken);
-  if (JSON.stringify(sent.specs) !== JSON.stringify([
-    { key: 'material', value: 'Terre cuite' },
-    { key: 'origin', value: 'Algérie' },
-  ]))
+  if (
+    JSON.stringify(sent.specs) !==
+    JSON.stringify([
+      { key: 'material', value: 'Terre cuite' },
+      { key: 'origin', value: 'Algérie' },
+    ])
+  )
     throw new Error(`specs ${JSON.stringify(sent.specs)}`);
 });
 await check('after staff approval: photo from the gallery, then an offer', async () => {
@@ -318,7 +321,10 @@ await check('approved characteristics and photos on the product screen', async (
   const offer = (await call('/api/v1/seller/offers', sellerToken)).items.find(
     (item) => item.productId === submission.productId,
   );
-  await call(`/api/v1/admin/offers/${offer.id}/approve`, staffToken, { method: 'POST', body: '{}' });
+  await call(`/api/v1/admin/offers/${offer.id}/approve`, staffToken, {
+    method: 'POST',
+    body: '{}',
+  });
   await page.goto(`${APP}/product/p-${submission.productId}`);
   await page.getByText('Caractéristiques', { exact: true }).waitFor({ timeout: 15000 });
   await page.getByText('Terre cuite', { exact: true }).waitFor();
@@ -402,11 +408,14 @@ await check('finished orders: 100 older at a time, none repeated', async () => {
       sellerToken,
     )
   ).items;
-  const page2 = (await call(`/api/v1/seller/orders?limit=100&before=${latest.at(-1).id}`, sellerToken))
-    .items;
+  const page2 = (
+    await call(`/api/v1/seller/orders?limit=100&before=${latest.at(-1).id}`, sellerToken)
+  ).items;
   const loaded = new Set([...open, ...latest].map((item) => item.id));
   const done = ['DELIVERED', 'DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'];
-  const expected = page2.filter((item) => done.includes(item.status) && !loaded.has(item.id)).length;
+  const expected = page2.filter(
+    (item) => done.includes(item.status) && !loaded.has(item.id),
+  ).length;
   await page.goto(`${APP}/seller-orders`);
   await page.getByRole('tab', { name: 'Terminées' }).click({ timeout: 15000 });
   const more = page.getByRole('button', { name: 'Afficher 100 commandes plus anciennes' });
@@ -443,7 +452,8 @@ await check('team: invite a member, then remove them', async () => {
   await page.getByText(`Retirer ${email} ?`, { exact: false }).waitFor();
   await confirm();
   await page.getByText('Membre retiré.').waitFor({ timeout: 15000 });
-  if (await page.getByText(/Invitation envoyée/).count()) throw new Error('stale invitation notice');
+  if (await page.getByText(/Invitation envoyée/).count())
+    throw new Error('stale invitation notice');
   const team = (await call('/api/v1/seller/team', sellerToken)).items;
   if (team.some((member) => member.email === email)) throw new Error('member still listed');
 });

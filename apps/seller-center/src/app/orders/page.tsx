@@ -40,7 +40,10 @@ async function history(token: string, pages: number) {
   const items: SellerOrder[] = [];
   let before: string | undefined;
   for (let page = 0; page < pages; page += 1) {
-    const result = await listSellerOrders(token, { limit: HISTORY_PAGE, ...(before ? { before } : {}) });
+    const result = await listSellerOrders(token, {
+      limit: HISTORY_PAGE,
+      ...(before ? { before } : {}),
+    });
     items.push(...result.items);
     before = result.items.at(-1)?.id;
     if (result.items.length < HISTORY_PAGE || !before) return { items, more: false };
@@ -256,7 +259,10 @@ function OrderList({
       {historyShown && more && pages < MAX_HISTORY_PAGES && (
         <p className="order-history-more">
           {/* Back at the last order already seen: the older ones follow it. */}
-          <Link className="button secondary" href={`${tabHref(tab, pages + 1)}${lastId ? `#order-${lastId}` : ''}`}>
+          <Link
+            className="button secondary"
+            href={`${tabHref(tab, pages + 1)}${lastId ? `#order-${lastId}` : ''}`}
+          >
             {lang(
               locale,
               `Afficher ${HISTORY_PAGE} commandes plus anciennes`,

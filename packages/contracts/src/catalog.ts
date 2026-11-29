@@ -24,7 +24,10 @@ export const SellerLegalSchema = z
     legalName: z.string().trim().min(2).max(160),
     registerKind: z.enum(['COMMERCE', 'ARTISAN', 'AUTO_ENTREPRENEUR']),
     registerNumber: z.string().trim().min(3).max(40),
-    taxId: z.string().trim().regex(/^[0-9]{15,20}$/),
+    taxId: z
+      .string()
+      .trim()
+      .regex(/^[0-9]{15,20}$/),
     address: z.string().trim().min(5).max(240),
     phone: z
       .string()
@@ -138,6 +141,8 @@ export const ProductSpecSchema = z
       .trim()
       .min(1)
       .max(120)
+      // Control characters are refused on purpose (they break emails, CSV and logs).
+      // eslint-disable-next-line no-control-regex
       .regex(/^[^\u0000-\u001f\u007f]+$/),
   })
   .strict();
@@ -152,7 +157,9 @@ export type ProductSpec = z.infer<typeof ProductSpecSchema>;
 /** A seller photo served by the API: `/media/<uuid>.<ext>`. */
 export const MediaUrlSchema = z
   .string()
-  .regex(/^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)$/);
+  .regex(
+    /^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)$/,
+  );
 /** Extra photos a product may show after its cover photo. */
 export const MAX_GALLERY_PHOTOS = 7;
 export const GalleryPhotoSchema = z.object({ id: UuidSchema, url: MediaUrlSchema }).strict();
@@ -455,7 +462,13 @@ export type ProductQuestionList = z.infer<typeof ProductQuestionListSchema>;
 export type SellerQuestion = z.infer<typeof SellerQuestionSchema>;
 
 /** A customer's report about a listing. */
-export const REPORT_REASONS = ['COUNTERFEIT', 'PROHIBITED', 'MISLEADING', 'OFFENSIVE', 'OTHER'] as const;
+export const REPORT_REASONS = [
+  'COUNTERFEIT',
+  'PROHIBITED',
+  'MISLEADING',
+  'OFFENSIVE',
+  'OTHER',
+] as const;
 export const ReportProductInputSchema = z
   .object({
     reason: z.enum(REPORT_REASONS),

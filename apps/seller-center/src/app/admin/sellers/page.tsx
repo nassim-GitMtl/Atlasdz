@@ -7,7 +7,11 @@ import { accountsCopy } from '@/lib/accounts-copy';
 import { href, localeFrom, type SearchParams } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
 
-export default async function AdminSellers({ searchParams }: { readonly searchParams: Promise<SearchParams> }) {
+export default async function AdminSellers({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
   const locale = localeFrom((await searchParams).lang);
   const t = accountsCopy[locale];
   const token = await accessToken();
@@ -31,9 +35,15 @@ export default async function AdminSellers({ searchParams }: { readonly searchPa
                 <tr>
                   <th scope="col">{t.sellers}</th>
                   <th scope="col">{t.status}</th>
-                  <th scope="col" className="num">{t.offers}</th>
-                  <th scope="col" className="num">{t.orders}</th>
-                  <th scope="col"><span className="sr-only">{t.open}</span></th>
+                  <th scope="col" className="num">
+                    {t.offers}
+                  </th>
+                  <th scope="col" className="num">
+                    {t.orders}
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">{t.open}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -44,14 +54,19 @@ export default async function AdminSellers({ searchParams }: { readonly searchPa
                       <small className="row-ref">/{seller.slug}</small>
                     </td>
                     <td>
-                      <span className={`badge badge--${seller.closedAt ? 'bad' : seller.status === 'APPROVED' ? 'good' : 'wait'}`}>
+                      <span
+                        className={`badge badge--${seller.closedAt ? 'bad' : seller.status === 'APPROVED' ? 'good' : 'wait'}`}
+                      >
                         {seller.closedAt ? t.closed : seller.status}
                       </span>
                     </td>
                     <td className="num">{seller.approvedOffers}</td>
                     <td className="num">{seller.orders}</td>
                     <td className="end">
-                      <Link className="button secondary small" href={href(`/admin/sellers/${seller.sellerId}`, locale)}>
+                      <Link
+                        className="button secondary small"
+                        href={href(`/admin/sellers/${seller.sellerId}`, locale)}
+                      >
                         {t.open}
                       </Link>
                     </td>

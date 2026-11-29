@@ -7,7 +7,9 @@ import { getProductPage } from '@/lib/catalog-api';
  * is stored: the list stays in the browser. Products no longer on sale are left out.
  */
 export async function GET(request: NextRequest) {
-  const slugs = [...new Set((request.nextUrl.searchParams.get('slugs') ?? '').split(',').filter(Boolean))];
+  const slugs = [
+    ...new Set((request.nextUrl.searchParams.get('slugs') ?? '').split(',').filter(Boolean)),
+  ];
   if (slugs.length === 0) return NextResponse.json({ items: [] });
   if (slugs.length > 60 || !slugs.every((slug) => CatalogSlugSchema.safeParse(slug).success))
     return NextResponse.json({ error: 'invalid' }, { status: 400 });

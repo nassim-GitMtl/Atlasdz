@@ -38,16 +38,21 @@ const sellerToken = (
   ).json()
 ).accessToken;
 const account = await (
-  await fetch(`${API}/api/v1/seller/account`, { headers: { authorization: `Bearer ${sellerToken}` } })
+  await fetch(`${API}/api/v1/seller/account`, {
+    headers: { authorization: `Bearer ${sellerToken}` },
+  })
 ).json();
 const product = (await (await fetch(`${API}/api/v1/catalog/products?limit=50`)).json()).items.find(
   (item) => item.offers.some((offer) => offer.seller.id === account.sellerId),
 );
-const storeSlug = product?.offers.find((offer) => offer.seller.id === account.sellerId)?.seller.slug;
+const storeSlug = product?.offers.find((offer) => offer.seller.id === account.sellerId)?.seller
+  .slug;
 let logoUrl = null;
 const browser = await chromium.launch();
 await check('Seller Center: the seller uploads a store logo', async () => {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1280, height: 900 } })
+  ).newPage();
   await page.goto(`${SC}/local-login`);
   await page
     .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
@@ -60,14 +65,18 @@ await check('Seller Center: the seller uploads a store logo', async () => {
   await page.getByText('Logo enregistré.').waitFor({ timeout: 20000 });
   await page.locator('img.store-logo-preview').waitFor({ timeout: 15000 });
   const fresh = await (
-    await fetch(`${API}/api/v1/seller/account`, { headers: { authorization: `Bearer ${sellerToken}` } })
+    await fetch(`${API}/api/v1/seller/account`, {
+      headers: { authorization: `Bearer ${sellerToken}` },
+    })
   ).json();
   logoUrl = fresh.logoUrl;
   if (!/^\/media\/[0-9a-f-]{36}\.webp$/.test(logoUrl ?? '')) throw new Error(`logo ${logoUrl}`);
 });
 await check('shop and app store pages show the logo', async () => {
   if (!storeSlug) throw new Error('demo seller store slug not found');
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 390, height: 844 } })
+  ).newPage();
   await page.goto(`${SHOP}/store/${storeSlug}?lang=fr`);
   const shopLogo = page.locator('.store-avatar__logo img');
   await shopLogo.waitFor({ timeout: 15000 });
@@ -76,7 +85,10 @@ await check('shop and app store pages show the logo', async () => {
   await page.goto(APP);
   await page.evaluate(() => localStorage.setItem('atlas.locale', 'fr'));
   await page.goto(`${APP}/store/${storeSlug}`);
-  await page.locator(`img[src*="${logoUrl.slice(7, 43)}"]`).first().waitFor({ state: 'attached', timeout: 20000 });
+  await page
+    .locator(`img[src*="${logoUrl.slice(7, 43)}"]`)
+    .first()
+    .waitFor({ state: 'attached', timeout: 20000 });
 });
 await check('the seller removes the logo', async () => {
   const removed = await fetch(`${API}/api/v1/seller/logo/remove`, {

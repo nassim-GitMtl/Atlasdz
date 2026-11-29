@@ -25,9 +25,19 @@ export function QuickEditForm({
   const failed = new Map(state.failed?.map((item) => [item.id, item.reason]));
   const reason = (value: 'invalid' | 'conflict' | 'unavailable') =>
     value === 'invalid'
-      ? lang(locale, 'Valeur refusée (prix > 0, stock entier, promotion encore valide).', 'قيمة مرفوضة (السعر > 0، كمية صحيحة، التخفيض لا يزال صالحًا).', 'Value refused (price > 0, whole stock, sale still valid).')
+      ? lang(
+          locale,
+          'Valeur refusée (prix > 0, stock entier, promotion encore valide).',
+          'قيمة مرفوضة (السعر > 0، كمية صحيحة، التخفيض لا يزال صالحًا).',
+          'Value refused (price > 0, whole stock, sale still valid).',
+        )
       : value === 'conflict'
-        ? lang(locale, 'Modifiée ailleurs entre-temps : rechargez la page.', 'عُدّلت في مكان آخر: أعد تحميل الصفحة.', 'Changed elsewhere meanwhile: reload the page.')
+        ? lang(
+            locale,
+            'Modifiée ailleurs entre-temps : rechargez la page.',
+            'عُدّلت في مكان آخر: أعد تحميل الصفحة.',
+            'Changed elsewhere meanwhile: reload the page.',
+          )
         : copy[locale].unavailable;
   return (
     <form action={action} className="quick-edit">
@@ -37,11 +47,19 @@ export function QuickEditForm({
           {copy[locale][state.error === 'csrf' ? 'csrf' : 'unauthorized']}
         </p>
       )}
-      <div className="quick-edit__table" role="table" aria-label={lang(locale, 'Prix et stock', 'السعر والمخزون', 'Price and stock')}>
+      <div
+        className="quick-edit__table"
+        role="table"
+        aria-label={lang(locale, 'Prix et stock', 'السعر والمخزون', 'Price and stock')}
+      >
         {offers.map((offer) => {
           const problem = failed.get(offer.id);
           return (
-            <div className={`quick-edit__row${problem ? ' is-failed' : ''}`} role="row" key={offer.id}>
+            <div
+              className={`quick-edit__row${problem ? ' is-failed' : ''}`}
+              role="row"
+              key={offer.id}
+            >
               <input type="hidden" name="offer" value={offer.id} />
               <input type="hidden" name={`version-${offer.id}`} value={offer.version} />
               <input type="hidden" name={`was-price-${offer.id}`} value={offer.price} />
@@ -87,12 +105,19 @@ export function QuickEditForm({
           {lang(locale, 'Offres enregistrées : ', 'العروض المحفوظة: ', 'Offers saved: ')}
           {state.saved}
           {state.failed?.length
-            ? lang(locale, ` · non enregistrées : ${state.failed.length}`, ` · غير محفوظة: ${state.failed.length}`, ` · not saved: ${state.failed.length}`)
+            ? lang(
+                locale,
+                ` · non enregistrées : ${state.failed.length}`,
+                ` · غير محفوظة: ${state.failed.length}`,
+                ` · not saved: ${state.failed.length}`,
+              )
             : ''}
         </p>
       )}
       <button className="button" type="submit" disabled={pending}>
-        {pending ? copy[locale].submitting : lang(locale, 'Enregistrer les modifications', 'حفظ التعديلات', 'Save changes')}
+        {pending
+          ? copy[locale].submitting
+          : lang(locale, 'Enregistrer les modifications', 'حفظ التعديلات', 'Save changes')}
       </button>
     </form>
   );

@@ -46,7 +46,9 @@ export function OrderNotes({ sellerOrderId }: { readonly sellerOrderId: string }
       {(notes.data?.items ?? []).map((note) => (
         <View key={note.id} style={styles.note}>
           <Text style={text.body}>
-            <Text style={styles.kind}>{note.kind === 'NOTE' ? t.seller.noteKind : t.seller[note.kind]}</Text>
+            <Text style={styles.kind}>
+              {note.kind === 'NOTE' ? t.seller.noteKind : t.seller[note.kind]}
+            </Text>
             {note.body ? ` — ${note.body}` : ''}
           </Text>
           <Text style={text.muted}>
@@ -55,7 +57,13 @@ export function OrderNotes({ sellerOrderId }: { readonly sellerOrderId: string }
           </Text>
         </View>
       ))}
-      <Field label={t.seller.noteField} value={body} onChangeText={setBody} multiline maxLength={500} />
+      <Field
+        label={t.seller.noteField}
+        value={body}
+        onChangeText={setBody}
+        multiline
+        maxLength={500}
+      />
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       <View style={styles.row}>
         {QUICK.map((kind) => (
