@@ -22,6 +22,8 @@ const coupon = `JOUR${tag.toUpperCase()}`;
 const password = `Journey ${tag} horse battery`;
 const store = `Atelier ${tag}`;
 const product = { fr: `Tapis berbère ${tag}`, ar: `زربية أمازيغية ${tag}` };
+/** The size bought (the product is proposed in two sizes). */
+const size = '120 × 180 cm';
 const productEn = `Berber rug ${tag}`;
 const buyerEmail = `client-${tag}@example.dz`;
 
@@ -195,7 +197,9 @@ await step('seller proposes a product', sp, async () => {
   // Optional English title and seller-stated characteristics, reviewed with the product.
   await sp.fill('#titleEn', productEn);
   await sp.fill('#spec_material', 'Laine');
-  await sp.fill('#spec_dimensions', '120 × 180 cm');
+  // Two sizes: buyers choose one, each size is an offer of its own.
+  await sp.selectOption('#variantKind', 'size');
+  await sp.fill('#variantLabels', `${size}, 160 × 230 cm`);
   await submit(sp, 'form:has(#titleFr)');
   await sp.getByText(product.fr).first().waitFor({ timeout: 15000 });
 });
@@ -239,6 +243,7 @@ await step('seller uploads the product photo', sp, async () => {
 await step('seller creates an offer', sp, async () => {
   await sp.goto(`${SELLER}/offers/new`);
   await sp.selectOption('#productId', { label: product.fr });
+  await sp.selectOption('#variantId', { label: size });
   await sp.fill('#price', '15500');
   await sp.fill('#quantity', '4');
   await sp.fill('#handlingDays', '2');
@@ -444,8 +449,9 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
     .getByRole('link')
     .first()
     .click();
-  // The courier note and the discount are on the order; the call is logged privately.
+  // The size, the courier note and the discount are on the order; the call is logged privately.
   await sp.getByText('Sonner deux fois, 3e étage').waitFor({ timeout: 15000 });
+  await sp.getByText(`${product.fr} — ${size}`).first().waitFor();
   await sp.getByText(coupon).first().waitFor();
   await sp.fill('#note-body', 'Client joint, livraison demain matin');
   await sp.getByRole('button', { name: 'Confirmée par téléphone' }).click();
