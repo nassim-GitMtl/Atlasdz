@@ -67,6 +67,20 @@ cd mobile
 npx -y -p node@24 -c "EXPO_PUBLIC_API_URL=http://127.0.0.1:3003 EXPO_PUBLIC_SHOP_URL=http://127.0.0.1:3001 npx expo start --ios"
 ```
 
+**Native development build on the iPhone Simulator** (the app as the stores run it, e.g. the
+right-to-left layout on a phone set to Arabic, which Expo Go resets): needs CocoaPods
+(`brew install cocoapods`). Start the bundler, then build and install:
+
+```sh
+cd mobile
+npx -y -p node@24 -c "EXPO_PUBLIC_API_URL=http://127.0.0.1:3003 EXPO_PUBLIC_SHOP_URL=http://127.0.0.1:3001 npx expo start"
+npx -y -p node@24 -c "npx expo run:ios --no-bundler"   # second terminal
+```
+
+`ios/` is generated (git-ignored); after a native package update run
+`npx expo prebuild --platform ios --clean`. Both commands rewrite the `ios`/`android` scripts in
+`package.json`: discard that change (`git checkout mobile/package.json`).
+
 **Android emulator** (real Android): install Android Studio (`brew install --cask android-studio`),
 run its setup wizard, create a Pixel device in Device Manager and start it. The emulator reaches
 the Mac at `10.0.2.2`:
