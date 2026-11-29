@@ -101,7 +101,7 @@ p {
   font-size: 12px;
 }
 .preview-ribbon span {
-  font-weight: 800;
+  font-weight: 600;
 }
 .home-shell,
 .page-shell {
@@ -120,7 +120,7 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 12px;
 }
 .category-rail img {
@@ -170,12 +170,10 @@ p {
 }
 .hero-kicker,
 .eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 1.8px;
-  font-size: 12px;
-  font-weight: 850;
+  font-size: 13px;
+  font-weight: 500;
   margin-bottom: 12px;
-  color: var(--olive);
+  color: var(--muted);
 }
 .hero-copy h1 {
   font-size: clamp(34px, 4.2vw, 59px);
@@ -198,7 +196,7 @@ p {
   border-radius: 8px;
   border: 0;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   min-height: 44px;
 }
 .button--coral {
@@ -274,7 +272,7 @@ p {
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 .category-cards {
@@ -338,7 +336,7 @@ p {
   padding: 5px 8px;
   border-radius: 5px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .stock-badge i {
   background: #146c2e;
@@ -353,9 +351,7 @@ p {
   padding: 18px;
 }
 .product-category {
-  text-transform: uppercase;
   font-size: 12px;
-  letter-spacing: 1.1px;
   color: var(--muted);
   margin-bottom: 8px;
 }
@@ -377,7 +373,6 @@ p {
 }
 .price-line strong {
   font-size: 21px;
-  letter-spacing: -0.5px;
 }
 .offer-summary {
   font-size: 12px;
@@ -399,7 +394,7 @@ p {
 .offer-summary dd {
   margin: 0;
   text-align: end;
-  font-weight: 700;
+  font-weight: 600;
 }
 .product-card__action {
   display: flex;
@@ -409,7 +404,7 @@ p {
   margin-top: 18px;
   padding-top: 14px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   min-height: 38px;
 }
 .trust-grid {
@@ -471,7 +466,7 @@ p {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 12px;
   margin-bottom: 15px;
 }
@@ -560,12 +555,11 @@ select {
 .section-heading--compact h2 {
   font-size: 20px;
 }
+/* A count is quiet text, not a badge. */
 .count-pill {
-  background: #f5f7fa;
-  border-radius: 30px;
-  padding: 7px 12px;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
   white-space: nowrap;
 }
 .offer-list {
@@ -735,10 +729,9 @@ select {
   background: #f5f7fa;
   border-radius: 5px;
 }
-[dir='rtl'] h1,
-[dir='rtl'] h2,
-[dir='rtl'] .eyebrow {
-  letter-spacing: 0;
+/* Arabic letters are joined: any tracking pulls the words apart. */
+[dir='rtl'] * {
+  letter-spacing: 0 !important;
 }
 [dir='rtl'] .button > svg,
 [dir='rtl'] .section-link > svg,
@@ -1141,7 +1134,7 @@ select {
   text-align: end;
 }
 .order-totals div:last-child {
-  font-weight: 700;
+  font-weight: 600;
   border-top: 1px solid #e3e7ef;
   padding-top: 0.75rem;
 }
@@ -1352,7 +1345,7 @@ select {
   border-radius: 999px;
   padding: 2px 10px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .review-reply {
   background: #f5f7fa;

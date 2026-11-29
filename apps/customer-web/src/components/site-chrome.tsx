@@ -48,14 +48,14 @@ const navCopy = {
     services: 'Suivi et aide',
     facts: [
       [
-        'Chaque vendeur prépare et livre sa commande.',
-        'Plusieurs vendeurs dans un panier : une commande et une livraison par vendeur.',
+        'Chaque vendeur prépare et livre sa commande',
+        'Plusieurs vendeurs dans un panier : une commande et une livraison par vendeur',
       ],
       [
-        'Frais de livraison fixés par le vendeur.',
-        'Selon votre commune, affichés au récapitulatif avant de confirmer.',
+        'Frais de livraison fixés par le vendeur',
+        'Selon votre commune, affichés au récapitulatif avant de confirmer',
       ],
-      ['Paiement à la livraison.', 'Vous payez le vendeur ou son livreur, pas Atlas DZ.'],
+      ['Paiement à la livraison', 'Vous payez le vendeur ou son livreur, pas Atlas DZ'],
     ],
     legal: 'Informations légales',
   },
@@ -71,14 +71,14 @@ const navCopy = {
     services: 'Tracking and help',
     facts: [
       [
-        'Each seller prepares and delivers its order.',
-        'Several sellers in one cart: one order and one delivery per seller.',
+        'Each seller prepares and delivers its order',
+        'Several sellers in one cart: one order and one delivery per seller',
       ],
       [
-        'Delivery fees set by the seller.',
-        'Based on your commune, shown at review before you confirm.',
+        'Delivery fees set by the seller',
+        'Based on your commune, shown at review before you confirm',
       ],
-      ['Cash on delivery.', 'You pay the seller or its courier, not Atlas DZ.'],
+      ['Cash on delivery', 'You pay the seller or its courier, not Atlas DZ'],
     ],
     legal: 'Legal information',
   },
@@ -93,9 +93,9 @@ const navCopy = {
     actions: 'الحساب والسلة',
     services: 'المتابعة والمساعدة',
     facts: [
-      ['كل بائع يحضّر ويوصل طلبه.', 'عدة بائعين في سلة واحدة: طلب وتوصيل مستقل لكل بائع.'],
-      ['يحدد البائع رسوم التوصيل.', 'حسب بلديتك، وتظهر في الملخص قبل التأكيد.'],
-      ['الدفع عند الاستلام.', 'تدفع للبائع أو لمندوبه، وليس لأطلس DZ.'],
+      ['كل بائع يحضّر ويوصل طلبه', 'عدة بائعين في سلة واحدة: طلب وتوصيل مستقل لكل بائع'],
+      ['يحدد البائع رسوم التوصيل', 'حسب بلديتك، وتظهر في الملخص قبل التأكيد'],
+      ['الدفع عند الاستلام', 'تدفع للبائع أو لمندوبه، وليس لأطلس DZ'],
     ],
     legal: 'معلومات قانونية',
   },

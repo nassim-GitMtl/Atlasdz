@@ -86,7 +86,7 @@ body {
   padding: 0 20px;
   background: var(--blue);
   color: #fff;
-  font-weight: 800;
+  font-weight: 600;
 }
 [dir='rtl'] .header-search button {
   border-radius: 9px 0 0 9px;
@@ -108,7 +108,7 @@ body {
   padding: 0 12px;
   border-radius: 10px;
   font-size: 14px;
-  font-weight: 750;
+  font-weight: 600;
   white-space: nowrap;
 }
 .header-actions a:hover {
@@ -129,7 +129,7 @@ body {
   background: var(--blue);
   color: #fff;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   display: grid;
   place-items: center;
 }
@@ -161,7 +161,7 @@ body {
   min-height: 44px;
   padding: 0 12px;
   font-size: 14px;
-  font-weight: 750;
+  font-weight: 600;
   white-space: nowrap;
   border-bottom: 3px solid transparent;
 }
@@ -342,7 +342,7 @@ body {
 }
 .discovery-heading h1 {
   font-size: clamp(28px, 3vw, 44px);
-  font-weight: 850;
+  font-weight: 600;
   margin-bottom: 12px;
   letter-spacing: -1.7px;
 }
@@ -352,7 +352,7 @@ body {
   font-size: 15px;
 }
 .section-link {
-  color: var(--blue);
+  color: var(--ink);
 }
 .discovery-tiles {
   display: grid;
@@ -383,18 +383,12 @@ body {
   gap: 12px;
 }
 .discovery-tile__copy > span:first-child {
-  font-size: 12px;
-  font-weight: 850;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
 }
 .discovery-tile h2 {
   font-size: clamp(23px, 2.4vw, 33px);
-  font-weight: 850;
+  font-weight: 600;
   line-height: 1.12;
   letter-spacing: -1px;
 }
@@ -465,7 +459,7 @@ body {
 }
 .product-card h3 {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.4;
   margin-bottom: 6px;
 }
@@ -488,16 +482,16 @@ body {
 .price-line {
   gap: 4px;
   margin-bottom: 0;
-  color: var(--blue);
+  color: var(--ink);
 }
 .price-line strong {
   font-size: 19px;
-  font-weight: 850;
+  font-weight: 600;
 }
 .price-line small {
-  color: var(--blue);
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
 }
 .favorite-toggle {
   position: absolute;
@@ -539,7 +533,6 @@ body {
   border-color: var(--line);
   color: var(--ink);
 }
-.count-pill,
 .store-hero,
 .seller-notice,
 .selected-offer {
@@ -571,9 +564,6 @@ body {
   font-size: 34px;
   margin-bottom: 10px;
 }
-.product-detail__content .eyebrow {
-  color: var(--blue);
-}
 .product-detail__summary {
   color: var(--muted);
   font-size: 12px;
@@ -595,7 +585,7 @@ body {
   background: #f6f8ff;
 }
 .offer-price {
-  color: var(--blue);
+  color: var(--ink);
 }
 .selected-offer {
   background: transparent;
@@ -668,7 +658,7 @@ body {
   gap: 8px 24px;
   color: var(--muted);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .checkout-progress li {
   display: flex;
@@ -928,13 +918,13 @@ textarea:focus-visible {
   padding: 16px 20px;
   border-bottom: 1px solid var(--line);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   color: var(--muted);
 }
 .seller-cart-group > h2 a {
   color: var(--ink);
-  font-weight: 850;
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-color: var(--line);
   text-underline-offset: 4px;
@@ -1006,11 +996,11 @@ textarea:focus-visible {
 }
 .delivery-contact-fields legend {
   padding-inline: 6px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .order-form > label,
 .delivery-contact-fields label {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
 }
 .order-form p,
@@ -1065,7 +1055,7 @@ textarea:focus-visible {
 }
 .cart-feedback a {
   color: inherit;
-  font-weight: 800;
+  font-weight: 600;
 }
 .seller-cart-group .cart-line .cart-feedback {
   margin-top: 8px;
@@ -1126,7 +1116,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 12px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .status-badge {
   display: inline-flex;
@@ -1134,7 +1124,7 @@ textarea:focus-visible {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 .status-badge--good {
@@ -1219,7 +1209,7 @@ textarea:focus-visible {
   display: grid;
   gap: 4px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .delivery-estimate__fields select {
   width: 100%;
@@ -1246,7 +1236,7 @@ textarea:focus-visible {
   background: #fdecec;
   color: var(--danger);
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 600;
 }
 .offer-price-block {
   display: flex;
@@ -1268,7 +1258,7 @@ textarea:focus-visible {
   padding: 0 12px;
   border-radius: 10px;
   font-size: 14px;
-  font-weight: 750;
+  font-weight: 600;
   cursor: pointer;
 }
 .language-menu summary::-webkit-details-marker {
@@ -1299,7 +1289,7 @@ textarea:focus-visible {
   padding: 0 12px;
   border-radius: 8px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .language-menu li a:hover {
   background: var(--surface);
@@ -1536,7 +1526,7 @@ button.button[disabled] {
 }
 .search-suggest__list li bdi {
   color: var(--blue);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 /* Share a product page. */
@@ -1646,7 +1636,7 @@ button.button[disabled] {
 }
 .seller-legal summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
 .seller-legal dl {
   display: grid;
@@ -1757,7 +1747,7 @@ button.button[disabled] {
 }
 .order-document__total th,
 .order-document__total td {
-  font-weight: 800 !important;
+  font-weight: 600 !important;
   color: var(--ink) !important;
   font-size: 16px;
 }
