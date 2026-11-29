@@ -6,6 +6,9 @@ import { fontFor } from '@/lib/fonts';
 import { useI18n } from '@/lib/i18n';
 import { colors, tabBarStyle } from '@/lib/theme';
 
+/** Seller mode opens on the dashboard: the group has no index route, so it is named here. */
+export const unstable_settings = { anchor: 'dashboard' };
+
 export default function SellerTabs() {
   const { t, rtl } = useI18n();
   const insets = useSafeAreaInsets();
