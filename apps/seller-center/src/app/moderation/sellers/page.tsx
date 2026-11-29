@@ -5,7 +5,7 @@ import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { listSellerApplications } from '@/lib/auth';
 import { authCopy } from '@/lib/auth-copy';
-import { href, localeFrom, type SearchParams, intlLocale } from '@/lib/i18n';
+import { href, lang, localeFrom, type SearchParams, intlLocale } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
 
 export default async function SellerApplications({
@@ -74,7 +74,14 @@ export default async function SellerApplications({
                       <dd dir="ltr">{seller.legal.email}</dd>
                     </dl>
                   ) : (
-                    <p className="notice error">{legalCopy[locale].missing}</p>
+                    <p className="notice error">
+                      {lang(
+                        locale,
+                        'Identité légale non renseignée (loi 18-05) : la validation est impossible tant que le vendeur ne l’a pas complétée dans « Statut de la boutique ». Vous pouvez refuser avec un motif.',
+                        'الهوية القانونية غير مكتملة (القانون 18-05): لا يمكن القبول حتى يكملها البائع في «حالة المتجر». يمكنك الرفض مع ذكر السبب.',
+                        'Legal identity missing (law 18-05): approval is impossible until the seller completes it under “Shop status”. You can refuse with a reason.',
+                      )}
+                    </p>
                   )}
                   <SellerReviewForm locale={locale} sellerId={seller.sellerId} />
                 </li>
