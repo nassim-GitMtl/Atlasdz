@@ -58,6 +58,13 @@ export default function SellerAccountScreen() {
             onPress={() => router.push('/seller/coupons')}
           />
         ) : null}
+        {session.seller?.role !== 'STAFF' && session.seller?.status === 'APPROVED' ? (
+          <ListRow
+            icon="people-outline"
+            label={t.team.title}
+            onPress={() => router.push('/seller/team')}
+          />
+        ) : null}
         <ListRow
           icon="notifications-outline"
           label={t.account.notifications}

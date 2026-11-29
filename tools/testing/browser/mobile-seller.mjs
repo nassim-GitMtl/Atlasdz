@@ -392,6 +392,32 @@ await check('discount codes: create, duplicate refused, disable', async () => {
     await page.waitForTimeout(500);
   }
 });
+await check('team: invite a member, then remove them', async () => {
+  // The local API logs emails instead of sending them; the address is synthetic.
+  const email = `appteam-${tag}@example.dz`;
+  await page.goto(`${APP}/seller-account`);
+  await page.getByText('Équipe', { exact: true }).click({ timeout: 15000 });
+  await page.getByText(/Les membres traitent les commandes/).waitFor({ timeout: 15000 });
+  await page.getByLabel('E-mail du membre').fill(email);
+  await page.getByRole('button', { name: 'Inviter', exact: true }).click();
+  await page.getByText(/Invitation envoyée/).waitFor({ timeout: 15000 });
+  await page.getByText(email, { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByText('Invitation en attente').first().waitFor();
+  await scan('team');
+  await page
+    .locator('div')
+    .filter({ has: page.getByText(email, { exact: true }) })
+    .filter({ has: page.getByRole('button', { name: 'Retirer' }) })
+    .last()
+    .getByRole('button', { name: 'Retirer' })
+    .click();
+  await page.getByText(`Retirer ${email} ?`, { exact: false }).waitFor();
+  await confirm();
+  await page.getByText('Membre retiré.').waitFor({ timeout: 15000 });
+  if (await page.getByText(/Invitation envoyée/).count()) throw new Error('stale invitation notice');
+  const team = (await call('/api/v1/seller/team', sellerToken)).items;
+  if (team.some((member) => member.email === email)) throw new Error('member still listed');
+});
 await check('notifications, then sign out back to the shop', async () => {
   await page.goto(`${APP}/notifications`);
   await page

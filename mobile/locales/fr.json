@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "atlas dz utilise vos photos pour illustrer les produits que vous vendez.",
+    "NSCameraUsageDescription": "atlas dz utilise l'appareil photo pour photographier les produits que vous vendez."
+  }
+}

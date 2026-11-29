@@ -356,6 +356,27 @@ const fr = {
     remove: 'Retirer le logo',
     saved: 'Logo enregistré.',
   },
+  team: {
+    title: 'Équipe',
+    intro:
+      'Les membres traitent les commandes, la livraison, les demandes d’aide et les questions clients. Ils ne peuvent modifier ni les offres, ni les produits, ni les tarifs de livraison, ni les informations légales, ni l’équipe.',
+    owner: 'Propriétaire',
+    member: 'Membre',
+    since: 'Depuis le {date}',
+    pending: 'Invitation en attente',
+    remove: 'Retirer',
+    removeQuestion: 'Retirer {email} ? Son accès est coupé tout de suite et son compte est effacé.',
+    removed: 'Membre retiré.',
+    inviteTitle: 'Inviter un membre',
+    inviteNote:
+      'Il reçoit un e-mail pour choisir son mot de passe, puis active la connexion en deux étapes. 10 membres au plus.',
+    email: 'E-mail du membre',
+    invite: 'Inviter',
+    invited: 'Invitation envoyée : le lien pour choisir le mot de passe est valable 7 jours.',
+    invalid: 'Adresse e-mail invalide.',
+    exists: 'Cette adresse a déjà un compte Atlas DZ : utilisez-en une autre.',
+    full: 'L’équipe compte déjà 10 membres.',
+  },
   coupons: {
     title: 'Codes promo',
     intro:
@@ -1066,6 +1087,26 @@ const ar: Strings = {
     remove: 'إزالة الشعار',
     saved: 'تم حفظ الشعار.',
   },
+  team: {
+    title: 'الفريق',
+    intro:
+      'يعالج الأعضاء الطلبات والتوصيل وطلبات المساعدة وأسئلة الزبائن، ولا يمكنهم تعديل العروض أو المنتجات أو أسعار التوصيل أو المعلومات القانونية أو الفريق.',
+    owner: 'المالك',
+    member: 'عضو',
+    since: 'منذ {date}',
+    pending: 'دعوة معلّقة',
+    remove: 'إزالة',
+    removeQuestion: 'إزالة {email}؟ يُقطع وصوله فورًا ويُحذف حسابه.',
+    removed: 'تمت إزالة العضو.',
+    inviteTitle: 'دعوة عضو',
+    inviteNote: 'يتلقى رسالة لاختيار كلمة المرور ثم يفعّل التحقق بخطوتين. 10 أعضاء كحد أقصى.',
+    email: 'بريد العضو',
+    invite: 'دعوة',
+    invited: 'أُرسلت الدعوة: رابط اختيار كلمة المرور صالح 7 أيام.',
+    invalid: 'بريد إلكتروني غير صالح.',
+    exists: 'لهذا البريد حساب في Atlas DZ: استعمل بريدًا آخر.',
+    full: 'يضم الفريق 10 أعضاء بالفعل.',
+  },
   coupons: {
     title: 'رموز التخفيض',
     intro:
@@ -1764,6 +1805,27 @@ const en: Strings = {
     replace: 'Change the logo',
     remove: 'Remove the logo',
     saved: 'Logo saved.',
+  },
+  team: {
+    title: 'Team',
+    intro:
+      'Members handle orders, delivery, help requests and customer questions. They cannot change offers, products, delivery prices, legal information or the team.',
+    owner: 'Owner',
+    member: 'Member',
+    since: 'Since {date}',
+    pending: 'Invitation pending',
+    remove: 'Remove',
+    removeQuestion: 'Remove {email}? Their access ends at once and their account is erased.',
+    removed: 'Member removed.',
+    inviteTitle: 'Invite a member',
+    inviteNote:
+      'They get an email to choose a password, then set up two-step sign-in. At most 10 members.',
+    email: 'Member email',
+    invite: 'Invite',
+    invited: 'Invitation sent: the link to choose a password is valid for 7 days.',
+    invalid: 'Invalid email address.',
+    exists: 'This address already has an Atlas DZ account: use another one.',
+    full: 'The team already has 10 members.',
   },
   coupons: {
     title: 'Discount codes',

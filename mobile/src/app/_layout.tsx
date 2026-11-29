@@ -61,6 +61,7 @@ function Navigator() {
           <Stack.Screen name="seller/questions" options={{ title: t.seller.questions }} />
           <Stack.Screen name="seller/delivery" options={{ title: t.seller.delivery }} />
           <Stack.Screen name="seller/coupons" options={{ title: t.coupons.title }} />
+          <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
           <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
         </Stack.Protected>
         <Stack.Screen name="login" options={{ presentation: 'modal', title: t.login.title }} />

@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "يستخدم atlas dz صورك لعرض المنتجات التي تبيعها.",
+    "NSCameraUsageDescription": "يستخدم atlas dz الكاميرا لتصوير المنتجات التي تبيعها."
+  }
+}
