@@ -86,6 +86,44 @@ export const OfferPromotionSchema = z
   );
 export type OfferPromotion = z.infer<typeof OfferPromotionSchema>;
 
+/** What a product's options are: one choice per product (e.g. T-shirt sizes or colours). */
+export const VARIANT_KINDS = ['size', 'color', 'style'] as const;
+export const VariantKindSchema = z.enum(VARIANT_KINDS);
+export type VariantKind = z.infer<typeof VariantKindSchema>;
+export const VARIANT_KIND_LABELS: Readonly<
+  Record<VariantKind, { readonly fr: string; readonly ar: string; readonly en: string }>
+> = {
+  size: { fr: 'Taille', ar: 'المقاس', en: 'Size' },
+  color: { fr: 'Couleur', ar: 'اللون', en: 'Colour' },
+  style: { fr: 'Modèle', ar: 'الطراز', en: 'Style' },
+};
+/** Options a product may have; each one is priced and stocked separately by sellers. */
+export const MAX_VARIANTS = 30;
+/** One option as shown to buyers ("M", "42", "Rouge"): the same text in every language. */
+export const VariantLabelSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  // Control characters are refused on purpose (they break emails, CSV and logs).
+  // eslint-disable-next-line no-control-regex
+  .regex(/^[^\u0000-\u001f\u007f]+$/);
+export const ProductVariantsInputSchema = z
+  .object({
+    kind: VariantKindSchema,
+    labels: z.array(VariantLabelSchema).min(2).max(MAX_VARIANTS),
+  })
+  .strict()
+  .refine(
+    (variants) =>
+      new Set(variants.labels.map((label) => label.toLowerCase())).size === variants.labels.length,
+    { message: 'Each option once', path: ['labels'] },
+  );
+export type ProductVariantsInput = z.infer<typeof ProductVariantsInputSchema>;
+export const ProductVariantSchema = z
+  .object({ id: UuidSchema, label: VariantLabelSchema })
+  .strict();
+
 export const CatalogOfferSchema = z
   .object({
     id: UuidSchema,
@@ -99,6 +137,9 @@ export const CatalogOfferSchema = z
     /** Set only while a promotion runs: the seller's regular price and when the offer ends. */
     regularPriceMinor: MoneyMinorSchema.nullish(),
     promotionEndsAt: IsoTimestampSchema.nullish(),
+    /** The option this offer sells (absent for products without options). */
+    variantId: UuidSchema.optional(),
+    variantLabel: VariantLabelSchema.nullish(),
   })
   .strict();
 
@@ -178,11 +219,15 @@ export const CatalogProductSchema = z
       .regex(
         /^(?:\/assets\/[a-zA-Z0-9_-]+\.(?:png|jpg|jpeg|webp|avif)|\/assets\/product-placeholder\.svg|\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp))$/,
       ),
-    offers: z.array(CatalogOfferSchema).min(1).max(50),
+    // Lists carry the 50 best offers; the product page every offer (options multiply them).
+    offers: z.array(CatalogOfferSchema).min(1).max(300),
     /** Extra photos after the cover, oldest first (product page only). */
     gallery: z.array(MediaUrlSchema).max(MAX_GALLERY_PHOTOS).optional(),
     /** Seller-stated characteristics, reviewed with the product (product page only). */
     specs: ProductSpecsSchema.optional(),
+    /** Options buyers choose from, in the seller's order (products with options only). */
+    variantKind: VariantKindSchema.nullish(),
+    variants: z.array(ProductVariantSchema).max(MAX_VARIANTS).optional(),
   })
   .strict();
 
@@ -251,6 +296,8 @@ export const CreateOfferInputSchema = z
     preorder: PreorderSchema.nullish(),
     /** Absent on update: unchanged. Null: no promotion. */
     promotion: OfferPromotionSchema.nullish(),
+    /** Required for a product with options: which one this offer sells. Fixed once created. */
+    variantId: UuidSchema.optional(),
   })
   .strict();
 
@@ -264,6 +311,7 @@ export const SellerOfferSchema = CreateOfferInputSchema.extend({
   rejectionReason: z.string().max(300).nullish(),
   /** Customers waiting for this product to be back in stock (a count only; seller lists). */
   waitingCustomers: z.number().int().min(0).optional(),
+  variantLabel: VariantLabelSchema.nullish(),
 }).strict();
 /** Staff refusal of a pending offer; the reason is shown to the seller. */
 export const RejectOfferInputSchema = z
@@ -276,6 +324,7 @@ export const OfferRejectedV1PayloadSchema = z
 export const UpdateOfferInputSchema = CreateOfferInputSchema.omit({
   productId: true,
   deliveryFeeMinor: true,
+  variantId: true,
 })
   .extend({
     expectedVersion: z.number().int().min(1).max(2_147_483_646),
@@ -343,6 +392,8 @@ export const SubmitProductInputSchema = z
       .strict(),
     description: CatalogLocalizedTextSchema,
     specs: ProductSpecsSchema.optional(),
+    /** Sizes, colours or styles; a revision lists them all (values already sold stay). */
+    variants: ProductVariantsInputSchema.optional(),
   })
   .strict();
 export const ReviewProductInputSchema = z.discriminatedUnion('decision', [
@@ -360,6 +411,10 @@ export const ReviewProductInputSchema = z.discriminatedUnion('decision', [
     })
     .strict(),
 ]);
+/** Options as stored with a submission (already validated when submitted). */
+const SubmittedVariantsSchema = z
+  .object({ kind: VariantKindSchema, labels: z.array(VariantLabelSchema).max(MAX_VARIANTS) })
+  .strict();
 export const ProductSubmissionSchema = z
   .object({
     id: UuidSchema,
@@ -377,11 +432,13 @@ export const ProductSubmissionSchema = z
     imageUrl: z.string().max(200).nullish(),
     gallery: z.array(GalleryPhotoSchema).max(MAX_GALLERY_PHOTOS).optional(),
     specs: ProductSpecsSchema.optional(),
+    variants: SubmittedVariantsSchema.nullish(),
     previous: z
       .object({
         title: SubmitProductInputSchema.shape.title,
         description: CatalogLocalizedTextSchema,
         specs: ProductSpecsSchema.optional(),
+        variants: SubmittedVariantsSchema.nullish(),
       })
       .strict()
       .nullable(),

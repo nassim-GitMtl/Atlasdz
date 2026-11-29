@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/strings';
 import type { CheckoutQuote, CustomerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
+import { withVariant } from '@/lib/collections';
 
 export default function ReviewScreen() {
   const { quoteId } = useLocalSearchParams<{ quoteId: string }>();
@@ -79,7 +80,8 @@ export default function ReviewScreen() {
                 <Fragment key={item.offerId}>
                   <View style={styles.row}>
                     <Text style={[text.body, styles.grow]}>
-                      {localized(item.title, locale)} × {item.quantity}
+                      {withVariant(localized(item.title, locale), item.variantLabel)} ×{' '}
+                      {item.quantity}
                     </Text>
                     <Text style={text.body}>
                       {formatMoney(item.unitPriceMinor * item.quantity, locale)}

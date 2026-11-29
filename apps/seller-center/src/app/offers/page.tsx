@@ -14,6 +14,7 @@ import {
   localized,
   lang,
   intlLocale,
+  withVariant,
 } from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -139,7 +140,12 @@ export default async function Offers({
                         {localized(product?.title, locale)?.slice(0, 1) ?? 'A'}
                       </div>
                       <div className="offer-identity">
-                        <h3>{localized(product?.title, locale) ?? offer.productId}</h3>
+                        <h3>
+                          {withVariant(
+                            localized(product?.title, locale) ?? offer.productId,
+                            offer.variantLabel,
+                          )}
+                        </h3>
                         <span
                           className={`badge ${offer.status === 'APPROVED' ? 'approved' : offer.status === 'REJECTED' ? 'badge--bad' : ''}`}
                         >

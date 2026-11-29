@@ -21,6 +21,7 @@ import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import type { CatalogEntry, SellerOffer } from '@/lib/types';
+import { OptionChips } from '@/components/option-chips';
 import { useRequest } from '@/lib/use-request';
 import { parsePreorder } from '@/lib/preorder';
 
@@ -73,6 +74,7 @@ export default function OfferScreen() {
           key={offer.data ? offer.data.id : 'new'}
           offer={offer.data ?? null}
           productId={offer.data?.productId ?? productId ?? ''}
+          product={product}
           onSaved={(saved) => {
             if (isNew) router.replace(`/seller/offer/${saved.id}`);
             else void offer.reload();
@@ -86,10 +88,13 @@ export default function OfferScreen() {
 function OfferForm({
   offer,
   productId,
+  product,
   onSaved,
 }: {
   readonly offer: SellerOffer | null;
   readonly productId: string;
+  /** The catalogue product: its options (sizes, colours) when it has some. */
+  readonly product: CatalogEntry | undefined;
   readonly onSaved: (offer: SellerOffer) => void;
 }) {
   const { t } = useI18n();
@@ -117,6 +122,9 @@ function OfferForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // A new offer on a product with options sells one of them, chosen here (fixed afterwards).
+  const options = !offer && product?.variants?.length ? product.variants : [];
+  const [variantId, setVariantId] = useState<string | null>(null);
 
   const priceMinor = parseDinars(price);
   const quantity = /^\d{1,7}$/.test(stock.trim()) ? Number(stock.trim()) : null;
@@ -132,7 +140,8 @@ function OfferForm({
     priceMinor > 0 &&
     quantity !== null &&
     days !== null &&
-    preorder !== 'invalid';
+    preorder !== 'invalid' &&
+    (options.length === 0 || variantId !== null);
 
   async function save() {
     setShowErrors(true);
@@ -156,6 +165,7 @@ function OfferForm({
         : await session.request<SellerOffer>('/api/v1/seller/offers', {
             body: {
               productId,
+              ...(variantId ? { variantId } : {}),
               priceMinor,
               availableQuantity: quantity,
               handlingDays: days,
@@ -176,6 +186,24 @@ function OfferForm({
 
   return (
     <Card>
+      {options.length > 0 && product?.variantKind ? (
+        <>
+          <Text style={text.heading}>{t.variants[product.variantKind]}</Text>
+          <Text style={text.muted}>{t.variants.oneOfferEach}</Text>
+          <OptionChips variants={options} selected={variantId} onSelect={setVariantId} />
+          {showErrors && variantId === null ? (
+            <Notice tone="error">{t.variants.required}</Notice>
+          ) : null}
+        </>
+      ) : null}
+      {offer?.variantLabel && product?.variantKind ? (
+        <Text style={text.body}>
+          {fill(t.variants.chosen, {
+            kind: t.variants[product.variantKind],
+            label: offer.variantLabel,
+          })}
+        </Text>
+      ) : null}
       <Field
         label={t.catalog.price}
         value={price}

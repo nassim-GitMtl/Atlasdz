@@ -9,7 +9,7 @@ import {
   listSupport,
 } from '@/lib/api';
 import { dashboardCopy, fill } from '@/lib/dashboard-copy';
-import { href, money, type Locale, localized, intlLocale, lang } from '@/lib/i18n';
+import { href, money, type Locale, localized, intlLocale, lang, withVariant } from '@/lib/i18n';
 
 const LOW_STOCK = 3;
 const time = (value: string, locale: Locale) =>
@@ -155,7 +155,10 @@ export async function SellerDashboard({
                       <td>{order.deliveryContact?.recipientName ?? '—'}</td>
                       <td>
                         {order.snapshot.items
-                          .map((item) => `${localized(item.title, locale)} × ${item.quantity}`)
+                          .map(
+                            (item) =>
+                              `${withVariant(localized(item.title, locale), item.variantLabel)} × ${item.quantity}`,
+                          )
                           .join(', ')}
                       </td>
                       <td className="num strong">
@@ -191,7 +194,7 @@ export async function SellerDashboard({
                 {low.map((offer) => (
                   <li key={offer.id}>
                     <span>
-                      {titleOf(offer.productId)}
+                      {withVariant(titleOf(offer.productId), offer.variantLabel)}
                       <small className="warn">{fill(t.left, { n: offer.availableQuantity })}</small>
                     </span>
                     <Link href={href(`/offers/${offer.id}`, locale)}>{t.update}</Link>

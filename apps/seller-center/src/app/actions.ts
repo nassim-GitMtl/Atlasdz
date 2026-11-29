@@ -47,7 +47,11 @@ export interface ActionState {
     | 'unavailable'
     | 'csrf'
     | 'logoutFailure'
-    | 'localDisabled';
+    | 'localDisabled'
+    /** A product with options: the offer must say which option it sells. */
+    | 'variantRequired'
+    /** Options cannot be added to a product already sold without them. */
+    | 'variantsLocked';
   readonly values?: OfferValues;
 }
 
@@ -120,6 +124,8 @@ export async function createOfferAction(_state: ActionState, form: FormData): Pr
   try {
     await createOffer(token, parsed.data);
   } catch (error) {
+    if (error instanceof SellerApiError && error.reason === 'VARIANT_REQUIRED')
+      return { error: 'variantRequired', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
   revalidatePath('/offers');

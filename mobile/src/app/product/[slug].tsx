@@ -15,7 +15,8 @@ import { Stepper } from '@/components/stepper';
 import { Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
-import { summarize } from '@/lib/collections';
+import { OptionChips } from '@/components/option-chips';
+import { defaultVariant, offersFor, summarize } from '@/lib/collections';
 import { SHOP_URL } from '@/lib/config';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -29,7 +30,7 @@ import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 
 export default function ProductScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, option } = useLocalSearchParams<{ slug: string; option?: string }>();
   const { t, locale } = useI18n();
   const session = useSession();
   const cart = useCart();
@@ -53,6 +54,11 @@ export default function ProductScreen() {
   const [failure, setFailure] = useState<string | null>(null);
 
   const item = product.data;
+  // Options (sizes, colours, styles): chosen first, then the sellers of that option.
+  const [picked, setPicked] = useState<string | null>(null);
+  const variantId = item ? (picked ?? defaultVariant(item, option)) : null;
+  const shown = item ? offersFor(item, variantId) : [];
+  const chosenVariant = item?.variants?.find((variant) => variant.id === variantId);
   // Recently viewed: once per loaded product.
   useEffect(() => {
     if (item) viewed(summarize(item));
@@ -81,7 +87,7 @@ export default function ProductScreen() {
   const buying = session.actor !== 'seller';
   const maxQuantity = Math.max(
     1,
-    Math.min(99, Math.max(...(item?.offers.map((offer) => offer.availableQuantity) ?? [1]))),
+    Math.min(99, Math.max(...(shown.map((offer) => offer.availableQuantity) ?? [1]), 1)),
   );
 
   return (
@@ -144,8 +150,32 @@ export default function ProductScreen() {
             </View>
           ) : null}
           {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+          {item.variants?.length && item.variantKind ? (
+            <View style={styles.gap}>
+              <Text style={text.heading}>
+                {chosenVariant
+                  ? fill(t.variants.chosen, {
+                      kind: t.variants[item.variantKind],
+                      label: chosenVariant.label,
+                    })
+                  : t.variants[item.variantKind]}
+              </Text>
+              <OptionChips
+                variants={item.variants}
+                selected={variantId}
+                onSelect={(id) => {
+                  setPicked(id);
+                  setAdded(null);
+                }}
+                available={(id) =>
+                  item.offers.some((offer) => offer.variantId === id && offer.availableQuantity > 0)
+                }
+              />
+            </View>
+          ) : null}
           <Text style={text.heading}>{t.product.offers}</Text>
-          {item.offers.map((offer) => (
+          {shown.length === 0 ? <Notice tone="info">{t.variants.noOffer}</Notice> : null}
+          {shown.map((offer) => (
             <Card key={offer.id}>
               <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
               {offer.regularPriceMinor && offer.regularPriceMinor > offer.priceMinor ? (

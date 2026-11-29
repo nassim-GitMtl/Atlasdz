@@ -7,15 +7,20 @@ import {
   canReportFailure,
   categoryImage,
   currentSummaries,
+  defaultVariant,
   dinarsText,
   nextSellerAction,
+  offersFor,
+  optionsValid,
   parseDinars,
   rememberViewed,
   saveAddress,
   sellerOrderFilter,
   sellerSummary,
   sortProducts,
+  splitOptions,
   toggleFavorite,
+  withVariant,
   type ProductSummary,
   type SavedAddress,
 } from './collections';
@@ -181,5 +186,54 @@ describe('saved products with current prices', () => {
         ['valise', 990_000],
       ],
     );
+  });
+});
+
+describe('product options', () => {
+  const ids = [
+    'a1b2c3d4-0000-4000-8000-000000000101',
+    'a1b2c3d4-0000-4000-8000-000000000102',
+    'a1b2c3d4-0000-4000-8000-000000000103',
+  ];
+  const offer = (variantId: string, availableQuantity: number) => ({
+    variantId,
+    availableQuantity,
+  });
+  const product = (
+    offers: { variantId: string; availableQuantity: number }[],
+    withOptions = true,
+  ) =>
+    ({
+      offers,
+      variants: withOptions ? ids.map((id, n) => ({ id, label: ['S', 'M', 'L'][n] })) : undefined,
+    }) as unknown as CatalogProduct;
+  it('starts on the asked option, else the first in stock, else the first', () => {
+    const p = product([offer(ids[0] as string, 0), offer(ids[1] as string, 3)]);
+    assert.equal(defaultVariant(p), ids[1]);
+    assert.equal(defaultVariant(p, ids[2]), ids[2]);
+    assert.equal(defaultVariant(product([offer(ids[0] as string, 0)])), ids[0]);
+    assert.equal(defaultVariant(product([], false)), null);
+  });
+  it('lists the offers of the chosen option only', () => {
+    const p = product([
+      offer(ids[0] as string, 1),
+      offer(ids[1] as string, 2),
+      offer(ids[1] as string, 5),
+    ]);
+    assert.equal(offersFor(p, ids[1] as string).length, 2);
+    assert.equal(offersFor(product([offer('x', 1)], false), null).length, 1);
+    assert.equal(withVariant('T-shirt', 'M'), 'T-shirt — M');
+    assert.equal(withVariant('T-shirt', null), 'T-shirt');
+  });
+});
+
+describe('product options in the seller form', () => {
+  it('splits values on commas and lines and checks them like the API', () => {
+    assert.deepEqual(splitOptions(' S, M,\nL ,, '), ['S', 'M', 'L']);
+    assert.equal(optionsValid(['S', 'M']), true);
+    assert.equal(optionsValid(['S']), false);
+    assert.equal(optionsValid(['M', 'm']), false);
+    assert.equal(optionsValid(['x'.repeat(41), 'M']), false);
+    assert.equal(optionsValid(Array.from({ length: 31 }, (_, n) => String(n))), false);
   });
 });

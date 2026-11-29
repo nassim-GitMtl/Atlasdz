@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { PromoPrice } from './promo-price';
 
-import type { CatalogProduct } from '@atlas/contracts';
+import { VARIANT_KIND_LABELS, type CatalogProduct } from '@atlas/contracts';
 
 import { compareOffers, formatMoney, offerTotal } from '@/lib/catalog-view';
-import { copy, localizedHref, type Locale } from '@/lib/i18n';
+import { copy, lang, localizedHref, type Locale } from '@/lib/i18n';
 import { AddCartForm } from './cart-forms';
 import { preorderCopy, preorderText } from '@/lib/preorder';
 
@@ -18,21 +18,99 @@ export function OfferSelector({
   offers,
   productSlug,
   locale,
+  variants = [],
+  variantKind = null,
+  initialVariantId = null,
 }: {
   readonly offers: readonly Offer[];
   readonly productSlug: string;
   readonly locale: Locale;
+  /** Options buyers choose first (sizes, colours, styles); empty for a plain product. */
+  readonly variants?: CatalogProduct['variants'];
+  readonly variantKind?: CatalogProduct['variantKind'];
+  readonly initialVariantId?: string | null;
 }) {
-  const ordered = useMemo(() => [...offers].sort(compareOffers), [offers]);
+  const all = useMemo(() => [...offers].sort(compareOffers), [offers]);
+  const hasOptions = variants.length > 0 && variantKind;
+  // Start on the asked option, else the first one some seller has in stock.
+  const firstVariant =
+    variants.find((variant) => variant.id === initialVariantId) ??
+    variants.find((variant) =>
+      all.some((offer) => offer.variantId === variant.id && offer.availableQuantity > 0),
+    ) ??
+    variants[0];
+  const [variantId, setVariantId] = useState(firstVariant?.id ?? '');
+  const ordered = hasOptions ? all.filter((offer) => offer.variantId === variantId) : all;
   const initial = ordered.find((offer) => offer.availableQuantity > 0) ?? ordered[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? '');
   const selected = ordered.find((offer) => offer.id === selectedId) ?? initial;
   const t = copy[locale];
+  const inStock = (id: string) =>
+    all.some((offer) => offer.variantId === id && offer.availableQuantity > 0);
 
-  if (!selected) return null;
+  const picker = hasOptions ? (
+    <fieldset className="variant-picker">
+      <legend>
+        {VARIANT_KIND_LABELS[variantKind][locale]}
+        {variants.find((variant) => variant.id === variantId) ? (
+          <strong>
+            {lang(locale, ' : ', ': ', ': ')}
+            {variants.find((variant) => variant.id === variantId)?.label}
+          </strong>
+        ) : null}
+      </legend>
+      <div className="variant-options">
+        {variants.map((variant) => (
+          <label
+            key={variant.id}
+            className={`variant-option ${variant.id === variantId ? 'is-selected' : ''} ${
+              inStock(variant.id) ? '' : 'is-out'
+            }`}
+          >
+            <input
+              type="radio"
+              name="variant"
+              value={variant.id}
+              checked={variant.id === variantId}
+              onChange={() => {
+                setVariantId(variant.id);
+                const best = all.find(
+                  (offer) => offer.variantId === variant.id && offer.availableQuantity > 0,
+                );
+                setSelectedId(best?.id ?? '');
+              }}
+            />
+            <span>{variant.label}</span>
+            {inStock(variant.id) ? null : (
+              <span className="sr-only">{lang(locale, ' (épuisé)', ' (نفد)', ' (sold out)')}</span>
+            )}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  ) : null;
+
+  if (!selected)
+    return picker ? (
+      <section className="offer-section" aria-labelledby="offers-title">
+        <h2 id="offers-title" className="sr-only">
+          {t.compareOffers}
+        </h2>
+        {picker}
+        <p className="notice">
+          {lang(
+            locale,
+            'Aucun vendeur ne propose encore cette option. Choisissez-en une autre.',
+            'لا يعرض أي بائع هذا الخيار بعد. اختر خيارًا آخر.',
+            'No seller offers this option yet. Choose another one.',
+          )}
+        </p>
+      </section>
+    ) : null;
 
   return (
     <section className="offer-section" aria-labelledby="offers-title">
+      {picker}
       <div className="section-heading section-heading--compact">
         <div>
           <p className="eyebrow">{t.compareTitle}</p>

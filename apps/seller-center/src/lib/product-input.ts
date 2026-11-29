@@ -1,5 +1,6 @@
 import {
   PRODUCT_SPEC_KEYS,
+  VARIANT_KINDS,
   SubmitProductInputSchema,
   ReviewProductInputSchema,
   type ProductSpecKey,
@@ -18,6 +19,10 @@ export const emptyProductValues = {
   descriptionAr: '',
   titleEn: '',
   descriptionEn: '',
+  /** '' (no options), 'size', 'color' or 'style'. */
+  variantKind: '',
+  /** Option values separated by commas or new lines: "S, M, L". */
+  variantLabels: '',
   ...(Object.fromEntries(PRODUCT_SPEC_KEYS.map((key) => [specField(key), ''])) as Record<
     ReturnType<typeof specField>,
     string
@@ -47,8 +52,17 @@ export function parseProductValues(values: ProductValues) {
       const value = values[specField(key)].trim();
       return value ? [{ key, value }] : [];
     }),
+    ...((VARIANT_KINDS as readonly string[]).includes(values.variantKind)
+      ? { variants: { kind: values.variantKind, labels: splitOptions(values.variantLabels) } }
+      : {}),
   });
 }
+/** "S, M,  L" or one per line → ['S', 'M', 'L'] (empty entries dropped). */
+export const splitOptions = (text: string) =>
+  text
+    .split(/[,\n]/)
+    .map((label) => label.trim())
+    .filter(Boolean);
 export function parseProductReview(form: FormData) {
   const version = String(form.get('version') ?? '');
   return ReviewProductInputSchema.safeParse({

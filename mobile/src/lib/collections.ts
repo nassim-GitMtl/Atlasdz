@@ -130,3 +130,47 @@ export function parseDinars(raw: string): number | null {
 
 export const dinarsText = (minor: number) =>
   minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
+
+/**
+ * The option a product page starts on: the one asked for, else the first some seller has in
+ * stock, else the first. Null for a product without options.
+ */
+export function defaultVariant(product: CatalogProduct, asked?: string | null): string | null {
+  const variants = product.variants ?? [];
+  if (variants.length === 0) return null;
+  const inStock = (id: string) =>
+    product.offers.some((offer) => offer.variantId === id && offer.availableQuantity > 0);
+  return (
+    variants.find((variant) => variant.id === asked)?.id ??
+    variants.find((variant) => inStock(variant.id))?.id ??
+    variants[0]?.id ??
+    null
+  );
+}
+
+/** Offers for the chosen option (every offer for a product without options). */
+export const offersFor = (product: CatalogProduct, variantId: string | null) =>
+  variantId === null || !product.variants?.length
+    ? product.offers
+    : product.offers.filter((offer) => offer.variantId === variantId);
+
+/** "T-shirt — M": a title with the option bought, if any. */
+export const withVariant = (title: string, label?: string | null) =>
+  label ? `${title} — ${label}` : title;
+
+/** "S, M,  L" or one per line → ['S', 'M', 'L'] (empty entries dropped). */
+export const splitOptions = (text: string) =>
+  text
+    .split(/[,\n]/)
+    .map((label) => label.trim())
+    .filter(Boolean);
+
+/** Options the API accepts: 2 to 30 values of at most 40 characters, each once (any case). */
+export function optionsValid(labels: readonly string[]): boolean {
+  return (
+    labels.length >= 2 &&
+    labels.length <= 30 &&
+    labels.every((label) => label.length <= 40) &&
+    new Set(labels.map((label) => label.toLowerCase())).size === labels.length
+  );
+}

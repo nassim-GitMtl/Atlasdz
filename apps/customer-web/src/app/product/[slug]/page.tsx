@@ -161,7 +161,14 @@ export default async function ProductPage({
             <h1>{title}</h1>
             <ShareButton title={title} locale={locale} />
             <p className="product-description">{text(product.description, locale)}</p>
-            <OfferSelector offers={product.offers} productSlug={product.slug} locale={locale} />
+            <OfferSelector
+              offers={product.offers}
+              productSlug={product.slug}
+              locale={locale}
+              variants={product.variants ?? []}
+              variantKind={product.variantKind ?? null}
+              initialVariantId={typeof query.option === 'string' ? query.option : null}
+            />
             {soldOut && (
               <StockAlert
                 slug={product.slug}

@@ -11,7 +11,8 @@ export type OfferValues = Readonly<
         | 'promo'
         | 'promoPrice'
         | 'promoStart'
-        | 'promoEnd',
+        | 'promoEnd'
+        | 'variantId',
         string
       >
     >
@@ -30,6 +31,8 @@ export const emptyOfferValues: OfferValues = {
   promoPrice: '',
   promoStart: '',
   promoEnd: '',
+  /** The option sold, for a product with options ('' otherwise). */
+  variantId: '',
 };
 
 export function moneyToMinor(value: string): number | undefined {
@@ -82,6 +85,7 @@ export function parseOfferValues(values: OfferValues) {
     deliveryFeeMinor: moneyToMinor(values.deliveryFee),
     ...preorderOf(values),
     ...promotionOf(values),
+    ...(values.variantId ? { variantId: values.variantId } : {}),
   });
 }
 export function parseOfferUpdate(values: OfferValues, version: string) {

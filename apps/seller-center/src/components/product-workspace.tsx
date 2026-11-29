@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { MAX_GALLERY_PHOTOS, PRODUCT_SPEC_LABELS, type ProductSpec } from '@atlas/contracts';
+import {
+  MAX_GALLERY_PHOTOS,
+  PRODUCT_SPEC_LABELS,
+  VARIANT_KIND_LABELS,
+  type ProductSpec,
+  type ProductSubmission,
+} from '@atlas/contracts';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { headers } from 'next/headers';
@@ -92,6 +98,11 @@ export async function ProductWorkspace({
                         </div>
                       ))}
                       <SpecList specs={s.previous.specs} locale={locale} title={t.specsReview} />
+                      <OptionList
+                        variants={s.previous.variants}
+                        locale={locale}
+                        title={t.optionsReview}
+                      />
                     </details>
                   )}
                   <details open={review}>
@@ -107,6 +118,7 @@ export async function ProductWorkspace({
                       </div>
                     ))}
                     <SpecList specs={s.specs} locale={locale} title={t.specsReview} />
+                    <OptionList variants={s.variants} locale={locale} title={t.optionsReview} />
                   </details>
                   {s.reviewReason && (
                     <p
@@ -169,6 +181,32 @@ export async function ProductWorkspace({
 }
 
 /** Characteristics as the seller stated them, for the seller and for staff review. */
+/** Proposed options (sizes, colours, styles) as the buyer will choose them. */
+function OptionList({
+  variants,
+  locale,
+  title,
+}: {
+  readonly variants: ProductSubmission['variants'];
+  readonly locale: Locale;
+  readonly title: string;
+}) {
+  if (!variants?.labels.length) return null;
+  return (
+    <>
+      <h3>{title}</h3>
+      <p>
+        {VARIANT_KIND_LABELS[variants.kind][locale]} :{' '}
+        {variants.labels.map((label) => (
+          <span key={label} className="chip" style={{ marginInlineEnd: 6 }}>
+            {label}
+          </span>
+        ))}
+      </p>
+    </>
+  );
+}
+
 function SpecList({
   specs,
   locale,

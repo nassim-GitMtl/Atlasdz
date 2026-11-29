@@ -39,6 +39,8 @@ export async function submitProductAction(
   try {
     await submitProduct(token, parsed.data);
   } catch (error) {
+    if (error instanceof SellerApiError && error.reason === 'VARIANTS_LOCKED')
+      return { error: 'variantsLocked', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
   revalidatePath('/products');

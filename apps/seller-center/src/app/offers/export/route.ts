@@ -29,7 +29,9 @@ export async function GET() {
     ],
     offers.items.map((offer) => [
       offer.id,
-      title(offer.productId),
+      offer.variantLabel
+        ? `${title(offer.productId)} — ${offer.variantLabel}`
+        : title(offer.productId),
       offer.status,
       dzd(offer.priceMinor),
       offer.availableQuantity,

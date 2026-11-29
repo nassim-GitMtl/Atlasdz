@@ -27,7 +27,9 @@ export async function GET() {
       o.id,
       o.createdAt,
       o.status,
-      o.snapshot.items.map((i) => `${i.title.fr} x${i.quantity}`).join('; '),
+      o.snapshot.items
+        .map((i) => `${i.title.fr}${i.variantLabel ? ` — ${i.variantLabel}` : ''} x${i.quantity}`)
+        .join('; '),
       (o.snapshot.itemsSubtotalMinor / 100).toFixed(2),
       (o.snapshot.shippingFeeMinor / 100).toFixed(2),
       (o.snapshot.totalMinor / 100).toFixed(2),

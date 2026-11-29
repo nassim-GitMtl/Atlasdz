@@ -6,7 +6,15 @@ import { QuickEditForm } from '@/components/quick-edit-form';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { listOffers, listOfferProducts } from '@/lib/api';
-import { href, lang, localeFrom, localized, money, type SearchParams } from '@/lib/i18n';
+import {
+  href,
+  lang,
+  localeFrom,
+  localized,
+  money,
+  type SearchParams,
+  withVariant,
+} from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -72,11 +80,13 @@ export default async function QuickOffers({
               locale={locale}
               offers={editable.map((offer) => ({
                 id: offer.id,
-                title:
+                title: withVariant(
                   localized(
                     result.products.find((item) => item.id === offer.productId)?.title,
                     locale,
                   ) ?? offer.productId,
+                  offer.variantLabel,
+                ),
                 version: offer.rowVersion,
                 price: dinars(offer.priceMinor),
                 stock: String(offer.availableQuantity),

@@ -20,6 +20,7 @@ import {
   canReportFailure,
   nextSellerAction,
   type SellerAction,
+  withVariant,
 } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -126,7 +127,8 @@ export default function SellerOrderScreen() {
               <Fragment key={item.offerId}>
                 <View style={styles.row}>
                   <Text style={[text.body, styles.grow]}>
-                    {localized(item.title, locale)} × {item.quantity}
+                    {withVariant(localized(item.title, locale), item.variantLabel)} ×{' '}
+                    {item.quantity}
                   </Text>
                   <Text style={text.body}>
                     {formatMoney(item.unitPriceMinor * item.quantity, locale)}

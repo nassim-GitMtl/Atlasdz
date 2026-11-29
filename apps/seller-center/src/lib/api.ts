@@ -36,12 +36,22 @@ import { apiOrigin } from './security.ts';
 export type ApiFailure = 'invalid' | 'unauthorized' | 'forbidden' | 'conflict' | 'unavailable';
 export class SellerApiError extends Error {
   readonly code: ApiFailure;
-  constructor(code: ApiFailure) {
+  /** Why the first refused field was refused (e.g. VARIANT_REQUIRED), when the API says. */
+  readonly reason: string | undefined;
+  constructor(code: ApiFailure, reason?: string) {
     super(code);
     this.name = 'SellerApiError';
     this.code = code;
+    this.reason = reason;
   }
 }
+const fieldReason = async (response: Response): Promise<string | undefined> => {
+  const body = (await response.json().catch(() => null)) as {
+    details?: { fields?: { reason?: unknown }[] };
+  } | null;
+  const reason = body?.details?.fields?.[0]?.reason;
+  return typeof reason === 'string' && /^[A-Z][A-Z0-9_]{2,119}$/.test(reason) ? reason : undefined;
+};
 const OfferListSchema = z.object({ items: z.array(SellerOfferSchema).max(1000) }).strict();
 const SessionSchema = z
   .object({ accessToken: z.string().min(1).max(8192), expiresAt: z.iso.datetime() })
@@ -75,7 +85,10 @@ async function request<T>(
         409: 'conflict',
         422: 'invalid',
       };
-      throw new SellerApiError(codes[response.status] ?? 'unavailable');
+      throw new SellerApiError(
+        codes[response.status] ?? 'unavailable',
+        response.status === 422 ? await fieldReason(response) : undefined,
+      );
     }
     const result = schema.safeParse(response.status === 204 ? undefined : await response.json());
     if (!result.success) throw new SellerApiError('unavailable');

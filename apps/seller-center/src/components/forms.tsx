@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import type { CatalogEntry, SellerOffer } from '@atlas/contracts';
+import { VARIANT_KIND_LABELS, type CatalogEntry, type SellerOffer } from '@atlas/contracts';
 import {
   approveOfferAction,
   rejectOfferAction,
@@ -79,6 +79,9 @@ export function OfferForm({
         }
       : { ...emptyOfferValues, productId: preselectedProductId });
   const [preorder, setPreorder] = useState(values.preorder === 'yes');
+  // The option list follows the chosen product (sizes, colours, styles).
+  const [productId, setProductId] = useState(values.productId);
+  const chosen = products.find((product) => product.id === productId);
   const [promo, setPromo] = useState(values.promo === 'yes');
   const p = promoCopy[locale];
   const preorderMin = values.preorderMin ?? '';
@@ -102,7 +105,13 @@ export function OfferForm({
       {!offer && (
         <div className="field">
           <label htmlFor="productId">{t.product}</label>
-          <select id="productId" name="productId" required defaultValue={values.productId}>
+          <select
+            id="productId"
+            name="productId"
+            required
+            value={productId}
+            onChange={(event) => setProductId(event.target.value)}
+          >
             <option value="">{t.selectProduct}</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
@@ -112,6 +121,32 @@ export function OfferForm({
           </select>
         </div>
       )}
+      {!offer && chosen?.variants?.length && chosen.variantKind ? (
+        <div className="field">
+          <label htmlFor="variantId">{VARIANT_KIND_LABELS[chosen.variantKind][locale]}</label>
+          <select
+            id="variantId"
+            name="variantId"
+            required
+            key={chosen.id}
+            defaultValue={values.productId === chosen.id ? values.variantId : ''}
+            aria-describedby="variantId-help"
+          >
+            <option value="">{t.selectVariant}</option>
+            {chosen.variants.map((variant) => (
+              <option key={variant.id} value={variant.id}>
+                {variant.label}
+              </option>
+            ))}
+          </select>
+          <small id="variantId-help">{t.variantHelp}</small>
+        </div>
+      ) : null}
+      {offer?.variantLabel ? (
+        <p className="notice">
+          {t.variantSold} <strong>{offer.variantLabel}</strong>
+        </p>
+      ) : null}
       <div className="form-grid">
         <div className="field">
           <label htmlFor="price">{t.price}</label>

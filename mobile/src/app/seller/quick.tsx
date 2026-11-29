@@ -10,6 +10,7 @@ import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import type { CatalogEntry, SellerOffer } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { withVariant } from '@/lib/collections';
 
 type Problem = 'invalid' | 'conflict' | 'unavailable';
 
@@ -110,7 +111,7 @@ export default function QuickUpdateScreen() {
         return (
           <Card key={offer.id}>
             <Text style={text.heading} numberOfLines={2}>
-              {title(offer.productId)}
+              {withVariant(title(offer.productId), offer.variantLabel)}
             </Text>
             {problem ? (
               <Notice tone="error">

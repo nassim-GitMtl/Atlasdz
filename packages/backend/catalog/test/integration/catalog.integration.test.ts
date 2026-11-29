@@ -505,6 +505,141 @@ describe('PostgreSQL seller catalog', () => {
     );
   });
 
+  it('sells product options: one offer per option, named explicitly, options only ever added', async () => {
+    const sellerId = await newSeller();
+    const category = (await repository.listProductCategories())[0];
+    assert.ok(category);
+    const base = {
+      categoryId: category.id,
+      title: { fr: 'T-shirt en coton', ar: 'قميص قطني' },
+      description: { fr: 'Coton peigné', ar: 'قطن ممشط' },
+    };
+    const refusedVariant = (e: unknown) =>
+      e instanceof CatalogWriteError && e.code === 'VARIANT_REQUIRED';
+    const submitted = await repository.submitProduct(
+      sellerId,
+      { ...base, requestId: randomUUID(), variants: { kind: 'size', labels: ['S', 'M', 'L'] } },
+      context(),
+    );
+    assert.deepEqual(submitted.variants, { kind: 'size', labels: ['S', 'M', 'L'] });
+    const approved = await repository.reviewProduct(
+      submitted.id,
+      { decision: 'APPROVED', expectedVersion: 1 },
+      context(),
+    );
+    const productId = approved.productId as string;
+    const entry = (await repository.listOfferProducts()).find((p) => p.id === productId);
+    assert.equal(entry?.variantKind, 'size');
+    assert.deepEqual(
+      entry?.variants?.map((v) => v.label),
+      ['S', 'M', 'L'],
+    );
+    const [small, medium] = entry?.variants ?? [];
+    assert.ok(small && medium);
+    // No implied option, and none from another product.
+    await assert.rejects(
+      repository.createOffer(sellerId, { ...input(), productId }, context()),
+      refusedVariant,
+    );
+    const plainVariant = await pool.query<{ id: string }>(
+      'SELECT id FROM catalog.product_variants WHERE product_id=$1',
+      [SYNTHETIC_CATALOG_IDS.products[0]],
+    );
+    await assert.rejects(
+      repository.createOffer(
+        sellerId,
+        { ...input(), productId, variantId: plainVariant.rows[0]?.id as string },
+        context(),
+      ),
+      refusedVariant,
+    );
+    const mediumOffer = await repository.createOffer(
+      sellerId,
+      { ...input(), productId, variantId: medium.id },
+      context(),
+    );
+    assert.equal(mediumOffer.variantLabel, 'M');
+    await assert.rejects(
+      repository.createOffer(sellerId, { ...input(), productId, variantId: medium.id }, context()),
+      (e: unknown) => e instanceof CatalogWriteError && e.code === 'OFFER_ALREADY_EXISTS',
+    );
+    const smallOffer = await repository.createOffer(
+      sellerId,
+      { ...input(), productId, variantId: small.id, priceMinor: 900000 },
+      context(),
+    );
+    await repository.approveOffer(actorUserId, mediumOffer.id, randomUUID());
+    await repository.approveOffer(actorUserId, smallOffer.id, randomUUID());
+    const page = await repository.getProduct(entry?.slug as string);
+    assert.equal(page?.variantKind, 'size');
+    assert.deepEqual(
+      page?.variants?.map((v) => v.label),
+      ['S', 'M', 'L'],
+    );
+    assert.deepEqual(
+      page?.offers.map((o) => [o.variantLabel, o.priceMinor]),
+      [
+        ['S', 900000],
+        ['M', 1000000],
+      ],
+    );
+    // A revision adds XL; leaving S out never removes it (an offer sells it).
+    const revision = await repository.submitProduct(
+      sellerId,
+      {
+        ...base,
+        requestId: randomUUID(),
+        revisionOfSubmissionId: submitted.id,
+        variants: { kind: 'size', labels: ['M', 'L', 'XL'] },
+      },
+      context(),
+    );
+    await repository.reviewProduct(
+      revision.id,
+      { decision: 'APPROVED', expectedVersion: 1 },
+      context(),
+    );
+    assert.deepEqual(
+      (await repository.getProduct(entry?.slug as string))?.variants?.map((v) => v.label),
+      ['S', 'M', 'L', 'XL'],
+    );
+    // Options cannot be added to a product already sold without them.
+    const plain = await repository.submitProduct(
+      sellerId,
+      { ...base, requestId: randomUUID() },
+      context(),
+    );
+    const plainProduct = (
+      await repository.reviewProduct(
+        plain.id,
+        { decision: 'APPROVED', expectedVersion: 1 },
+        context(),
+      )
+    ).productId as string;
+    await repository.createOffer(sellerId, { ...input(), productId: plainProduct }, context());
+    await assert.rejects(
+      repository.submitProduct(
+        sellerId,
+        {
+          ...base,
+          requestId: randomUUID(),
+          revisionOfSubmissionId: plain.id,
+          variants: { kind: 'color', labels: ['Rouge', 'Bleu'] },
+        },
+        context(),
+      ),
+      (e: unknown) => e instanceof CatalogWriteError && e.code === 'VARIANTS_LOCKED',
+    );
+    // The same option twice (any case) is refused before anything is stored.
+    await assert.rejects(
+      repository.submitProduct(
+        sellerId,
+        { ...base, requestId: randomUUID(), variants: { kind: 'size', labels: ['M', 'm'] } },
+        context(),
+      ),
+    );
+  });
+
   it('keeps revisions private, owner-scoped, reviewable and linear without changing offers or product identity', async () => {
     const sellerId = await newSeller();
     const otherSeller = await newSeller();

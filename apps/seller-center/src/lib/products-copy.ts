@@ -5,7 +5,7 @@ export const productsCopy = {
     edit: 'Proposer une modification',
     revision: 'Modification d’une fiche existante',
     revisionBody:
-      'La fiche actuelle reste en ligne jusqu’à validation. Seuls les textes peuvent être modifiés ; la catégorie, les offres et les commandes restent inchangées.',
+      'La fiche actuelle reste en ligne jusqu’à validation. Les textes peuvent être modifiés et des options ajoutées ; la catégorie, les offres et les commandes restent inchangées.',
     previous: 'Version approuvée avant cette demande',
     revisionUnavailable:
       'Cette version a déjà été remplacée ou une modification attend la validation. Revenez à vos produits.',
@@ -41,6 +41,15 @@ export const productsCopy = {
     specsNote:
       'Indiquez seulement ce qui est exact pour ce produit ; laissez vide sinon. Elles sont vérifiées avec le produit.',
     specsReview: 'Caractéristiques',
+    optionsTitle: 'Options (tailles, couleurs, modèles)',
+    optionsNote:
+      'Si le produit existe en plusieurs tailles, couleurs ou modèles, indiquez-les : les vendeurs fixeront le prix et le stock de chacune, et l’acheteur choisira. Sinon, laissez « Aucune ».',
+    optionKind: 'Type d’option',
+    optionNone: 'Aucune',
+    optionLabels: 'Valeurs (2 à 30, séparées par des virgules)',
+    optionLabelsHint: 'Exemples : S, M, L, XL — ou 39, 40, 41 — ou Noir, Blanc.',
+    optionsKept: 'Les valeurs déjà proposées restent ; vous pouvez en ajouter.',
+    optionsReview: 'Options',
     conflict:
       'Cette demande a changé ou a déjà été envoyée avec d’autres valeurs. Rechargez la page avant de réessayer.',
     listingLimit:
@@ -52,7 +61,7 @@ export const productsCopy = {
     edit: 'Propose a change',
     revision: 'Change to an existing product page',
     revisionBody:
-      'The current page stays online until approval. Only the texts can change; the category, offers and orders stay the same.',
+      'The current page stays online until approval. The texts can change and options can be added; the category, offers and orders stay the same.',
     previous: 'Approved version before this request',
     revisionUnavailable:
       'This version was already replaced or a change is waiting for approval. Go back to your products.',
@@ -88,6 +97,15 @@ export const productsCopy = {
     specsNote:
       'Only state what is accurate for this product; leave the rest empty. They are reviewed with the product.',
     specsReview: 'Characteristics',
+    optionsTitle: 'Options (sizes, colours, styles)',
+    optionsNote:
+      'If the product comes in several sizes, colours or styles, list them: sellers set the price and stock of each one and buyers choose. Otherwise leave “None”.',
+    optionKind: 'Option type',
+    optionNone: 'None',
+    optionLabels: 'Values (2 to 30, separated by commas)',
+    optionLabelsHint: 'Examples: S, M, L, XL — or 39, 40, 41 — or Black, White.',
+    optionsKept: 'Values already offered stay; you can add more.',
+    optionsReview: 'Options',
     conflict:
       'This request changed or was already sent with other values. Reload the page before trying again.',
     listingLimit:
@@ -99,7 +117,7 @@ export const productsCopy = {
     edit: 'اقتراح تعديل',
     revision: 'تعديل صفحة منتج موجود',
     revisionBody:
-      'تبقى الصفحة الحالية منشورة حتى الموافقة. يمكن تعديل النصوص فقط؛ لا تتغير الفئة أو العروض أو الطلبات.',
+      'تبقى الصفحة الحالية منشورة حتى الموافقة. يمكن تعديل النصوص وإضافة خيارات؛ لا تتغير الفئة أو العروض أو الطلبات.',
     previous: 'النسخة المعتمدة قبل هذا الطلب',
     revisionUnavailable: 'تم استبدال هذه النسخة أو يوجد تعديل قيد المراجعة. ارجع إلى منتجاتك.',
     back: 'العودة إلى المنتجات',
@@ -133,6 +151,15 @@ export const productsCopy = {
     specsTitle: 'المواصفات (اختيارية)',
     specsNote: 'اذكر فقط ما هو صحيح لهذا المنتج، واترك الباقي فارغًا. تُراجع مع المنتج.',
     specsReview: 'المواصفات',
+    optionsTitle: 'الخيارات (المقاسات، الألوان، الطرازات)',
+    optionsNote:
+      'إذا توفر المنتج بعدة مقاسات أو ألوان أو طرازات فاذكرها: يحدد البائعون سعر ومخزون كل منها ويختار المشتري. وإلا اترك «بدون».',
+    optionKind: 'نوع الخيار',
+    optionNone: 'بدون',
+    optionLabels: 'القيم (من 2 إلى 30، مفصولة بفواصل)',
+    optionLabelsHint: 'أمثلة: S، M، L، XL — أو 39، 40، 41 — أو أسود، أبيض.',
+    optionsKept: 'تبقى القيم المقترحة سابقًا، ويمكنك إضافة أخرى.',
+    optionsReview: 'الخيارات',
     conflict: 'تغير هذا الطلب أو أُرسل سابقاً بقيم مختلفة. أعد تحميل الصفحة قبل المحاولة.',
     listingLimit: 'تظهر أحدث 100 طلب. تعالج قائمة المراجعة أقدم 100 طلب أولاً.',
   },

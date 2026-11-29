@@ -5,7 +5,15 @@ import { ApproveForm, RejectOfferForm } from '@/components/forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { listPendingOffers, listProducts, listReviewProducts } from '@/lib/api';
-import { copy, href, localeFrom, money, type SearchParams, localized } from '@/lib/i18n';
+import {
+  copy,
+  href,
+  localeFrom,
+  money,
+  type SearchParams,
+  localized,
+  withVariant,
+} from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -136,7 +144,12 @@ export default async function Moderation({
                       return (
                         <tr key={offer.id}>
                           <td>
-                            <strong>{localized(product?.title, locale) ?? offer.productId}</strong>
+                            <strong>
+                              {withVariant(
+                                localized(product?.title, locale) ?? offer.productId,
+                                offer.variantLabel,
+                              )}
+                            </strong>
                             <small className="mono row-ref" title={offer.id}>
                               {offer.id.slice(0, 8)}
                             </small>

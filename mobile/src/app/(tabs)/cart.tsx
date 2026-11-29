@@ -23,6 +23,7 @@ import type { CartLine, CatalogProduct, CustomerCart } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { preorderSpan } from '@/lib/preorder';
+import { withVariant } from '@/lib/collections';
 
 export default function CartScreen() {
   const { t, locale } = useI18n();
@@ -167,7 +168,12 @@ export default function CartScreen() {
                   ) : null}
                   <View style={styles.lineBody}>
                     <Text style={text.body} numberOfLines={2}>
-                      {line.product ? localized(line.product.title, locale) : '—'}
+                      {line.product
+                        ? withVariant(
+                            localized(line.product.title, locale),
+                            line.offer?.variantLabel,
+                          )
+                        : '—'}
                     </Text>
                     {line.offer ? <Text style={text.muted}>{line.offer.seller.name}</Text> : null}
                     {line.lineSubtotalMinor !== null ? (

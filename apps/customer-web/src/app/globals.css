@@ -1426,3 +1426,56 @@ select {
 .pagination > :last-child {
   justify-self: end;
 }
+
+/* Product options (sizes, colours, styles): chosen before comparing sellers. */
+.variant-picker {
+  border: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  min-width: 0;
+}
+.variant-picker legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.variant-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.variant-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+.variant-option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.variant-option.is-selected {
+  border: 2px solid var(--blue);
+  padding: 7px 13px;
+  background: var(--soft);
+  font-weight: 600;
+}
+.variant-option.is-out span:first-of-type {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.variant-option:has(input:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}

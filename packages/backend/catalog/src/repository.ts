@@ -42,7 +42,11 @@ export type CatalogWriteErrorCode =
   | 'OFFER_STATE_CONFLICT'
   | 'PRODUCT_STATE_CONFLICT'
   | 'OFFER_ALREADY_EXISTS'
-  | 'OFFER_INVALID';
+  | 'OFFER_INVALID'
+  /** An offer on a product with options must name one of its options. */
+  | 'VARIANT_REQUIRED'
+  /** Options cannot be added to a product already sold without them (stock has no size). */
+  | 'VARIANTS_LOCKED';
 
 export class CatalogWriteError extends Error {
   public constructor(public readonly code: CatalogWriteErrorCode) {
@@ -96,7 +100,8 @@ const DELIVERS_TO = (product: string, commune: string) => `
                       JOIN locations.communes lc ON lc.wilaya_id = w.wilaya_id
                       WHERE lc.id = ${commune} AND w.seller_id = dto.seller_id AND w.enabled)))`;
 
-const PUBLIC_PRODUCTS = `
+/** Public products with their offers: lists carry the best 50, the product page all of them. */
+const publicProducts = (offerLimit = 50) => `
   FROM catalog.products p
   JOIN catalog.categories c ON c.id = p.category_id
   JOIN LATERAL (
@@ -107,24 +112,26 @@ const PUBLIC_PRODUCTS = `
       'deliveryFeeMinor', o.delivery_fee_minor,
       'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days, 'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END,
       'regularPriceMinor', CASE WHEN o.promo_active THEN o.price_minor END,
-      'promotionEndsAt', CASE WHEN o.promo_active THEN ${utcIso('o.promo_ends_at')} END
+      'promotionEndsAt', CASE WHEN o.promo_active THEN ${utcIso('o.promo_ends_at')} END,
+      'variantId', o.variant_id, 'variantLabel', o.variant_label
     ) ORDER BY o.effective_price, o.id) AS items,
       min(o.effective_price + o.delivery_fee_minor) AS best_total,
       min(o.effective_price) AS best_price,
       min(o.handling_days) AS fastest_days,
       bool_or(o.available_quantity > 0) AS in_stock
     FROM (
-      SELECT offer.*, s.slug AS seller_slug, s.name AS seller_name,
+      SELECT offer.*, s.slug AS seller_slug, s.name AS seller_name, pv.label AS variant_label,
         ${PROMO_ACTIVE('offer')} AS promo_active,
         CASE WHEN ${PROMO_ACTIVE('offer')} THEN offer.promo_price_minor ELSE offer.price_minor END
           AS effective_price
       FROM offers.offers offer
       JOIN sellers.sellers s ON s.id = offer.seller_id
+      JOIN catalog.product_variants pv ON pv.id = offer.variant_id
       WHERE offer.product_id = p.id AND offer.status = 'APPROVED' AND s.status = 'APPROVED'
         -- A seller on holiday (migration 000039) is hidden until it ends.
         AND (s.holiday_until IS NULL OR s.holiday_until <= now())
         AND ($3::text IS NULL OR s.slug = $3)
-      ORDER BY effective_price, offer.id LIMIT 50
+      ORDER BY effective_price, offer.id LIMIT ${offerLimit}
     ) o
   ) public_offers ON public_offers.items IS NOT NULL
   WHERE p.status = 'ACTIVE' AND p.moderation_status = 'APPROVED'
@@ -137,6 +144,8 @@ const PUBLIC_PRODUCTS = `
 `;
 
 const OFFER_COLUMNS = `id, seller_id AS "sellerId", product_id AS "productId",
+  variant_id AS "variantId",
+  (SELECT v.label FROM catalog.product_variants v WHERE v.id = variant_id) AS "variantLabel",
   price_minor AS "priceMinor", currency, available_quantity AS "availableQuantity",
   handling_days AS "handlingDays", delivery_fee_minor AS "deliveryFeeMinor", status,
   row_version AS "rowVersion", rejection_reason AS "rejectionReason",
@@ -170,6 +179,14 @@ const galleryOf = (productId: string, item: string) => `COALESCE((
   SELECT jsonb_agg(${item} ORDER BY pm.created_at, pm.id) FROM catalog.product_media pm
   WHERE pm.product_id = ${productId} AND pm.in_gallery), '[]'::jsonb)`;
 
+/** A product's options in the seller's order, or null when it has none. */
+const variantsOf = (productId: string) => `(
+  SELECT jsonb_agg(jsonb_build_object('id', v.id, 'label', v.label) ORDER BY v.position, v.id)
+  FROM catalog.product_variants v WHERE v.product_id = ${productId} AND v.label IS NOT NULL)`;
+/** `{ variants }` for a submission with options, else an empty object (field left out). */
+const submittedVariants = (alias: string) =>
+  `CASE WHEN ${alias}.variant_kind IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('variants', jsonb_build_object('kind', ${alias}.variant_kind, 'labels', to_jsonb(${alias}.variant_labels))) END`;
+
 const SUBMISSION_SELECT = `SELECT jsonb_build_object(
   'id', s.id, 'sellerId', s.seller_id,
   'category', jsonb_build_object('id', c.id, 'slug', c.slug, 'title', jsonb_strip_nulls(jsonb_build_object('fr', c.title_fr, 'ar', c.title_ar, 'en', c.title_en))),
@@ -186,8 +203,8 @@ const SUBMISSION_SELECT = `SELECT jsonb_build_object(
   'previous', CASE WHEN previous.id IS NULL THEN NULL ELSE jsonb_build_object(
     'title', jsonb_strip_nulls(jsonb_build_object('fr',previous.title_fr,'ar',previous.title_ar,'en',previous.title_en)),
     'description', jsonb_strip_nulls(jsonb_build_object('fr',previous.description_fr,'ar',previous.description_ar,'en',previous.description_en)),
-    'specs', previous.specs) END
-) AS submission FROM catalog.product_submissions s JOIN catalog.categories c ON c.id=s.category_id
+    'specs', previous.specs) || ${submittedVariants('previous')} END
+) || ${submittedVariants('s')} AS submission FROM catalog.product_submissions s JOIN catalog.categories c ON c.id=s.category_id
 LEFT JOIN catalog.product_submissions previous ON previous.id=s.revision_of_submission_id`;
 
 async function lockRevisionSource(
@@ -315,20 +332,81 @@ async function lockSeller(client: PoolClient, sellerId: string): Promise<void> {
   }
 }
 
-async function lockProduct(client: PoolClient, productId: string): Promise<string> {
-  const result = await client.query<{ variantId: string }>(
+/**
+ * Locks an available product and returns the variant an offer sells: the named option, or the
+ * single default variant of a product without options (never an implied first option).
+ */
+async function lockProduct(
+  client: PoolClient,
+  productId: string,
+  variantId: string | null = null,
+): Promise<string> {
+  const result = await client.query<{ variantId: string; labelled: boolean }>(
     `
-    SELECT v.id AS "variantId" FROM catalog.products p
+    SELECT v.id AS "variantId", v.label IS NOT NULL AS labelled FROM catalog.products p
     JOIN catalog.categories c ON c.id = p.category_id
-    JOIN catalog.product_variants v ON v.product_id = p.id AND v.is_default
+    JOIN catalog.product_variants v ON v.product_id = p.id
+      AND (v.id = $2::uuid OR ($2::uuid IS NULL AND v.is_default))
     WHERE p.id = $1 AND p.status = 'ACTIVE' AND p.moderation_status = 'APPROVED'
       AND c.status = 'ACTIVE' AND c.moderation_status = 'APPROVED' AND c.restriction_class = 'STANDARD'
     FOR SHARE OF c, p, v
   `,
+    [productId, variantId],
+  );
+  const row = result.rows[0];
+  if (row === undefined)
+    throw new CatalogWriteError(variantId === null ? 'PRODUCT_NOT_AVAILABLE' : 'VARIANT_REQUIRED');
+  if (variantId === null && row.labelled) throw new CatalogWriteError('VARIANT_REQUIRED');
+  return UuidSchema.parse(row.variantId);
+}
+
+/**
+ * Applies approved options to a product: values are added in the seller's order and never
+ * removed or renamed (offers and orders refer to them). A product sold without options keeps
+ * them off. Returns nothing; throws VARIANTS_LOCKED in that case.
+ */
+async function applyVariants(
+  client: PoolClient,
+  productId: string,
+  variants: { kind: string; labels: readonly string[] } | null | undefined,
+): Promise<void> {
+  if (!variants || variants.labels.length === 0) return;
+  const existing = await client.query<{ id: string; label: string | null; position: number }>(
+    'SELECT id, label, position FROM catalog.product_variants WHERE product_id=$1 ORDER BY position, id FOR UPDATE',
     [productId],
   );
-  if (result.rows[0] === undefined) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
-  return UuidSchema.parse(result.rows[0].variantId);
+  const labelled = existing.rows.filter((row) => row.label !== null);
+  let next = labelled.length === 0 ? 0 : Math.max(...labelled.map((row) => row.position)) + 1;
+  const known = new Set(labelled.map((row) => (row.label ?? '').toLowerCase()));
+  const added = variants.labels.filter((label) => !known.has(label.toLowerCase()));
+  if (labelled.length + added.length > 30) throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
+  if (labelled.length === 0) {
+    // First options: the plain default variant becomes the first option, unless already sold.
+    const plain = existing.rows.find((row) => row.label === null);
+    if (plain) {
+      const sold = await client.query('SELECT 1 FROM offers.offers WHERE variant_id=$1 LIMIT 1', [
+        plain.id,
+      ]);
+      if (sold.rows[0]) throw new CatalogWriteError('VARIANTS_LOCKED');
+      const first = added.shift();
+      await client.query('UPDATE catalog.product_variants SET label=$2, position=0 WHERE id=$1', [
+        plain.id,
+        first,
+      ]);
+      next = 1;
+    }
+  }
+  for (const label of added) {
+    await client.query(
+      'INSERT INTO catalog.product_variants (product_id, sku, is_default, label, position) VALUES ($1,$2,false,$3,$4)',
+      [productId, `ATLAS-${productId}-${next}`, label, next],
+    );
+    next += 1;
+  }
+  await client.query('UPDATE catalog.products SET variant_kind=$2 WHERE id=$1', [
+    productId,
+    variants.kind,
+  ]);
 }
 
 async function recordMutation(
@@ -436,11 +514,13 @@ export class PostgresCatalogRepository {
   }
 
   public async listOfferProducts() {
-    const result = await this.pool.query<{ product: unknown }>(`SELECT jsonb_build_object(
+    const result = await this.pool.query<{
+      product: unknown;
+    }>(`SELECT jsonb_strip_nulls(jsonb_build_object(
       'id',p.id,'slug',p.slug,'title',jsonb_strip_nulls(jsonb_build_object('fr',p.title_fr,'ar',p.title_ar,'en',p.title_en)),
       'description',jsonb_strip_nulls(jsonb_build_object('fr',p.description_fr,'ar',p.description_ar,'en',p.description_en)),
       'category',jsonb_build_object('slug',c.slug,'title',jsonb_build_object('fr',c.title_fr,'ar',c.title_ar)),
-      'imageUrl',p.image_url) AS product
+      'imageUrl',p.image_url,'variantKind',p.variant_kind,'variants',${variantsOf('p.id')})) AS product
       FROM catalog.products p JOIN catalog.categories c ON c.id=p.category_id
       WHERE p.status='ACTIVE' AND p.moderation_status='APPROVED' AND c.status='ACTIVE'
       AND c.moderation_status='APPROVED' AND c.restriction_class='STANDARD'
@@ -504,7 +584,21 @@ export class PostgresCatalogRepository {
       );
       if (!category.rows[0]) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
       if (data.revisionOfSubmissionId) {
-        await lockRevisionSource(client, sellerId, data.revisionOfSubmissionId, data.categoryId);
+        const productId = await lockRevisionSource(
+          client,
+          sellerId,
+          data.revisionOfSubmissionId,
+          data.categoryId,
+        );
+        if (data.variants) {
+          const sold = await client.query(
+            `SELECT 1 FROM catalog.product_variants v WHERE v.product_id=$1
+             AND NOT EXISTS (SELECT 1 FROM catalog.product_variants l WHERE l.product_id=$1 AND l.label IS NOT NULL)
+             AND EXISTS (SELECT 1 FROM offers.offers o WHERE o.variant_id=v.id) LIMIT 1`,
+            [productId],
+          );
+          if (sold.rows[0]) throw new CatalogWriteError('VARIANTS_LOCKED');
+        }
         const pending = await client.query(
           `SELECT id FROM catalog.product_submissions WHERE revision_of_submission_id=$1 AND status='PENDING_REVIEW'`,
           [data.revisionOfSubmissionId],
@@ -513,8 +607,8 @@ export class PostgresCatalogRepository {
       }
       const result = await client.query<{ id: string }>(
         `INSERT INTO catalog.product_submissions
-        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12) RETURNING id`,
+        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING id`,
         [
           sellerId,
           data.requestId,
@@ -528,6 +622,8 @@ export class PostgresCatalogRepository {
           JSON.stringify(data.specs ?? []),
           data.title.en ?? null,
           data.description.en ?? null,
+          data.variants?.kind ?? null,
+          data.variants?.labels ?? [],
         ],
       );
       const submission = await submissionById(client, UuidSchema.parse(result.rows[0]?.id));
@@ -606,6 +702,7 @@ export class PostgresCatalogRepository {
             prior.description.en ?? null,
           ],
         );
+        await applyVariants(client, productId, prior.variants);
       } else if (data.decision === 'APPROVED') {
         productId = randomUUID();
         await client.query(
@@ -628,6 +725,7 @@ export class PostgresCatalogRepository {
           'INSERT INTO catalog.product_variants (product_id,sku,is_default) VALUES ($1,$2,true)',
           [productId, `ATLAS-${productId}`],
         );
+        await applyVariants(client, productId, prior.variants);
       }
       await client.query(
         `UPDATE catalog.product_submissions SET status=$2,product_id=$3,review_reason=$4,
@@ -676,7 +774,7 @@ export class PostgresCatalogRepository {
     ];
     const result = await this.pool.query<{ product: unknown; total: string }>(
       `
-      SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${PUBLIC_PRODUCTS} ${filter}
+      SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${publicProducts()} ${filter}
       ORDER BY ${order}, p.id LIMIT $8 OFFSET $9
     `,
       [...values, pageSize, (page - 1) * pageSize],
@@ -684,7 +782,7 @@ export class PostgresCatalogRepository {
     let total = Number(result.rows[0]?.total ?? 0);
     if (result.rows.length === 0 && page > 1) {
       const counted = await this.pool.query<{ total: string }>(
-        `SELECT count(*) AS total ${PUBLIC_PRODUCTS} ${filter}`,
+        `SELECT count(*) AS total ${publicProducts()} ${filter}`,
         values,
       );
       total = Number(counted.rows[0]?.total ?? 0);
@@ -703,7 +801,7 @@ export class PostgresCatalogRepository {
       `SELECT jsonb_build_object('slug', c.slug,
          'title', jsonb_strip_nulls(jsonb_build_object('fr', c.title_fr, 'ar', c.title_ar, 'en', c.title_en)),
          'productCount', count(*)) AS category
-       ${PUBLIC_PRODUCTS}
+       ${publicProducts()}
        GROUP BY c.id, c.slug, c.title_fr, c.title_ar, c.title_en ORDER BY c.slug`,
       [null, null, null],
     );
@@ -716,17 +814,25 @@ export class PostgresCatalogRepository {
       product: Record<string, unknown>;
       gallery: unknown;
       specs: unknown;
+      variantKind: string | null;
+      variants: unknown;
     }>(
       `
-      SELECT ${PRODUCT_JSON}, ${galleryOf('p.id', MEDIA_URL)} AS gallery, p.specs
-      ${PUBLIC_PRODUCTS} AND p.slug = $4
+      SELECT ${PRODUCT_JSON}, ${galleryOf('p.id', MEDIA_URL)} AS gallery, p.specs,
+        p.variant_kind AS "variantKind", ${variantsOf('p.id')} AS variants
+      ${publicProducts(300)} AND p.slug = $4
     `,
       [null, null, null, parsed],
     );
     const row = result.rows[0];
     return row === undefined
       ? null
-      : CatalogProductSchema.parse({ ...row.product, gallery: row.gallery, specs: row.specs });
+      : CatalogProductSchema.parse({
+          ...row.product,
+          gallery: row.gallery,
+          specs: row.specs,
+          ...(row.variants ? { variantKind: row.variantKind, variants: row.variants } : {}),
+        });
   }
 
   public async getSeller(slug: string): Promise<CatalogSeller | null> {
@@ -867,7 +973,7 @@ export class PostgresCatalogRepository {
     CorrelationIdSchema.parse(context.correlationId);
     return transaction(this.pool, async (client) => {
       await lockSeller(client, sellerId);
-      const variantId = await lockProduct(client, data.productId);
+      const variantId = await lockProduct(client, data.productId, data.variantId ?? null);
       const existing = await client.query(
         'SELECT id FROM offers.offers WHERE seller_id = $1 AND variant_id = $2',
         [sellerId, variantId],
@@ -910,14 +1016,18 @@ export class PostgresCatalogRepository {
     };
     const id = UuidSchema.parse(offerId);
     return transaction(this.pool, async (client) => {
-      const located = await client.query<{ sellerId: string; productId: string }>(
-        'SELECT seller_id AS "sellerId", product_id AS "productId" FROM offers.offers WHERE id = $1',
+      const located = await client.query<{
+        sellerId: string;
+        productId: string;
+        variantId: string;
+      }>(
+        'SELECT seller_id AS "sellerId", product_id AS "productId", variant_id AS "variantId" FROM offers.offers WHERE id = $1',
         [id],
       );
       const location = located.rows[0];
       if (location === undefined) throw new CatalogWriteError('OFFER_NOT_FOUND');
       await lockSeller(client, location.sellerId);
-      const variantId = await lockProduct(client, location.productId);
+      const variantId = await lockProduct(client, location.productId, location.variantId);
       const locked = await client.query(
         `
         SELECT ${OFFER_COLUMNS} FROM offers.offers

@@ -98,6 +98,8 @@ export const OrderItemSnapshotSchema = z
     offerVersion: z.number().int().positive(),
     handlingDays: z.number().int().min(0).max(30),
     preorder: PreorderSchema.nullish(),
+    /** The option bought ("M", "Rouge"); absent for products without options. */
+    variantLabel: z.string().min(1).max(40).nullish(),
   })
   .strict();
 export const SellerOrderSnapshotSchema = z

@@ -1,7 +1,7 @@
 import type { CustomerOrder, SellerOrder } from '@atlas/contracts';
 import { formatMoney } from '@/lib/catalog-view';
 import { deliveryDaysLabel } from '@/lib/delivery-days';
-import { lang, text, type Locale } from '@/lib/i18n';
+import { lang, text, type Locale, withVariant } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 
 const registerLabel = (kind: string, locale: Locale) =>
@@ -182,7 +182,7 @@ export function OrderDocument({
           {snapshot.items.map((item) => (
             <tr key={item.offerId}>
               <td>
-                <bdi>{text(item.title, locale)}</bdi>
+                <bdi>{withVariant(text(item.title, locale), item.variantLabel)}</bdi>
               </td>
               <td>{item.quantity}</td>
               <td>

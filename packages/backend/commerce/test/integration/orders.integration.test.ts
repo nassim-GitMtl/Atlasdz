@@ -1066,6 +1066,26 @@ describe('transactional synthetic order routing', () => {
     );
     await cancel(repo, customerId, other.id);
   });
+  it('keeps the chosen option (size, colour) on the cart line and the placed order', async () => {
+    const variant = await pool.query<{ id: string }>(
+      'SELECT variant_id AS id FROM offers.offers WHERE id=$1',
+      [offer],
+    );
+    const variantId = variant.rows[0]?.id as string;
+    await pool.query("UPDATE catalog.product_variants SET label='XL' WHERE id=$1", [variantId]);
+    try {
+      const setup = await fixture();
+      await carts.setItem(setup.customerId, offer, { quantity: 1, expectedVersion: 0 });
+      const line = (await carts.getCart(setup.customerId)).items[0];
+      assert.equal(line?.offer?.variantLabel, 'XL');
+      const quote = await setup.repo.createQuote(setup.customerId, 1, destination, contact);
+      const order = await setup.repo.place(setup.customerId, quote.id, randomUUID());
+      assert.equal(order.sellerOrders[0]?.snapshot.items[0]?.variantLabel, 'XL');
+    } finally {
+      await pool.query('UPDATE catalog.product_variants SET label=NULL WHERE id=$1', [variantId]);
+    }
+  });
+
   it('pages a seller inbox with a cursor: newest first, no gaps or repeats', async () => {
     const { repo, sellerOrder } = await placed();
     await placed();

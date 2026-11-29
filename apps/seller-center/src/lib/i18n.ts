@@ -128,6 +128,13 @@ export const copy = {
     invalid:
       'Vérifiez le produit, le prix, le stock et les conditions. Utilisez des montants positifs et au maximum deux décimales.',
     forbidden: 'Ce compte n’a pas l’autorisation nécessaire.',
+    variantRequired: 'Choisissez l’option (taille, couleur, modèle) que cette offre vend.',
+    selectVariant: 'Choisir l’option',
+    variantHelp:
+      'Une offre par option : créez-en une autre pour chaque taille ou couleur que vous vendez.',
+    variantSold: 'Option vendue :',
+    variantsLocked:
+      'Ce produit est déjà vendu sans options : proposez un nouveau produit pour la version avec tailles ou couleurs.',
     unauthorized: 'Votre session a expiré. Reconnectez-vous pour continuer.',
     conflict:
       'Cette offre existe déjà ou son statut a changé. Actualisez la liste avant de réessayer.',
@@ -223,6 +230,12 @@ export const copy = {
     invalid:
       'Check the product, price, stock and terms. Use positive amounts with at most two decimals.',
     forbidden: 'This account does not have the required permission.',
+    variantRequired: 'Choose the option (size, colour, style) this offer sells.',
+    selectVariant: 'Choose the option',
+    variantHelp: 'One offer per option: create another for each size or colour you sell.',
+    variantSold: 'Option sold:',
+    variantsLocked:
+      'This product is already sold without options: propose a new product for the version with sizes or colours.',
     unauthorized: 'Your session expired. Sign in again to continue.',
     conflict:
       'This offer already exists or its status changed. Refresh the list before trying again.',
@@ -315,6 +328,12 @@ export const copy = {
     invalid:
       'تحقق من المنتج والسعر والمخزون والشروط. استخدم مبالغ موجبة بمنزلتين عشريتين كحد أقصى.',
     forbidden: 'هذا الحساب لا يملك الصلاحية المطلوبة.',
+    variantRequired: 'اختر الخيار (المقاس، اللون، الطراز) الذي يبيعه هذا العرض.',
+    selectVariant: 'اختر الخيار',
+    variantHelp: 'عرض واحد لكل خيار: أنشئ عرضًا آخر لكل مقاس أو لون تبيعه.',
+    variantSold: 'الخيار المعروض:',
+    variantsLocked:
+      'هذا المنتج يُباع بالفعل دون خيارات: اقترح منتجًا جديدًا للنسخة ذات المقاسات أو الألوان.',
     unauthorized: 'انتهت جلستك. سجل الدخول من جديد للمتابعة.',
     conflict: 'هذا العرض موجود بالفعل أو تغيرت حالته. حدّث القائمة قبل المحاولة مجدداً.',
     unavailable: 'الخدمة لا تستجيب. يرجى المحاولة بعد قليل.',
@@ -326,3 +345,7 @@ export const copy = {
     SUSPENDED: 'معلق',
   },
 } as const;
+
+/** A product title with the option sold, if any: "T-shirt — M". */
+export const withVariant = (title: string, label?: string | null) =>
+  label ? `${title} — ${label}` : title;

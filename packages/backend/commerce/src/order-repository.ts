@@ -189,6 +189,8 @@ async function lockedTerms(
       offerVersion: rowVersion,
       handlingDays: offer.handlingDays,
       preorder: offer.preorder ?? null,
+      // Last, as in the snapshot schema: quotes are compared as JSON.
+      variantLabel: offer.variantLabel ?? null,
     });
     group.itemsSubtotalMinor += offer.priceMinor * line.quantity;
   }

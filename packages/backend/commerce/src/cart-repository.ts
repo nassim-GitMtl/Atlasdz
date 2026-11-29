@@ -52,7 +52,10 @@ export async function readCartSnapshot(
           'regularPriceMinor', CASE WHEN ${PROMO} THEN o.price_minor END,
           'handlingDays', o.handling_days, 'deliveryFeeMinor', o.delivery_fee_minor,
           'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days,
-            'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END) ELSE NULL END,
+            'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END,
+          'variantId', o.variant_id,
+          'variantLabel', (SELECT v.label FROM catalog.product_variants v WHERE v.id = o.variant_id)
+        ) ELSE NULL END,
         'lineSubtotalMinor', CASE WHEN ${PUBLIC} THEN ci.quantity::bigint * ${EFFECTIVE} ELSE NULL END
       ) ORDER BY ci.created_at, ci.offer_id) AS items,
       SUM(CASE WHEN (${PUBLIC}) AND ci.quantity <= o.available_quantity

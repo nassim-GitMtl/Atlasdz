@@ -16,7 +16,14 @@ import { CartQuantityForm, CustomerSessionForm } from '@/components/cart-forms';
 import { CartApiError, customerToken, getCart } from '@/lib/cart-api';
 import { cartCopy } from '@/lib/cart-copy';
 import { formatMoney } from '@/lib/catalog-view';
-import { localizedHref, type SearchParams, resolveLocale, contentLocale, lang } from '@/lib/i18n';
+import {
+  localizedHref,
+  type SearchParams,
+  resolveLocale,
+  contentLocale,
+  lang,
+  withVariant,
+} from '@/lib/i18n';
 
 type CartLine = NonNullable<Awaited<ReturnType<typeof getCart>>>['items'][number];
 
@@ -130,8 +137,19 @@ export default async function CartPage({
                           <div className="cart-line-body">
                             <h3>
                               {line.product ? (
-                                <Link href={localizedHref(`/product/${line.product.slug}`, locale)}>
-                                  {line.product.title[contentLocale(locale)]}
+                                <Link
+                                  href={localizedHref(
+                                    `/product/${line.product.slug}`,
+                                    locale,
+                                    line.offer?.variantLabel
+                                      ? { option: line.offer.variantId }
+                                      : {},
+                                  )}
+                                >
+                                  {withVariant(
+                                    line.product.title[contentLocale(locale)],
+                                    line.offer?.variantLabel,
+                                  )}
                                 </Link>
                               ) : (
                                 t.unavailableLine

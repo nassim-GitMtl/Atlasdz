@@ -96,6 +96,11 @@ The order is cancelled at the end.
 member opens the welcome link from the API log, chooses a password, enrols two-step sign-in, can
 open orders but not the shop settings or the team; the owner removes the member.
 
+`variants.mjs` (Seller Center, shop, app): the demo seller proposes a T-shirt in sizes S, M, L;
+staff see the sizes in the review queue and approve; the offer form asks for the size (the API
+refuses an offer without one); M and L are offered at different prices; on the shop the buyer
+picks L, sees its price and the cart shows "— L"; the app's product page offers the same sizes.
+
 `order-filter.mjs` (Seller Center, read-only): the order inbox tabs (to handle / shipped / closed /
 all) add up, the search finds an order by its number, and older orders load 100 at a time
 (no repeats; tabs keep the loaded history; needs more than 100 orders).

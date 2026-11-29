@@ -7,6 +7,7 @@ import { Photo } from '@/components/photo';
 import { Badge, Button, Card, Empty, LoadState, Screen, Segmented, text } from '@/components/ui';
 import { imageUri } from '@/lib/config';
 import { fill, formatMoney, localized } from '@/lib/format';
+import { withVariant } from '@/lib/collections';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { colors, radius } from '@/lib/theme';
@@ -155,7 +156,9 @@ export default function SellerCatalogScreen() {
                     ) : null}
                     <View style={styles.grow}>
                       <Text style={text.heading} numberOfLines={2}>
-                        {product ? localized(product.title, locale) : '—'}
+                        {product
+                          ? withVariant(localized(product.title, locale), offer.variantLabel)
+                          : '—'}
                       </Text>
                       <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
                       <Text style={text.muted}>

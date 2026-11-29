@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Text } from '@/components/text';
 
 import { PlacePicker, type Place } from '@/components/place-picker';
-import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import { Button, Field, LoadState, Notice, Screen, Segmented, text } from '@/components/ui';
+import { optionsValid, splitOptions } from '@/lib/collections';
 import { errorCode } from '@/lib/api';
 import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -33,6 +34,11 @@ export default function NewProductScreen() {
   const set = (key: keyof typeof form) => (value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   const [specs, setSpecs] = useState<Partial<Record<ProductSpecKey, string>>>({});
+  // Options (sizes, colours, styles): each one is priced and stocked separately by sellers.
+  const [optionKind, setOptionKind] = useState<'none' | 'size' | 'color' | 'style'>('none');
+  const [optionText, setOptionText] = useState('');
+  const labels = splitOptions(optionText);
+  const optionsOk = optionKind === 'none' || optionsValid(labels);
 
   async function submit() {
     if (!category) return;
@@ -59,6 +65,7 @@ export default function NewProductScreen() {
             const value = specs[key]?.trim();
             return value ? [{ key, value }] : [];
           }),
+          ...(optionKind === 'none' ? {} : { variants: { kind: optionKind, labels } }),
         },
       });
       router.replace(`/seller/product/${created.id}`);
@@ -69,7 +76,8 @@ export default function NewProductScreen() {
     }
   }
 
-  const complete = category && Object.values(form).every((value) => value.trim().length > 0);
+  const complete =
+    category && optionsOk && Object.values(form).every((value) => value.trim().length > 0);
   return (
     <Screen>
       <Text style={text.muted}>{t.catalog.reviewNote}</Text>
@@ -140,6 +148,28 @@ export default function NewProductScreen() {
           maxLength={120}
         />
       ))}
+      <Text style={text.heading}>{t.variants.kind}</Text>
+      <Segmented<'none' | 'size' | 'color' | 'style'>
+        options={[
+          ['none', t.variants.none],
+          ['size', t.variants.size],
+          ['color', t.variants.color],
+          ['style', t.variants.style],
+        ]}
+        value={optionKind}
+        onChange={setOptionKind}
+      />
+      {optionKind === 'none' ? null : (
+        <Field
+          label={t.variants.labels}
+          hint={t.variants.labelsHint}
+          value={optionText}
+          onChangeText={setOptionText}
+          autoCorrect={false}
+          maxLength={1300}
+          error={optionText.trim() !== '' && !optionsOk}
+        />
+      )}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       <Button
         label={t.catalog.submit}

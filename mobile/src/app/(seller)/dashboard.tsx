@@ -7,7 +7,7 @@ import { Text } from '@/components/text';
 import { RatingLine } from '@/components/reviews';
 import { SalesChart } from '@/components/sales-chart';
 import { Badge, Card, ListRow, Notice, Screen, text } from '@/components/ui';
-import { sellerSummary } from '@/lib/collections';
+import { sellerSummary, withVariant } from '@/lib/collections';
 import { fill, formatDate, formatMoney, formatTime, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -150,7 +150,7 @@ export default function DashboardScreen() {
       label: t.seller.lowStock,
       detail: first
         ? fill(t.seller.lowStockItem, {
-            title: titleOf(first.productId),
+            title: withVariant(titleOf(first.productId), first.variantLabel),
             n: first.availableQuantity,
           })
         : '',

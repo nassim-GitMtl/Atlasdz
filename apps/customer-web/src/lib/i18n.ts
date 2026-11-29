@@ -302,3 +302,7 @@ export const copy = {
     footerScope: 'سوق متعدد البائعين · كل بائع يتولى توصيل طلباته.',
   },
 } as const;
+
+/** A product title with the option bought, if any: "T-shirt — M". */
+export const withVariant = (title: string, label?: string | null) =>
+  label ? `${title} — ${label}` : title;

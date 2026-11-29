@@ -4,7 +4,13 @@ import { submitProductAction, reviewProductAction } from '@/app/product-actions'
 import { copy, type Locale, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
 import { emptyProductValues, specField } from '@/lib/product-input';
-import { PRODUCT_SPEC_KEYS, PRODUCT_SPEC_LABELS, type ProductSubmission } from '@atlas/contracts';
+import {
+  PRODUCT_SPEC_KEYS,
+  PRODUCT_SPEC_LABELS,
+  VARIANT_KIND_LABELS,
+  VARIANT_KINDS,
+  type ProductSubmission,
+} from '@atlas/contracts';
 
 export function ProductForm({
   locale,
@@ -36,6 +42,8 @@ export function ProductForm({
           ...Object.fromEntries(
             (revision.specs ?? []).map((spec) => [specField(spec.key), spec.value]),
           ),
+          variantKind: revision.variants?.kind ?? '',
+          variantLabels: revision.variants?.labels.join(', ') ?? '',
         }
       : {}),
   };
@@ -117,6 +125,34 @@ export function ProductForm({
             />
           </div>
         ))}
+      </fieldset>
+      <fieldset className="spec-fields">
+        <legend>{t.optionsTitle}</legend>
+        <p className="muted">{t.optionsNote}</p>
+        <div className="field">
+          <label htmlFor="variantKind">{t.optionKind}</label>
+          <select id="variantKind" name="variantKind" defaultValue={values.variantKind}>
+            <option value="">{t.optionNone}</option>
+            {VARIANT_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {VARIANT_KIND_LABELS[kind][locale]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="variantLabels">{t.optionLabels}</label>
+          <input
+            id="variantLabels"
+            name="variantLabels"
+            maxLength={1300}
+            aria-describedby="variantLabels-hint"
+            defaultValue={values.variantLabels}
+          />
+          <p className="muted" id="variantLabels-hint">
+            {t.optionLabelsHint} {revision?.variants ? t.optionsKept : ''}
+          </p>
+        </div>
       </fieldset>
       {categories.length === 0 && <p role="status">{t.noCategories}</p>}
       <button className="button" disabled={pending || categories.length === 0}>

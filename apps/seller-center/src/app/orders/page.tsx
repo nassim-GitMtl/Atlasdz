@@ -13,6 +13,7 @@ import {
   type SearchParams,
   localized,
   lang,
+  withVariant,
 } from '@/lib/i18n';
 import {
   filterOrders,
@@ -215,7 +216,10 @@ function OrderList({
               <h2>
                 <Link href={href(`/orders/${order.id}`, locale)}>
                   {order.snapshot.items
-                    .map((item) => `${localized(item.title, locale)} × ${item.quantity}`)
+                    .map(
+                      (item) =>
+                        `${withVariant(localized(item.title, locale), item.variantLabel)} × ${item.quantity}`,
+                    )
                     .join(', ')}
                 </Link>
               </h2>
