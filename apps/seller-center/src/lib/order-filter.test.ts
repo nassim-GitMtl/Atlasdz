@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SellerOrder } from '@atlas/contracts';
-import { filterOrders, parseTab } from './order-filter.ts';
+import { filterOrders, MAX_HISTORY_PAGES, parsePages, parseTab } from './order-filter.ts';
 
 const order = (
   id: string,
@@ -72,4 +72,13 @@ test('search covers name (accents ignored), phone digits, order number and produ
     all: 2,
   });
   assert.deepEqual(filterOrders(orders, 'all', 'amina').items.length, 1);
+});
+
+test('history pages from the address stay between 1 and 10', () => {
+  assert.equal(parsePages(undefined), 1);
+  assert.equal(parsePages('3'), 3);
+  assert.equal(parsePages('0'), 1);
+  assert.equal(parsePages('99'), MAX_HISTORY_PAGES);
+  assert.equal(parsePages('2x'), 1);
+  assert.equal(parsePages(['2']), 1);
 });

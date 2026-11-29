@@ -51,7 +51,8 @@ shipped with a tracking number → delivered; a reply to the customer's review; 
 a new product submitted (with characteristics and an English title), approved through the local
 staff session, given a main and an extra photo from the file picker and an offer, then shown with
 its characteristics in French and English; a commune delivery rate; a discount code created (a
-duplicate refused, then disabled); a team member invited, then removed; notifications; sign-out.
+duplicate refused, then disabled); finished orders paged 100 older at a time; a team member invited, then removed;
+notifications; sign-out.
 
 `seller-legal.mjs` (Seller Center, shop, app): the demo seller fills its legal identity
 (law 18-05: register, NIF, address, contacts); an invalid NIF is refused with the typed values
@@ -96,7 +97,8 @@ member opens the welcome link from the API log, chooses a password, enrols two-s
 open orders but not the shop settings or the team; the owner removes the member.
 
 `order-filter.mjs` (Seller Center, read-only): the order inbox tabs (to handle / shipped / closed /
-all) add up, and the search finds an order by its number.
+all) add up, the search finds an order by its number, and older orders load 100 at a time
+(no repeats; tabs keep the loaded history; needs more than 100 orders).
 
 `order-notes.mjs` (Seller Center, app): the demo seller records a confirmed call with a note on
 an order; the app's seller order screen shows it; the customer's order view never contains it.

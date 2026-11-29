@@ -10,6 +10,8 @@ import {
   lowStock,
   matchesOrder,
   mergeOrders,
+  nextCursor,
+  olderOrdersPath,
 } from './seller-tools';
 import { strings } from './strings';
 import type { SellerOffer, SellerOrder } from './types';
@@ -118,7 +120,20 @@ describe('seller order list', () => {
       [id(3), id(2), id(1)],
     );
     assert.ok(asked.some((path) => /status=AWAITING_SELLER,ACCEPTED,PREPARING,SHIPPED,DELIVERY_REPORTED&limit=500$/.test(path)));
-    assert.ok(asked.includes('/api/v1/seller/orders'));
+    assert.ok(asked.includes('/api/v1/seller/orders?limit=100'));
+    assert.equal(result.cursor, null);
+  });
+  it('continues the history after the last order of a full page', async () => {
+    const page = Array.from({ length: 100 }, (_, n) => order({ id: id(100 + n), status: 'DELIVERED' }));
+    const result = await loadSellerOrders(async (path) => ({
+      items: path.includes('status=') ? [] : page,
+    }));
+    assert.equal(result.cursor, id(199));
+    assert.equal(
+      olderOrdersPath(id(199)),
+      `/api/v1/seller/orders?limit=100&before=${id(199)}`,
+    );
+    assert.equal(nextCursor(page.slice(0, 99)), null);
   });
   it('keeps the first copy when an order appears twice', () => {
     const first = order({ id: id(4), status: 'SHIPPED' });

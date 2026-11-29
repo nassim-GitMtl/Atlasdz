@@ -593,16 +593,29 @@ export class PostgresOrderRepository {
     return orders.filter((order): order is CustomerOrder => order !== null);
   }
   /** Newest first; optionally only some statuses (e.g. every open order), at most 500. */
+  /**
+   * The seller's orders, newest first. `before` (an order id from the previous page) continues
+   * the list after that order; an id that is not one of this seller's orders gives an empty page.
+   */
   async listSellerOrders(
     sellerId: string,
     statuses: readonly SellerOrder['status'][] | null = null,
     limit = 100,
+    before: string | null = null,
   ): Promise<SellerOrder[]> {
     const result = await this.pool.query<{ order: unknown }>(
       `SELECT ${SELLER_JSON} AS "order" FROM commerce.seller_orders so
+       LEFT JOIN commerce.seller_orders cursor ON cursor.id=$4::uuid AND cursor.seller_id=$1
        WHERE so.seller_id=$1 AND ($2::text[] IS NULL OR so.status = ANY($2::text[]))
+         AND ($4::uuid IS NULL OR so.created_at < cursor.created_at
+              OR (so.created_at = cursor.created_at AND so.id > cursor.id))
        ORDER BY so.created_at DESC,so.id LIMIT $3`,
-      [UuidSchema.parse(sellerId), statuses, Math.min(Math.max(1, Math.trunc(limit)), 500)],
+      [
+        UuidSchema.parse(sellerId),
+        statuses,
+        Math.min(Math.max(1, Math.trunc(limit)), 500),
+        before === null ? null : UuidSchema.parse(before),
+      ],
     );
     return result.rows.map((row) => SellerOrderSchema.parse(row.order));
   }

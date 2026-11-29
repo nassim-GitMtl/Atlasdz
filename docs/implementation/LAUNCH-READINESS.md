@@ -40,7 +40,7 @@ physical phone.
 | Vendor catalogue | Product submission (photos, gallery, specs, FR/AR/EN), revisions, staff review | vendor, admin | working | INT; BROWSER gallery; STAGING journey |
 | Vendor offers | Offers, promotions, pre-orders, quick update, CSV export and import | vendor, admin | working | INT; BROWSER quick-update 3/3, offer-import 1/1 |
 | Vendor delivery | Rates per commune/wilaya, COD collector, stated delivery days | vendor | working | INT; BROWSER delivery-days |
-| Vendor orders | Inbox tabs + search, accept/prepare/ship/report delivery or failure, reject, customer signal | vendor | working | INT; BROWSER order-filter 2/2; STAGING journey |
+| Vendor orders | Inbox tabs + search, history 100 orders at a time, accept/prepare/ship/report delivery or failure, reject, customer signal | vendor | working | INT; BROWSER order-filter 3/3; STAGING journey |
 | Vendor orders | Private follow-up notes (calls, confirmations) | vendor | working | INT (incl. cross-seller isolation); BROWSER order-notes 3/3 |
 | Vendor orders | Parcel copy (printable summary) | vendor | working | BROWSER print-order |
 | Vendor shop | Holiday mode, logo, legal identity, discount codes | vendor | working | BROWSER holiday, logo, seller-legal, coupons, mobile-seller |
@@ -50,7 +50,7 @@ physical phone.
 | Admin | Approve sellers, products, offers | admin | working | INT; BROWSER e2e; STAGING journey |
 | Admin | Seller/customer accounts (suspend, close, erase), audit log, dashboard metrics | admin | working | INT; BROWSER audit-log |
 | Admin | Moderation: reviews, questions, reported listings | admin | working | BROWSER questions, reports |
-| App (Expo) | Customer and seller modes, FR/AR/EN | client, vendor | working on web build and iOS simulator | BROWSER mobile-app 20/20, mobile-seller 13/13; iOS simulator development build (Arabic right-to-left checked); **no signed build, no physical device test** |
+| App (Expo) | Customer and seller modes, FR/AR/EN | client, vendor | working on web build and iOS simulator | BROWSER mobile-app 20/20, mobile-seller 15/15; iOS simulator development build (Arabic right-to-left checked); **no signed build, no physical device test** |
 | Payments | Online payment, refunds, payouts, invoices | — | out of scope | ADR-011/012: COD collected by sellers; Atlas DZ handles no funds |
 | Push | Native push notifications | — | not implemented | Listed in REMAINING-RELEASE-WORK; email + in-app cover launch |
 | Courier APIs | Carrier booking/tracking integration | — | not implemented | Sellers enter carrier + tracking reference manually |
@@ -157,12 +157,12 @@ restore → identical row counts, shop checks 5/5, a new sign-up succeeds).
 | --- | --- |
 | API unit (incl. route access inventory, 128 handlers) | 74/74 |
 | API integration (live checkout journey, identity, password, local catalogue) | 23/23 |
-| Commerce integration (orders, coupons incl. concurrent one-use, cross-seller isolation) | 45/45 |
+| Commerce integration (orders, coupons incl. concurrent one-use, cross-seller isolation) | 46/46 |
 | Catalog integration | 15/15 |
 | Database integration (migrations, checksums) | 17/17 |
-| Seller Center unit / shop unit / app unit | 31/31 · 21/21 · 59/59 |
-| Browser, local stack: e2e, mobile-app, mobile-seller | 15/15 · 20/20 · 13/13 |
-| Browser, local stack, this week's features | coupons 3/3, team 3/3, order-notes 3/3, order-filter 2/2, delivery-note 2/2, offer-import 1/1, quick-update 3/3, commune-filter 3/3, logo 3/3, print-order 2/2, delivery-days 3/3, password-change 3/3, reports 4/4 |
+| Seller Center unit / shop unit / app unit | 32/32 · 21/21 · 60/60 |
+| Browser, local stack: e2e, mobile-app, mobile-seller | 15/15 · 20/20 · 15/15 |
+| Browser, local stack, this week's features | coupons 3/3, team 3/3, order-notes 3/3, order-filter 3/3, delivery-note 2/2, offer-import 1/1, quick-update 3/3, commune-filter 3/3, logo 3/3, print-order 2/2, delivery-days 3/3, password-change 3/3, reports 4/4 |
 | Accessibility (axe, WCAG 2.1 AA) on the 8 new pages | 0 violations |
 | Phone width (390 px) on the new Seller Center pages | no horizontal overflow |
 | Staging: deployed-journey / deployed-shop / restore drill | 28/28 + 27/27 + 28/28 after upgrade · 5/5 · passed |
@@ -187,7 +187,6 @@ run on staging), load beyond one machine (single VPS design).
 | Blocker (external) | No production server/domain, SMTP, legal facts or counsel review | Live checkout cannot be switched on; owner must provide them |
 | Medium (process) | The app cannot check RC/NIF against official registers | Approval now requires staff to confirm they saw both documents (audited) and a complete legal identity; the check itself stays human |
 | Medium | Mobile app not signed for the stores or tested on physical devices (iOS simulator build runs) | Launch on the web shop and Seller Center (both mobile-friendly); app later |
-| Low | Order history in the inbox shows the latest 100 (export: 500) | Every open order is always listed (up to 500 in progress); add history paging when a vendor needs older orders on screen |
 | Medium | Off-site backup copy and uptime monitoring not configured | Configure before go-live (VPS README §5) |
 | Low | No push notifications, no courier API, no SMS gateway | Email + in-app notices; manual tracking numbers; sellers call to confirm |
 | Low | Rate limits are per API process (in memory) | Fine for the single-VPS design; revisit if scaling out |

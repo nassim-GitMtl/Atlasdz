@@ -3,12 +3,31 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
-import { Badge, Card, Empty, Field, LoadState, Screen, Segmented, text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Field,
+  LoadState,
+  Notice,
+  Screen,
+  Segmented,
+  text,
+} from '@/components/ui';
+import { errorCode } from '@/lib/api';
 import { sellerOrderFilter, type SellerOrderFilter } from '@/lib/collections';
 import { fill, formatDate, formatMoney } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { statusTone } from '@/lib/order-status';
-import { loadSellerOrders, matchesOrder } from '@/lib/seller-tools';
+import {
+  loadSellerOrders,
+  matchesOrder,
+  mergeOrders,
+  nextCursor,
+  olderOrdersPath,
+} from '@/lib/seller-tools';
+import { errorMessage } from '@/lib/strings';
 import { useSession } from '@/lib/session';
 import type { SellerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
@@ -27,16 +46,40 @@ export default function SellerOrdersScreen() {
   );
   const [filter, setFilter] = useState<SellerOrderFilter>('active');
   const [query, setQuery] = useState('');
+  // Older history pages read on request (null: none yet), and where the next one starts.
+  const [older, setOlder] = useState<{ items: SellerOrder[]; cursor: string | null } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderFailure, setOlderFailure] = useState<string | null>(null);
+  const cursor = older ? older.cursor : (orders.data?.cursor ?? null);
   // A search looks through every order; otherwise the selected group is shown.
   const searching = query.trim() !== '';
-  const list = (orders.data?.items ?? [])
-    .filter((order) =>
-      searching ? matchesOrder(order, query) : sellerOrderFilter(order.status) === filter,
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = mergeOrders(orders.data?.items ?? [], older?.items ?? []).filter((order) =>
+    searching ? matchesOrder(order, query) : sellerOrderFilter(order.status) === filter,
+  );
+
+  async function loadOlder() {
+    if (!cursor) return;
+    setLoadingOlder(true);
+    setOlderFailure(null);
+    try {
+      const page = await session.request<{ items: SellerOrder[] }>(olderOrdersPath(cursor));
+      setOlder({ items: [...(older?.items ?? []), ...page.items], cursor: nextCursor(page.items) });
+    } catch (error) {
+      setOlderFailure(errorCode(error));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   return (
-    <Screen refreshing={orders.loading && !!orders.data} onRefresh={() => void reload()}>
+    <Screen
+      refreshing={orders.loading && !!orders.data}
+      onRefresh={() => {
+        // Back to the first history page: everything shown is read again.
+        setOlder(null);
+        void reload();
+      }}
+    >
       <Field
         label={t.seller.search}
         value={query}
@@ -92,6 +135,18 @@ export default function SellerOrdersScreen() {
           </Card>
         </Pressable>
       ))}
+      {/* Open orders are all loaded; past ones (and searches through them) go back 100 at a time. */}
+      {orders.data && cursor && (searching || filter === 'done') ? (
+        <>
+          {olderFailure ? <Notice tone="error">{errorMessage(t, olderFailure)}</Notice> : null}
+          <Button
+            label={t.seller.loadOlder}
+            variant="secondary"
+            busy={loadingOlder}
+            onPress={() => void loadOlder()}
+          />
+        </>
+      ) : null}
     </Screen>
   );
 }

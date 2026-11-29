@@ -24,15 +24,29 @@ export const OPEN_ORDER_STATUSES = [
   'DELIVERY_REPORTED',
 ] as const;
 
-/** Every open order (up to 500) and the latest ones, each once, newest first. */
+/** Past orders are read 100 at a time. */
+export const HISTORY_PAGE = 100;
+
+/** The history page after `cursor` (the last order id already shown). */
+export const olderOrdersPath = (cursor: string) =>
+  `/api/v1/seller/orders?limit=${HISTORY_PAGE}&before=${encodeURIComponent(cursor)}`;
+
+/** The cursor for the next history page, or null when `page` was the last one. */
+export const nextCursor = (page: readonly SellerOrder[]) =>
+  page.length === HISTORY_PAGE ? (page.at(-1)?.id ?? null) : null;
+
+/**
+ * Every open order (up to 500) and the latest 100, each once, newest first; `cursor` continues
+ * the history with olderOrdersPath.
+ */
 export async function loadSellerOrders(
   request: (path: string) => Promise<{ items: SellerOrder[] }>,
-): Promise<{ items: SellerOrder[] }> {
+): Promise<{ items: SellerOrder[]; cursor: string | null }> {
   const [open, latest] = await Promise.all([
     request(`/api/v1/seller/orders?status=${OPEN_ORDER_STATUSES.join(',')}&limit=500`),
-    request('/api/v1/seller/orders'),
+    request(`/api/v1/seller/orders?limit=${HISTORY_PAGE}`),
   ]);
-  return { items: mergeOrders(open.items, latest.items) };
+  return { items: mergeOrders(open.items, latest.items), cursor: nextCursor(latest.items) };
 }
 
 export function mergeOrders(...lists: readonly (readonly SellerOrder[])[]): SellerOrder[] {

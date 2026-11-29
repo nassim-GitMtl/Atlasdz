@@ -40,6 +40,22 @@ await check('search narrows the list and keeps the tab', async () => {
   await page.getByRole('button', { name: 'Rechercher' }).click();
   await page.getByText('Aucune commande ne correspond.').waitFor({ timeout: 15000 });
 });
+await check('older orders load 100 at a time, without repeats, and tabs keep them', async () => {
+  // Needs more than 100 past orders (the demo seller has them after a few journey runs).
+  await page.goto(`${SC}/orders?lang=fr&tab=all`);
+  const more = page.getByRole('link', { name: 'Afficher 100 commandes plus anciennes' });
+  await more.waitFor({ timeout: 15000 });
+  const shown = await page.locator('.seller-order-card').count();
+  await more.click();
+  await page.waitForURL(/pages=2#order-/);
+  const ids = await page
+    .locator('.seller-order-card .mono')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('title')));
+  if (ids.length <= shown) throw new Error(`${ids.length} orders after loading older (${shown} before)`);
+  if (new Set(ids).size !== ids.length) throw new Error('an order is listed twice');
+  const closedTab = await page.getByRole('link', { name: /^Terminées/ }).getAttribute('href');
+  if (!closedTab?.includes('pages=2')) throw new Error(`tab link ${closedTab}`);
+});
 await browser.close();
 for (const r of results) console.log(r.join(' | '));
 process.exitCode = results.some((r) => r[0] === 'FAIL') ? 1 : 0;

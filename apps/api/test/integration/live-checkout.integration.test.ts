@@ -841,6 +841,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.ok(!delivered.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
     await http().get('/api/v1/seller/orders?status=BOGUS').set(bearer(seller)).expect(422);
     await http().get('/api/v1/seller/orders?limit=501').set(bearer(seller)).expect(422);
+    // Older pages continue after the last order seen; a malformed cursor is refused.
+    const older = await http().get(`/api/v1/seller/orders?before=${sellerOrder.id}`).set(bearer(seller)).expect(200);
+    assert.ok(!older.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
+    await http().get('/api/v1/seller/orders?before=latest').set(bearer(seller)).expect(422);
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;
     assert.deepEqual((await http().get(notes).set(bearer(seller)).expect(200)).body.items, []);

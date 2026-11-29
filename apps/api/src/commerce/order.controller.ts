@@ -273,16 +273,30 @@ export class SellerOrdersController {
     @Req() req: OrderRequest,
     @Query('status') status?: string,
     @Query('limit') limit?: string,
+    @Query('before') before?: string,
   ) {
-    // Optional filters: ?status=ACCEPTED,PREPARING (open orders are never cut off) & limit ≤ 500.
+    // Optional filters: ?status=ACCEPTED,PREPARING (open orders are never cut off) & limit ≤ 500;
+    // ?before=<order id> continues after the last order of the previous page (older orders).
     const statuses =
       status === undefined ? null : SellerOrderStatusSchema.array().min(1).max(10).safeParse(status.split(','));
     const count = limit === undefined ? 100 : Number(limit);
-    if ((statuses !== null && !statuses.success) || !Number.isInteger(count) || count < 1 || count > 500)
+    const cursor = before === undefined ? null : UuidSchema.safeParse(before);
+    if (
+      (statuses !== null && !statuses.success) ||
+      (cursor !== null && !cursor.success) ||
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > 500
+    )
       throw new SafeApplicationError('VALIDATION_FAILED');
     return {
       items: SellerOrderSchema.array().parse(
-        await this.orders.listSellerOrders(seller(req).sellerId, statuses?.data ?? null, count),
+        await this.orders.listSellerOrders(
+          seller(req).sellerId,
+          statuses?.data ?? null,
+          count,
+          cursor?.data ?? null,
+        ),
       ),
     };
   }

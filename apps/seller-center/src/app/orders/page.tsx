@@ -16,8 +16,11 @@ import {
 } from '@/lib/i18n';
 import {
   filterOrders,
+  HISTORY_PAGE,
+  MAX_HISTORY_PAGES,
   OPEN_STATUSES,
   ORDER_TABS,
+  parsePages,
   parseTab,
   type OrderTab,
 } from '@/lib/order-filter';
@@ -30,6 +33,19 @@ function statusTone(status: string): 'action' | 'good' | 'bad' | 'wait' {
   if (status === 'DELIVERED') return 'good';
   if (['DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(status)) return 'bad';
   return 'wait';
+}
+
+/** The latest `pages` × 100 orders, following the API cursor; `more` when older ones remain. */
+async function history(token: string, pages: number) {
+  const items: SellerOrder[] = [];
+  let before: string | undefined;
+  for (let page = 0; page < pages; page += 1) {
+    const result = await listSellerOrders(token, { limit: HISTORY_PAGE, ...(before ? { before } : {}) });
+    items.push(...result.items);
+    before = result.items.at(-1)?.id;
+    if (result.items.length < HISTORY_PAGE || !before) return { items, more: false };
+  }
+  return { items, more: true };
 }
 
 export default async function Orders({
@@ -45,17 +61,18 @@ export default async function Orders({
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
   const tab = parseTab(params.tab);
   const query = typeof params.q === 'string' ? params.q.slice(0, 80) : '';
-  // Every open order (never cut off by older history) plus the latest 100 for the history tabs.
+  const pages = parsePages(params.pages);
+  // Every open order (never cut off by older history) plus the latest history, 100 per page.
   const result = await Promise.all([
     listSellerOrders(token, { statuses: OPEN_STATUSES, limit: 500 }),
-    listSellerOrders(token),
+    history(token, pages),
   ])
     .then(([open, recent]) => {
       const byId = new Map([...open.items, ...recent.items].map((order) => [order.id, order]));
       const items = [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return { items, error: undefined };
+      return { items, more: recent.more, lastId: recent.items.at(-1)?.id, error: undefined };
     })
-    .catch((error: unknown) => ({ items: undefined, error }));
+    .catch((error: unknown) => ({ items: undefined, more: false, lastId: undefined, error }));
   return (
     <Shell locale={locale} currentPath="/orders" signedIn local={local}>
       <div className="page-heading">
@@ -70,7 +87,16 @@ export default async function Orders({
       </div>
       <p className="notice">{t.notice}</p>
       {result.items ? (
-        <OrderList orders={result.items} tab={tab} query={query} locale={locale} t={t} />
+        <OrderList
+          orders={result.items}
+          tab={tab}
+          query={query}
+          pages={pages}
+          more={result.more}
+          lastId={result.lastId}
+          locale={locale}
+          t={t}
+        />
       ) : (
         <ServiceState error={result.error} locale={locale} retryPath="/orders" />
       )}
@@ -89,19 +115,29 @@ function OrderList({
   orders,
   tab,
   query,
+  pages,
+  more,
+  lastId,
   locale,
   t,
 }: {
   readonly orders: readonly SellerOrder[];
   readonly tab: OrderTab;
   readonly query: string;
+  /** History pages shown, and whether older orders remain past `lastId`. */
+  readonly pages: number;
+  readonly more: boolean;
+  readonly lastId: string | undefined;
   readonly locale: Locale;
   readonly t: ReturnType<typeof orderText>;
 }) {
   const { items, counts } = filterOrders(orders, tab, query);
   const index = locale === 'fr' ? 0 : locale === 'ar' ? 1 : 2;
-  const tabHref = (which: OrderTab) =>
-    `${href('/orders', locale)}&tab=${which}${query ? `&q=${encodeURIComponent(query)}` : ''}`;
+  const tabHref = (which: OrderTab, pageCount = pages) =>
+    `${href('/orders', locale)}&tab=${which}${query ? `&q=${encodeURIComponent(query)}` : ''}${
+      pageCount > 1 ? `&pages=${pageCount}` : ''
+    }`;
+  const historyShown = tab === 'closed' || tab === 'all' || query !== '';
   return (
     <>
       <div className="order-filters">
@@ -123,6 +159,7 @@ function OrderList({
         <form action="/orders" className="order-search" role="search">
           <input type="hidden" name="lang" value={locale} />
           <input type="hidden" name="tab" value={tab} />
+          {pages > 1 && <input type="hidden" name="pages" value={pages} />}
           <label htmlFor="order-q" className="sr-only">
             {lang(locale, 'Rechercher une commande', 'البحث عن طلب', 'Search orders')}
           </label>
@@ -144,13 +181,13 @@ function OrderList({
           </button>
         </form>
       </div>
-      {(tab === 'closed' || tab === 'all') && (
+      {historyShown && more && (
         <p className="muted order-history-note">
           {lang(
             locale,
-            'Toutes les commandes en cours sont affichées ; l’historique montre les 100 dernières (l’export CSV en contient 500).',
-            'تُعرض كل الطلبات الجارية؛ ويعرض السجل آخر 100 طلب (يحتوي ملف CSV على 500).',
-            'Every order in progress is shown; history shows the latest 100 (the CSV export holds 500).',
+            `Toutes les commandes en cours sont affichées ; l’historique montre les ${pages * HISTORY_PAGE} dernières.`,
+            `تُعرض كل الطلبات الجارية؛ ويعرض السجل آخر ${pages * HISTORY_PAGE} طلب.`,
+            `Every order in progress is shown; history shows the latest ${pages * HISTORY_PAGE}.`,
           )}
         </p>
       )}
@@ -170,7 +207,7 @@ function OrderList({
           </div>
         )}
         {items.map((order) => (
-          <article className="seller-order-card" key={order.id}>
+          <article className="seller-order-card" key={order.id} id={`order-${order.id}`}>
             <div className="order-row__head">
               <h2>
                 <Link href={href(`/orders/${order.id}`, locale)}>
@@ -216,6 +253,19 @@ function OrderList({
           </article>
         ))}
       </section>
+      {historyShown && more && pages < MAX_HISTORY_PAGES && (
+        <p className="order-history-more">
+          {/* Back at the last order already seen: the older ones follow it. */}
+          <Link className="button secondary" href={`${tabHref(tab, pages + 1)}${lastId ? `#order-${lastId}` : ''}`}>
+            {lang(
+              locale,
+              `Afficher ${HISTORY_PAGE} commandes plus anciennes`,
+              `عرض ${HISTORY_PAGE} طلب أقدم`,
+              `Show ${HISTORY_PAGE} older orders`,
+            )}
+          </Link>
+        </p>
+      )}
     </>
   );
 }

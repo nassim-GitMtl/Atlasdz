@@ -1030,6 +1030,27 @@ describe('transactional synthetic order routing', () => {
     );
     await cancel(repo, customerId, other.id);
   });
+  it('pages a seller inbox with a cursor: newest first, no gaps or repeats', async () => {
+    const { repo, sellerOrder } = await placed();
+    await placed();
+    await placed();
+    const sellerId = sellerOrder.snapshot.sellerId;
+    const all = (await repo.listSellerOrders(sellerId, null, 500)).map((item) => item.id);
+    assert.ok(all.length >= 3);
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 500; page += 1) {
+      const items: SellerOrder[] = await repo.listSellerOrders(sellerId, null, 2, cursor);
+      paged.push(...items.map((item) => item.id));
+      if (items.length < 2) break;
+      cursor = items.at(-1)?.id ?? null;
+    }
+    assert.deepEqual(paged, all);
+    // A cursor from another seller (or unknown) never reveals or skips into other data.
+    const otherSeller = ids.sellers.find((id) => id !== sellerId) as string;
+    assert.deepEqual(await repo.listSellerOrders(otherSeller, null, 10, all[0]), []);
+    assert.deepEqual(await repo.listSellerOrders(sellerId, null, 10, randomUUID()), []);
+  });
   it('refuses changed price/cart terms, expired quotes and foreign quote ownership', async () => {
     const { repo, customerId } = await fixture();
     await carts.setItem(customerId, offer, { quantity: 1, expectedVersion: 0 });

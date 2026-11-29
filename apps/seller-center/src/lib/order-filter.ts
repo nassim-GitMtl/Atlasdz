@@ -12,6 +12,16 @@ const TAB_STATUSES: Record<Exclude<OrderTab, 'all'>, readonly SellerOrder['statu
 /** Orders still in progress: the inbox loads all of them, whatever their age. */
 export const OPEN_STATUSES = [...TAB_STATUSES.todo, ...TAB_STATUSES.shipped];
 
+/** History is read 100 orders at a time, at most 10 pages (1,000 orders) on one screen. */
+export const HISTORY_PAGE = 100;
+export const MAX_HISTORY_PAGES = 10;
+
+/** `?pages=` from the address: how many history pages to show (1 to 10). */
+export const parsePages = (value: unknown): number => {
+  const pages = typeof value === 'string' && /^\d{1,2}$/.test(value) ? Number(value) : 1;
+  return Math.min(Math.max(pages, 1), MAX_HISTORY_PAGES);
+};
+
 export const parseTab = (value: unknown): OrderTab =>
   ORDER_TABS.includes(value as OrderTab) ? (value as OrderTab) : 'todo';
 

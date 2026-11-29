@@ -175,11 +175,17 @@ export async function revokeSellerSession(token: string): Promise<void> {
 /** Newest first; `statuses` limits to some states (every open order), `limit` up to 500. */
 export const listSellerOrders = (
   token: string,
-  options: { readonly statuses?: readonly string[]; readonly limit?: number } = {},
+  options: {
+    readonly statuses?: readonly string[];
+    readonly limit?: number;
+    /** An order id from the previous page: continue with the orders placed before it. */
+    readonly before?: string;
+  } = {},
 ) => {
   const query = new URLSearchParams();
   if (options.statuses?.length) query.set('status', options.statuses.join(','));
   if (options.limit) query.set('limit', String(options.limit));
+  if (options.before) query.set('before', options.before);
   const suffix = query.size ? `?${query.toString()}` : '';
   return request(
     `/api/v1/seller/orders${suffix}`,

@@ -392,6 +392,35 @@ await check('discount codes: create, duplicate refused, disable', async () => {
     await page.waitForTimeout(500);
   }
 });
+await check('finished orders: 100 older at a time, none repeated', async () => {
+  // Needs more than 100 orders (the demo seller has them after a few runs).
+  const latest = (await call('/api/v1/seller/orders?limit=100', sellerToken)).items;
+  if (latest.length < 100) throw new Error(`only ${latest.length} orders: nothing older to page`);
+  const open = (
+    await call(
+      '/api/v1/seller/orders?status=AWAITING_SELLER,ACCEPTED,PREPARING,SHIPPED,DELIVERY_REPORTED&limit=500',
+      sellerToken,
+    )
+  ).items;
+  const page2 = (await call(`/api/v1/seller/orders?limit=100&before=${latest.at(-1).id}`, sellerToken))
+    .items;
+  const loaded = new Set([...open, ...latest].map((item) => item.id));
+  const done = ['DELIVERED', 'DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'];
+  const expected = page2.filter((item) => done.includes(item.status) && !loaded.has(item.id)).length;
+  await page.goto(`${APP}/seller-orders`);
+  await page.getByRole('tab', { name: 'Terminées' }).click({ timeout: 15000 });
+  const more = page.getByRole('button', { name: 'Afficher 100 commandes plus anciennes' });
+  await more.waitFor({ timeout: 15000 });
+  const links = page.getByRole('link');
+  const before = await links.count();
+  await more.click();
+  for (let attempt = 0; ; attempt += 1) {
+    const added = (await links.count()) - before;
+    if (added === expected) break;
+    if (attempt > 30) throw new Error(`${added} orders added, expected ${expected}`);
+    await page.waitForTimeout(500);
+  }
+});
 await check('team: invite a member, then remove them', async () => {
   // The local API logs emails instead of sending them; the address is synthetic.
   const email = `appteam-${tag}@example.dz`;

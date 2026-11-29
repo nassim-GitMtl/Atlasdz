@@ -260,3 +260,4 @@ body { background: var(--surface); }
 .review-checks legend { font-weight: 700; padding: 0 4px; }
 .review-checks label { display: flex; gap: 8px; align-items: flex-start; }
 .order-history-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.order-history-more { margin: 16px 0 0; text-align: center; }
