@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
@@ -385,6 +386,9 @@ async function main(): Promise<void> {
   if (environment['DATABASE_URL'] === undefined || environment['DATABASE_URL'].length === 0) {
     throw new Error('DATABASE_URL is required through the environment or .env.local.');
   }
+  // The API refuses to start without its identity key; CI has no .env.local, so this run gets a
+  // throwaway random key (never stored anywhere).
+  environment['IDENTITY_SECRET_KEY'] ??= randomBytes(32).toString('base64');
 
   const child = startApi(environment);
   const baseUrl = `http://${LOOPBACK_HOST}:${port}`;
