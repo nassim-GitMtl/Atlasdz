@@ -192,7 +192,7 @@ export class ProductMediaService {
     const logoUrl = `/media/${file}`;
     await mkdir(this.directory, { recursive: true });
     await writeFile(join(this.directory, file), input.bytes, { mode: 0o640 });
-    let previous: string | null = null;
+    let previous: string | null;
     try {
       const updated = await this.pool.query<{ previous: string | null }>(
         `WITH old AS (SELECT id, logo_url FROM sellers.sellers

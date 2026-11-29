@@ -80,8 +80,11 @@ Real cash-on-delivery orders are **off** until you set `ATLAS_LIVE_CHECKOUT=true
 ### Monitoring
 
 Install the monitor once (checks HTTPS, containers, database readiness, disk, backup age, API
-error spikes and order emails failed or stuck in the outbox every 5 minutes; emails
-`ALERT_EMAIL` through `secrets/smtp-url`, at most hourly). Order emails (new order, status,
+error spikes, order emails failed or stuck in the outbox, and suspicious activity every 5
+minutes; emails `ALERT_EMAIL` through `secrets/smtp-url`, at most hourly). Suspicious activity:
+more than `MONITOR_MAX_FAILED_SIGNINS` (30) refused sign-ins or password checks in 15 minutes
+(audit log), or more than `MONITOR_MAX_BLOCKED` (100) requests refused (403) or rate-limited
+(429) by the proxy in 5 minutes; set either in `atlas.env` to tune. Order emails (new order, status,
 buyer cancellation, a reminder after 6 h without acceptance) go through the outbox and retry
 with backoff; the staff dashboard shows the same stuck count and the 30-day order funnel.
 

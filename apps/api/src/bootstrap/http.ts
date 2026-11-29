@@ -1,4 +1,3 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { createMetricsRegistry, type RuntimeConfig } from '@atlas/platform';
@@ -116,14 +115,8 @@ export async function createApiApplication(
       callback(null, origin === undefined || options.config.corsAllowedOrigins.includes(origin));
     },
   });
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: false,
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      errorHttpStatusCode: 422,
-    }),
-  );
+  // Request bodies, queries and parameters are validated per route with strict zod schemas
+  // (unknown fields refused); there are no class-validator DTOs.
   app.useGlobalFilters(app.get(GlobalErrorFilter));
 
   return app;
