@@ -62,10 +62,9 @@ for (const [label, url] of [
       'framing',
     );
     must(!!h.get('referrer-policy') && !!h.get('permissions-policy'), 'referrer/permissions');
-    must(
-      !h.get('x-powered-by') && !h.get('server'),
-      `leaks ${h.get('x-powered-by') ?? h.get('server')}`,
-    );
+    // No framework or version disclosure; a bare platform name ("Server: Vercel") is not one.
+    const server = h.get('server') ?? '';
+    must(!h.get('x-powered-by') && !/\d/.test(server), `leaks ${h.get('x-powered-by') ?? server}`);
   });
 }
 for (const [label, url] of [
@@ -101,60 +100,7 @@ await check('XSS', 'search text is escaped in the page', async () => {
   must(!html.includes(payload) && !html.includes('<img src=x onerror'), 'payload reflected raw');
 });
 
-// --- Exposed files and debug surfaces ---------------------------------------------------------
-const secretMarkers =
-  /DATABASE_URL|PRIVATE KEY|IDENTITY_SECRET|POSTGRES_PASSWORD|"dependencies"|ref: refs\/|\[core\]|lockfileVersion|smtp:\/\//;
-for (const host of [...new Set([SHOP, SELLER, API_ORIGIN])]) {
-  await check(
-    'Exposed files',
-    `${new URL(host).hostname}: no config, source, git or backup files`,
-    async () => {
-      const paths = [
-        '/.env',
-        '/.env.local',
-        '/.env.production',
-        '/atlas.env',
-        '/.git/HEAD',
-        '/.git/config',
-        '/package.json',
-        '/pnpm-lock.yaml',
-        '/next.config.ts',
-        '/server.js',
-        '/Dockerfile',
-        '/compose.yml',
-        '/secrets/postgres-owner-password',
-        '/backups/',
-        '/node_modules/next/package.json',
-        '/media/..%2f..%2fpackage.json',
-        '/media/%2e%2e/%2e%2e/etc/passwd',
-        '/_next/../server.js',
-        '/api/v1/../../package.json',
-        '/api/docs',
-        '/api/swagger.json',
-        '/graphql',
-        '/debug',
-        '/__nextjs_original-stack-frame',
-        '/_next/webpack-hmr',
-        '/.DS_Store',
-      ];
-      const exposed = [];
-      for (const path of paths) {
-        const r = await get(`${host}${path}`);
-        const body = r.status === 200 ? await r.text() : '';
-        if (r.status === 200 && secretMarkers.test(body)) exposed.push(`${path} (${r.status})`);
-      }
-      must(exposed.length === 0, exposed.join(', '));
-      return `${paths.length} paths`;
-    },
-  );
-}
-await check('Exposed files', 'no browser source maps', async () => {
-  const html = await (await get(`${SHOP}/`)).text();
-  const chunk = /src="(\/_next\/static\/[^"]+\.js)"/.exec(html)?.[1];
-  must(chunk, 'no chunk found');
-  const r = await get(`${SHOP}${chunk}.map`);
-  must(r.status !== 200, `${chunk}.map is served`);
-});
+// --- Debug surfaces ---------------------------------------------------------------------------
 await check('Debug mode', 'local test sign-in endpoint does not exist', async () => {
   const r = await get(`${API}/local/session`, json({ account: 'seller' }));
   must(r.status === 404, `HTTP ${r.status}`);
@@ -345,6 +291,60 @@ await check('Rate limiting', 'repeated sign-in attempts are throttled (HTTP 429)
   return `429 at attempt ${throttledAt}`;
 });
 
+await check('Exposed files', 'no browser source maps', async () => {
+  const html = await (await get(`${SHOP}/`)).text();
+  const chunk = /src="(\/_next\/static\/[^"]+\.js)"/.exec(html)?.[1];
+  must(chunk, 'no chunk found');
+  const r = await get(`${SHOP}${chunk}.map`);
+  must(r.status !== 200, `${chunk}.map is served`);
+});
+// --- Exposed files (last: hosts such as Vercel challenge a client that scans for them) ----------
+const secretMarkers =
+  /DATABASE_URL|PRIVATE KEY|IDENTITY_SECRET|POSTGRES_PASSWORD|"dependencies"|ref: refs\/|\[core\]|lockfileVersion|smtp:\/\//;
+for (const host of [...new Set([SHOP, SELLER, API_ORIGIN])]) {
+  await check(
+    'Exposed files',
+    `${new URL(host).hostname}: no config, source, git or backup files`,
+    async () => {
+      const paths = [
+        '/.env',
+        '/.env.local',
+        '/.env.production',
+        '/atlas.env',
+        '/.git/HEAD',
+        '/.git/config',
+        '/package.json',
+        '/pnpm-lock.yaml',
+        '/next.config.ts',
+        '/server.js',
+        '/Dockerfile',
+        '/compose.yml',
+        '/secrets/postgres-owner-password',
+        '/backups/',
+        '/node_modules/next/package.json',
+        '/media/..%2f..%2fpackage.json',
+        '/media/%2e%2e/%2e%2e/etc/passwd',
+        '/_next/../server.js',
+        '/api/v1/../../package.json',
+        '/api/docs',
+        '/api/swagger.json',
+        '/graphql',
+        '/debug',
+        '/__nextjs_original-stack-frame',
+        '/_next/webpack-hmr',
+        '/.DS_Store',
+      ];
+      const exposed = [];
+      for (const path of paths) {
+        const r = await get(`${host}${path}`);
+        const body = r.status === 200 ? await r.text() : '';
+        if (r.status === 200 && secretMarkers.test(body)) exposed.push(`${path} (${r.status})`);
+      }
+      must(exposed.length === 0, exposed.join(', '));
+      return `${paths.length} paths`;
+    },
+  );
+}
 for (const r of results) console.log(r.join(' | '));
 const failed = results.filter((r) => r[0] === 'FAIL').length;
 console.log(`${results.length - failed}/${results.length} passed`);
