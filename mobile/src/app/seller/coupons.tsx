@@ -1,0 +1,237 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Field,
+  LoadState,
+  Notice,
+  Screen,
+  Segmented,
+  text,
+} from '@/components/ui';
+import { errorCode } from '@/lib/api';
+import {
+  COUPON_DURATIONS,
+  COUPONS_PER_SELLER,
+  couponInput,
+  couponState,
+  type CouponDuration,
+} from '@/lib/coupons';
+import { fill, formatDate, formatMoney } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
+import { useSession } from '@/lib/session';
+import { errorMessage, type Strings } from '@/lib/strings';
+import type { SellerCoupon } from '@/lib/types';
+import { useRequest } from '@/lib/use-request';
+
+const failureText = (t: Strings, code: string, full: boolean) =>
+  code === 'VALIDATION_FAILED'
+    ? t.coupons.invalid
+    : code === 'ACCOUNT_CONFLICT'
+      ? t.coupons.exists
+      : code === 'RATE_LIMITED' && full
+        ? t.coupons.limit
+        : errorMessage(t, code);
+
+/** The shop's discount codes: a percentage off its items, funded by the shop (owner only). */
+export default function SellerCouponsScreen() {
+  const { t } = useI18n();
+  const session = useSession();
+  const coupons = useRequest('seller-coupons', () =>
+    session.request<{ items: SellerCoupon[] }>('/api/v1/seller/coupons'),
+  );
+  const items = coupons.data?.items ?? [];
+  const full = items.length >= COUPONS_PER_SELLER;
+  return (
+    <Screen refreshing={coupons.loading && !!coupons.data} onRefresh={() => void coupons.reload()}>
+      <Text style={text.muted}>{t.coupons.intro}</Text>
+      <LoadState
+        loading={coupons.loading && !coupons.data}
+        error={coupons.data ? undefined : coupons.error}
+        onRetry={() => void coupons.reload()}
+      />
+      {coupons.data && items.length === 0 ? (
+        <Empty icon="pricetag-outline" text={t.coupons.empty} />
+      ) : null}
+      {items.map((coupon) => (
+        <CouponCard key={coupon.id} coupon={coupon} onDone={() => void coupons.reload()} />
+      ))}
+      {items.length > 0 ? <Text style={text.muted}>{t.coupons.keepNote}</Text> : null}
+      {coupons.data ? (
+        full ? (
+          <Notice tone="info">{t.coupons.limit}</Notice>
+        ) : (
+          <NewCouponCard full={full} onDone={() => void coupons.reload()} />
+        )
+      ) : null}
+    </Screen>
+  );
+}
+
+function CouponCard({
+  coupon,
+  onDone,
+}: {
+  readonly coupon: SellerCoupon;
+  readonly onDone: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const state = couponState(coupon);
+
+  async function toggle() {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request(
+        `/api/v1/seller/coupons/${coupon.id}/${coupon.active ? 'disable' : 'enable'}`,
+        { method: 'POST' },
+      );
+      onDone();
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const details = [
+    coupon.maxUses === null
+      ? fill(t.coupons.uses, { count: coupon.usedCount })
+      : fill(t.coupons.usesOf, { count: coupon.usedCount, max: coupon.maxUses }),
+    coupon.minSubtotalMinor > 0
+      ? fill(t.coupons.from, { amount: formatMoney(coupon.minSubtotalMinor, locale) })
+      : null,
+    coupon.endsAt ? fill(t.coupons.until, { date: formatDate(coupon.endsAt, locale) }) : null,
+  ].filter((line): line is string => line !== null);
+
+  return (
+    <Card>
+      <View style={styles.row}>
+        <Text style={[text.heading, styles.code]} numberOfLines={1}>
+          {coupon.code}
+        </Text>
+        <Text style={text.price}>−{coupon.percentOff} %</Text>
+      </View>
+      <View style={styles.row}>
+        <Badge
+          label={t.coupons[state]}
+          tone={state === 'active' ? 'good' : state === 'disabled' ? 'neutral' : 'wait'}
+        />
+      </View>
+      <Text style={text.muted}>{details.join(' · ')}</Text>
+      {failure ? <Notice tone="error">{failureText(t, failure, false)}</Notice> : null}
+      <Button
+        label={coupon.active ? t.coupons.disable : t.coupons.enable}
+        variant="secondary"
+        busy={busy}
+        onPress={() => void toggle()}
+      />
+    </Card>
+  );
+}
+
+function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDone: () => void }) {
+  const { t } = useI18n();
+  const session = useSession();
+  const [code, setCode] = useState('');
+  const [percent, setPercent] = useState('');
+  const [minimum, setMinimum] = useState('');
+  const [maxUses, setMaxUses] = useState('');
+  const [days, setDays] = useState<CouponDuration>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
+  const input = couponInput({ code, percent, minimum, maxUses, days });
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setCreated(null);
+  };
+
+  async function create() {
+    if (!input) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request('/api/v1/seller/coupons', { body: input });
+      setCreated(input.code);
+      setCode('');
+      setPercent('');
+      setMinimum('');
+      setMaxUses('');
+      setDays(null);
+      onDone();
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <Text style={text.heading}>{t.coupons.newTitle}</Text>
+      <Field
+        label={t.coupons.code}
+        value={code}
+        onChangeText={edit((value) => setCode(value.toUpperCase()))}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={20}
+      />
+      <Field
+        label={t.coupons.percent}
+        value={percent}
+        onChangeText={edit(setPercent)}
+        keyboardType="number-pad"
+        maxLength={2}
+      />
+      <Field
+        label={t.coupons.minimum}
+        value={minimum}
+        onChangeText={edit(setMinimum)}
+        keyboardType="decimal-pad"
+      />
+      <Field
+        label={t.coupons.maxUses}
+        value={maxUses}
+        onChangeText={edit(setMaxUses)}
+        keyboardType="number-pad"
+        maxLength={6}
+      />
+      <Text style={text.body}>{t.coupons.ends}</Text>
+      <Segmented<string>
+        options={COUPON_DURATIONS.map((value) => [
+          String(value),
+          value === null ? t.coupons.noEnd : fill(t.coupons.days, { days: value }),
+        ])}
+        value={String(days)}
+        onChange={(value) => {
+          setDays(value === 'null' ? null : (Number(value) as CouponDuration));
+          setCreated(null);
+        }}
+      />
+      {created ? (
+        <Notice tone="success">{fill(t.coupons.created, { code: created })}</Notice>
+      ) : null}
+      {failure ? <Notice tone="error">{failureText(t, failure, full)}</Notice> : null}
+      <Button
+        label={t.coupons.create}
+        busy={busy}
+        disabled={!input}
+        onPress={() => void create()}
+      />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  code: { flex: 1, letterSpacing: 1 },
+});

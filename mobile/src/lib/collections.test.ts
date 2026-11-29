@@ -6,6 +6,7 @@ import {
   canReject,
   canReportFailure,
   categoryImage,
+  currentSummaries,
   dinarsText,
   nextSellerAction,
   parseDinars,
@@ -147,5 +148,34 @@ describe('dinar amounts typed by sellers', () => {
     assert.equal(parseDinars('1.234'), null);
     assert.equal(dinarsText(450000), '4500');
     assert.equal(dinarsText(450050), '4500.50');
+  });
+});
+
+describe('saved products with current prices', () => {
+  const product = (slug: string, prices: number[]) =>
+    ({
+      slug,
+      title: { fr: slug },
+      imageUrl: `/assets/${slug}.webp`,
+      offers: prices.map((priceMinor) => ({ priceMinor })),
+    }) as unknown as CatalogProduct;
+  const saved = (slug: string, priceMinor: number) => ({
+    slug,
+    title: { fr: slug },
+    imageUrl: `/assets/${slug}.webp`,
+    priceMinor,
+  });
+  it('shows today’s lowest price in the saved order and leaves out products off sale', () => {
+    const list = currentSummaries(
+      [saved('friteuse', 1_250_000), saved('valise', 980_000), saved('retire', 100_000)],
+      [product('valise', [990_000, 1_000_000]), product('friteuse', [1_251_000]), product('vide', [])],
+    );
+    assert.deepEqual(
+      list.map((item) => [item.slug, item.priceMinor]),
+      [
+        ['friteuse', 1_251_000],
+        ['valise', 990_000],
+      ],
+    );
   });
 });

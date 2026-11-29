@@ -15,6 +15,21 @@ export const summarize = (product: CatalogProduct): ProductSummary => ({
   priceMinor: Math.min(...product.offers.map((offer) => offer.priceMinor)),
 });
 
+/**
+ * Saved products (favorites, recently viewed) as the catalogue lists them now: current price,
+ * title and photo, in the saved order. Products no longer on sale are left out, so the phone
+ * never shows a price that is no longer offered.
+ */
+export function currentSummaries(
+  saved: readonly ProductSummary[],
+  products: readonly CatalogProduct[],
+): ProductSummary[] {
+  const listed = new Map(
+    products.filter((product) => product.offers.length > 0).map((p) => [p.slug, summarize(p)]),
+  );
+  return saved.flatMap((item) => listed.get(item.slug) ?? []);
+}
+
 /** Adds the product at the front, or removes it when already a favorite. */
 export function toggleFavorite(list: readonly ProductSummary[], item: ProductSummary) {
   return list.some((entry) => entry.slug === item.slug)

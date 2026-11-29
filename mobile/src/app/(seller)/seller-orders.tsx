@@ -8,7 +8,7 @@ import { sellerOrderFilter, type SellerOrderFilter } from '@/lib/collections';
 import { fill, formatDate, formatMoney } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { statusTone } from '@/lib/order-status';
-import { matchesOrder } from '@/lib/seller-tools';
+import { loadSellerOrders, matchesOrder } from '@/lib/seller-tools';
 import { useSession } from '@/lib/session';
 import type { SellerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
@@ -17,7 +17,7 @@ export default function SellerOrdersScreen() {
   const { t, locale } = useI18n();
   const session = useSession();
   const orders = useRequest('seller-orders-list', () =>
-    session.request<{ items: SellerOrder[] }>('/api/v1/seller/orders'),
+    loadSellerOrders((path) => session.request<{ items: SellerOrder[] }>(path)),
   );
   const { reload } = orders;
   useFocusEffect(

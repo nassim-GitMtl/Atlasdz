@@ -6,8 +6,10 @@ import {
   deliveredSince,
   deliverySlip,
   earliestDeadline,
+  loadSellerOrders,
   lowStock,
   matchesOrder,
+  mergeOrders,
 } from './seller-tools';
 import { strings } from './strings';
 import type { SellerOffer, SellerOrder } from './types';
@@ -97,5 +99,30 @@ describe('seller tools', () => {
       'fr',
     );
     assert.match(test, /rien à encaisser/u);
+  });
+});
+
+describe('seller order list', () => {
+  const id = (n: number) => `a1b2c3d4-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  it('keeps open orders older than the latest page, once each, newest first', async () => {
+    const old = order({ id: id(1), status: 'ACCEPTED', createdAt: '2026-01-02T09:00:00.000Z' });
+    const recent = order({ id: id(2), status: 'AWAITING_SELLER', createdAt: '2026-11-20T09:00:00.000Z' });
+    const closed = order({ id: id(3), status: 'DELIVERED', createdAt: '2026-11-21T09:00:00.000Z' });
+    const asked: string[] = [];
+    const result = await loadSellerOrders(async (path) => {
+      asked.push(path);
+      return { items: path.includes('status=') ? [recent, old] : [closed, recent] };
+    });
+    assert.deepEqual(
+      result.items.map((item) => item.id),
+      [id(3), id(2), id(1)],
+    );
+    assert.ok(asked.some((path) => /status=AWAITING_SELLER,ACCEPTED,PREPARING,SHIPPED,DELIVERY_REPORTED&limit=500$/.test(path)));
+    assert.ok(asked.includes('/api/v1/seller/orders'));
+  });
+  it('keeps the first copy when an order appears twice', () => {
+    const first = order({ id: id(4), status: 'SHIPPED' });
+    const stale = order({ id: id(4), status: 'ACCEPTED' });
+    assert.equal(mergeOrders([first], [stale])[0]?.status, 'SHIPPED');
   });
 });

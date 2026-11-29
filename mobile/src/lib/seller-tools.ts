@@ -12,6 +12,35 @@ export function lowStock(offers: readonly SellerOffer[]): SellerOffer[] {
     .sort((a, b) => a.availableQuantity - b.availableQuantity);
 }
 
+/**
+ * Orders still in progress. The API returns only the latest 100 orders by default, so these are
+ * asked for separately: an open order never drops off the list, whatever its age.
+ */
+export const OPEN_ORDER_STATUSES = [
+  'AWAITING_SELLER',
+  'ACCEPTED',
+  'PREPARING',
+  'SHIPPED',
+  'DELIVERY_REPORTED',
+] as const;
+
+/** Every open order (up to 500) and the latest ones, each once, newest first. */
+export async function loadSellerOrders(
+  request: (path: string) => Promise<{ items: SellerOrder[] }>,
+): Promise<{ items: SellerOrder[] }> {
+  const [open, latest] = await Promise.all([
+    request(`/api/v1/seller/orders?status=${OPEN_ORDER_STATUSES.join(',')}&limit=500`),
+    request('/api/v1/seller/orders'),
+  ]);
+  return { items: mergeOrders(open.items, latest.items) };
+}
+
+export function mergeOrders(...lists: readonly (readonly SellerOrder[])[]): SellerOrder[] {
+  const byId = new Map<string, SellerOrder>();
+  for (const list of lists) for (const order of list) if (!byId.has(order.id)) byId.set(order.id, order);
+  return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /** Search by customer name, phone digits (3 or more) or the start of the order number. */
 export function matchesOrder(order: SellerOrder, query: string): boolean {
   const q = query.trim().toLowerCase();

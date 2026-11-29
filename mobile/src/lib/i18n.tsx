@@ -1,4 +1,5 @@
 import { reloadAppAsync } from 'expo';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { getLocales } from 'expo-localization';
 import {
   createContext,
@@ -11,11 +12,35 @@ import {
 } from 'react';
 import { I18nManager, Platform } from 'react-native';
 
-import { readValue, writeValue } from './storage';
+import { readValue, removeValue, writeValue } from './storage';
 import { strings, type Strings } from './strings';
 import type { Locale } from './types';
 
 const KEY = 'atlas.locale';
+/** The language a direction restart was last tried for (see matchDirection). */
+const DIRECTION_RETRY_KEY = 'atlas.direction-retry';
+
+/**
+ * Native layout follows the app's language: Arabic right to left, French and English left to
+ * right. The phone's own language decides it at first (an Arabic phone starts right to left), so
+ * a different saved choice is applied with one restart. Never twice in a row for the same
+ * language, and not in Expo Go, which resets the direction on every start.
+ */
+async function matchDirection(locale: Locale) {
+  if (Platform.OS === 'web') return;
+  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return;
+  const rtl = locale === 'ar';
+  const retried = await readValue(DIRECTION_RETRY_KEY);
+  if (I18nManager.isRTL === rtl) {
+    if (retried !== null) await removeValue(DIRECTION_RETRY_KEY);
+    return;
+  }
+  if (retried === locale) return;
+  await writeValue(DIRECTION_RETRY_KEY, locale);
+  I18nManager.allowRTL(rtl);
+  I18nManager.forceRTL(rtl);
+  await reloadAppAsync('layout direction');
+}
 
 interface I18n {
   readonly locale: Locale;
@@ -36,8 +61,10 @@ export function I18nProvider({ children }: { readonly children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(deviceLocale);
 
   useEffect(() => {
-    void readValue(KEY).then((saved) => {
-      if (saved === 'fr' || saved === 'ar' || saved === 'en') setLocaleState(saved);
+    void readValue(KEY).then(async (saved) => {
+      const chosen = saved === 'fr' || saved === 'ar' || saved === 'en' ? saved : deviceLocale();
+      setLocaleState(chosen);
+      await matchDirection(chosen);
     });
   }, []);
 

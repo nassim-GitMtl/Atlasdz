@@ -24,7 +24,7 @@ import { categoryImage, type SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { fill, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import { useLibrary } from '@/lib/library';
+import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { fontFor } from '@/lib/fonts';
 import { colors, gap } from '@/lib/theme';
 import type { CatalogCategoryList, CatalogProduct, CatalogProductList, Locale } from '@/lib/types';
@@ -49,6 +49,8 @@ export default function HomeScreen() {
   const { t, locale, setLocale } = useI18n();
   const insets = useSafeAreaInsets();
   const library = useLibrary();
+  // Recently viewed products with today's prices (never a price stored on the phone).
+  const recent = useCurrentProducts(library.recent);
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -216,7 +218,7 @@ export default function HomeScreen() {
           <Photo uri={imageUri(categoryImage(lead.slug))} style={styles.heroImage} />
         </Pressable>
       ) : null}
-      {!query && !category && library.recent.length > 0 ? (
+      {!query && !category && recent.items && recent.items.length > 0 ? (
         <>
           <Text style={styles.section}>{t.home.recent}</Text>
           <ScrollView
@@ -224,7 +226,7 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recent}
           >
-            {library.recent.map((item) => (
+            {recent.items.map((item) => (
               <SummaryCard key={item.slug} item={item} compact />
             ))}
           </ScrollView>
@@ -355,7 +357,10 @@ export default function HomeScreen() {
       refreshControl={
         <RefreshControl
           refreshing={shown.loading && !!shown.data}
-          onRefresh={() => void shown.reload()}
+          onRefresh={() => {
+            void shown.reload();
+            void recent.reload();
+          }}
         />
       }
     />

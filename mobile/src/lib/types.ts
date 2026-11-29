@@ -25,6 +25,7 @@ export type {
   CheckoutQuote,
   CustomerOrder,
   DeliveryContact,
+  SellerCoupon,
   SellerOrder,
   SellerOrderNote,
 } from '../../../packages/contracts/src/orders';

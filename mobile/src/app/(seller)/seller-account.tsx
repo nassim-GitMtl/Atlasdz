@@ -50,6 +50,14 @@ export default function SellerAccountScreen() {
           label={t.seller.delivery}
           onPress={() => router.push('/seller/delivery')}
         />
+        {/* Discount codes change the shop's prices: the owner's, once the shop is approved. */}
+        {session.seller?.role !== 'STAFF' && session.seller?.status === 'APPROVED' ? (
+          <ListRow
+            icon="pricetag-outline"
+            label={t.coupons.title}
+            onPress={() => router.push('/seller/coupons')}
+          />
+        ) : null}
         <ListRow
           icon="notifications-outline"
           label={t.account.notifications}

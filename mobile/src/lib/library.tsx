@@ -9,8 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 
+import { api } from './api';
 import {
   addressKey,
+  currentSummaries,
   rememberViewed,
   saveAddress,
   toggleFavorite,
@@ -19,6 +21,8 @@ import {
 } from './collections';
 import { readJson, writeJson } from './local-store';
 import { useSession } from './session';
+import type { CatalogProductList } from './types';
+import { useRequest } from './use-request';
 
 const KEYS = { favorites: 'atlas.favorites', recent: 'atlas.recent', addresses: 'atlas.addresses' };
 
@@ -124,4 +128,35 @@ export function useLibrary(): Library {
   const value = useContext(LibraryContext);
   if (value === null) throw new Error('useLibrary outside LibraryProvider');
   return value;
+}
+
+/** Slugs per catalogue request (the API's `slugs` filter takes at most 60). */
+const SLUG_BATCH = 60;
+
+/**
+ * Saved products with today's catalogue data (see currentSummaries). `items` is null until the
+ * first answer: screens show nothing rather than a stored, possibly outdated price.
+ */
+export function useCurrentProducts(saved: readonly ProductSummary[]) {
+  const slugs = saved.map((item) => item.slug);
+  const key = slugs.join(',');
+  const request = useRequest(key === '' ? null : `current-products:${key}`, async () => {
+    const batches: string[][] = [];
+    for (let at = 0; at < slugs.length; at += SLUG_BATCH)
+      batches.push(slugs.slice(at, at + SLUG_BATCH));
+    const pages = await Promise.all(
+      batches.map((batch) =>
+        api<CatalogProductList>(
+          `/api/v1/catalog/products?slugs=${batch.join(',')}&limit=${SLUG_BATCH}`,
+        ),
+      ),
+    );
+    return pages.flatMap((page) => page.items);
+  });
+  return {
+    items: key === '' ? [] : request.data ? currentSummaries(saved, request.data) : null,
+    loading: request.loading,
+    error: request.data ? undefined : request.error,
+    reload: request.reload,
+  };
 }

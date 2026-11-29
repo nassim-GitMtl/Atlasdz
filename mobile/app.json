@@ -28,7 +28,16 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "fr",
+            "ar",
+            "en"
+          ]
+        }
+      ],
       "expo-image",
       "expo-web-browser",
       [

@@ -10,7 +10,13 @@ import { Badge, Card, ListRow, Notice, Screen, text } from '@/components/ui';
 import { sellerSummary } from '@/lib/collections';
 import { fill, formatDate, formatMoney, formatTime, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import { dailySales, deliveredSince, earliestDeadline, lowStock } from '@/lib/seller-tools';
+import {
+  dailySales,
+  deliveredSince,
+  earliestDeadline,
+  loadSellerOrders,
+  lowStock,
+} from '@/lib/seller-tools';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import type {
@@ -27,7 +33,7 @@ export default function DashboardScreen() {
   const { t, locale } = useI18n();
   const session = useSession();
   const orders = useRequest('seller-orders', () =>
-    session.request<{ items: SellerOrder[] }>('/api/v1/seller/orders'),
+    loadSellerOrders((path) => session.request<{ items: SellerOrder[] }>(path)),
   );
   const products = useRequest('seller-products', () =>
     session.request<{ items: ProductSubmission[] }>('/api/v1/seller/products'),

@@ -50,7 +50,8 @@ shipped with a tracking number → delivered; a reply to the customer's review; 
 (after the customer confirms receipt) and the stock alert; the customer's question answered; an offer edited;
 a new product submitted (with characteristics and an English title), approved through the local
 staff session, given a main and an extra photo from the file picker and an offer, then shown with
-its characteristics in French and English; a commune delivery rate; notifications; sign-out.
+its characteristics in French and English; a commune delivery rate; a discount code created (a
+duplicate refused, then disabled); notifications; sign-out.
 
 `seller-legal.mjs` (Seller Center, shop, app): the demo seller fills its legal identity
 (law 18-05: register, NIF, address, contacts); an invalid NIF is refused with the typed values

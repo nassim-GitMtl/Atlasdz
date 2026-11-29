@@ -351,6 +351,47 @@ await check('delivery zones: commune rate', async () => {
     .first()
     .waitFor({ timeout: 15000 });
 });
+await check('discount codes: create, duplicate refused, disable', async () => {
+  const code = `APP${tag.toUpperCase()}`;
+  await page.goto(`${APP}/seller-account`);
+  await page.getByText('Codes promo', { exact: true }).click({ timeout: 15000 });
+  await page.getByText(/La réduction est à votre charge/).waitFor({ timeout: 15000 });
+  const create = async () => {
+    await page.getByLabel('Code (4 à 20 lettres ou chiffres)').fill(code.toLowerCase());
+    await page.getByLabel('Réduction (%)').fill('15');
+    await page.getByLabel('Montant minimum d’articles (DZD, facultatif)').fill('2000');
+    await page.getByLabel('Nombre d’utilisations maximum (facultatif)').fill('10');
+    await page.getByRole('tab', { name: '30 jours' }).click();
+    await page.getByRole('button', { name: 'Créer le code' }).click();
+  };
+  await create();
+  await page.getByText(`Code ${code} créé.`, { exact: false }).waitFor({ timeout: 15000 });
+  const card = page.getByText(code, { exact: true });
+  await card.waitFor({ timeout: 15000 });
+  await page.getByText('Utilisations : 0 sur 10', { exact: false }).first().waitFor();
+  await scan('coupons');
+  await create();
+  await page.getByText('Ce code existe déjà dans votre boutique.').waitFor({ timeout: 15000 });
+  const listed = (await call('/api/v1/seller/coupons', sellerToken)).items.find(
+    (item) => item.code === code,
+  );
+  if (!listed || listed.percentOff !== 15 || listed.minSubtotalMinor !== 200000 || !listed.endsAt)
+    throw new Error(`coupon ${JSON.stringify(listed)}`);
+  // The code's own card: the innermost block holding both the code and its button.
+  await page
+    .locator('div')
+    .filter({ has: page.getByText(code, { exact: true }) })
+    .filter({ has: page.getByRole('button', { name: 'Désactiver' }) })
+    .last()
+    .getByRole('button', { name: 'Désactiver' })
+    .click();
+  for (let attempt = 0; ; attempt += 1) {
+    const items = (await call('/api/v1/seller/coupons', sellerToken)).items;
+    if (items.some((item) => item.code === code && !item.active)) break;
+    if (attempt > 30) throw new Error('coupon still active');
+    await page.waitForTimeout(500);
+  }
+});
 await check('notifications, then sign out back to the shop', async () => {
   await page.goto(`${APP}/notifications`);
   await page
