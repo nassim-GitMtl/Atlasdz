@@ -80,6 +80,8 @@ const apiEnv = {
   DATABASE_SSL: 'true',
   DATABASE_URL: 'postgresql://synthetic:synthetic@database.example.invalid:5432/atlas_test',
   CORS_ALLOWED_ORIGINS: 'https://shop.example.invalid,https://seller.example.invalid',
+  // Synthetic, like the web key below: the release check refuses to start without one.
+  IDENTITY_SECRET_KEY: Buffer.alloc(32, 2).toString('base64'),
 };
 const customerEnv = {
   APP_ENV: 'staging',
