@@ -923,6 +923,22 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ email: 'equipe@example.dz', password })
       .expect(401);
     await http().post(`/api/v1/seller/team/${invited.body.userId}/remove`).set(bearer(seller)).expect(404);
+    // The removed member's account is erased: the same address can be invited again.
+    const reinvited = await http()
+      .post('/api/v1/seller/team/invite')
+      .set(bearer(seller))
+      .send({ email: 'equipe@example.dz', locale: 'fr' })
+      .expect(201);
+    assert.notEqual(reinvited.body.userId, invited.body.userId);
+    const teamAfter = await http().get('/api/v1/seller/team').set(bearer(seller)).expect(200);
+    assert.deepEqual(
+      teamAfter.body.items.map((item: { email: string; pending: boolean }) => [item.email, item.pending]),
+      [
+        ['boutique@example.dz', false],
+        ['equipe@example.dz', true],
+      ],
+    );
+    await http().post(`/api/v1/seller/team/${reinvited.body.userId}/remove`).set(bearer(seller)).expect(200);
     // The order keeps the seller's legal identity and stated delivery time (printed summary).
     assert.equal(sellerOrder.snapshot.sellerLegal.registerNumber, '13/AR-0012345');
     assert.equal(sellerOrder.snapshot.sellerLegal.address, '7 boulevard Colonel Lotfi, Tlemcen');
@@ -1407,7 +1423,9 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       sellerActions.body.items.every(
         (item: { actorType: string; actorEmail: string | null }) =>
           item.actorType === 'seller_user' &&
-          ['boutique@example.dz', 'equipe@example.dz'].includes(item.actorEmail ?? ''),
+          // A removed team member's account is erased: its actions keep a placeholder address.
+          (item.actorEmail === 'boutique@example.dz' ||
+            /^deleted-[0-9a-f-]{36}@deleted\.invalid$/.test(item.actorEmail ?? '')),
       ),
     );
     await http().get('/api/v1/admin/audit?area=DROP%20TABLE').set(bearer(staff)).expect(422);

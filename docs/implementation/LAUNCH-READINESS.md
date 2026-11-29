@@ -191,7 +191,9 @@ run on staging), load beyond one machine (single VPS design).
 | Low | No push notifications, no courier API, no SMS gateway | Email + in-app notices; manual tracking numbers; sellers call to confirm |
 | Low | Rate limits are per API process (in memory) | Fine for the single-VPS design; revisit if scaling out |
 
-Fixed during this review: the monitor's email-outbox check could never alert (its database query
+Fixed during this review: a signed-in password confirmation (change password, delete account)
+had no lockout — wrong guesses now share sign-in's 5-tries/15-minute lock; removing a team member
+now erases that account, so the address can be invited again; the monitor's email-outbox check could never alert (its database query
 lacked the password and failed silently; now fixed and reports a failed check); Caddy capped app gallery/logo uploads at 2 MB (now 7 MB like main
 photos); the restore runbook's `dropdb` could not authenticate (now passes the owner password);
 deployed-shop assumed a multi-product catalogue and a fixed origin.

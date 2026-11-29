@@ -392,6 +392,8 @@ export class PasswordChangeController {
       { correlationId: request.correlationId },
     );
     if (outcome === 'INVALID_PASSWORD') throw new SafeApplicationError('INVALID_CREDENTIALS');
+    // Too many wrong current passwords: same 15-minute lock as sign-in.
+    if (outcome === 'LOCKED') throw new SafeApplicationError('RATE_LIMITED');
     const revoked = await this.sessions.revokeOtherFamilies({
       principal,
       correlation: { correlationId: request.correlationId },
@@ -593,6 +595,8 @@ export class CustomerAccountController {
       correlationId: request.correlationId,
     });
     if (outcome === 'INVALID_PASSWORD') throw new SafeApplicationError('INVALID_CREDENTIALS');
+    // Too many wrong current passwords: same 15-minute lock as sign-in.
+    if (outcome === 'LOCKED') throw new SafeApplicationError('RATE_LIMITED');
     if (outcome === 'OPEN_ORDERS') throw new SafeApplicationError('ACCOUNT_HAS_OPEN_ORDERS');
     return { status: 'DELETED' };
   }

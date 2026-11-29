@@ -376,6 +376,31 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     await signIn(next);
   });
 
+  it('locks password confirmation after repeated wrong guesses, like sign-in', async () => {
+    const secret = 'harbor lantern meadow 64';
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ email: 'guess@example.dz', password: secret })
+      .expect(201);
+    const token = (
+      await http().post('/api/v1/auth/login').send({ email: 'guess@example.dz', password: secret }).expect(200)
+    ).body.accessToken as string;
+    const change = (current: string) =>
+      http()
+        .post('/api/v1/auth/password/change')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ currentPassword: current, password: 'brand new phrase 77' });
+    for (let attempt = 0; attempt < 5; attempt += 1) await change(`wrong guess ${attempt}`).expect(401);
+    // Locked: even the right password is refused for now, and sign-in is locked too.
+    await change(secret).expect(429);
+    await http().post('/api/v1/auth/login').send({ email: 'guess@example.dz', password: secret }).expect(401);
+    await http()
+      .post('/api/v1/account/delete')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ password: secret })
+      .expect(429);
+  });
+
   it('exports and deletes a customer account (law 18-07) and frees the email', async () => {
     const privacyPassword = 'quiet harbor lantern 26';
     await http()

@@ -511,7 +511,11 @@ export class PasswordIdentityRepository {
     return { status: 'AUTHENTICATED', ...session };
   }
 
-  private async recordFailure(userId: string, context: AuditContext): Promise<void> {
+  private async recordFailure(
+    userId: string,
+    context: AuditContext,
+    action = 'identity.login',
+  ): Promise<void> {
     await inTransaction(this.pool, async (client) => {
       await client.query(
         `UPDATE identity.password_credentials
@@ -525,7 +529,7 @@ export class PasswordIdentityRepository {
       await audit(client, {
         actorType: 'anonymous',
         actorId: null,
-        action: 'identity.login',
+        action,
         outcome: 'DENIED',
         entityType: 'user',
         entityId: userId,
@@ -886,13 +890,17 @@ export class PasswordIdentityRepository {
     }
   }
 
-  /** Removes a team member (never the owner): access ends at once and open links stop working. */
+  /**
+   * Removes a team member (never the owner): access ends at once, open links stop working and
+   * the member's account (created for this team) is erased, so the address can be invited again.
+   */
   public async removeTeamMember(
     sellerId: string,
     ownerId: string,
     memberId: string,
     context: AuditContext,
   ): Promise<boolean> {
+    const unusable = await hashPassword(randomBytes(32).toString('base64url'));
     return inTransaction(this.pool, async (client) => {
       const revoked = await client.query(
         `UPDATE identity.user_role_assignments a
@@ -904,8 +912,19 @@ export class PasswordIdentityRepository {
       );
       if (revoked.rowCount !== 1) return false;
       await client.query(
-        `UPDATE identity.users SET session_epoch = session_epoch + 1,
-           row_version = row_version + 1, updated_at = clock_timestamp()
+        `UPDATE identity.password_credentials
+         SET email = 'deleted-' || user_id::text || '@deleted.invalid', password_hash = $2,
+             phone_e164 = NULL, phone_verified_at = NULL, email_verified_at = NULL,
+             updated_at = clock_timestamp()
+         WHERE user_id = $1`,
+        [memberId, unusable],
+      );
+      await client.query('DELETE FROM identity.totp_factors WHERE user_id = $1', [memberId]);
+      await client.query(
+        `UPDATE identity.users
+         SET status = 'DISABLED', disabled_at = clock_timestamp(),
+             pseudonymized_at = clock_timestamp(), session_epoch = session_epoch + 1,
+             row_version = row_version + 1, updated_at = clock_timestamp()
          WHERE id = $1`,
         [memberId],
       );
@@ -1111,6 +1130,29 @@ export class PasswordIdentityRepository {
   }
 
   /**
+   * Confirms a signed-in user's current password. Wrong guesses count towards the same lockout as
+   * sign-in (5 failures lock it for 15 minutes), so a stolen session cannot brute-force it.
+   */
+  private async confirmCurrentPassword(
+    userId: string,
+    password: string,
+    context: AuditContext,
+    action: string,
+  ): Promise<'OK' | 'INVALID_PASSWORD' | 'LOCKED'> {
+    const credential = await this.pool.query<{ password_hash: string; locked: boolean }>(
+      `SELECT password_hash, (locked_until IS NOT NULL AND locked_until > clock_timestamp()) AS locked
+       FROM identity.password_credentials WHERE user_id = $1`,
+      [userId],
+    );
+    const row = credential.rows[0];
+    if (row === undefined) return 'INVALID_PASSWORD';
+    if (row.locked) return 'LOCKED';
+    if (await verifyPassword(password, row.password_hash)) return 'OK';
+    await this.recordFailure(userId, context, action);
+    return 'INVALID_PASSWORD';
+  }
+
+  /**
    * Signed-in password change: the current password must match. Clears lockouts and stores the
    * new hash; the caller signs out the account's other devices. Audited.
    */
@@ -1120,15 +1162,14 @@ export class PasswordIdentityRepository {
     currentPassword: string,
     newPassword: string,
     context: AuditContext,
-  ): Promise<'CHANGED' | 'INVALID_PASSWORD'> {
-    const credential = await this.pool.query<{ password_hash: string }>(
-      'SELECT password_hash FROM identity.password_credentials WHERE user_id = $1',
-      [userId],
+  ): Promise<'CHANGED' | 'INVALID_PASSWORD' | 'LOCKED'> {
+    const confirmed = await this.confirmCurrentPassword(
+      userId,
+      currentPassword,
+      context,
+      'identity.password_changed',
     );
-    const hash = credential.rows[0]?.password_hash;
-    if (hash === undefined || !(await verifyPassword(currentPassword, hash))) {
-      return 'INVALID_PASSWORD';
-    }
+    if (confirmed !== 'OK') return confirmed;
     const passwordHash = await hashPassword(newPassword);
     return inTransaction(this.pool, async (client) => {
       await client.query(
@@ -1360,15 +1401,14 @@ export class PasswordIdentityRepository {
     userId: string,
     currentPassword: string,
     context: AuditContext,
-  ): Promise<'DELETED' | 'INVALID_PASSWORD' | 'OPEN_ORDERS'> {
-    const credential = await this.pool.query<{ password_hash: string }>(
-      'SELECT password_hash FROM identity.password_credentials WHERE user_id = $1',
-      [userId],
+  ): Promise<'DELETED' | 'INVALID_PASSWORD' | 'OPEN_ORDERS' | 'LOCKED'> {
+    const confirmed = await this.confirmCurrentPassword(
+      userId,
+      currentPassword,
+      context,
+      'identity.account_deleted',
     );
-    const hash = credential.rows[0]?.password_hash;
-    if (hash === undefined || !(await verifyPassword(currentPassword, hash))) {
-      return 'INVALID_PASSWORD';
-    }
+    if (confirmed !== 'OK') return confirmed;
     const unusable = await hashPassword(randomBytes(32).toString('base64url'));
     return inTransaction(this.pool, async (client) => {
       await client.query('SELECT id FROM identity.users WHERE id = $1 FOR UPDATE', [userId]);
