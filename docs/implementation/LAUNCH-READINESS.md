@@ -158,9 +158,10 @@ restore → identical row counts, shop checks 5/5, a new sign-up succeeds).
 | API unit (incl. route access inventory, 128 handlers) | 74/74 |
 | API integration (live checkout journey, identity, password, local catalogue) | 23/23 |
 | Commerce integration (orders, coupons incl. concurrent one-use, cross-seller isolation) | 46/46 |
+| Security probe on staging (HTTPS, headers, CSP nonce, exposed files, CORS, CSRF, admin routes, validation, rate limits) — see `SECURITY-REVIEW.md` | 22/22 |
 | Catalog integration | 15/15 |
 | Database integration (migrations, checksums) | 17/17 |
-| Seller Center unit / shop unit / app unit | 32/32 · 21/21 · 60/60 |
+| Seller Center unit / shop unit / app unit | 34/34 · 23/23 · 60/60 |
 | Browser, local stack: e2e, mobile-app, mobile-seller | 15/15 · 20/20 · 15/15 |
 | Browser, local stack, this week's features | coupons 3/3, team 3/3, order-notes 3/3, order-filter 3/3, delivery-note 2/2, offer-import 1/1, quick-update 3/3, commune-filter 3/3, logo 3/3, print-order 2/2, delivery-days 3/3, password-change 3/3, reports 4/4 |
 | Accessibility (axe, WCAG 2.1 AA) on the 8 new pages | 0 violations |

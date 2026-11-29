@@ -483,6 +483,20 @@ await step('staff sees the indicators page', st, async () => {
 });
 
 // KEEP_DATA=1 leaves the vendor, product and buyer in place (e.g. for deployed-shop.mjs).
+await step('session cookies are HttpOnly, Secure and SameSite', bp, async () => {
+  // Signed-in buyer (shop) and seller (Seller Center): tokens out of reach of page scripts,
+  // HTTPS only, not sent on cross-site requests that could change data.
+  const wanted = [
+    [bp, 'atlas_customer_session', ['Lax', 'Strict']],
+    [sp, 'atlas_seller_session', ['Strict']],
+  ];
+  for (const [page, name, sameSite] of wanted) {
+    const cookie = (await page.context().cookies()).find((item) => item.name === name);
+    if (!cookie) throw new Error(`${name} missing`);
+    if (!cookie.httpOnly || !cookie.secure || !sameSite.includes(cookie.sameSite))
+      throw new Error(`${name}: httpOnly=${cookie.httpOnly} secure=${cookie.secure} sameSite=${cookie.sameSite}`);
+  }
+});
 if (process.env.KEEP_DATA === '1') console.log('SKIP | account deletion (KEEP_DATA=1)');
 else await step('staff delete the customer account, then the vendor account', st, async () => {
   await st.goto(`${SELLER}/admin/customers?lang=fr&email=${encodeURIComponent(buyerEmail)}`);

@@ -44,8 +44,17 @@ services:
       driver: json-file
       options: { max-size: 10m, max-file: '3' }
 
+  # Only Caddy is reachable: the apps get no host ports (not even loopback), so nothing on the
+  # server can bypass the proxy or hand the API a forged client address.
   api:
     depends_on: { postgres: { condition: service_healthy } }
+    ports: !reset []
+
+  customer-web:
+    ports: !reset []
+
+  seller-center:
+    ports: !reset []
 
   migrate:
     depends_on: { postgres: { condition: service_healthy } }
