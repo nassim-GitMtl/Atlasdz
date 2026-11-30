@@ -114,6 +114,7 @@ export const createQuote = (
   deliveryContact: DeliveryContact,
   acceptPreorder = false,
   couponCode = '',
+  deliveryMode: 'HOME' | 'STOP_DESK' = 'HOME',
 ) =>
   request('/api/v1/checkout/quotes', CheckoutQuoteSchema, token, {
     expectedCartVersion,
@@ -121,6 +122,7 @@ export const createQuote = (
     deliveryContact,
     ...(acceptPreorder ? { acceptPreorder: true } : {}),
     ...(couponCode ? { couponCodes: [couponCode] } : {}),
+    ...(deliveryMode === 'STOP_DESK' ? { deliveryMode } : {}),
   });
 export const getQuote = (token: string, id: string) =>
   request(`/api/v1/checkout/quotes/${encodeURIComponent(id)}`, CheckoutQuoteSchema, token);

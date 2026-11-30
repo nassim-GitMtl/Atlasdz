@@ -48,7 +48,13 @@ export function parseDeliveryFees(
         ? !Number.isSafeInteger(item.shippingFeeMinor) ||
           item.shippingFeeMinor! < 0 ||
           item.shippingFeeMinor! > 2_000_000_000
-        : item.shippingFeeMinor !== null)
+        : item.shippingFeeMinor !== null) ||
+      // Present only where the seller offers stop desk in the commune's wilaya.
+      ('stopDeskFeeMinor' in item &&
+        item.stopDeskFeeMinor !== null &&
+        (!Number.isSafeInteger(item.stopDeskFeeMinor) ||
+          item.stopDeskFeeMinor! < 0 ||
+          item.stopDeskFeeMinor! > 2_000_000_000))
     ) {
       throw new Error('INVALID_DELIVERY_FEES');
     }

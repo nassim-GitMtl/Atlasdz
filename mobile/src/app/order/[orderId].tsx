@@ -163,6 +163,9 @@ export default function OrderScreen() {
                   </Text>
                 </View>
                 <DiscountRow discount={sellerOrder.snapshot.discount} />
+                {sellerOrder.snapshot.deliveryRate?.mode === 'STOP_DESK' ? (
+                  <Text style={text.muted}>{t.checkout.stopDeskChosen}</Text>
+                ) : null}
                 {sellerOrder.shipment ? (
                   <Text style={text.muted}>
                     {fill(t.order.carrier, { carrier: sellerOrder.shipment.carrier })}

@@ -23,6 +23,7 @@ import type {
   DeliveryDestination,
 } from '@/lib/types';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
+import { OptionChips } from '@/components/option-chips';
 import { useRequest } from '@/lib/use-request';
 
 const TEST_GROUP = 'test';
@@ -126,7 +127,19 @@ export default function CheckoutScreen() {
   );
   const fees = useDeliveryFees(commune?.id ?? null, sellerIds, sellerIds.join(','), 0);
   const currentFees = commune ? fees.items : undefined;
-  const blocked = currentFees?.some((fee) => !fee.available) ?? false;
+  const [mode, setMode] = useState<'HOME' | 'STOP_DESK'>('HOME');
+  const feeOf = (sellerId: string) => currentFees?.find((fee) => fee.sellerId === sellerId);
+  const homeBlocked = currentFees?.some((fee) => !fee.available) ?? false;
+  // Stop desk is offered for the order only if every seller of the cart offers it.
+  const stopDeskOffered =
+    currentFees !== undefined &&
+    sellerIds.length > 0 &&
+    sellerIds.every((id) => typeof feeOf(id)?.stopDeskFeeMinor === 'number');
+  const chosenMode =
+    stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
+  const blocked = chosenMode === 'HOME' && homeBlocked;
+  const feeTotal = (pick: 'shippingFeeMinor' | 'stopDeskFeeMinor') =>
+    sellerIds.reduce((sum, id) => sum + (feeOf(id)?.[pick] ?? 0), 0);
 
   // Only addresses whose commune still exists are offered.
   const saved = library.addresses.filter((address) =>
@@ -178,6 +191,8 @@ export default function CheckoutScreen() {
           deliveryContact,
           ...(code ? { couponCodes: [code] } : {}),
           ...(acceptPreorder ? { acceptPreorder: true } : {}),
+          // The API prices it again and refuses it where a seller does not offer it.
+          ...(chosenMode === 'STOP_DESK' ? { deliveryMode: 'STOP_DESK' } : {}),
         },
       });
       library.rememberAddress({
@@ -244,7 +259,10 @@ export default function CheckoutScreen() {
             value={commune}
             places={communes}
             disabled={wilaya === null}
-            onChange={setCommune}
+            onChange={(place) => {
+              setCommune(place);
+              setMode('HOME');
+            }}
           />
           {commune && currentFees ? (
             <Card>
@@ -266,6 +284,30 @@ export default function CheckoutScreen() {
                 );
               })}
               {blocked ? <Notice tone="error">{t.checkout.blocked}</Notice> : null}
+              {stopDeskOffered ? (
+                <>
+                  <Text style={text.body}>{t.checkout.mode}</Text>
+                  <OptionChips
+                    variants={[
+                      ...(homeBlocked
+                        ? []
+                        : [
+                            {
+                              id: 'HOME',
+                              label: `${t.checkout.home} — ${formatMoney(feeTotal('shippingFeeMinor'), locale)}`,
+                            },
+                          ]),
+                      {
+                        id: 'STOP_DESK',
+                        label: `${t.checkout.stopDesk} — ${formatMoney(feeTotal('stopDeskFeeMinor'), locale)}`,
+                      },
+                    ]}
+                    selected={chosenMode}
+                    onSelect={(id) => setMode(id === 'STOP_DESK' ? 'STOP_DESK' : 'HOME')}
+                  />
+                  <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
+                </>
+              ) : null}
             </Card>
           ) : null}
           <Text style={text.heading}>{t.checkout.contact}</Text>

@@ -73,6 +73,10 @@ password stops working and the new one signs in.
 destination; the shop delivery estimate and the app checkout show it next to the fee with the
 "stated by the seller" note. Clears the days (and any cart line it added) at the end.
 
+`stop-desk-checkout.mjs` (shop, API): with only the demo product in the cart and the demo seller
+offering stop desk in one wilaya, checkout offers office pickup at the seller's fee and the API
+prices the summary with it. Restores the cart and the seller's rate; places no order.
+
 `couriers.mjs` (Seller Center, API): the Delivery page offers Yalidine and EcoTrack with a masked
 token field (FR and AR), a host outside `ecotrack.dz` is refused before anything is sent, and a
 test order never offers a courier parcel. No request reaches a real courier.

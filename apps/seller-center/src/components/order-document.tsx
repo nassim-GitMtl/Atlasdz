@@ -148,6 +148,19 @@ export function OrderDocument({
                   </dd>
                 </>
               )}
+              {snapshot.deliveryRate?.mode === 'STOP_DESK' && (
+                <>
+                  <dt>{lang(locale, 'Livraison', 'التوصيل', 'Delivery')}</dt>
+                  <dd>
+                    {lang(
+                      locale,
+                      'Retrait au bureau du transporteur (stop desk)',
+                      'الاستلام من مكتب شركة التوصيل (stop desk)',
+                      'Pickup at the courier office (stop desk)',
+                    )}
+                  </dd>
+                </>
+              )}
               {days && (
                 <>
                   <dt>{lang(locale, 'Délai annoncé', 'المدة المعلنة', 'Stated time')}</dt>

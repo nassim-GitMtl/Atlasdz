@@ -4,9 +4,14 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { DeliveryRateForm } from '@/components/delivery-rate-form';
-import { listCouriers, listDeliveryDestinations, listDeliveryRates } from '@/lib/api';
+import {
+  SellerApiError,
+  listCouriers,
+  listDeliveryDestinations,
+  listDeliveryRates,
+} from '@/lib/api';
 import { CourierAccounts } from '@/components/courier-forms';
-import { href, localeFrom, type SearchParams, localized, intlLocale } from '@/lib/i18n';
+import { href, lang, localeFrom, type SearchParams, localized, intlLocale } from '@/lib/i18n';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -166,6 +171,16 @@ export default async function Delivery({
             );
           })}
         </section>
+      ) : result.error instanceof SellerApiError && result.error.reason === 'CHECKOUT_DISABLED' ? (
+        // Not an outage: this copy runs with orders switched off (e.g. the online test copy).
+        <p className="notice" role="status">
+          {lang(
+            locale,
+            'Les tarifs de livraison ne sont pas réglables sur cette copie : les commandes y sont désactivées. Ils le seront sur la plateforme ouverte.',
+            'لا يمكن ضبط أسعار التوصيل في هذه النسخة: الطلبات معطّلة فيها. ستكون متاحة في المنصة المفتوحة.',
+            'Delivery rates cannot be set on this copy: orders are switched off here. They will be on the open platform.',
+          )}
+        </p>
       ) : (
         <ServiceState error={result.error} locale={locale} retryPath="/delivery" />
       )}

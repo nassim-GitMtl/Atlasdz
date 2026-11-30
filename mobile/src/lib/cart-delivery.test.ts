@@ -93,6 +93,8 @@ describe('delivery fee response validation', () => {
       { items: [fee('s1', 2_000_000_001)] },
       { items: [fee('s1', 500, false)] },
       { items: [{ ...fee(), available: 'true' }] },
+      { items: [{ ...fee(), stopDeskFeeMinor: -5 }] },
+      { items: [{ ...fee(), stopDeskFeeMinor: '300' }] },
     ])
       assert.throws(() => parseDeliveryFees(response, ['s1']));
   });

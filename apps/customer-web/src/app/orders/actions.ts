@@ -114,6 +114,8 @@ export async function quoteAction(
         input.data.deliveryContact,
         form.get('acceptPreorder') === 'yes',
         coupon,
+        // The API prices it again and refuses it where a seller does not offer it.
+        form.get('deliveryMode') === 'STOP_DESK' ? 'STOP_DESK' : 'HOME',
       )
     ).id;
   } catch (error) {

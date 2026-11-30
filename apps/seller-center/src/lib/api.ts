@@ -57,6 +57,11 @@ const fieldReason = async (response: Response): Promise<string | undefined> => {
   const reason = body?.details?.fields?.[0]?.reason;
   return typeof reason === 'string' && /^[A-Z][A-Z0-9_]{2,119}$/.test(reason) ? reason : undefined;
 };
+/** Checkout (and delivery settings) switched off in this environment, e.g. a test copy. */
+const disabledReason = async (response: Response): Promise<string | undefined> => {
+  const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+  return body?.code === 'CHECKOUT_DISABLED' ? 'CHECKOUT_DISABLED' : undefined;
+};
 const OfferListSchema = z.object({ items: z.array(SellerOfferSchema).max(1000) }).strict();
 const SessionSchema = z
   .object({ accessToken: z.string().min(1).max(8192), expiresAt: z.iso.datetime() })
@@ -92,7 +97,11 @@ async function request<T>(
       };
       throw new SellerApiError(
         codes[response.status] ?? 'unavailable',
-        response.status === 422 ? await fieldReason(response) : undefined,
+        response.status === 422
+          ? await fieldReason(response)
+          : response.status === 503
+            ? await disabledReason(response)
+            : undefined,
       );
     }
     const result = schema.safeParse(response.status === 204 ? undefined : await response.json());

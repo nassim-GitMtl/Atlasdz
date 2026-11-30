@@ -179,6 +179,13 @@ const fr = {
     notDelivered: 'Ne livre pas cette commune',
     blocked:
       'Un vendeur ne livre pas cette commune : retirez ses articles du panier ou choisissez une autre commune.',
+    mode: 'Mode de livraison',
+    home: 'À domicile',
+    stopDesk: 'Retrait au bureau du transporteur (stop desk)',
+    stopDeskHint:
+      'Vous retirez le colis au bureau du transporteur dans votre wilaya et payez à ce moment-là. Le vendeur choisit le bureau et vous l’indique sur la commande.',
+    stopDeskChosen:
+      'Retrait au bureau du transporteur dans votre wilaya (stop desk) : le vendeur vous indique le bureau.',
   },
   review: {
     title: 'Récapitulatif',
@@ -944,6 +951,12 @@ const ar: Strings = {
     fees: 'التوصيل إلى هذه البلدية',
     notDelivered: 'لا يوصل إلى هذه البلدية',
     blocked: 'أحد البائعين لا يوصل إلى هذه البلدية: احذف منتجاته من السلة أو اختر بلدية أخرى.',
+    mode: 'طريقة التوصيل',
+    home: 'إلى المنزل',
+    stopDesk: 'الاستلام من مكتب شركة التوصيل (stop desk)',
+    stopDeskHint:
+      'تستلم الطرد من مكتب شركة التوصيل في ولايتك وتدفع عند الاستلام. يختار البائع المكتب ويُظهره في الطلب.',
+    stopDeskChosen: 'الاستلام من مكتب شركة التوصيل في ولايتك (stop desk): يُعلمك البائع بالمكتب.',
   },
   review: {
     title: 'ملخص الطلب',
@@ -1692,6 +1705,13 @@ const en: Strings = {
     notDelivered: 'Does not deliver to this commune',
     blocked:
       'A seller does not deliver to this commune: remove its items from the cart or choose another commune.',
+    mode: 'Delivery method',
+    home: 'To your door',
+    stopDesk: 'Pickup at the courier office (stop desk)',
+    stopDeskHint:
+      'You collect the parcel at the courier’s office in your wilaya and pay there. The seller picks the office and shows it on the order.',
+    stopDeskChosen:
+      'Pickup at the courier office in your wilaya (stop desk): the seller tells you which office.',
   },
   review: {
     title: 'Summary',

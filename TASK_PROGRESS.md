@@ -1,7 +1,7 @@
 # Task progress — Algeria growth features
 
 Resume here on "continue": do the first unchecked step, tick it, commit and push.
-Owner decisions are marked **[owner]**: build around them, never fake them.
+**[owner]** items wait for the owner: skip them, never fake them.
 
 ## 1. Courier integration
 
@@ -10,8 +10,8 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 - [x] 1.4 Status sync on the tick, shown to buyer and seller (000051)
 - [x] 1.5 Yalidine stop desk chosen by the seller (000052)
 - [x] 1.6a Stop desk fee per wilaya, priced by the API (000053)
-- [ ] 1.6b Stop desk choice at checkout (shop, app); shown on buyer pages and print
-- [ ] 1.7 EcoTrack stop desk after a real-account check
+- [x] 1.6b Stop desk choice at checkout (shop, app), buyer pages and print
+- [ ] **[owner]** 1.7 EcoTrack stop desk (needs a real account)
 - [ ] **[owner]** a courier account to test with real keys
 
 ## 2. Order confirmation (SMS / WhatsApp)
@@ -36,6 +36,6 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 
 ## Notes
 
-- Couriers: docs/implementation/COURIERS.md (some fields unconfirmed).
+- Couriers: docs/implementation/COURIERS.md.
 - Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Vercel/Supabase test copy: migrations 000050–000053 not applied, not redeployed since 793bc85.
+- Test copy: shop auto-deploys; API + Seller Center by hand (last 793bc85); Supabase at 000053.

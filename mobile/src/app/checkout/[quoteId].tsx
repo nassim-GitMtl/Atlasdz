@@ -116,6 +116,9 @@ export default function ReviewScreen() {
                   .join(', ')}
               </Text>
             ) : null}
+            {data.sellers[0]?.deliveryRate?.mode === 'STOP_DESK' ? (
+              <Text style={text.body}>{t.checkout.stopDeskChosen}</Text>
+            ) : null}
             <Text style={text.muted}>
               {fill(t.review.validUntil, {
                 time: formatTime(data.expiresAt, locale),

@@ -54,7 +54,9 @@ VERCEL_ORG_ID=team_ZvQC39RKdk1QPwojfSOUfr7W VERCEL_PROJECT_ID=<project id> \
 ```
 
 Project ids: API `prj_O3ds18nomttU1agy7uNUNtn6pH5U`, shop `prj_NcsU3BqexR0XSfOfUmmOqa8HVHKt`,
-Seller Center `prj_ZesrM2oMDY98opHQgXuoZaP2JKop`. New migrations: run `node dist/cli.js migrate`
+Seller Center `prj_ZesrM2oMDY98opHQgXuoZaP2JKop`. The shop project also redeploys by itself on
+every push to `main` (GitHub integration); the API and Seller Center only when deployed by hand.
+New migrations: run `node dist/cli.js migrate`
 in `packages/database` with the `atlas_owner` URL (pooler port 5432) and
 `NODE_EXTRA_CA_CERTS=~/atlas-vercel/supabase-ca.pem`. `.vercelignore` keeps `.env*`, secrets and
 local data out of every upload.

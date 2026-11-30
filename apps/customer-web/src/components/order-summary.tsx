@@ -2,7 +2,7 @@ import { ProductPhoto } from './product-photo';
 import Link from 'next/link';
 import type { DeliveryContact, SellerOrderSnapshot } from '@atlas/contracts';
 import { formatMoney } from '@/lib/catalog-view';
-import { localizedHref, type Locale, contentLocale, withVariant } from '@/lib/i18n';
+import { localizedHref, type Locale, contentLocale, lang, withVariant } from '@/lib/i18n';
 import { OrderApiError } from '@/lib/orders-api';
 import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
 import { preorderCopy, preorderDates, preorderText } from '@/lib/preorder';
@@ -55,6 +55,16 @@ export function SellerSummary({
           <p>
             {t.destination}: {snapshot.deliveryRate.destination.name[contentLocale(locale)]}
           </p>
+          {snapshot.deliveryRate.mode === 'STOP_DESK' && (
+            <p className="stop-desk-mode">
+              {lang(
+                locale,
+                'Retrait au bureau du transporteur dans votre wilaya (stop desk) : le vendeur vous indique le bureau.',
+                'الاستلام من مكتب شركة التوصيل في ولايتك (stop desk): يُعلمك البائع بالمكتب.',
+                'Pickup at the courier office in your wilaya (stop desk): the seller tells you which office.',
+              )}
+            </p>
+          )}
           <p>
             {t.codCollector}:{' '}
             {snapshot.deliveryRate.codCollector === 'SELLER' ? t.codSeller : t.codCourier}

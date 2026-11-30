@@ -21,6 +21,11 @@ const feeCopy = {
     unavailable: 'Ne livre pas cette commune',
     blocked:
       'Un vendeur ne livre pas cette commune : retirez ses articles du panier ou choisissez une autre commune.',
+    mode: 'Mode de livraison',
+    home: 'À domicile',
+    stopDesk: 'Retrait au bureau du transporteur (stop desk)',
+    stopDeskHint:
+      'Vous retirez le colis au bureau du transporteur dans votre wilaya et payez à ce moment-là. Le vendeur choisit le bureau et vous l’indique sur la commande.',
   },
   en: {
     title: 'Delivery to this commune',
@@ -29,6 +34,11 @@ const feeCopy = {
     unavailable: 'Does not deliver to this commune',
     blocked:
       'A seller does not deliver to this commune: remove its items from the cart or choose another commune.',
+    mode: 'Delivery method',
+    home: 'To your door',
+    stopDesk: 'Pickup at the courier office (stop desk)',
+    stopDeskHint:
+      'You collect the parcel at the courier’s office in your wilaya and pay there. The seller picks the office and shows it on the order.',
   },
   ar: {
     title: 'التوصيل إلى هذه البلدية',
@@ -36,6 +46,11 @@ const feeCopy = {
     error: 'الرسوم غير متاحة حاليًا، وستُحسب في الملخص.',
     unavailable: 'لا يوصل إلى هذه البلدية',
     blocked: 'أحد البائعين لا يوصل إلى هذه البلدية: احذف منتجاته من السلة أو اختر بلدية أخرى.',
+    mode: 'طريقة التوصيل',
+    home: 'إلى المنزل',
+    stopDesk: 'الاستلام من مكتب شركة التوصيل (stop desk)',
+    stopDeskHint:
+      'تستلم الطرد من مكتب شركة التوصيل في ولايتك وتدفع عند الاستلام. يختار البائع المكتب ويُظهره في الطلب.',
   },
 } as const;
 type Fee = {
@@ -43,6 +58,8 @@ type Fee = {
   available: boolean;
   shippingFeeMinor: number | null;
   deliveryDays?: DeliveryDays | null;
+  /** Present only when the seller offers stop desk in the commune's wilaya. */
+  stopDeskFeeMinor?: number | null;
 };
 
 export function OrderForm({
@@ -125,7 +142,20 @@ export function OrderForm({
       .then((data: { items: Fee[] }) => setFees(data.items))
       .catch(() => setFees('error'));
   };
-  const blocked = Array.isArray(fees) && fees.some((fee) => !fee.available);
+  const [mode, setMode] = useState<'HOME' | 'STOP_DESK'>('HOME');
+  const feeOf = (sellerId: string) =>
+    Array.isArray(fees) ? fees.find((fee) => fee.sellerId === sellerId) : undefined;
+  const homeBlocked = Array.isArray(fees) && fees.some((fee) => !fee.available);
+  // Stop desk is offered for the order only if every seller of the cart offers it.
+  const stopDeskOffered =
+    Array.isArray(fees) &&
+    sellers.length > 0 &&
+    sellers.every((seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor === 'number');
+  const chosenMode =
+    stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
+  const blocked = chosenMode === 'HOME' && homeBlocked;
+  const total = (pick: (fee: Fee | undefined) => number | null | undefined) =>
+    sellers.reduce((sum, seller) => sum + (pick(feeOf(seller.id)) ?? 0), 0);
   const wilayas = [
     ...new Map(
       destinations.flatMap((d) => (d.wilaya ? [[d.wilaya.id, d.wilaya] as const] : [])),
@@ -185,6 +215,7 @@ export function OrderForm({
             value={destinationId}
             onChange={(e) => {
               setDestinationId(e.target.value);
+              setMode('HOME');
               loadFees(e.target.value);
             }}
             disabled={wilayas.length > 0 && !wilayaId}
@@ -240,6 +271,51 @@ export function OrderForm({
                 </p>
               )}
             </div>
+          )}
+          {stopDeskOffered && (
+            <fieldset className="delivery-mode">
+              <legend>{c.mode}</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="deliveryMode"
+                  value="HOME"
+                  checked={chosenMode === 'HOME'}
+                  disabled={homeBlocked}
+                  onChange={() => setMode('HOME')}
+                />{' '}
+                {c.home}
+                {!homeBlocked && (
+                  <>
+                    {' — '}
+                    <bdi>
+                      {formatMoney(
+                        total((fee) => fee?.shippingFeeMinor),
+                        locale,
+                      )}
+                    </bdi>
+                  </>
+                )}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="deliveryMode"
+                  value="STOP_DESK"
+                  checked={chosenMode === 'STOP_DESK'}
+                  onChange={() => setMode('STOP_DESK')}
+                />{' '}
+                {c.stopDesk}
+                {' — '}
+                <bdi>
+                  {formatMoney(
+                    total((fee) => fee?.stopDeskFeeMinor),
+                    locale,
+                  )}
+                </bdi>
+              </label>
+              <p>{c.stopDeskHint}</p>
+            </fieldset>
           )}
           <fieldset
             className="delivery-contact-fields"
