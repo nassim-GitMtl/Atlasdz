@@ -38,4 +38,4 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 - Couriers: docs/implementation/COURIERS.md.
 - Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API + Seller Center by hand (last 793bc85); Supabase at 000053.
+- Test copy: shop auto-deploys; API + Seller Center by hand (last 2e305c9); Supabase at 000053.
