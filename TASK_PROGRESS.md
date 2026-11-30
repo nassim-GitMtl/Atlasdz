@@ -1,20 +1,38 @@
-# Atlas DZ checkpoint — 2026-11-28
+# Task progress — Algeria growth features
 
-- State: redesign done; FR/AR/EN everywhere. Migrations 000001–000047 (checksum-locked).
-- Deployed mode: local production rehearsal (release images, vps compose, Caddy TLS on
-  shop.localhost / vendeur.localhost, Mailpit, live COD): deployed-journey.mjs 26/26 + deployed-shop.mjs 5/5 on 11-20.
-- Added 11-17…11-19: app cart delivery estimates; photo galleries (034); product
-  characteristics (035); English product texts (036); back-in-stock alerts (037) with seller
-  waiting counts; accent/Arabic-tolerant search (038); price filter; schema.org product data;
-  sitemap; Seller Center + app quick price/stock update; staff audit log; shop favorites page;
-  web "order again"; seller holiday mode (039); checkout pre-filled from the last order;
-  search suggestions; offers CSV export; staff metrics for holidays/alerts; product Q&A (040);
-  seller legal identity, law 18-05 (041); reported listings + staff queue (042); password change while signed in; seller-stated delivery days per destination (043); printable order summary (shop + Seller Center) with the seller legal identity snapshotted at quote time; store logo (044); "delivered to my commune" catalogue filter (shop + app); offers CSV import (price/stock) in Seller Center; optional courier note on the delivery contact; seller teams (045: SELLER_STAFF role, invite/remove); order inbox tabs + search; private order follow-up notes (046); seller discount codes (047).
-- Tests: API 74 unit + 22 integration; catalog 15, commerce 42, database 17 integration;
-  e2e 15/15; mobile-app 20/20; mobile-seller 12/12; gallery 7/7; app 51 unit.
-  Restart the local API if a suite hits 429 on /api/v1/local/session.
-- Rehearsal kit lives in the scratchpad (atlas.sh, atlas-home); the OS may clean it: regenerate
-  secrets with infra/release/vps/setup.sh (chown lines disabled) and reset role passwords.
-- Remaining (owner): real VPS/domain/SMTP/legal, signed EAS build → Play, push notifications.
-  See docs/implementation/REMAINING-RELEASE-WORK.md.
-- Launch assessment: docs/implementation/LAUNCH-READINESS.md (READY WITH LIMITATIONS; staging via tools/deployment/local-staging.sh, journey 28/28, restore drill passed; volume check in tools/testing/perf).
+Resume here on "continue": do the first unchecked step, tick it, commit and push.
+Owner decisions are marked **[owner]**: build around them, never fake them.
+
+## 1. Courier integration
+
+- [x] 1.1 Research courier APIs (Yalidine, ZR Express, Maystro, EcoTrack): create parcel, label, tracking, stop desks
+- [x] 1.2 Design: seller connects their own courier account (keys encrypted at rest), provider adapter
+- [ ] 1.3 First adapter + tests against a mock of the documented API; "ship with courier" creates the parcel
+- [ ] 1.4 Tracking sync on the scheduled tick; status shown to buyer and seller
+- [ ] 1.5 Stop desk (pickup point) delivery option
+- [ ] **[owner]** a courier account to test with real keys
+
+## 2. Order confirmation (SMS / WhatsApp)
+
+- [ ] 2.1 Buyer confirmation link (SMS via the existing gateway, email fallback); seller sees "confirmed by buyer"
+- [ ] 2.2 WhatsApp click-to-chat for sellers (no provider needed), prefilled confirmation message
+- [ ] **[owner]** SMS/WhatsApp provider account
+
+## 3. Android app on Play Store
+
+- [ ] 3.1 Build config, store listing (fr/ar/en), privacy page, screenshots
+- [ ] **[owner]** domain, Expo account, Play Console account
+
+## 4. Sharing with link previews
+
+- [ ] 4.1 Open Graph/Twitter tags per product and store (title, price, photo)
+- [ ] 4.2 Share to WhatsApp/Facebook buttons (shop and app)
+
+## 5. Verified seller badge
+
+- [ ] 5.1 Record when staff checked RC + NIF at approval; badge on store, offers and app, with its meaning
+
+## Notes
+
+- Courier research + design: docs/implementation/COURIERS.md (Yalidine + EcoTrack first; some reply fields unconfirmed).
+- Earlier checkpoint (2026-11-28) is in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
