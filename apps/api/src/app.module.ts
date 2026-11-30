@@ -109,6 +109,8 @@ import {
   type MediaStore,
 } from './media/media.js';
 import { COD_RISK, CodRiskService, type SmsSender } from './commerce/cod-risk.js';
+import { ORDER_CONFIRMATION, OrderConfirmationService } from './commerce/order-confirmation.js';
+import { OrderConfirmationController } from './commerce/order-confirmation.controller.js';
 import { PhoneVerificationController } from './commerce/phone.controller.js';
 import { ACCOUNT_ADMIN, ADMIN_SERVICE, AccountAdminService, AdminService } from './admin/admin.js';
 import { AccountAdminController, AdminController } from './admin/admin.controller.js';
@@ -336,6 +338,8 @@ export class AppModule {
               ...(options.config.identitySecretKey === null && options.couriers === undefined
                 ? []
                 : [SellerCouriersController, SellerOrderParcelController]),
+              // Buyer confirmation links are signed with a key derived from the identity key.
+              ...(options.config.identitySecretKey === null ? [] : [OrderConfirmationController]),
             ]),
         ...(options.mediaDirectory === undefined && options.mediaInDatabase !== true
           ? []
@@ -511,18 +515,44 @@ export class AppModule {
                 useFactory: (database: SharedDatabasePool) =>
                   new CodRiskService(database.pool, options.sms ?? null),
               },
+              ...(options.config.identitySecretKey === null
+                ? []
+                : [
+                    {
+                      provide: ORDER_CONFIRMATION,
+                      inject: [SharedDatabasePool],
+                      useFactory: (database: SharedDatabasePool) =>
+                        new OrderConfirmationService(
+                          database.pool,
+                          options.config.identitySecretKey as Buffer,
+                          options.sms ?? null,
+                          options.links?.customerWebOrigin ?? null,
+                          options.logger,
+                        ),
+                    },
+                  ]),
               {
                 provide: MAILER,
                 useValue: options.mailer ?? createMailer(options.config, options.logger),
               },
               {
                 provide: MARKETPLACE_NOTIFIER,
-                inject: [PASSWORD_IDENTITY, MAILER],
-                useFactory: (identity: PasswordIdentityRepository, mailer: Mailer) =>
-                  new MarketplaceNotifier(identity, mailer, options.logger, {
-                    sellerWebOrigin: options.links?.sellerWebOrigin ?? null,
-                    customerWebOrigin: options.links?.customerWebOrigin ?? null,
-                  }),
+                inject: [PASSWORD_IDENTITY, MAILER, { token: ORDER_CONFIRMATION, optional: true }],
+                useFactory: (
+                  identity: PasswordIdentityRepository,
+                  mailer: Mailer,
+                  confirmations: OrderConfirmationService | undefined,
+                ) =>
+                  new MarketplaceNotifier(
+                    identity,
+                    mailer,
+                    options.logger,
+                    {
+                      sellerWebOrigin: options.links?.sellerWebOrigin ?? null,
+                      customerWebOrigin: options.links?.customerWebOrigin ?? null,
+                    },
+                    confirmations ?? null,
+                  ),
               },
             ]),
         ...identityInfrastructureProviders,

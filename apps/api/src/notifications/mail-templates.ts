@@ -200,23 +200,25 @@ export function customerOrderPlacedMail(
   link: string,
   totalDzd: string,
   sellerNames: readonly string[],
+  /** One-tap confirmation (or "I did not order this") for the sellers; null if unavailable. */
+  confirmLink: string | null = null,
 ): MailMessage {
   if (locale === 'en')
     return {
       to,
       subject: 'Atlas DZ — Order received',
-      text: `Hello,\n\nYour order (cash on delivery) of DZD ${totalDzd} is recorded.\nSellers: ${sellerNames.join(', ')}\nEach seller will confirm their part. Follow your order:\n${link}\n\nAtlas DZ`,
+      text: `Hello,\n\nYour order (cash on delivery) of DZD ${totalDzd} is recorded.\nSellers: ${sellerNames.join(', ')}\n${confirmLink ? `Confirm it in one tap (or tell us you did not place it):\n${confirmLink}\n` : ''}Each seller will confirm their part. Follow your order:\n${link}\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
         subject: 'أطلس دي زد — تم تسجيل طلبك',
-        text: `مرحبًا،\n\nتم تسجيل طلبك (الدفع عند الاستلام) بقيمة ${totalDzd} دج.\nالبائعون: ${sellerNames.join('، ')}\nسيؤكد كل بائع جزءه من الطلب. تابع طلبك:\n${link}\n\nأطلس دي زد`,
+        text: `مرحبًا،\n\nتم تسجيل طلبك (الدفع عند الاستلام) بقيمة ${totalDzd} دج.\nالبائعون: ${sellerNames.join('، ')}\n${confirmLink ? `أكّد طلبك بنقرة (أو أخبرنا أنك لم تطلبه):\n${confirmLink}\n` : ''}سيؤكد كل بائع جزءه من الطلب. تابع طلبك:\n${link}\n\nأطلس دي زد`,
       }
     : {
         to,
         subject: 'Atlas DZ — Commande enregistrée',
-        text: `Bonjour,\n\nVotre commande (paiement à la livraison) de ${totalDzd} DA est enregistrée.\nVendeurs : ${sellerNames.join(', ')}\nChaque vendeur va confirmer sa partie. Suivre la commande :\n${link}\n\nAtlas DZ`,
+        text: `Bonjour,\n\nVotre commande (paiement à la livraison) de ${totalDzd} DA est enregistrée.\nVendeurs : ${sellerNames.join(', ')}\n${confirmLink ? `Confirmez-la en un clic (ou signalez que vous ne l’avez pas passée) :\n${confirmLink}\n` : ''}Chaque vendeur va confirmer sa partie. Suivre la commande :\n${link}\n\nAtlas DZ`,
       };
 }
 

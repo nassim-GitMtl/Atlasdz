@@ -115,6 +115,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       DATABASE_URL: testUrl.toString(),
       DATABASE_SSL: 'false',
       CORS_ALLOWED_ORIGINS: 'http://localhost:3001',
+      // A throwaway key: signs the buyer's order confirmation links in this test.
+      IDENTITY_SECRET_KEY: randomBytes(32).toString('base64'),
     });
     app = await createApiApplication({
       config,
@@ -1175,6 +1177,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       failedDeliveries: 0,
       cancelledOrders: 0,
       accountAgeDays: 0,
+      // The dispatcher already sent the order email and texted the confirmation link.
+      buyerConfirmation: { answer: null, answeredAt: null, smsSent: true },
     });
     assert.equal(sellerOrder.delivery, 'SELLER_DELIVERY');
 
@@ -1285,6 +1289,51 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(buyerView.body.sellerOrders[0].courierStatus.stage, 'OUT_FOR_DELIVERY');
     assert.equal(buyerView.body.sellerOrders[0].courierStatus.provider, 'yalidine');
     assert.equal(buyerView.body.sellerOrders[0].courierPickup.name, 'Agence Bab Ezzouar');
+
+    // Buyer confirmation: the order email carries a signed link, also texted to the delivery phone.
+    await flush();
+    await settle(() =>
+      mailer.sent.some(
+        (mail) => mail.to === 'client@example.dz' && /Commande enregistrée/.test(mail.subject),
+      ),
+    );
+    const placedMail = mailer.sent.find(
+      (mail) => mail.to === 'client@example.dz' && /Commande enregistrée/.test(mail.subject),
+    );
+    const ref = /\/c\/([0-9a-f-]{36}\.[A-Za-z0-9_-]{22})/.exec(placedMail?.text ?? '')?.[1] ?? '';
+    assert.ok(ref.startsWith(`${sellerOrder.orderId}.`), placedMail?.text);
+    assert.ok(texts.some((text) => text.to === '+213555000000' && text.message.includes(ref)));
+    const confirmPath = `/api/v1/order-confirmations/${ref}`;
+    const unanswered = await http().get(confirmPath).expect(200);
+    assert.equal(unanswered.body.answer, null);
+    // Date, total and sellers only: no address or phone behind the link.
+    assert.ok(!/Oliviers|555000000/.test(JSON.stringify(unanswered.body)));
+    const tampered = `${ref.slice(0, -1)}${ref.endsWith('A') ? 'B' : 'A'}`;
+    await http().get(`/api/v1/order-confirmations/${tampered}`).expect(404);
+    await http()
+      .post(`/api/v1/order-confirmations/${tampered}`)
+      .send({ answer: 'CONFIRMED' })
+      .expect(404);
+    await http().post(confirmPath).send({ answer: 'MAYBE' }).expect(422);
+    assert.equal(
+      (await http().post(confirmPath).send({ answer: 'CONFIRMED' }).expect(200)).body.answer,
+      'CONFIRMED',
+    );
+    // The first answer is final.
+    assert.equal(
+      (await http().post(confirmPath).send({ answer: 'DISOWNED' }).expect(200)).body.answer,
+      'CONFIRMED',
+    );
+    const confirmedSignal = await http()
+      .get(`/api/v1/seller/orders/${sellerOrder.id}/customer-signal`)
+      .set(bearer(seller))
+      .expect(200);
+    assert.equal(confirmedSignal.body.buyerConfirmation.answer, 'CONFIRMED');
+    assert.equal(confirmedSignal.body.buyerConfirmation.smsSent, true);
+    // Another flush never texts the link twice.
+    const textsBefore = texts.length;
+    await flush();
+    assert.equal(texts.length, textsBefore);
     await transition(
       {
         action: 'SHIP',

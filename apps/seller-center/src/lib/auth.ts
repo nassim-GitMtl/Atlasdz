@@ -1,4 +1,4 @@
-import { SellerLegalSchema, type SellerLegal } from '@atlas/contracts';
+import { BuyerConfirmationSchema, SellerLegalSchema, type SellerLegal } from '@atlas/contracts';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import type { AuthError } from './auth-copy.ts';
@@ -304,6 +304,8 @@ const CustomerSignalSchema = z.object({
   failedDeliveries: z.number().int(),
   cancelledOrders: z.number().int(),
   accountAgeDays: z.number().int(),
+  /** Live orders: the buyer's answer to the confirmation link (email, SMS when available). */
+  buyerConfirmation: BuyerConfirmationSchema.nullish(),
 });
 export type CustomerSignal = z.infer<typeof CustomerSignalSchema>;
 export const customerSignal = (token: string, sellerOrderId: string) =>

@@ -95,6 +95,12 @@ export interface CustomerSignal {
   readonly failedDeliveries: number;
   readonly cancelledOrders: number;
   readonly accountAgeDays: number;
+  /** Live orders: the buyer's answer to the confirmation link (null answer: none yet). */
+  readonly buyerConfirmation?: {
+    readonly answer: 'CONFIRMED' | 'DISOWNED' | null;
+    readonly answeredAt: string | null;
+    readonly smsSent: boolean;
+  } | null;
 }
 
 export interface SessionSummary {

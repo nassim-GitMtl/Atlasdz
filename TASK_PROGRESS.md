@@ -16,7 +16,7 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 ## 2. Order confirmation (SMS / WhatsApp)
 
-- [ ] 2.1 Buyer confirmation link (SMS via the existing gateway, email fallback); seller sees "confirmed by buyer"
+- [x] 2.1 Signed confirmation link (email; SMS when a gateway is set); seller sees the answer (000054)
 - [ ] 2.2 WhatsApp click-to-chat for sellers (no provider needed), prefilled confirmation message
 - [ ] **[owner]** SMS/WhatsApp provider account
 
@@ -38,4 +38,4 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 - Couriers: docs/implementation/COURIERS.md.
 - Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API (2e305c9) + Seller Center (b3797f9) by hand; Supabase at 000053.
+- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000054.

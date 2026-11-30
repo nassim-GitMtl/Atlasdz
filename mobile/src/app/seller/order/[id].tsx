@@ -191,6 +191,24 @@ export default function SellerOrderScreen() {
               {signal.data.emailVerified === false ? (
                 <Badge label={t.seller.signalEmailNo} tone="wait" />
               ) : null}
+              {signal.data.buyerConfirmation ? (
+                <Badge
+                  label={
+                    signal.data.buyerConfirmation.answer === 'CONFIRMED'
+                      ? t.seller.buyerConfirmed
+                      : signal.data.buyerConfirmation.answer === 'DISOWNED'
+                        ? t.seller.buyerDisowned
+                        : t.seller.buyerWaiting
+                  }
+                  tone={
+                    signal.data.buyerConfirmation.answer === 'CONFIRMED'
+                      ? 'good'
+                      : signal.data.buyerConfirmation.answer === 'DISOWNED'
+                        ? 'bad'
+                        : 'wait'
+                  }
+                />
+              ) : null}
               <Text style={text.body}>
                 {fill(t.seller.signalDelivered, { n: signal.data.deliveredOrders })}
               </Text>

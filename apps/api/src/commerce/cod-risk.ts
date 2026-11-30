@@ -137,6 +137,10 @@ export class CodRiskService {
       failed: string;
       cancelled: string;
       age_days: number;
+      live: boolean;
+      answer: 'CONFIRMED' | 'DISOWNED' | null;
+      answered_at: Date | null;
+      sms_sent: boolean;
     }>(
       `SELECT c.phone_verified_at IS NOT NULL AS phone_verified,
          COALESCE(c.email_verified_at IS NOT NULL, false) AS email_verified,
@@ -147,9 +151,12 @@ export class CodRiskService {
           WHERE o2.customer_id = o.customer_id AND s2.status = 'DELIVERY_FAILED') AS failed,
          (SELECT count(*) FROM commerce.seller_orders s2 JOIN commerce.orders o2 ON o2.id = s2.order_id
           WHERE o2.customer_id = o.customer_id AND s2.status = 'CANCELLED') AS cancelled,
-         extract(day FROM clock_timestamp() - u.created_at)::int AS age_days
+         extract(day FROM clock_timestamp() - u.created_at)::int AS age_days,
+         o.payment_state = 'CASH_ON_DELIVERY' AS live, oc.answer, oc.answered_at,
+         oc.sms_sent_at IS NOT NULL AS sms_sent
        FROM commerce.seller_orders so
        JOIN commerce.orders o ON o.id = so.order_id
+       LEFT JOIN commerce.order_confirmations oc ON oc.order_id = o.id
        JOIN commerce.checkout_quotes q ON q.id = o.quote_id
        JOIN identity.users u ON u.id = o.customer_id
        LEFT JOIN identity.password_credentials c ON c.user_id = o.customer_id
@@ -169,6 +176,14 @@ export class CodRiskService {
       failedDeliveries: Number(row.failed),
       cancelledOrders: Number(row.cancelled),
       accountAgeDays: Number(row.age_days),
+      // Live orders get a confirmation link (email, SMS when available): the buyer's answer.
+      buyerConfirmation: row.live
+        ? {
+            answer: row.answer,
+            answeredAt: row.answered_at?.toISOString() ?? null,
+            smsSent: row.sms_sent === true,
+          }
+        : null,
     };
   }
 

@@ -1,6 +1,7 @@
 import type { CustomerOrder, SellerOrder } from '@atlas/contracts';
 import type { Logger } from 'pino';
 
+import type { OrderConfirmationService } from '../commerce/order-confirmation.js';
 import type { PasswordIdentityRepository } from '../identity/password/password-identity.js';
 import {
   customerOrderPlacedMail,
@@ -47,6 +48,8 @@ export class MarketplaceNotifier {
     private readonly mailer: Mailer,
     private readonly logger: Logger,
     private readonly links: MarketplaceLinks,
+    /** Builds the buyer's confirmation link (and texts it) for new live orders. */
+    private readonly confirmations: OrderConfirmationService | null = null,
   ) {}
 
   public passwordReset(email: string, locale: 'fr' | 'ar' | 'en', link: string): void {
@@ -235,6 +238,16 @@ export class MarketplaceNotifier {
 
   public async customerOrderPlaced(order: CustomerOrder, customerId: string): Promise<void> {
     const contact = await this.identity.emailForUser(customerId);
+    // Texted to the delivery phone once (when a gateway exists), and put in the email.
+    const confirmLink =
+      this.confirmations === null
+        ? null
+        : await this.confirmations.prepare(
+            order.id,
+            order.quote.deliveryContact?.phone ?? null,
+            contact?.locale ?? 'fr',
+            formatDzd(order.quote.totalMinor),
+          );
     if (contact === null) return;
     await this.mailer.send(
       customerOrderPlacedMail(
@@ -243,6 +256,7 @@ export class MarketplaceNotifier {
         this.shopLink(`/orders/${order.id}`, contact.locale),
         formatDzd(order.quote.totalMinor),
         order.sellerOrders.map((sellerOrder) => sellerOrder.snapshot.sellerName),
+        confirmLink,
       ),
     );
   }
