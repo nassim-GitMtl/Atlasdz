@@ -57,13 +57,13 @@ const customer = await session('customer');
 const seller = await session('seller');
 const product = await call(`/api/v1/catalog/products/${SLUG}`);
 const offerId = product.offers[0].id;
-let cart = await call('/api/v1/cart', customer);
-const added = !cart.items?.some((item) => item.offerId === offerId);
+const cartBefore = await call('/api/v1/cart', customer);
+const added = !cartBefore.items?.some((item) => item.offerId === offerId);
 if (added)
-  cart = await call(
+  await call(
     `/api/v1/cart/items/${offerId}`,
     customer,
-    { quantity: 1, expectedVersion: cart.version },
+    { quantity: 1, expectedVersion: cartBefore.version },
     'PUT',
   );
 const orders = await call('/api/v1/orders', customer);
@@ -106,7 +106,7 @@ try {
   }
 } finally {
   if (added) {
-    cart = await call('/api/v1/cart', customer);
+    const cart = await call('/api/v1/cart', customer);
     await call(
       `/api/v1/cart/items/${offerId}`,
       customer,
