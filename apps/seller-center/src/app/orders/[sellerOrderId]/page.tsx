@@ -10,7 +10,9 @@ import { ProcessOrderForm } from '@/components/process-order-form';
 import { CustomerSignalPanel } from '@/components/customer-signal';
 import { OrderNotes } from '@/components/order-notes';
 import { customerSignal } from '@/lib/auth';
-import { getSellerOrder, listOrderNotes } from '@/lib/api';
+import { getOrderParcel, getSellerOrder, listCouriers, listOrderNotes } from '@/lib/api';
+import { OrderParcel } from '@/components/courier-forms';
+import { carrierName } from '@/lib/courier-copy';
 import {
   href,
   localeFrom,
@@ -39,7 +41,7 @@ export default async function OrderDetail({
   const token = await accessToken();
   if (!token) redirect(href('/', locale));
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
-  const [result, signal, notes] = await Promise.all([
+  const [result, signal, notes, couriers, parcel] = await Promise.all([
     getSellerOrder(token, sellerOrderId)
       .then((order) => ({ order, error: undefined }))
       .catch((error: unknown) => ({ order: undefined, error })),
@@ -48,7 +50,21 @@ export default async function OrderDetail({
     listOrderNotes(token, sellerOrderId)
       .then((data) => data.items)
       .catch(() => null),
+    // Optional too: without them the seller types the carrier and tracking by hand.
+    listCouriers(token)
+      .then((data) => data.items)
+      .catch(() => null),
+    getOrderParcel(token, sellerOrderId)
+      .then((data) => data.parcel)
+      .catch(() => null),
   ]);
+  const parcelAccount = couriers?.find((account) => account.provider === parcel?.provider);
+  const shipDefaults = parcel
+    ? {
+        carrier: carrierName(parcel.provider, parcelAccount?.host ?? null),
+        trackingReference: parcel.tracking,
+      }
+    : undefined;
   return (
     <Shell locale={locale} currentPath={path} signedIn local={local}>
       <Link href={href('/orders', locale)}>{t.inbox}</Link>
@@ -192,7 +208,15 @@ export default async function OrderDetail({
               </p>
             </>
           )}
-          <ProcessOrderForm key={result.order.version} order={result.order} locale={locale} />
+          {couriers && (
+            <OrderParcel order={result.order} parcel={parcel} accounts={couriers} locale={locale} />
+          )}
+          <ProcessOrderForm
+            key={`${result.order.version}-${parcel?.tracking ?? ''}`}
+            order={result.order}
+            locale={locale}
+            shipDefaults={shipDefaults}
+          />
           {result.order.status === 'AWAITING_SELLER' && (
             // Refusing needs a reason sent to the customer; it comes after the main action.
             <RejectOrderForm

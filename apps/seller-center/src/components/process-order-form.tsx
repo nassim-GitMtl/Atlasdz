@@ -7,9 +7,13 @@ import { orderText } from '@/lib/orders-copy';
 export function ProcessOrderForm({
   order,
   locale,
+  shipDefaults,
 }: {
   readonly order: SellerOrder;
   readonly locale: Locale;
+  /** From the courier parcel, when one was created: the seller only confirms. */
+  readonly shipDefaults?:
+    { readonly carrier: string; readonly trackingReference: string } | undefined;
 }) {
   const [state, action, pending] = useActionState(processOrderAction, {});
   const live = order.dataClass === 'live';
@@ -40,6 +44,7 @@ export function ProcessOrderForm({
             required
             minLength={2}
             maxLength={80}
+            defaultValue={shipDefaults?.carrier}
             placeholder={live ? undefined : 'TEST Carrier'}
           />
           <label htmlFor="test-tracking">{t.tracking}</label>
@@ -50,6 +55,7 @@ export function ProcessOrderForm({
             minLength={3}
             maxLength={80}
             pattern="[A-Za-z0-9_\-]+"
+            defaultValue={shipDefaults?.trackingReference}
             placeholder={live ? undefined : 'TEST-001'}
           />
         </>

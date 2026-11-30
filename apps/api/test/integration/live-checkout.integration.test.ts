@@ -13,6 +13,13 @@ import type { INestApplication } from '@nestjs/common';
 import { Client, Pool } from 'pg';
 import request from 'supertest';
 
+import { CourierService } from '../../src/couriers/courier-service.js';
+import {
+  CourierError,
+  type CourierAccount,
+  type CourierAdapter,
+  type CourierParcel,
+} from '../../src/couriers/couriers.js';
 import { createApiApplication } from '../../src/bootstrap/http.js';
 import {
   base32Decode,
@@ -50,6 +57,18 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   const testUrl = new URL(sourceUrl);
   testUrl.pathname = `/${databaseName}`;
   const admin = new Client({ connectionString: adminUrl.toString() });
+  // A fake courier: refuses the api id "refused", records each parcel it is asked to create.
+  const courierCalls: { account: CourierAccount; parcel: CourierParcel }[] = [];
+  const fakeCourier: CourierAdapter = {
+    check: async (account) => {
+      if (account.credentials.apiId === 'refused') throw new CourierError('CREDENTIALS_REFUSED');
+    },
+    create: async (account, parcel) => {
+      courierCalls.push({ account, parcel });
+      return { tracking: 'yal-TEST1', labelUrl: 'https://yalidine.app/label/yal-TEST1' };
+    },
+    status: async () => ({ status: 'En préparation', final: false }),
+  };
   let databaseCreated = false;
   let pool: Pool;
   let app: INestApplication;
@@ -95,6 +114,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       mediaDirectory,
       mailer,
       sms,
+      couriers: new CourierService(pool, randomBytes(32), () => fakeCourier),
       links: {
         sellerWebOrigin: 'https://seller.example.dz',
         customerWebOrigin: 'http://localhost:3001',
@@ -1141,6 +1161,67 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .expect(status);
     await transition({ action: 'ACCEPT', expectedVersion: 1 });
     await transition({ action: 'PREPARE', expectedVersion: 2 });
+
+    // Courier: the owner connects their own account (checked with the courier, stored sealed);
+    // the parcel is created once from the order and only this seller sees it.
+    const parcelPath = `/api/v1/seller/orders/${sellerOrder.id}/parcel`;
+    assert.equal((await http().get(parcelPath).set(bearer(seller)).expect(200)).body.parcel, null);
+    const notConnected = await http()
+      .post(parcelPath)
+      .set(bearer(seller))
+      .send({ provider: 'yalidine' })
+      .expect(422);
+    assert.equal(notConnected.body.details.fields[0].reason, 'COURIER_NOT_CONNECTED');
+    const wrongKeys = await http()
+      .post('/api/v1/seller/couriers')
+      .set(bearer(seller))
+      .send({ provider: 'yalidine', apiId: 'refused', token: 'wrong-token', fromWilayaCode: '16' })
+      .expect(422);
+    assert.equal(wrongKeys.body.details.fields[0].reason, 'COURIER_REFUSED');
+    const connected = await http()
+      .post('/api/v1/seller/couriers')
+      .set(bearer(seller))
+      .send({
+        provider: 'yalidine',
+        apiId: 'id-123',
+        token: 'secret-token-1',
+        fromWilayaCode: '16',
+      })
+      .expect(200);
+    assert.equal(connected.body.provider, 'yalidine');
+    assert.ok(connected.body.fromWilayaName);
+    assert.equal(JSON.stringify(connected.body).includes('secret-token-1'), false);
+    const sealed = await pool.query<{ clear: boolean }>(
+      `SELECT position('secret-token-1'::bytea IN credentials) > 0 AS clear
+       FROM sellers.courier_accounts WHERE provider = 'yalidine'`,
+    );
+    assert.equal(sealed.rows[0]?.clear, false);
+    await http().post(parcelPath).set(bearer(customer)).send({ provider: 'yalidine' }).expect(403);
+    const created = await http()
+      .post(parcelPath)
+      .set(bearer(seller))
+      .send({ provider: 'yalidine' })
+      .expect(200);
+    assert.equal(created.body.tracking, 'yal-TEST1');
+    const again = await http()
+      .post(parcelPath)
+      .set(bearer(seller))
+      .send({ provider: 'yalidine' })
+      .expect(200);
+    assert.equal(again.body.tracking, 'yal-TEST1');
+    assert.equal(courierCalls.length, 1);
+    const sent = courierCalls[0];
+    assert.equal(sent?.account.credentials.token, 'secret-token-1');
+    assert.equal(sent?.parcel.recipientName, sellerOrder.deliveryContact.recipientName);
+    assert.equal(sent?.parcel.amountDzd, Math.round(sellerOrder.snapshot.totalMinor / 100));
+    assert.equal(
+      sent?.parcel.wilayaCode,
+      sellerOrder.snapshot.deliveryRate.destination.wilaya.code,
+    );
+    assert.equal(
+      (await http().get(parcelPath).set(bearer(seller)).expect(200)).body.parcel.tracking,
+      'yal-TEST1',
+    );
     await transition(
       {
         action: 'SHIP',

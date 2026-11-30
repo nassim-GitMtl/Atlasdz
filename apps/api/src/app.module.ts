@@ -95,6 +95,11 @@ import {
 } from './commerce/stock-alerts.controller.js';
 import { createMailer, MAILER, type Mailer } from './notifications/mailer.js';
 import type { Pool } from 'pg';
+import { COURIER_SERVICE, CourierService } from './couriers/courier-service.js';
+import {
+  SellerCouriersController,
+  SellerOrderParcelController,
+} from './couriers/couriers.controller.js';
 import {
   DatabaseMediaStore,
   DiskMediaStore,
@@ -188,6 +193,8 @@ export interface AppModuleOptions {
   readonly reports?: ReportsPort;
   readonly notes?: OrderNotesPort;
   readonly coupons?: CouponsPort;
+  /** Sellers' courier accounts and parcels; tests inject one with fake couriers. */
+  readonly couriers?: CourierService;
   readonly localCheckoutPolicy?: SyntheticCheckoutPolicy;
   /** Real cash-on-delivery checkout; requires password identity and excludes the fixture policy. */
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
@@ -322,6 +329,10 @@ export class AppModule {
               CustomerAccountController,
               AdminController,
               AccountAdminController,
+              // Couriers seal credentials with a key derived from the identity key.
+              ...(options.config.identitySecretKey === null && options.couriers === undefined
+                ? []
+                : [SellerCouriersController, SellerOrderParcelController]),
             ]),
         ...(options.mediaDirectory === undefined && options.mediaInDatabase !== true
           ? []
@@ -472,6 +483,21 @@ export class AppModule {
                 useFactory: (database: SharedDatabasePool) =>
                   new AccountAdminService(database.pool),
               },
+              ...(options.couriers !== undefined
+                ? [{ provide: COURIER_SERVICE, useValue: options.couriers }]
+                : options.config.identitySecretKey === null
+                  ? []
+                  : [
+                      {
+                        provide: COURIER_SERVICE,
+                        inject: [SharedDatabasePool],
+                        useFactory: (database: SharedDatabasePool) =>
+                          new CourierService(
+                            database.pool,
+                            options.config.identitySecretKey as Buffer,
+                          ),
+                      },
+                    ]),
               {
                 provide: COD_RISK,
                 inject: [SharedDatabasePool],

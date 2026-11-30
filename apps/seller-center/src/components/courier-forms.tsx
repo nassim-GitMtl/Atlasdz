@@ -1,0 +1,295 @@
+'use client';
+import { useActionState } from 'react';
+import type { CourierAccount, CourierParcel, SellerOrder } from '@atlas/contracts';
+import {
+  connectCourierAction,
+  createParcelAction,
+  removeCourierAction,
+  type CourierState,
+} from '@/app/delivery/actions';
+import { copy, href, intlLocale, lang, money, type Locale } from '@/lib/i18n';
+import { courierLabel, courierProblem } from '@/lib/courier-copy';
+
+function Problem({ state, locale }: { readonly state: CourierState; readonly locale: Locale }) {
+  if (!state.error) return null;
+  return (
+    <p className="notice error" role="alert">
+      {courierProblem(state.reason, locale) ?? copy[locale][state.error]}
+    </p>
+  );
+}
+
+function RemoveCourier({
+  account,
+  locale,
+}: {
+  readonly account: CourierAccount;
+  readonly locale: Locale;
+}) {
+  const [state, action, pending] = useActionState(removeCourierAction, {});
+  return (
+    <form action={action} className="order-reject-form">
+      <input type="hidden" name="provider" value={account.provider} />
+      <label>
+        <input type="checkbox" name="confirm" value="yes" required />{' '}
+        {lang(
+          locale,
+          'Retirer ce compte (les colis déjà créés restent chez le transporteur)',
+          'إزالة هذا الحساب (تبقى الطرود المنشأة لدى شركة التوصيل)',
+          'Remove this account (parcels already created stay with the courier)',
+        )}
+      </label>
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {lang(locale, 'Retirer', 'إزالة', 'Remove')}
+      </button>
+      <Problem state={state} locale={locale} />
+    </form>
+  );
+}
+
+function ConnectCourier({
+  provider,
+  wilayas,
+  locale,
+}: {
+  readonly provider: CourierAccount['provider'];
+  readonly wilayas: readonly { readonly code: string; readonly name: string }[];
+  readonly locale: Locale;
+}) {
+  const [state, action, pending] = useActionState(connectCourierAction, {});
+  const id = (field: string) => `courier-${provider}-${field}`;
+  return (
+    <form action={action} className="order-reject-form" key={state.done ?? 0}>
+      <input type="hidden" name="provider" value={provider} />
+      {provider === 'yalidine' ? (
+        <>
+          <label htmlFor={id('api-id')}>API ID</label>
+          <input
+            id={id('api-id')}
+            name="apiId"
+            required
+            minLength={4}
+            maxLength={200}
+            autoComplete="off"
+            dir="ltr"
+          />
+          <label htmlFor={id('from')}>
+            {lang(
+              locale,
+              'Wilaya de départ des colis',
+              'ولاية انطلاق الطرود',
+              'Wilaya parcels leave from',
+            )}
+          </label>
+          <select id={id('from')} name="fromWilayaCode" required>
+            {wilayas.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.code} — {w.name}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <>
+          <label htmlFor={id('host')}>
+            {lang(
+              locale,
+              'Adresse de votre transporteur (ex. dhd.ecotrack.dz)',
+              'عنوان شركة التوصيل (مثل dhd.ecotrack.dz)',
+              'Your courier’s address (e.g. dhd.ecotrack.dz)',
+            )}
+          </label>
+          <input
+            id={id('host')}
+            name="host"
+            required
+            minLength={2}
+            maxLength={60}
+            autoComplete="off"
+            dir="ltr"
+          />
+        </>
+      )}
+      <label htmlFor={id('token')}>
+        {lang(locale, 'Jeton (token) API', 'رمز (token) API', 'API token')}
+      </label>
+      <input
+        id={id('token')}
+        name="token"
+        type="password"
+        required
+        minLength={8}
+        maxLength={500}
+        autoComplete="off"
+        dir="ltr"
+      />
+      <button className="button" type="submit" disabled={pending}>
+        {pending
+          ? lang(
+              locale,
+              'Vérification auprès du transporteur…',
+              'جارٍ التحقق لدى شركة التوصيل…',
+              'Checking with the courier…',
+            )
+          : lang(locale, 'Vérifier et relier', 'تحقّق واربط', 'Check and connect')}
+      </button>
+      <Problem state={state} locale={locale} />
+    </form>
+  );
+}
+
+/** The shop's own courier accounts (Delivery page). Keys are checked, then never shown again. */
+export function CourierAccounts({
+  accounts,
+  wilayas,
+  locale,
+}: {
+  readonly accounts: readonly CourierAccount[];
+  readonly wilayas: readonly { readonly code: string; readonly name: string }[];
+  readonly locale: Locale;
+}) {
+  const connected = (provider: CourierAccount['provider']) =>
+    accounts.some((account) => account.provider === provider);
+  return (
+    <article className="seller-order-card" aria-labelledby="couriers-title">
+      <h2 id="couriers-title">{lang(locale, 'Transporteur', 'شركة التوصيل', 'Courier')}</h2>
+      <p>
+        {lang(
+          locale,
+          'Reliez votre propre compte Yalidine ou EcoTrack (DHD et autres) : le colis est créé depuis la commande, sans ressaisie. Vos identifiants sont vérifiés, chiffrés, et ne sont plus jamais affichés.',
+          'اربط حسابك الخاص لدى Yalidine أو EcoTrack (DHD وغيرها): يُنشأ الطرد من الطلب دون إعادة إدخال. يتم التحقق من بياناتك وتشفيرها ولا تُعرض مجددًا أبدًا.',
+          'Connect your own Yalidine or EcoTrack (DHD and others) account: the parcel is created from the order, with no retyping. Your credentials are checked, encrypted and never shown again.',
+        )}
+      </p>
+      {accounts.map((account) => (
+        <section key={account.provider}>
+          <h3>{courierLabel(account.provider, account.host)}</h3>
+          <p className="badge">
+            {lang(locale, 'Relié le', 'مربوط منذ', 'Connected on')}{' '}
+            {new Date(account.connectedAt).toLocaleDateString(intlLocale(locale), {
+              timeZone: 'Africa/Algiers',
+            })}
+            {account.fromWilayaName &&
+              ` · ${lang(locale, 'départ', 'الانطلاق', 'from')} ${account.fromWilayaName}`}
+          </p>
+          <RemoveCourier account={account} locale={locale} />
+        </section>
+      ))}
+      {(['yalidine', 'ecotrack'] as const).map((provider) => (
+        <details key={provider}>
+          <summary>
+            {connected(provider)
+              ? lang(
+                  locale,
+                  'Remplacer les identifiants',
+                  'استبدال البيانات',
+                  'Replace the credentials',
+                )
+              : lang(locale, 'Relier', 'ربط', 'Connect')}{' '}
+            {provider === 'yalidine' ? 'Yalidine' : 'EcoTrack'}
+          </summary>
+          <ConnectCourier provider={provider} wilayas={wilayas} locale={locale} />
+        </details>
+      ))}
+    </article>
+  );
+}
+
+/** The order's courier parcel: created once from the order, then its tracking and label. */
+export function OrderParcel({
+  order,
+  parcel,
+  accounts,
+  locale,
+}: {
+  readonly order: SellerOrder;
+  readonly parcel: CourierParcel | null;
+  readonly accounts: readonly CourierAccount[];
+  readonly locale: Locale;
+}) {
+  const [state, action, pending] = useActionState(createParcelAction, {});
+  const open = order.status === 'ACCEPTED' || order.status === 'PREPARING';
+  if (parcel) {
+    const account = accounts.find((a) => a.provider === parcel.provider);
+    return (
+      <section className="notice" aria-labelledby="parcel-title">
+        <h2 id="parcel-title">
+          {lang(locale, 'Colis', 'الطرد', 'Parcel')}{' '}
+          {courierLabel(parcel.provider, account?.host ?? null)}
+        </h2>
+        <p>
+          {lang(locale, 'Numéro de suivi', 'رقم التتبع', 'Tracking number')}:{' '}
+          <bdi className="mono" dir="ltr">
+            {parcel.tracking}
+          </bdi>
+        </p>
+        {parcel.status && (
+          <p>
+            {lang(
+              locale,
+              'Statut chez le transporteur',
+              'الحالة لدى شركة التوصيل',
+              'Status at the courier',
+            )}
+            : <bdi>{parcel.status}</bdi>
+          </p>
+        )}
+        {parcel.labelUrl && (
+          <a
+            className="button secondary small"
+            href={parcel.labelUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {lang(locale, 'Ouvrir le bordereau', 'فتح وصل الإرسال', 'Open the label')}
+          </a>
+        )}
+      </section>
+    );
+  }
+  if (!open || order.dataClass !== 'live') return null;
+  if (accounts.length === 0)
+    return (
+      <p className="muted">
+        {lang(
+          locale,
+          'Reliez votre compte transporteur pour créer le colis sans ressaisie :',
+          'اربط حسابك لدى شركة التوصيل لإنشاء الطرد دون إعادة إدخال:',
+          'Connect your courier account to create the parcel with no retyping:',
+        )}{' '}
+        <a href={href('/delivery', locale)}>{lang(locale, 'Livraison', 'التوصيل', 'Delivery')}</a>
+      </p>
+    );
+  return (
+    <form action={action} className="order-reject-form" aria-labelledby="parcel-title">
+      <h2 id="parcel-title">
+        {lang(locale, 'Créer le colis', 'إنشاء الطرد', 'Create the parcel')}
+      </h2>
+      <p>
+        {lang(
+          locale,
+          'Envoie au transporteur le nom, le téléphone et l’adresse du client, les articles et le montant à encaisser :',
+          'يُرسل إلى شركة التوصيل اسم الزبون وهاتفه وعنوانه والمنتجات والمبلغ الواجب تحصيله:',
+          'Sends the customer’s name, phone and address, the items and the amount to collect to the courier:',
+        )}{' '}
+        <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
+      </p>
+      <input type="hidden" name="sellerOrderId" value={order.id} />
+      {accounts.map((account) => (
+        <button
+          key={account.provider}
+          className="button"
+          name="provider"
+          value={account.provider}
+          type="submit"
+          disabled={pending}
+        >
+          {pending
+            ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
+            : `${lang(locale, 'Créer chez', 'إنشاء لدى', 'Create with')} ${courierLabel(account.provider, account.host)}`}
+        </button>
+      ))}
+      <Problem state={state} locale={locale} />
+    </form>
+  );
+}

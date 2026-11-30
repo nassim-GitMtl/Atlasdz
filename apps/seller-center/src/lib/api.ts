@@ -29,6 +29,10 @@ import {
   type AddSellerOrderNoteInput,
   SellerQuestionListSchema,
   REPORT_REASONS,
+  CourierAccountSchema,
+  CourierParcelSchema,
+  type ConnectCourierInput,
+  type CourierProvider,
 } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
@@ -153,6 +157,38 @@ export const setDeliveryRate = (token: string, id: string, input: SetSellerDeliv
     SellerDeliveryRateSchema,
     token,
     input,
+  );
+export const listCouriers = (token: string) =>
+  request(
+    '/api/v1/seller/couriers',
+    z.object({ items: CourierAccountSchema.array().max(10) }).strict(),
+    token,
+  );
+export const connectCourier = (token: string, input: ConnectCourierInput) =>
+  request('/api/v1/seller/couriers', CourierAccountSchema, token, input);
+export const removeCourier = (token: string, provider: CourierProvider) =>
+  request(
+    `/api/v1/seller/couriers/${encodeURIComponent(provider)}/remove`,
+    z.object({ removed: z.literal(true) }).strict(),
+    token,
+    {},
+  );
+export const getOrderParcel = (token: string, sellerOrderId: string) =>
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(sellerOrderId)}/parcel`,
+    z.object({ parcel: CourierParcelSchema.nullable() }).strict(),
+    token,
+  );
+export const createOrderParcel = (
+  token: string,
+  sellerOrderId: string,
+  provider: CourierProvider,
+) =>
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(sellerOrderId)}/parcel`,
+    CourierParcelSchema,
+    token,
+    { provider },
   );
 export const listOffers = (token: string) =>
   request('/api/v1/seller/offers', OfferListSchema, token);

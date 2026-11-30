@@ -1,0 +1,243 @@
+import { hkdfSync } from 'node:crypto';
+
+import {
+  CourierAccountSchema,
+  CourierParcelSchema,
+  type ConnectCourierInput,
+  type CourierAccount as CourierAccountView,
+  type CourierParcel as CourierParcelView,
+  type CourierProvider,
+  type SellerOrder,
+} from '@atlas/contracts';
+import type { Pool } from 'pg';
+
+import { openSecret, sealSecret } from '../identity/password/credential-crypto.js';
+import {
+  adapterFor,
+  CourierError,
+  type CourierAccount,
+  type CourierAdapter,
+  type CourierParcel,
+} from './couriers.js';
+
+export const COURIER_SERVICE = Symbol('atlas.couriers');
+
+/** Why a parcel cannot be created, beyond the courier's own refusals (CourierError). */
+export class ParcelError extends Error {
+  public constructor(
+    public readonly code: 'NOT_CONNECTED' | 'ORDER_STATE' | 'DESTINATION_MISSING',
+  ) {
+    super(code);
+    this.name = 'ParcelError';
+  }
+}
+
+const iso = (column: string) =>
+  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+const PARCEL_JSON = `jsonb_build_object('sellerOrderId', seller_order_id, 'provider', provider,
+  'tracking', tracking, 'labelUrl', label_url, 'status', status,
+  'statusReadAt', ${iso('status_read_at')}, 'createdAt', ${iso('created_at')})`;
+
+/**
+ * Sellers' courier accounts and the parcels created from their orders. Credentials are sealed
+ * with a key derived from the identity key (never the key itself), checked with the courier
+ * before they are kept, and never returned or logged.
+ */
+export class CourierService {
+  private readonly key: Buffer;
+
+  public constructor(
+    private readonly pool: Pool,
+    identityKey: Buffer,
+    private readonly adapters: (provider: CourierProvider) => CourierAdapter = (provider) =>
+      adapterFor(provider),
+  ) {
+    this.key = Buffer.from(
+      hkdfSync('sha256', identityKey, Buffer.alloc(0), 'atlas-courier-credentials', 32),
+    );
+  }
+
+  public async list(sellerId: string): Promise<CourierAccountView[]> {
+    const rows = await this.pool.query<{ account: unknown }>(
+      `SELECT jsonb_build_object('provider', provider, 'host', host,
+         'fromWilayaName', from_wilaya_name, 'connectedAt', ${iso('connected_at')}) AS account
+       FROM sellers.courier_accounts WHERE seller_id = $1 ORDER BY provider`,
+      [sellerId],
+    );
+    return rows.rows.map((row) => CourierAccountSchema.parse(row.account));
+  }
+
+  /** Checks the credentials with the courier, then keeps them (replacing earlier ones). */
+  public async connect(
+    sellerId: string,
+    userId: string,
+    input: ConnectCourierInput,
+    correlationId: string,
+  ): Promise<CourierAccountView> {
+    let fromWilayaName: string | null = null;
+    if (input.provider === 'yalidine') {
+      const wilaya = await this.pool.query<{ name: string }>(
+        `SELECT w.name_fr AS name FROM locations.wilayas w
+         JOIN locations.dataset_versions v ON v.id = w.dataset_version_id
+         WHERE w.code = $1 ORDER BY v.is_active DESC, v.imported_at DESC LIMIT 1`,
+        [input.fromWilayaCode],
+      );
+      fromWilayaName = wilaya.rows[0]?.name ?? null;
+      if (fromWilayaName === null) throw new ParcelError('DESTINATION_MISSING');
+    }
+    const account: CourierAccount = {
+      provider: input.provider,
+      host: input.provider === 'ecotrack' ? input.host : null,
+      fromWilayaName,
+      credentials:
+        input.provider === 'yalidine'
+          ? { apiId: input.apiId, token: input.token }
+          : { token: input.token },
+    };
+    await this.adapters(input.provider).check(account);
+    const sealed = sealSecret(this.key, Buffer.from(JSON.stringify(account.credentials)));
+    const saved = await this.pool.query<{ account: unknown }>(
+      `INSERT INTO sellers.courier_accounts
+         (seller_id, provider, host, from_wilaya_name, credentials, connected_by)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (seller_id, provider) DO UPDATE SET host = EXCLUDED.host,
+         from_wilaya_name = EXCLUDED.from_wilaya_name, credentials = EXCLUDED.credentials,
+         connected_by = EXCLUDED.connected_by, connected_at = clock_timestamp()
+       RETURNING jsonb_build_object('provider', provider, 'host', host,
+         'fromWilayaName', from_wilaya_name, 'connectedAt', ${iso('connected_at')}) AS account`,
+      [sellerId, input.provider, account.host, fromWilayaName, sealed, userId],
+    );
+    await this.audit(userId, sellerId, 'seller.courier_connected', sellerId, correlationId, {
+      provider: input.provider,
+      host: account.host,
+    });
+    return CourierAccountSchema.parse(saved.rows[0]?.account);
+  }
+
+  public async disconnect(
+    sellerId: string,
+    userId: string,
+    provider: CourierProvider,
+    correlationId: string,
+  ): Promise<boolean> {
+    const removed = await this.pool.query(
+      'DELETE FROM sellers.courier_accounts WHERE seller_id = $1 AND provider = $2',
+      [sellerId, provider],
+    );
+    if (removed.rowCount !== 1) return false;
+    await this.audit(userId, sellerId, 'seller.courier_removed', sellerId, correlationId, {
+      provider,
+    });
+    return true;
+  }
+
+  public async parcel(sellerId: string, sellerOrderId: string): Promise<CourierParcelView | null> {
+    const found = await this.pool.query<{ parcel: unknown }>(
+      `SELECT ${PARCEL_JSON} AS parcel FROM commerce.courier_parcels
+       WHERE seller_order_id = $1 AND seller_id = $2`,
+      [sellerOrderId, sellerId],
+    );
+    return found.rows[0] ? CourierParcelSchema.parse(found.rows[0].parcel) : null;
+  }
+
+  /**
+   * Creates the courier parcel for an accepted order, once: a second call returns the first
+   * parcel. The amount collected is what the buyer pays on delivery (items, delivery, discount).
+   */
+  public async createParcel(
+    order: SellerOrder,
+    userId: string,
+    provider: CourierProvider,
+    correlationId: string,
+  ): Promise<CourierParcelView> {
+    const sellerId = order.snapshot.sellerId;
+    const existing = await this.parcel(sellerId, order.id);
+    if (existing) return existing;
+    // Only real orders reach a real courier: a test order never creates a parcel.
+    if (order.dataClass !== 'live' || !['ACCEPTED', 'PREPARING'].includes(order.status))
+      throw new ParcelError('ORDER_STATE');
+    const contact = order.deliveryContact;
+    const destination = order.snapshot.deliveryRate?.destination;
+    if (!contact || !destination?.wilaya) throw new ParcelError('DESTINATION_MISSING');
+    const stored = await this.pool.query<{
+      host: string | null;
+      from_wilaya_name: string | null;
+      credentials: Buffer;
+    }>(
+      `SELECT host, from_wilaya_name, credentials FROM sellers.courier_accounts
+       WHERE seller_id = $1 AND provider = $2`,
+      [sellerId, provider],
+    );
+    const row = stored.rows[0];
+    if (!row) throw new ParcelError('NOT_CONNECTED');
+    const account: CourierAccount = {
+      provider,
+      host: row.host,
+      fromWilayaName: row.from_wilaya_name,
+      credentials: JSON.parse(openSecret(this.key, row.credentials).toString('utf8')) as {
+        apiId?: string;
+        token: string;
+      },
+    };
+    const parcel: CourierParcel = {
+      reference: order.id,
+      recipientName: contact.recipientName,
+      phone: contact.phone,
+      address: contact.addressLine,
+      wilayaCode: destination.wilaya.code,
+      wilayaName: destination.wilaya.name.fr,
+      communeName: destination.kind === 'WILAYA' ? contact.city : destination.name.fr,
+      amountDzd: Math.round(order.snapshot.totalMinor / 100),
+      products: order.snapshot.items
+        .map(
+          (item) =>
+            `${item.title.fr}${item.variantLabel ? ` — ${item.variantLabel}` : ''} × ${item.quantity}`,
+        )
+        .join(', ')
+        .slice(0, 250),
+      note: contact.note ?? null,
+    };
+    const created = await this.adapters(provider).create(account, parcel);
+    const saved = await this.pool.query<{ parcel: unknown }>(
+      `INSERT INTO commerce.courier_parcels
+         (seller_order_id, seller_id, provider, tracking, label_url, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (seller_order_id) DO NOTHING RETURNING ${PARCEL_JSON} AS parcel`,
+      [order.id, sellerId, provider, created.tracking, created.labelUrl, userId],
+    );
+    // A concurrent request created it first: keep that one.
+    if (!saved.rows[0]) return (await this.parcel(sellerId, order.id)) as CourierParcelView;
+    await this.audit(userId, sellerId, 'order.parcel_created', order.id, correlationId, {
+      provider,
+      tracking: created.tracking,
+    });
+    return CourierParcelSchema.parse(saved.rows[0].parcel);
+  }
+
+  private async audit(
+    userId: string,
+    sellerId: string,
+    action: string,
+    entityId: string,
+    correlationId: string,
+    after: Record<string, unknown>,
+  ) {
+    await this.pool.query(
+      `INSERT INTO platform.audit_events
+         (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
+          correlation_id, after_data)
+       VALUES ('seller_user', $1, $2, $3, 'SUCCEEDED', $4, $5, $6, $7)`,
+      [
+        userId,
+        JSON.stringify({ type: 'SELLER', id: sellerId }),
+        action,
+        action.startsWith('order.') ? 'seller_order' : 'seller',
+        entityId,
+        correlationId,
+        JSON.stringify(after),
+      ],
+    );
+  }
+}
+
+export { CourierError };

@@ -7,7 +7,7 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 
 - [x] 1.1 Research courier APIs (Yalidine, ZR Express, Maystro, EcoTrack): create parcel, label, tracking, stop desks
 - [x] 1.2 Design: seller connects their own courier account (keys encrypted at rest), provider adapter
-- [ ] 1.3 First adapter + tests against a mock of the documented API; "ship with courier" creates the parcel
+- [x] 1.3 Yalidine + EcoTrack adapters (mock-tested), sealed seller accounts, "create the parcel" fills the ship form (migration 000050; test copy not migrated yet)
 - [ ] 1.4 Tracking sync on the scheduled tick; status shown to buyer and seller
 - [ ] 1.5 Stop desk (pickup point) delivery option
 - [ ] **[owner]** a courier account to test with real keys

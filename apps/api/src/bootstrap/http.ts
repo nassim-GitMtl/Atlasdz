@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
+import type { CourierService } from '../couriers/courier-service.js';
 import { createMetricsRegistry, type RuntimeConfig } from '@atlas/platform';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -41,6 +42,7 @@ export interface CreateApiApplicationOptions {
   readonly links?: MarketplaceLinks;
   readonly mediaDirectory?: string;
   readonly mediaInDatabase?: boolean;
+  readonly couriers?: CourierService;
   readonly sms?: SmsSender;
   /** Express `trust proxy` value when running behind the release reverse proxy. */
   readonly trustProxy?: string;

@@ -73,6 +73,10 @@ password stops working and the new one signs in.
 destination; the shop delivery estimate and the app checkout show it next to the fee with the
 "stated by the seller" note. Clears the days (and any cart line it added) at the end.
 
+`couriers.mjs` (Seller Center, API): the Delivery page offers Yalidine and EcoTrack with a masked
+token field (FR and AR), a host outside `ecotrack.dz` is refused before anything is sent, and a
+test order never offers a courier parcel. No request reaches a real courier.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

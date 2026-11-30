@@ -1,11 +1,23 @@
 'use server';
-import { SetSellerDeliveryRateInputSchema, UuidSchema } from '@atlas/contracts';
+import {
+  ConnectCourierInputSchema,
+  CourierProviderSchema,
+  SetSellerDeliveryRateInputSchema,
+  UuidSchema,
+} from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { SellerApiError, setDeliveryRate } from '@/lib/api';
+import {
+  SellerApiError,
+  connectCourier,
+  createOrderParcel,
+  removeCourier,
+  setDeliveryRate,
+} from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
 import { moneyToMinor } from '@/lib/offer-input';
+import { ecotrackHost } from '@/lib/courier-copy';
 import type { ActionState } from '@/app/actions';
 export interface DeliveryState extends ActionState {
   readonly saved?: boolean;
@@ -44,4 +56,79 @@ export async function saveDeliveryAction(
   }
   revalidatePath('/delivery');
   return { saved: true };
+}
+
+export interface CourierState extends ActionState {
+  /** Why the API refused (COURIER_REFUSED, DESTINATION_MISSING…), when it says. */
+  readonly reason?: string;
+  readonly done?: number;
+}
+const failure = (error: unknown): CourierState =>
+  error instanceof SellerApiError
+    ? { error: error.code, ...(error.reason ? { reason: error.reason } : {}) }
+    : { error: 'unavailable' };
+export async function connectCourierAction(
+  _state: CourierState,
+  form: FormData,
+): Promise<CourierState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const input = ConnectCourierInputSchema.safeParse(
+    form.get('provider') === 'yalidine'
+      ? {
+          provider: 'yalidine',
+          apiId: text('apiId'),
+          token: text('token'),
+          fromWilayaCode: text('fromWilayaCode'),
+        }
+      : { provider: 'ecotrack', host: ecotrackHost(text('host')), token: text('token') },
+  );
+  if (!input.success) return { error: 'invalid' };
+  try {
+    await connectCourier(token, input.data);
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath('/delivery');
+  return { done: Date.now() };
+}
+export async function removeCourierAction(
+  _state: CourierState,
+  form: FormData,
+): Promise<CourierState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const provider = CourierProviderSchema.safeParse(form.get('provider'));
+  if (!provider.success || form.get('confirm') !== 'yes') return { error: 'invalid' };
+  try {
+    await removeCourier(token, provider.data);
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath('/delivery');
+  return { done: Date.now() };
+}
+export async function createParcelAction(
+  _state: CourierState,
+  form: FormData,
+): Promise<CourierState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const id = UuidSchema.safeParse(form.get('sellerOrderId'));
+  const provider = CourierProviderSchema.safeParse(form.get('provider'));
+  if (!id.success || !provider.success) return { error: 'invalid' };
+  try {
+    await createOrderParcel(token, id.data, provider.data);
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath(`/orders/${id.data}`);
+  return { done: Date.now() };
 }

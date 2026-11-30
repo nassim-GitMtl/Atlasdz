@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { DeliveryRateForm } from '@/components/delivery-rate-form';
-import { listDeliveryDestinations, listDeliveryRates } from '@/lib/api';
+import { listCouriers, listDeliveryDestinations, listDeliveryRates } from '@/lib/api';
+import { CourierAccounts } from '@/components/courier-forms';
 import { href, localeFrom, type SearchParams, localized, intlLocale } from '@/lib/i18n';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { localAccountsEnabled } from '@/lib/security';
@@ -21,6 +22,10 @@ export default async function Delivery({
   const token = await accessToken();
   if (!token) redirect(href('/', locale));
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
+  // Optional: an outage (or a team member without access) hides the courier card only.
+  const couriersPromise = listCouriers(token)
+    .then((data) => data.items)
+    .catch(() => null);
   const result = await Promise.all([listDeliveryDestinations(token), listDeliveryRates(token)])
     .then(([destinations, rates]) => ({
       destinations: destinations.items,
@@ -41,6 +46,7 @@ export default async function Delivery({
       ? params.wilaya
       : (wilayas[0]?.id ?? 'test');
   const wilaya = wilayas.find((w) => w.id === selected);
+  const couriers = await couriersPromise;
   const destinations = (result.destinations ?? []).filter((d) =>
     wilaya ? d.wilaya?.id === wilaya.id : !d.wilaya,
   );
@@ -68,6 +74,15 @@ export default async function Delivery({
         </div>
       </div>
       <p className="notice">{liveCheckoutEnabled() ? t.liveNotice : t.notice}</p>
+      {couriers && (
+        <CourierAccounts
+          accounts={couriers}
+          wilayas={wilayas
+            .filter((w) => /^[0-9]{2}$/.test(w.code))
+            .map((w) => ({ code: w.code, name: localized(w.name, locale) }))}
+          locale={locale}
+        />
+      )}
       {result.destinations ? (
         <section className="seller-order-list">
           {result.destinations.length === 0 && <p role="status">{t.missing}</p>}
