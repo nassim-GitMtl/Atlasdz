@@ -13,7 +13,7 @@ import { redirect } from 'next/navigation';
 import { Shell } from './shell';
 import { ServiceState } from './states';
 import { ProductForm, ProductReviewForm } from './product-forms';
-import { ProductPhotoForm, ProductPhotos, RemovePhotoButton } from './auth-forms';
+import { ProductPhotoForm, ProductPhotos, ProposalPhotos, RemovePhotoButton } from './auth-forms';
 import { listProductCategories, listProductSubmissions } from '@/lib/api';
 import { href, localeFrom, type Locale, type SearchParams, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
@@ -136,9 +136,17 @@ export async function ProductWorkspace({
                       {t.edit}
                     </Link>
                   )}
+                  {s.revisionOfSubmissionId === null && s.status !== 'APPROVED' && (
+                    // Staff see the proposal's photos; the seller adds them while it is pending.
+                    <ProposalPhotos
+                      locale={locale}
+                      submissionId={s.id}
+                      photos={s.proposalPhotos ?? []}
+                      editable={!review && s.status === 'PENDING_REVIEW'}
+                    />
+                  )}
                   {review ? (
                     <>
-                      <p className="notice">{t.photo}</p>
                       <small className="mono">{s.sellerId}</small>
                       <ProductReviewForm locale={locale} submission={s} decision="APPROVED" />
                       <ProductReviewForm locale={locale} submission={s} decision="REJECTED" />

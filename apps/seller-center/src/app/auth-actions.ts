@@ -18,6 +18,7 @@ import {
   reviewSeller,
   removeProductPhoto,
   changeGalleryPhoto,
+  removeProposalPhoto,
   setSellerHoliday,
   setSellerLegal,
   uploadProductPhoto,
@@ -312,14 +313,29 @@ export async function uploadPhotoAction(_state: PhotoState, form: FormData): Pro
     !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
   )
     return { error: 'invalid' };
+  const target = form.get('target');
   const result = await uploadProductPhoto(
     token,
     productId.data,
     await file.arrayBuffer(),
     file.type,
-    form.get('target') === 'gallery' ? 'gallery' : 'image',
+    target === 'gallery' ? 'gallery' : target === 'proposal' ? 'proposal' : 'image',
   );
   if (result !== 'ok') return { error: result };
+  revalidatePath('/products');
+  return { done: true };
+}
+
+/** Removes a photo from a proposal awaiting review. */
+export async function proposalPhotoAction(_state: PhotoState, form: FormData): Promise<PhotoState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const submissionId = UuidSchema.safeParse(form.get('submissionId'));
+  const mediaId = UuidSchema.safeParse(form.get('mediaId'));
+  if (!submissionId.success || !mediaId.success) return { error: 'invalid' };
+  if (!(await removeProposalPhoto(token, submissionId.data, mediaId.data)))
+    return { error: 'forbidden' };
   revalidatePath('/products');
   return { done: true };
 }

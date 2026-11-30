@@ -7,6 +7,7 @@ import {
   forgotPasswordAction,
   resetPasswordAction,
   galleryPhotoAction,
+  proposalPhotoAction,
   removePhotoAction,
   reviewSellerAction,
   uploadPhotoAction,
@@ -373,6 +374,13 @@ const photoCopy = {
     makeCover: 'Mettre en photo principale',
     removeExtra: 'Retirer',
     full: 'Ce produit a déjà 7 photos supplémentaires : retirez-en une d’abord.',
+    proposalTitle: 'Photos de la proposition',
+    proposalNote:
+      'Vues par l’équipe avant validation. La première devient la photo principale ; 8 photos au plus.',
+    proposalLabel: 'Ajouter une photo (JPEG, PNG ou WebP, 5 Mo max.)',
+    proposalFull: 'Cette proposition a déjà 8 photos : retirez-en une d’abord.',
+    proposalClosed:
+      'Cette proposition n’attend plus de validation : ses photos ne changent plus ici.',
     changed: 'Photos mises à jour.',
   },
   en: {
@@ -391,6 +399,12 @@ const photoCopy = {
     makeCover: 'Make main photo',
     removeExtra: 'Remove',
     full: 'This product already has 7 extra photos: remove one first.',
+    proposalTitle: 'Proposal photos',
+    proposalNote:
+      'Staff see them before approving. The first becomes the main photo; 8 photos max.',
+    proposalLabel: 'Add a photo (JPEG, PNG or WebP, 5 MB max.)',
+    proposalFull: 'This proposal already has 8 photos: remove one first.',
+    proposalClosed: 'This proposal is no longer awaiting review: its photos no longer change here.',
     changed: 'Photos updated.',
   },
   ar: {
@@ -409,6 +423,11 @@ const photoCopy = {
     makeCover: 'جعلها الصورة الرئيسية',
     removeExtra: 'إزالة',
     full: 'لهذا المنتج 7 صور إضافية بالفعل: أزل واحدة أولًا.',
+    proposalTitle: 'صور الاقتراح',
+    proposalNote: 'يراها الفريق قبل الموافقة. تصبح الأولى الصورة الرئيسية؛ 8 صور كحد أقصى.',
+    proposalLabel: 'أضف صورة (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى)',
+    proposalFull: 'لهذا الاقتراح 8 صور بالفعل: أزل واحدة أولًا.',
+    proposalClosed: 'لم يعد هذا الاقتراح بانتظار المراجعة: لا تتغير صوره هنا بعد الآن.',
     changed: 'تم تحديث الصور.',
   },
 } as const;
@@ -417,22 +436,28 @@ export function ProductPhotoForm({
   locale,
   productId,
   gallery = false,
+  proposal = false,
 }: {
   readonly locale: Locale;
+  /** The product, or (with `proposal`) the proposal awaiting review. */
   readonly productId: string;
   /** Adds an extra photo instead of replacing the main one. */
   readonly gallery?: boolean;
+  /** Adds a photo to a proposal awaiting review. */
+  readonly proposal?: boolean;
 }) {
   const [state, action, pending] = useActionState(uploadPhotoAction, {});
   const t = photoCopy[locale];
   const common = copy[locale];
-  const id = `${gallery ? 'gallery' : 'photo'}-${productId}`;
+  const id = `${proposal ? 'proposal' : gallery ? 'gallery' : 'photo'}-${productId}`;
   return (
     <form action={action} className="auth-form">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="productId" value={productId} />
-      {gallery && <input type="hidden" name="target" value="gallery" />}
-      <Field id={id} label={gallery ? t.galleryLabel : t.label}>
+      {(gallery || proposal) && (
+        <input type="hidden" name="target" value={proposal ? 'proposal' : 'gallery'} />
+      )}
+      <Field id={id} label={proposal ? t.proposalLabel : gallery ? t.galleryLabel : t.label}>
         <input id={id} name="photo" type="file" accept="image/jpeg,image/png,image/webp" required />
       </Field>
       {state.done && (
@@ -445,16 +470,20 @@ export function ProductPhotoForm({
           {state.error === 'invalid'
             ? t.invalid
             : state.error === 'forbidden'
-              ? t.forbidden
+              ? proposal
+                ? t.proposalClosed
+                : t.forbidden
               : state.error === 'full'
-                ? t.full
+                ? proposal
+                  ? t.proposalFull
+                  : t.full
                 : state.error === 'csrf'
                   ? authCopy[locale].csrf
                   : common[state.error]}
         </p>
       )}
       <button className="button secondary" type="submit" disabled={pending}>
-        {pending ? authCopy[locale].busy : gallery ? t.gallerySubmit : t.submit}
+        {pending ? authCopy[locale].busy : gallery || proposal ? t.gallerySubmit : t.submit}
       </button>
     </form>
   );
@@ -535,6 +564,89 @@ export function ProductPhotos({
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * A proposal's photos: the seller adds and removes them while it awaits review (`editable`);
+ * staff see them read-only while reviewing.
+ */
+export function ProposalPhotos({
+  locale,
+  submissionId,
+  photos,
+  editable,
+}: {
+  readonly locale: Locale;
+  readonly submissionId: string;
+  readonly photos: readonly { readonly id: string; readonly url: string }[];
+  readonly editable: boolean;
+}) {
+  const t = photoCopy[locale];
+  if (!editable && photos.length === 0) return null;
+  return (
+    <section className="photo-strip" aria-label={t.proposalTitle}>
+      <h3>{t.proposalTitle}</h3>
+      <p className="muted">{t.proposalNote}</p>
+      {photos.length > 0 && (
+        <ul>
+          {photos.map((photo, index) => (
+            <li key={photo.id}>
+              <img
+                src={photo.url.replace(/\.webp$/, '-640.webp')}
+                alt=""
+                width={120}
+                height={120}
+              />
+              {index === 0 && <strong>{t.cover}</strong>}
+              {editable && (
+                <ProposalPhotoRemove
+                  locale={locale}
+                  submissionId={submissionId}
+                  mediaId={photo.id}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && photos.length < 8 && (
+        <ProductPhotoForm locale={locale} productId={submissionId} proposal />
+      )}
+    </section>
+  );
+}
+
+function ProposalPhotoRemove({
+  locale,
+  submissionId,
+  mediaId,
+}: {
+  readonly locale: Locale;
+  readonly submissionId: string;
+  readonly mediaId: string;
+}) {
+  const [state, action, pending] = useActionState(proposalPhotoAction, {});
+  const t = photoCopy[locale];
+  if (state.done)
+    return (
+      <p role="status" className="notice success">
+        {t.changed}
+      </p>
+    );
+  return (
+    <form action={action}>
+      <input type="hidden" name="submissionId" value={submissionId} />
+      <input type="hidden" name="mediaId" value={mediaId} />
+      {state.error && (
+        <p className="notice error" role="alert">
+          {t.proposalClosed}
+        </p>
+      )}
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {t.removeExtra}
+      </button>
+    </form>
   );
 }
 

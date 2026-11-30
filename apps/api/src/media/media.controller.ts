@@ -113,6 +113,61 @@ export class SellerProductImageRemoveController {
 }
 
 /** Extra product photos (after the cover): add, remove, or make one the cover. */
+/** Photos on the seller's own proposal awaiting review: staff see them, approval keeps them. */
+@Controller('api/v1/seller/product-submissions/:submissionId/photos')
+export class SellerSubmissionPhotosController {
+  public constructor(@Inject(MEDIA_SERVICE) private readonly media: ProductMediaService) {}
+
+  /** Raw image body (image/jpeg, image/png or image/webp), at most 5 MiB. */
+  @Post()
+  @HttpCode(201)
+  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.submissions.photo')
+  public async add(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('submissionId') submissionId: string,
+  ) {
+    const { sellerId, userId } = sellerFor(request, submissionId);
+    const normalized = await uploadedImage(request.body);
+    const result = await this.media.attachToSubmission({
+      submissionId,
+      sellerId,
+      userId,
+      bytes: normalized.large,
+      smallBytes: normalized.small,
+      image: WEBP,
+      correlationId: request.correlationId,
+    });
+    if (result.outcome === 'NOT_FOUND') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    if (result.outcome === 'LIMIT_REACHED') throw new SafeApplicationError('PHOTO_LIMIT_REACHED');
+    return { submissionId, photo: { id: result.id, url: result.url } };
+  }
+
+  @Post(':mediaId/remove')
+  @HttpCode(200)
+  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.submissions.photo')
+  public async remove(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('submissionId') submissionId: string,
+    @Param('mediaId') mediaId: string,
+  ) {
+    const { sellerId, userId } = sellerFor(request, submissionId);
+    if (!UuidSchema.safeParse(mediaId).success) {
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    }
+    const removed = await this.media.removeSubmissionPhoto({
+      submissionId,
+      mediaId,
+      sellerId,
+      userId,
+      correlationId: request.correlationId,
+    });
+    if (removed === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { submissionId, mediaId };
+  }
+}
+
 @Controller('api/v1/seller/products/:productId/gallery')
 export class SellerProductGalleryController {
   public constructor(@Inject(MEDIA_SERVICE) private readonly media: ProductMediaService) {}

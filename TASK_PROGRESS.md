@@ -21,7 +21,7 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 ## 3b. Product photos when proposing (owner: yes)
 
-- [ ] 3.2 Seller attaches photos to the proposal; staff see them; they become the product's photos
+- [x] 3.2 Photos on a proposal (SC + app), seen by staff, adopted on approval (000055)
 
 ## 4. Sharing with link previews
 
@@ -36,4 +36,4 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 - Couriers: docs/implementation/COURIERS.md.
 - Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000054.
+- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000055.

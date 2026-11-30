@@ -679,6 +679,9 @@ const fr = {
     takePhoto: 'Prendre une photo',
     extraPhotos: 'Photos supplémentaires',
     extraNote: 'Jusqu’à 7 photos après la photo principale.',
+    proposalPhotos: 'Photos de la proposition',
+    proposalNote:
+      'Vues par l’équipe avant validation. La première devient la photo principale ; 8 photos au plus.',
     extraCamera: 'Photographier une photo supplémentaire',
     extraLibrary: 'Ajouter depuis la galerie',
     makeCover: 'Photo principale',
@@ -1441,6 +1444,8 @@ const ar: Strings = {
     takePhoto: 'التقاط صورة',
     extraPhotos: 'صور إضافية',
     extraNote: 'حتى 7 صور بعد الصورة الرئيسية.',
+    proposalPhotos: 'صور الاقتراح',
+    proposalNote: 'يراها الفريق قبل الموافقة. تصبح الأولى الصورة الرئيسية؛ 8 صور كحد أقصى.',
     extraCamera: 'التقاط صورة إضافية',
     extraLibrary: 'إضافة من المعرض',
     makeCover: 'صورة رئيسية',
@@ -2207,6 +2212,9 @@ const en: Strings = {
     takePhoto: 'Take a photo',
     extraPhotos: 'Extra photos',
     extraNote: 'Up to 7 photos after the main photo.',
+    proposalPhotos: 'Proposal photos',
+    proposalNote:
+      'Staff see them before approving. The first becomes the main photo; 8 photos max.',
     extraCamera: 'Take an extra photo',
     extraLibrary: 'Add from the gallery',
     makeCover: 'Main photo',

@@ -179,6 +179,14 @@ const galleryOf = (productId: string, item: string) => `COALESCE((
   SELECT jsonb_agg(${item} ORDER BY pm.created_at, pm.id) FROM catalog.product_media pm
   WHERE pm.product_id = ${productId} AND pm.in_gallery), '[]'::jsonb)`;
 
+/** A proposal's own photos (not yet approved), cover first; `{}` when it has none. */
+const proposalPhotos = (alias: string) => `CASE WHEN ${alias}.status <> 'APPROVED' AND EXISTS (
+  SELECT 1 FROM catalog.submission_photos sp WHERE sp.submission_id = ${alias}.id)
+  THEN jsonb_build_object('proposalPhotos', (SELECT jsonb_agg(jsonb_build_object('id', sp.id,
+    'url', '/media/' || sp.id || '.' || CASE sp.content_type WHEN 'image/png' THEN 'png'
+      WHEN 'image/webp' THEN 'webp' ELSE 'jpg' END) ORDER BY sp.created_at, sp.id)
+    FROM catalog.submission_photos sp WHERE sp.submission_id = ${alias}.id))
+  ELSE '{}'::jsonb END`;
 /** A product's options in the seller's order, or null when it has none. */
 const variantsOf = (productId: string) => `(
   SELECT jsonb_agg(jsonb_build_object('id', v.id, 'label', v.label) ORDER BY v.position, v.id)
@@ -204,7 +212,7 @@ const SUBMISSION_SELECT = `SELECT jsonb_build_object(
     'title', jsonb_strip_nulls(jsonb_build_object('fr',previous.title_fr,'ar',previous.title_ar,'en',previous.title_en)),
     'description', jsonb_strip_nulls(jsonb_build_object('fr',previous.description_fr,'ar',previous.description_ar,'en',previous.description_en)),
     'specs', previous.specs) || ${submittedVariants('previous')} END
-) || ${submittedVariants('s')} AS submission FROM catalog.product_submissions s JOIN catalog.categories c ON c.id=s.category_id
+) || ${submittedVariants('s')} || ${proposalPhotos('s')} AS submission FROM catalog.product_submissions s JOIN catalog.categories c ON c.id=s.category_id
 LEFT JOIN catalog.product_submissions previous ON previous.id=s.revision_of_submission_id`;
 
 async function lockRevisionSource(
@@ -726,6 +734,25 @@ export class PostgresCatalogRepository {
           [productId, `ATLAS-${productId}`],
         );
         await applyVariants(client, productId, prior.variants);
+        // The proposal's photos become the product's: the first is the cover, the rest the
+        // gallery (same ids, so the stored files stay where they are).
+        await client.query(
+          `INSERT INTO catalog.product_media
+             (id, product_id, seller_id, uploaded_by, content_type, byte_size, sha256, in_gallery)
+           SELECT id, $2, seller_id, uploaded_by, content_type, byte_size, sha256,
+             row_number() OVER (ORDER BY created_at, id) > 1
+           FROM catalog.submission_photos WHERE submission_id = $1`,
+          [id, productId],
+        );
+        await client.query(
+          `UPDATE catalog.products p SET image_url = '/media/' || sp.id || '.' ||
+             CASE sp.content_type WHEN 'image/png' THEN 'png' WHEN 'image/webp' THEN 'webp'
+               ELSE 'jpg' END
+           FROM (SELECT id, content_type FROM catalog.submission_photos WHERE submission_id = $1
+                 ORDER BY created_at, id LIMIT 1) sp
+           WHERE p.id = $2`,
+          [id, productId],
+        );
       }
       await client.query(
         `UPDATE catalog.product_submissions SET status=$2,product_id=$3,review_reason=$4,

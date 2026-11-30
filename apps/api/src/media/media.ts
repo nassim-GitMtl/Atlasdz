@@ -468,6 +468,134 @@ export class ProductMediaService {
     return MEDIA_FILE_PATTERN.test(file) ? this.store.read(file) : Promise.resolve(null);
   }
 
+  /**
+   * A photo on the seller's own new-product proposal awaiting review (a cover and the gallery at
+   * most). Staff see it while reviewing; approval makes it the product's photo.
+   */
+  public async attachToSubmission(input: {
+    submissionId: string;
+    sellerId: string;
+    userId: string;
+    bytes: Buffer;
+    smallBytes: Buffer;
+    image: ImageType;
+    correlationId: string;
+  }): Promise<{ outcome: 'ATTACHED' | 'NOT_FOUND' | 'LIMIT_REACHED'; url?: string; id?: string }> {
+    const id = randomUUID();
+    const file = `${id}.${input.image.ext}`;
+    const stored = [
+      { file, bytes: input.bytes },
+      { file: smallVariantOf(file) ?? file, bytes: input.smallBytes },
+    ];
+    const sha256 = createHash('sha256').update(input.bytes).digest('hex');
+    for (const entry of stored) await this.store.stage(entry.file, entry.bytes);
+    let committed = false;
+    const client = await this.pool.connect();
+    let broken = false;
+    try {
+      await client.query('BEGIN');
+      // The proposal row lock serializes concurrent uploads to the same proposal.
+      const own = await client.query(
+        `SELECT id FROM catalog.product_submissions
+         WHERE id = $1 AND seller_id = $2 AND status = 'PENDING_REVIEW'
+           AND revision_of_submission_id IS NULL
+         FOR UPDATE`,
+        [input.submissionId, input.sellerId],
+      );
+      if (own.rowCount !== 1) {
+        await client.query('ROLLBACK');
+        return { outcome: 'NOT_FOUND' };
+      }
+      const count = await client.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM catalog.submission_photos WHERE submission_id = $1',
+        [input.submissionId],
+      );
+      if ((count.rows[0]?.n ?? 0) >= MAX_GALLERY_PHOTOS + 1) {
+        await client.query('ROLLBACK');
+        return { outcome: 'LIMIT_REACHED' };
+      }
+      await client.query(
+        `INSERT INTO catalog.submission_photos
+           (id, submission_id, seller_id, uploaded_by, content_type, byte_size, sha256)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          id,
+          input.submissionId,
+          input.sellerId,
+          input.userId,
+          input.image.contentType,
+          input.bytes.length,
+          sha256,
+        ],
+      );
+      await client.query(
+        `INSERT INTO platform.audit_events
+           (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
+            correlation_id, after_data)
+         VALUES ('seller_user', $1, $2, 'product_submission.photo_added', 'SUCCEEDED',
+           'product_submission', $3, $4, $5)`,
+        [
+          input.userId,
+          JSON.stringify({ type: 'SELLER', id: input.sellerId }),
+          input.submissionId,
+          input.correlationId,
+          JSON.stringify({ mediaId: id, sha256, bytes: input.bytes.length }),
+        ],
+      );
+      for (const entry of stored) await this.store.publish(entry.file);
+      await client.query('COMMIT');
+      committed = true;
+      return { outcome: 'ATTACHED', url: `/media/${file}`, id };
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        broken = true;
+      }
+      throw error;
+    } finally {
+      client.release(broken);
+      if (!committed) for (const entry of stored) await this.store.remove(entry.file);
+    }
+  }
+
+  /** Removes a photo from the seller's own proposal while it awaits review; deletes its files. */
+  public async removeSubmissionPhoto(input: {
+    submissionId: string;
+    mediaId: string;
+    sellerId: string;
+    userId: string;
+    correlationId: string;
+  }): Promise<string | null> {
+    const removed = await this.pool.query<{ content_type: string }>(
+      `DELETE FROM catalog.submission_photos sp
+       WHERE sp.id = $1 AND sp.submission_id = $2 AND sp.seller_id = $3
+         AND EXISTS (SELECT 1 FROM catalog.product_submissions ps
+           WHERE ps.id = sp.submission_id AND ps.status = 'PENDING_REVIEW')
+       RETURNING sp.content_type`,
+      [input.mediaId, input.submissionId, input.sellerId],
+    );
+    const row = removed.rows[0];
+    if (row === undefined) return null;
+    const url = mediaUrl(input.mediaId, row.content_type);
+    await this.pool.query(
+      `INSERT INTO platform.audit_events
+         (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
+          correlation_id, before_data)
+       VALUES ('seller_user', $1, $2, 'product_submission.photo_removed', 'SUCCEEDED',
+         'product_submission', $3, $4, $5)`,
+      [
+        input.userId,
+        JSON.stringify({ type: 'SELLER', id: input.sellerId }),
+        input.submissionId,
+        input.correlationId,
+        JSON.stringify({ mediaId: input.mediaId }),
+      ],
+    );
+    await deleteMediaFiles(this.store, url).catch(() => undefined);
+    return url;
+  }
+
   public async attach(input: {
     productId: string;
     sellerId: string;

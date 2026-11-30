@@ -30,16 +30,23 @@ export default function SellerProductScreen() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // Which card reported the failure: the main photo or the extra photos.
-  const [failedIn, setFailedIn] = useState<'image' | 'gallery'>('image');
+  const [failedIn, setFailedIn] = useState<'image' | 'gallery' | 'proposal'>('image');
   const [denied, setDenied] = useState(false);
 
   const data = submission.data;
   const productId = data?.status === 'APPROVED' ? data.productId : null;
   const entry = productId ? catalog.data?.items.find((item) => item.id === productId) : undefined;
 
-  /** Replaces the main photo, or adds an extra one with `target: 'gallery'`. */
-  async function upload(source: PhotoSource, target: 'image' | 'gallery' = 'image') {
-    if (!productId) return;
+  // A new-product proposal awaiting review takes photos before approval (staff see them).
+  const proposal = data?.status === 'PENDING_REVIEW' && data.revisionOfSubmissionId === null;
+  const proposalPhotos = data?.proposalPhotos ?? [];
+
+  /**
+   * Replaces the main photo, adds an extra one (`gallery`), or adds a photo to the proposal
+   * awaiting review (`proposal`).
+   */
+  async function upload(source: PhotoSource, target: 'image' | 'gallery' | 'proposal' = 'image') {
+    if (target === 'proposal' ? !proposal || !data : !productId) return;
     setFailure(null);
     setDenied(false);
     try {
@@ -50,7 +57,11 @@ export default function SellerProductScreen() {
       }
       if (picked === null) return;
       setBusy(true);
-      await session.request(`/api/v1/seller/products/${productId}/${target}`, {
+      const path =
+        target === 'proposal'
+          ? `/api/v1/seller/product-submissions/${data?.id}/photos`
+          : `/api/v1/seller/products/${productId}/${target}`;
+      await session.request(path, {
         rawBody: await photoBytes(picked),
         contentType: 'image/jpeg',
         timeoutMs: 60_000,
@@ -73,6 +84,24 @@ export default function SellerProductScreen() {
       await catalog.reload();
     } catch (error) {
       setFailedIn('image');
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeProposalPhoto(mediaId: string) {
+    if (!data) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request(
+        `/api/v1/seller/product-submissions/${data.id}/photos/${mediaId}/remove`,
+        { body: {} },
+      );
+      await submission.reload();
+    } catch (error) {
+      setFailedIn('proposal');
       setFailure(errorCode(error));
     } finally {
       setBusy(false);
@@ -126,6 +155,48 @@ export default function SellerProductScreen() {
             ) : null}
             <Text style={text.body}>{localized(data.description, locale)}</Text>
           </Card>
+          {proposal ? (
+            <Card>
+              <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
+              <Text style={text.muted}>{t.catalog.proposalNote}</Text>
+              {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
+              {failure && failedIn === 'proposal' ? (
+                <Notice tone="error">{errorMessage(t, failure)}</Notice>
+              ) : null}
+              {proposalPhotos.map((photo, index) => (
+                <View key={photo.id} style={styles.extra}>
+                  <Photo
+                    uri={imageUri(photo.url, 'small')}
+                    label={`${t.catalog.proposalPhotos} ${index + 1}`}
+                    style={styles.thumb}
+                  />
+                  <View style={styles.extraActions}>
+                    <Button
+                      label={t.catalog.removeExtra}
+                      variant="secondary"
+                      disabled={busy}
+                      onPress={() => void removeProposalPhoto(photo.id)}
+                    />
+                  </View>
+                </View>
+              ))}
+              {proposalPhotos.length < MAX_EXTRA_PHOTOS + 1 ? (
+                <>
+                  <Button
+                    label={t.catalog.takePhoto}
+                    busy={busy}
+                    onPress={() => void upload('camera', 'proposal')}
+                  />
+                  <Button
+                    label={t.catalog.choosePhoto}
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => void upload('library', 'proposal')}
+                  />
+                </>
+              ) : null}
+            </Card>
+          ) : null}
           {productId ? (
             <Card>
               <Text style={text.heading}>{t.catalog.photo}</Text>

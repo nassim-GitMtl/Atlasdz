@@ -118,6 +118,7 @@ import {
   MediaController,
   SellerLogoController,
   SellerProductGalleryController,
+  SellerSubmissionPhotosController,
   SellerProductImageController,
   SellerProductImageRemoveController,
 } from './media/media.controller.js';
@@ -347,6 +348,7 @@ export class AppModule {
               SellerProductImageController,
               SellerProductImageRemoveController,
               SellerProductGalleryController,
+              SellerSubmissionPhotosController,
               MediaController,
               SellerLogoController,
             ]),

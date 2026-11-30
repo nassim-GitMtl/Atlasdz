@@ -13,7 +13,7 @@ export const productsCopy = {
     review: 'Modération des produits',
     body: 'Créez une fiche en français et en arabe. Après validation, ajoutez votre offre et configurez vos tarifs de livraison.',
     photo:
-      'Vous ajoutez la photo du produit après sa validation (JPEG, PNG ou WebP, 5 Mo au plus). Aucun lien externe.',
+      'Après l’envoi, ajoutez jusqu’à 8 photos à votre proposition depuis la liste ci-dessous (JPEG, PNG ou WebP, 5 Mo au plus) : l’équipe les voit avant de valider. Aucun lien externe.',
     category: 'Catégorie',
     choose: 'Choisir une catégorie',
     titleFr: 'Nom du produit — français',
@@ -69,7 +69,7 @@ export const productsCopy = {
     review: 'Product moderation',
     body: 'Create a product page in French and Arabic. Once approved, add your offer and set your delivery rates.',
     photo:
-      'You add the product photo after approval (JPEG, PNG or WebP, 5 MB max). No external links.',
+      'After sending, add up to 8 photos to your proposal from the list below (JPEG, PNG or WebP, 5 MB max): staff see them before approving. No external links.',
     category: 'Category',
     choose: 'Choose a category',
     titleFr: 'Product name — French',
@@ -124,7 +124,7 @@ export const productsCopy = {
     review: 'مراجعة المنتجات',
     body: 'أنشئ صفحة المنتج بالفرنسية والعربية. بعد الموافقة، أضف عرضك واضبط أسعار الشحن.',
     photo:
-      'تضيف صورة المنتج بعد الموافقة عليه (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى). بدون روابط خارجية.',
+      'بعد الإرسال، أضف حتى 8 صور إلى اقتراحك من القائمة أدناه (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى): يراها الفريق قبل الموافقة. بدون روابط خارجية.',
     category: 'الفئة',
     choose: 'اختر فئة',
     titleFr: 'اسم المنتج بالفرنسية',

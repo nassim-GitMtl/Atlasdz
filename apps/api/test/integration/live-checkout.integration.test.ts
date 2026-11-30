@@ -316,6 +316,65 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // A 640 px variant is stored for cards and thumbnails.
     const variant = (url: string) => url.replace('.webp', '-640.webp');
     await http().get(variant(photo.body.imageUrl)).expect(200).expect('content-type', 'image/webp');
+
+    // Photos on a new proposal: staff see them before approving; approval makes them the
+    // product's cover and gallery (same files).
+    const proposal = await http()
+      .post('/api/v1/seller/products')
+      .set(bearer(seller))
+      .send({
+        requestId: randomUUID(),
+        categoryId: category.id,
+        title: { fr: 'Plateau gravé', ar: 'صينية منقوشة' },
+        description: { fr: 'Avec photos.', ar: 'بالصور.' },
+      });
+    assert.ok([200, 201].includes(proposal.status));
+    const proposalPhotos = `/api/v1/seller/product-submissions/${proposal.body.id}/photos`;
+    const upload = () =>
+      http().post(proposalPhotos).set(bearer(seller)).set('Content-Type', 'image/png');
+    await http().post(proposalPhotos).set('Content-Type', 'image/png').send(png).expect(401);
+    await upload().send(Buffer.from('<svg onload=alert(1)>')).expect(415);
+    const cover = await upload().send(png).expect(201);
+    const extra = await upload().send(png).expect(201);
+    const dropped = await upload().send(png).expect(201);
+    assert.match(cover.body.photo.url, /^\/media\/[0-9a-f-]{36}\.webp$/);
+    await http()
+      .post(`${proposalPhotos}/${dropped.body.photo.id}/remove`)
+      .set(bearer(seller))
+      .send({})
+      .expect(200);
+    await http().get(dropped.body.photo.url).expect(404);
+    await http()
+      .post(`${proposalPhotos}/${dropped.body.photo.id}/remove`)
+      .set(bearer(seller))
+      .send({})
+      .expect(404);
+    const ownSubmissions = async () =>
+      (await http().get('/api/v1/seller/products').set(bearer(seller)).expect(200)).body.items;
+    const pendingProposal = (await ownSubmissions()).find(
+      (item: { id: string }) => item.id === proposal.body.id,
+    );
+    assert.deepEqual(
+      pendingProposal.proposalPhotos.map((photo: { id: string }) => photo.id),
+      [cover.body.photo.id, extra.body.photo.id],
+    );
+    const adopted = await http()
+      .post(`/api/v1/admin/products/${proposal.body.id}/review`)
+      .set(bearer(staff))
+      .send({ decision: 'APPROVED', expectedVersion: proposal.body.rowVersion });
+    assert.ok([200, 201].includes(adopted.status));
+    const adoptedProduct = (await ownSubmissions()).find(
+      (item: { productId: string | null }) => item.productId === adopted.body.productId,
+    );
+    assert.equal(adoptedProduct.imageUrl, cover.body.photo.url);
+    assert.deepEqual(
+      adoptedProduct.gallery.map((photo: { url: string }) => photo.url),
+      [extra.body.photo.url],
+    );
+    assert.equal(adoptedProduct.proposalPhotos, undefined);
+    await http().get(cover.body.photo.url).expect(200);
+    // Once approved, the proposal takes no more photos (the product's own photo tools apply).
+    await upload().send(png).expect(404);
     // Photos stored before variants existed are served at full size for the variant name.
     const legacy = randomUUID();
     await writeFile(join(mediaDirectory, `${legacy}.webp`), served.body as Buffer);

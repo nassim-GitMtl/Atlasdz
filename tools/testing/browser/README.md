@@ -81,6 +81,10 @@ prices the summary with it. Restores the cart and the seller's rate; places no o
 token field (FR and AR), a host outside `ecotrack.dz` is refused before anything is sent, and a
 test order never offers a courier parcel. No request reaches a real courier.
 
+`proposal-photos.mjs` (Seller Center, API): the demo seller proposes a product, adds a photo
+from its card (shown as the main photo), the demo admin sees it read-only while reviewing, the
+seller removes it. The test proposal is refused at the end.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

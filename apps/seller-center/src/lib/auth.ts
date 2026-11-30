@@ -263,12 +263,15 @@ export async function uploadProductPhoto(
   productId: string,
   bytes: ArrayBuffer,
   contentType: string,
-  target: 'image' | 'gallery' = 'image',
+  target: 'image' | 'gallery' | 'proposal' = 'image',
 ): Promise<'ok' | 'invalid' | 'forbidden' | 'full' | 'unavailable'> {
   try {
     const response = await fetch(
       new URL(
-        `/api/v1/seller/products/${encodeURIComponent(productId)}/${target}`,
+        // `proposal`: productId is the id of a proposal awaiting review.
+        target === 'proposal'
+          ? `/api/v1/seller/product-submissions/${encodeURIComponent(productId)}/photos`
+          : `/api/v1/seller/products/${encodeURIComponent(productId)}/${target}`,
         apiOrigin(process.env),
       ),
       {
@@ -314,6 +317,32 @@ export const customerSignal = (token: string, sellerOrderId: string) =>
     CustomerSignalSchema,
     { token },
   ).catch(() => null);
+
+/** Removes a photo from a proposal awaiting review. */
+export async function removeProposalPhoto(
+  token: string,
+  submissionId: string,
+  mediaId: string,
+): Promise<boolean> {
+  try {
+    const response = await fetch(
+      new URL(
+        `/api/v1/seller/product-submissions/${encodeURIComponent(submissionId)}/photos/${encodeURIComponent(mediaId)}/remove`,
+        apiOrigin(process.env),
+      ),
+      {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+        headers: { authorization: `Bearer ${token}` },
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 
 /** Removes an extra photo, or makes it the cover photo. */
 export async function changeGalleryPhoto(

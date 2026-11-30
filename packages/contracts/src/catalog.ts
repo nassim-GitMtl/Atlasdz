@@ -431,6 +431,11 @@ export const ProductSubmissionSchema = z
     /** The product's cover photo and extra photos, once the product exists. */
     imageUrl: z.string().max(200).nullish(),
     gallery: z.array(GalleryPhotoSchema).max(MAX_GALLERY_PHOTOS).optional(),
+    /** Photos attached to a proposal not yet approved (cover first); absent when none. */
+    proposalPhotos: z
+      .array(GalleryPhotoSchema)
+      .max(MAX_GALLERY_PHOTOS + 1)
+      .optional(),
     specs: ProductSpecsSchema.optional(),
     variants: SubmittedVariantsSchema.nullish(),
     previous: z
