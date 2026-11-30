@@ -141,7 +141,15 @@ Console → App access.
    then `npx eas submit -p android --profile production`: uploads to the internal testing
    track as a draft. Promotion to production is done by the owner in Play Console.
 
-## Graphics
+## Graphics (`docs/store/graphics/`)
 
-Icon 512×512, feature graphic 1024×500 and phone screenshots: see `docs/store/graphics/`
-(next step).
+| File                               | Play field                                  | Size                                   |
+| ---------------------------------- | ------------------------------------------- | -------------------------------------- |
+| `icon-512.png`                     | App icon                                    | 512×512, from `mobile/assets/icon.png` |
+| `feature-graphic-1024x500.png`     | Feature graphic                             | 1024×500                               |
+| `fr/01…05-*.png`, `ar/01…05-*.png` | Phone screenshots (French, Arabic listings) | 1080×1920                              |
+
+Screenshots: catalogue, product, cart, an order, seller dashboard, with the synthetic demo
+data. They are drafts made from the app's web version (`node tools/store/graphics.mjs <repo>`
+with the local stack running): the web version only partly mirrors right-to-left layouts, so
+take the final ones, Arabic especially, from the Android build on a phone (Play accepts 2–8).
