@@ -22,7 +22,8 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 ## 3. Android app on Play Store
 
-- [ ] 3.1 Build config, store listing (fr/ar/en), privacy page, screenshots
+- [x] 3.1a Build config, listing + data safety (docs/store)
+- [ ] 3.1b Icon 512, feature graphic, screenshots
 - [ ] **[owner]** domain, Expo account, Play Console account
 
 ## 4. Sharing with link previews

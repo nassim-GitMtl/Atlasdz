@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Play Console upload credentials and signing keys (owner-provided, never committed)
+play-service-account.json
+*.jks
+*.keystore

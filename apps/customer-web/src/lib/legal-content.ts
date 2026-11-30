@@ -132,6 +132,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           paragraphs: [
             'Compte : e-mail, mot de passe (stocké sous forme chiffrée irréversible), langue, numéro de mobile si vous le confirmez.',
             'Commandes : articles, coordonnées de livraison (nom, téléphone, adresse, commune) transmises uniquement aux vendeurs concernés pour livrer.',
+            'Vendeurs : photos de produits et logo que vous choisissez de téléverser (appareil photo ou galerie, uniquement à votre demande), publiés sur votre boutique.',
             'Sécurité : journaux techniques et d’audit pour prévenir la fraude et protéger les comptes.',
           ],
         },
@@ -246,6 +247,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           paragraphs: [
             'الحساب: البريد الإلكتروني، كلمة المرور (مخزنة بشكل مشفر لا رجعة فيه)، اللغة، رقم الجوال إذا أكدته.',
             'الطلبات: المنتجات وبيانات التوصيل (الاسم، الهاتف، العنوان، البلدية) تُرسل فقط إلى البائعين المعنيين للتوصيل.',
+            'البائعون: صور المنتجات والشعار التي تختار رفعها (الكاميرا أو المعرض، بطلب منك فقط)، وتُنشر في متجرك.',
             'الأمان: سجلات تقنية وسجلات تدقيق لمنع الاحتيال وحماية الحسابات.',
           ],
         },
