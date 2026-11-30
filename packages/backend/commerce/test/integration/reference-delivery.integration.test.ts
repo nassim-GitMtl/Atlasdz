@@ -248,6 +248,31 @@ describe('reference wilayas and commune shipping', () => {
     const home = await d.orders.createQuote(d.customerId, d.version, commune.id, contact);
     assert.equal('mode' in (home.sellers[0]?.deliveryRate ?? {}), false);
   });
+  it('opens delivery settings with checkout off (test copy) but never quotes', async () => {
+    const closed = new PostgresOrderRepository(pool, null);
+    await assert.rejects(closed.listDestinations(), (e: unknown) => {
+      return e instanceof DeliveryWriteError && e.code === 'CHECKOUT_DISABLED';
+    });
+    const settingsOnly = new PostgresOrderRepository(pool, null, { deliveryWithoutCheckout: true });
+    assert.ok((await settingsOnly.listDestinations()).some((d) => d.id === commune.id));
+    // The test copy's approved sellers are demo fixtures: they can set their rates.
+    const previous = (await settingsOnly.listSellerRates(seller)).find(
+      (r) => r.destination.id === required(commune.wilaya).id,
+    );
+    const saved = await settingsOnly.setSellerRate(
+      seller,
+      actor,
+      required(commune.wilaya).id,
+      { ...input, stopDeskFeeMinor: 30000, expectedVersion: previous?.version ?? 0 },
+      randomUUID(),
+    );
+    assert.equal(saved.stopDeskFeeMinor, 30000);
+    const c = await customer();
+    await assert.rejects(
+      settingsOnly.createQuote(c.customerId, c.version, commune.id, contact),
+      (e: unknown) => e instanceof OrderWriteError && e.code === 'CHECKOUT_DISABLED',
+    );
+  });
   it('fences concurrent wilaya writes, keeps audit evidence and rejects invalid targets', async () => {
     const current = required(
       (await rates.listSellerRates(seller)).find((r) => r.destination.kind === 'WILAYA'),

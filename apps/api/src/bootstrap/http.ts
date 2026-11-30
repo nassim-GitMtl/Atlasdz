@@ -43,6 +43,7 @@ export interface CreateApiApplicationOptions {
   readonly mediaDirectory?: string;
   readonly mediaInDatabase?: boolean;
   readonly couriers?: CourierService;
+  readonly deliverySettingsWithoutCheckout?: boolean;
   readonly sms?: SmsSender;
   /** Express `trust proxy` value when running behind the release reverse proxy. */
   readonly trustProxy?: string;

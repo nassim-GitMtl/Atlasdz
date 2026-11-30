@@ -30,6 +30,7 @@ import {
 } from './commerce/order.controller.js';
 import {
   LOCAL_CHECKOUT_POLICY,
+  DELIVERY_WITHOUT_CHECKOUT,
   ORDER_REPOSITORY,
   OrderInfrastructure,
   type OrderRepositoryPort,
@@ -198,6 +199,8 @@ export interface AppModuleOptions {
   readonly localCheckoutPolicy?: SyntheticCheckoutPolicy;
   /** Real cash-on-delivery checkout; requires password identity and excludes the fixture policy. */
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
+  /** Test copy: sellers set delivery rates while checkout stays off (ignored with a policy). */
+  readonly deliverySettingsWithoutCheckout?: boolean;
   readonly localSessionIssuer?: LocalSessionIssuer;
   /** `true` builds the PostgreSQL email/password identity on the shared pool. */
   readonly passwordIdentity?: PasswordIdentityRepository | true;
@@ -348,6 +351,10 @@ export class AppModule {
         {
           provide: LOCAL_CHECKOUT_POLICY,
           useValue: options.localCheckoutPolicy ?? options.liveCheckoutPolicy ?? null,
+        },
+        {
+          provide: DELIVERY_WITHOUT_CHECKOUT,
+          useValue: options.deliverySettingsWithoutCheckout === true,
         },
         ...(options.orders === undefined ||
         options.notifications === undefined ||

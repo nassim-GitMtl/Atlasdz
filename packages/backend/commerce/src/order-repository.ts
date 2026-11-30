@@ -364,13 +364,21 @@ export class PostgresOrderRepository {
   constructor(
     private readonly pool: Pool,
     policy: CheckoutPolicy | null = null,
+    /**
+     * Delivery settings with checkout off (the online test copy, whose approved sellers are demo
+     * fixtures): they set rates and shoppers see fees, while quotes and orders stay refused.
+     */
+    options: { readonly deliveryWithoutCheckout?: boolean } = {},
   ) {
     if (policy) {
       validateCheckoutPolicy(policy);
       if (policy.environment !== 'live') UuidSchema.parse(policy.customerId);
     }
     this.policy = policy ? Object.freeze({ ...policy }) : null;
-    this.delivery = new PostgresDeliveryRepository(pool, policy?.environment ?? null);
+    this.delivery = new PostgresDeliveryRepository(
+      pool,
+      policy?.environment ?? (options.deliveryWithoutCheckout === true ? 'test' : null),
+    );
   }
   /** Whether an existing order (by owner and payment state) belongs to this checkout mode. */
   private owns(customerId: string, paymentState: string): boolean {

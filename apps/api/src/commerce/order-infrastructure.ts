@@ -14,6 +14,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SharedDatabasePool } from '../shared-database-pool.js';
 export const ORDER_REPOSITORY = Symbol('atlas.order.repository');
 export const LOCAL_CHECKOUT_POLICY = Symbol('atlas.local-checkout-policy');
+/** Delivery settings while checkout is off (the online test copy only). */
+export const DELIVERY_WITHOUT_CHECKOUT = Symbol('atlas.delivery-without-checkout');
 export type OrderRepositoryPort = Pick<
   PostgresOrderRepository,
   | 'createQuote'
@@ -47,9 +49,10 @@ export class OrderInfrastructure {
   constructor(
     @Inject(SharedDatabasePool) database: SharedDatabasePool,
     @Inject(LOCAL_CHECKOUT_POLICY) policy: CheckoutPolicy | null,
+    @Inject(DELIVERY_WITHOUT_CHECKOUT) deliveryWithoutCheckout: boolean,
   ) {
     const pool = database.pool;
-    this.repository = new PostgresOrderRepository(pool, policy);
+    this.repository = new PostgresOrderRepository(pool, policy, { deliveryWithoutCheckout });
     this.notifications = new PostgresOrderNotificationRepository(pool);
     this.support = new PostgresSupportRepository(pool);
     this.reviews = new PostgresReviewRepository(pool);

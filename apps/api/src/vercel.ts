@@ -49,6 +49,8 @@ async function build(): Promise<Ready> {
       customerWebOrigin: process.env['CUSTOMER_WEB_ORIGIN'] ?? null,
     },
     mediaInDatabase: true,
+    // Sellers can set delivery rates on the test copy; quotes and orders stay refused.
+    deliverySettingsWithoutCheckout: true,
     rateLimiter: new InMemoryRateLimiter(),
     ...(trustProxy ? { trustProxy } : {}),
   });
