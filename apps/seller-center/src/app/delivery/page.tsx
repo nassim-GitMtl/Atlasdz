@@ -164,6 +164,7 @@ export default async function Delivery({
                     key={destination.id}
                     destination={destination}
                     rate={rate}
+                    baseRate={baseRate}
                     locale={locale}
                   />
                 </details>

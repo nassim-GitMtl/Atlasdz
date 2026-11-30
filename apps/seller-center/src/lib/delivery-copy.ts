@@ -29,6 +29,10 @@ export const deliveryCopy = {
     daysMin: 'Minimum',
     daysMax: 'Maximum',
     daysShort: (min: number, max: number) => (min === max ? `${min} j` : `${min}–${max} j`),
+    followsBase: (fee: string) =>
+      `Suit le tarif de la wilaya : ${fee}. Décochez la case pour fixer un autre prix ou exclure cette commune.`,
+    baseMissing:
+      'Non desservie : le tarif de la wilaya (en haut de la page) n’est pas activé. Activez-le pour couvrir toutes les communes, ou décochez la case pour régler cette commune seule.',
     SELLER: 'Le vendeur',
     SELLER_COURIER: 'Le transporteur du vendeur',
     save: 'Enregistrer ce tarif',
@@ -70,6 +74,10 @@ export const deliveryCopy = {
     daysMin: 'Minimum',
     daysMax: 'Maximum',
     daysShort: (min: number, max: number) => (min === max ? `${min} d` : `${min}–${max} d`),
+    followsBase: (fee: string) =>
+      `Follows the wilaya rate: ${fee}. Untick the box to set another price or exclude this commune.`,
+    baseMissing:
+      'Not served: the wilaya rate (top of the page) is not switched on. Switch it on to cover every commune, or untick the box to set this commune alone.',
     SELLER: 'The seller',
     SELLER_COURIER: 'The seller’s courier',
     save: 'Save this rate',
@@ -110,6 +118,10 @@ export const deliveryCopy = {
     daysMin: 'الحد الأدنى',
     daysMax: 'الحد الأقصى',
     daysShort: (min: number, max: number) => (min === max ? `${min} ي` : `${min}–${max} ي`),
+    followsBase: (fee: string) =>
+      `تتبع سعر الولاية: ${fee}. ألغِ تحديد الخانة لتحديد سعر آخر أو استثناء هذه البلدية.`,
+    baseMissing:
+      'غير مخدومة: سعر الولاية (أعلى الصفحة) غير مفعّل. فعّله لتغطية كل البلديات، أو ألغِ تحديد الخانة لضبط هذه البلدية وحدها.',
     SELLER: 'البائع',
     SELLER_COURIER: 'ناقل البائع',
     save: 'حفظ التعريفة',

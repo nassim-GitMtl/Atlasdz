@@ -117,6 +117,23 @@ await check(
   },
 );
 
+await check(
+  'Delivery page: a commune following its wilaya says so instead of a greyed form',
+  async () => {
+    await page.goto(`${SC}/delivery?lang=fr`);
+    const card = page.locator('article:has(input[name=useWilayaRate])').first();
+    await card.locator('summary').click();
+    const follows = card.locator('input[name=useWilayaRate]');
+    expect(await follows.isChecked(), 'commune does not follow the wilaya by default');
+    const hint = await card.locator('[role=status]').innerText();
+    expect(/Suit le tarif de la wilaya|Non desservie/.test(hint), `hint: ${hint}`);
+    expect((await card.locator('input[name=fee]').count()) === 0, 'greyed form still shown');
+    await follows.uncheck();
+    await card.locator('input[name=fee]').waitFor({ timeout: 5000 });
+    await page.screenshot({ path: 'delivery-commune.png', fullPage: false });
+  },
+);
+
 await check('Delivery page in Arabic: the card is translated', async () => {
   await page.goto(`${SC}/delivery?lang=ar`);
   expect((await page.locator('#couriers-title').innerText()).includes('شركة التوصيل'), 'not AR');
