@@ -45,8 +45,18 @@ export class DeliveryWriteError extends Error {
     this.name = 'DeliveryWriteError';
   }
 }
+/**
+ * `preview`: delivery settings with checkout off (the online test copy). Any seller may set its
+ * rates there, demo or real, since no order can be placed.
+ */
+export type DeliverySettingsMode = 'local' | 'test' | 'live' | 'preview';
 function enabled(environment: string | null): void {
-  if (environment !== 'local' && environment !== 'test' && environment !== 'live')
+  if (
+    environment !== 'local' &&
+    environment !== 'test' &&
+    environment !== 'live' &&
+    environment !== 'preview'
+  )
     throw new DeliveryWriteError('CHECKOUT_DISABLED');
 }
 async function tx<T>(pool: Pool, work: (db: PoolClient) => Promise<T>): Promise<T> {
@@ -260,7 +270,7 @@ const sameDays = (a: DeliveryDays | null, b: DeliveryDays | null) =>
 export class PostgresDeliveryRepository {
   constructor(
     private readonly pool: Pool,
-    private readonly environment: 'local' | 'test' | 'live' | null = null,
+    private readonly environment: DeliverySettingsMode | null = null,
   ) {}
   async listDestinations() {
     enabled(this.environment);
@@ -312,10 +322,14 @@ export class PostgresDeliveryRepository {
         'SELECT status,is_synthetic FROM sellers.sellers WHERE id=$1 FOR UPDATE',
         [sellerId],
       );
-      // Synthetic sellers configure rates only in LOCAL/TEST; live sellers only in live mode.
+      // An approved shop, or one awaiting review preparing its delivery before approval; never a
+      // suspended or refused one. Synthetic sellers configure rates only in LOCAL/TEST, live
+      // sellers only in live mode (preview: either, as nothing can be ordered there).
+      const status = seller.rows[0]?.status;
       if (
-        seller.rows[0]?.status !== 'APPROVED' ||
-        seller.rows[0].is_synthetic !== (this.environment !== 'live')
+        (status !== 'APPROVED' && status !== 'PENDING_REVIEW') ||
+        (this.environment !== 'preview' &&
+          seller.rows[0]?.is_synthetic !== (this.environment !== 'live'))
       )
         throw new DeliveryWriteError('FORBIDDEN');
       const destinations = [

@@ -255,7 +255,7 @@ describe('reference wilayas and commune shipping', () => {
     });
     const settingsOnly = new PostgresOrderRepository(pool, null, { deliveryWithoutCheckout: true });
     assert.ok((await settingsOnly.listDestinations()).some((d) => d.id === commune.id));
-    // The test copy's approved sellers are demo fixtures: they can set their rates.
+    // Demo and real sellers alike can set their rates there (nothing can be ordered).
     const previous = (await settingsOnly.listSellerRates(seller)).find(
       (r) => r.destination.id === required(commune.wilaya).id,
     );
@@ -267,6 +267,44 @@ describe('reference wilayas and commune shipping', () => {
       randomUUID(),
     );
     assert.equal(saved.stopDeskFeeMinor, 30000);
+    // A real shop still awaiting review prepares its delivery too; a suspended one cannot.
+    await pool.query(
+      "UPDATE sellers.sellers SET is_synthetic=false, status='PENDING_REVIEW' WHERE id=$1",
+      [other],
+    );
+    try {
+      const pending = await settingsOnly.setSellerRate(
+        other,
+        actor,
+        required(commune.wilaya).id,
+        {
+          ...input,
+          enabled: false,
+          expectedVersion:
+            (await settingsOnly.listSellerRates(other)).find(
+              (r) => r.destination.id === required(commune.wilaya).id,
+            )?.version ?? 0,
+        },
+        randomUUID(),
+      );
+      assert.equal(pending.enabled, false);
+      await pool.query("UPDATE sellers.sellers SET status='SUSPENDED' WHERE id=$1", [other]);
+      await assert.rejects(
+        settingsOnly.setSellerRate(
+          other,
+          actor,
+          required(commune.wilaya).id,
+          { ...input, expectedVersion: pending.version },
+          randomUUID(),
+        ),
+        (e: unknown) => e instanceof DeliveryWriteError && e.code === 'FORBIDDEN',
+      );
+    } finally {
+      await pool.query(
+        "UPDATE sellers.sellers SET is_synthetic=true, status='APPROVED' WHERE id=$1",
+        [other],
+      );
+    }
     const c = await customer();
     await assert.rejects(
       settingsOnly.createQuote(c.customerId, c.version, commune.id, contact),

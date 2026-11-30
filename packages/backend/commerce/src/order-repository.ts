@@ -365,8 +365,8 @@ export class PostgresOrderRepository {
     private readonly pool: Pool,
     policy: CheckoutPolicy | null = null,
     /**
-     * Delivery settings with checkout off (the online test copy, whose approved sellers are demo
-     * fixtures): they set rates and shoppers see fees, while quotes and orders stay refused.
+     * Delivery settings with checkout off (the online test copy): sellers set rates and shoppers
+     * see fees, while quotes and orders stay refused (no policy).
      */
     options: { readonly deliveryWithoutCheckout?: boolean } = {},
   ) {
@@ -377,7 +377,7 @@ export class PostgresOrderRepository {
     this.policy = policy ? Object.freeze({ ...policy }) : null;
     this.delivery = new PostgresDeliveryRepository(
       pool,
-      policy?.environment ?? (options.deliveryWithoutCheckout === true ? 'test' : null),
+      policy?.environment ?? (options.deliveryWithoutCheckout === true ? 'preview' : null),
     );
   }
   /** Whether an existing order (by owner and payment state) belongs to this checkout mode. */

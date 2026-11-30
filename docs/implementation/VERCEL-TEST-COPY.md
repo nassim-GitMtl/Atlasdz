@@ -57,8 +57,8 @@ Project ids: API `prj_O3ds18nomttU1agy7uNUNtn6pH5U`, shop `prj_NcsU3BqexR0XSfOfU
 Seller Center `prj_ZesrM2oMDY98opHQgXuoZaP2JKop`. The shop project also redeploys by itself on
 every push to `main` (GitHub integration); the API and Seller Center only when deployed by hand.
 Checkout stays off, but delivery settings are open (`deliverySettingsWithoutCheckout` in
-`apps/api/src/vercel.ts`): the approved demo sellers set rates and stop-desk fees, product pages
-show the fees, and quotes and orders are still refused.
+`apps/api/src/vercel.ts`, "preview" mode): any shop, demo or real, approved or awaiting review,
+sets rates and stop-desk fees; product pages show the fees; quotes and orders are still refused.
 New migrations: run `node dist/cli.js migrate`
 in `packages/database` with the `atlas_owner` URL (pooler port 5432) and
 `NODE_EXTRA_CA_CERTS=~/atlas-vercel/supabase-ca.pem`. `.vercelignore` keeps `.env*`, secrets and
