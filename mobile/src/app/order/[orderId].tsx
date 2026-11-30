@@ -19,6 +19,7 @@ import type { CustomerOrder, SellerOrder, SupportCase } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { withVariant } from '@/lib/collections';
+import { courierLine } from '@/lib/courier-status';
 
 type Action = { readonly sellerOrderId: string; readonly kind: 'cancel' | 'confirm-delivery' };
 
@@ -168,6 +169,9 @@ export default function OrderScreen() {
                     {'\n'}
                     {fill(t.order.tracking, { tracking: sellerOrder.shipment.trackingReference })}
                   </Text>
+                ) : null}
+                {sellerOrder.courierStatus ? (
+                  <Text style={text.body}>{courierLine(sellerOrder.courierStatus, t, locale)}</Text>
                 ) : null}
                 {history.length > 0 ? (
                   <View style={styles.timeline}>

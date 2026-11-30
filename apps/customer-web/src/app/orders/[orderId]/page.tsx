@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { UuidSchema } from '@atlas/contracts';
+import { COURIER_STAGE_LABELS, UuidSchema } from '@atlas/contracts';
 import { SiteChrome } from '@/components/site-chrome';
 import { ReorderForm } from '@/components/reorder-form';
 import { OrderForm } from '@/components/order-forms';
@@ -130,6 +130,29 @@ export default async function OrderDetail({
                         {t.tracking}: <bdi>{seller.shipment.trackingReference}</bdi>
                       </p>
                     </>
+                  )}
+                  {seller.courierStatus && (
+                    // The courier's own reading, never a promise from Atlas DZ or the seller.
+                    <p className="courier-status" role="status">
+                      {lang(
+                        locale,
+                        'Selon le transporteur',
+                        'حسب شركة التوصيل',
+                        'According to the courier',
+                      )}{' '}
+                      (
+                      <time dateTime={seller.courierStatus.readAt}>
+                        {orderDate(seller.courierStatus.readAt, locale)}
+                      </time>
+                      ){lang(locale, ' : ', ' : ', ': ')}
+                      <strong>
+                        <bdi>
+                          {seller.courierStatus.stage === 'OTHER'
+                            ? seller.courierStatus.status
+                            : COURIER_STAGE_LABELS[seller.courierStatus.stage][locale]}
+                        </bdi>
+                      </strong>
+                    </p>
                   )}
                   {seller.status === 'DELIVERY_REPORTED' && (
                     <OrderForm

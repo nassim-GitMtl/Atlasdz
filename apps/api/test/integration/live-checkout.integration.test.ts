@@ -67,8 +67,9 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       courierCalls.push({ account, parcel });
       return { tracking: 'yal-TEST1', labelUrl: 'https://yalidine.app/label/yal-TEST1' };
     },
-    status: async () => ({ status: 'En préparation', final: false }),
+    status: async () => ({ status: 'Sorti en livraison', stage: 'OUT_FOR_DELIVERY', final: false }),
   };
+  let couriers: CourierService;
   let databaseCreated = false;
   let pool: Pool;
   let app: INestApplication;
@@ -114,7 +115,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       mediaDirectory,
       mailer,
       sms,
-      couriers: new CourierService(pool, randomBytes(32), () => fakeCourier),
+      couriers: (couriers = new CourierService(pool, randomBytes(32), () => fakeCourier)),
       links: {
         sellerWebOrigin: 'https://seller.example.dz',
         customerWebOrigin: 'http://localhost:3001',
@@ -1222,6 +1223,20 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       (await http().get(parcelPath).set(bearer(seller)).expect(200)).body.parcel.tracking,
       'yal-TEST1',
     );
+    // The scheduled tick reads the courier status once, then not again before the interval.
+    const unread = await http().get(`/api/v1/orders/${sellerOrder.orderId}`).set(bearer(customer));
+    assert.equal(unread.body.sellerOrders[0].courierStatus, undefined);
+    assert.deepEqual(await couriers.syncStatuses(), { read: 1, failed: 0 });
+    assert.deepEqual(await couriers.syncStatuses(), { read: 0, failed: 0 });
+    const readParcel = (await http().get(parcelPath).set(bearer(seller)).expect(200)).body.parcel;
+    assert.equal(readParcel.stage, 'OUT_FOR_DELIVERY');
+    assert.equal(readParcel.status, 'Sorti en livraison');
+    const buyerView = await http()
+      .get(`/api/v1/orders/${sellerOrder.orderId}`)
+      .set(bearer(customer))
+      .expect(200);
+    assert.equal(buyerView.body.sellerOrders[0].courierStatus.stage, 'OUT_FOR_DELIVERY');
+    assert.equal(buyerView.body.sellerOrders[0].courierStatus.provider, 'yalidine');
     await transition(
       {
         action: 'SHIP',

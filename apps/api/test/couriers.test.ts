@@ -8,6 +8,7 @@ import { CourierService, ParcelError } from '../src/couriers/courier-service.js'
 import {
   CourierError,
   ecotrack,
+  readStatus,
   validEcotrackHost,
   yalidine,
   type CourierAccount,
@@ -123,13 +124,48 @@ describe('Yalidine', () => {
       ).status(yalidineAccount, 'yal-ABC123');
     assert.deepEqual(await reading('Sorti en livraison'), {
       status: 'Sorti en livraison',
+      stage: 'OUT_FOR_DELIVERY',
       final: false,
     });
-    assert.deepEqual(await reading('Livré'), { status: 'Livré', final: true });
+    assert.deepEqual(await reading('Livré'), { status: 'Livré', stage: 'DELIVERED', final: true });
     assert.deepEqual(await reading('Retourné au vendeur'), {
       status: 'Retourné au vendeur',
+      stage: 'RETURNED',
       final: true,
     });
+  });
+});
+
+describe('Status stages', () => {
+  it('maps Yalidine wording to stages, accents and case aside', () => {
+    const cases: [string, string, boolean][] = [
+      ['Pas encore expédié', 'PENDING', false],
+      ['Pas encore ramassé', 'PENDING', false],
+      ['Expédié', 'IN_TRANSIT', false],
+      ['Reçu à Wilaya', 'IN_TRANSIT', false],
+      ['SORTI EN LIVRAISON', 'OUT_FOR_DELIVERY', false],
+      ['Echèc livraison', 'ATTEMPT_FAILED', false],
+      ['Tentative échouée', 'ATTEMPT_FAILED', false],
+      // Back at the centre is not the end: the parcel still goes back to the seller.
+      ['Retourné au centre', 'RETURNING', false],
+      ['Retourné au vendeur', 'RETURNED', true],
+      ['Annulé', 'CANCELLED', true],
+      ['Colis abandonné', 'OTHER', true],
+      ['En attente du client', 'OTHER', false],
+    ];
+    for (const [status, stage, final] of cases)
+      assert.deepEqual(readStatus('yalidine', status), { status, stage, final }, status);
+  });
+  it('maps EcoTrack keys and keeps unknown ones readable', () => {
+    assert.equal(readStatus('ecotrack', 'en_livraison').stage, 'OUT_FOR_DELIVERY');
+    assert.equal(readStatus('ecotrack', 'return_asked').final, false);
+    assert.equal(readStatus('ecotrack', 'retour_recu').final, true);
+    assert.deepEqual(readStatus('ecotrack', 'nouveau_statut'), {
+      status: 'nouveau_statut',
+      stage: 'OTHER',
+      final: false,
+    });
+    assert.equal(readStatus('yalidine', 'x'.repeat(300)).status.length, 120);
   });
 });
 
@@ -179,6 +215,7 @@ describe('EcoTrack', () => {
     });
     assert.deepEqual(await ecotrack(fetcher).status(ecotrackAccount, 'ECO-1'), {
       status: 'livred',
+      stage: 'DELIVERED',
       final: true,
     });
   });

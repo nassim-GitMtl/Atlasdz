@@ -35,7 +35,7 @@ export class ParcelError extends Error {
 const iso = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const PARCEL_JSON = `jsonb_build_object('sellerOrderId', seller_order_id, 'provider', provider,
-  'tracking', tracking, 'labelUrl', label_url, 'status', status,
+  'tracking', tracking, 'labelUrl', label_url, 'status', status, 'stage', stage,
   'statusReadAt', ${iso('status_read_at')}, 'createdAt', ${iso('created_at')})`;
 
 /**
@@ -212,6 +212,68 @@ export class CourierService {
       tracking: created.tracking,
     });
     return CourierParcelSchema.parse(saved.rows[0].parcel);
+  }
+
+  /**
+   * Reads the courier status of open parcels: a few per run, each parcel at most every
+   * `everyMinutes`, in parallel (one slow courier does not hold the others). A failed read is
+   * retried at the next interval; the order state itself never changes here (seller action only).
+   */
+  public async syncStatuses(
+    batch = 10,
+    everyMinutes = 30,
+  ): Promise<{ read: number; failed: number }> {
+    const due = await this.pool.query<{
+      seller_order_id: string;
+      provider: CourierProvider;
+      tracking: string;
+      host: string | null;
+      from_wilaya_name: string | null;
+      credentials: Buffer;
+    }>(
+      `WITH due AS (
+         SELECT p.seller_order_id, a.host, a.from_wilaya_name, a.credentials
+         FROM commerce.courier_parcels p
+         JOIN sellers.courier_accounts a ON a.seller_id = p.seller_id AND a.provider = p.provider
+         WHERE NOT p.status_final AND p.created_at > clock_timestamp() - interval '60 days'
+           AND (p.status_checked_at IS NULL
+             OR p.status_checked_at < clock_timestamp() - make_interval(mins => $2))
+         ORDER BY p.status_checked_at NULLS FIRST LIMIT $1 FOR UPDATE OF p SKIP LOCKED)
+       UPDATE commerce.courier_parcels p SET status_checked_at = clock_timestamp()
+       FROM due WHERE p.seller_order_id = due.seller_order_id
+       RETURNING p.seller_order_id, p.provider, p.tracking, due.host, due.from_wilaya_name,
+         due.credentials`,
+      [batch, everyMinutes],
+    );
+    const outcomes = await Promise.all(
+      due.rows.map(async (row) => {
+        try {
+          const reading = await this.adapters(row.provider).status(
+            {
+              provider: row.provider,
+              host: row.host,
+              fromWilayaName: row.from_wilaya_name,
+              credentials: JSON.parse(openSecret(this.key, row.credentials).toString('utf8')) as {
+                apiId?: string;
+                token: string;
+              },
+            },
+            row.tracking,
+          );
+          if (reading === null) return false;
+          await this.pool.query(
+            `UPDATE commerce.courier_parcels SET status = $2, stage = $3, status_final = $4,
+               status_read_at = clock_timestamp() WHERE seller_order_id = $1`,
+            [row.seller_order_id, reading.status, reading.stage, reading.final],
+          );
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+    );
+    const read = outcomes.filter(Boolean).length;
+    return { read, failed: outcomes.length - read };
   }
 
   private async audit(

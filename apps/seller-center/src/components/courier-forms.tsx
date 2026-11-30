@@ -1,6 +1,11 @@
 'use client';
 import { useActionState } from 'react';
-import type { CourierAccount, CourierParcel, SellerOrder } from '@atlas/contracts';
+import {
+  COURIER_STAGE_LABELS,
+  type CourierAccount,
+  type CourierParcel,
+  type SellerOrder,
+} from '@atlas/contracts';
 import {
   connectCourierAction,
   createParcelAction,
@@ -223,15 +228,35 @@ export function OrderParcel({
             {parcel.tracking}
           </bdi>
         </p>
-        {parcel.status && (
-          <p>
+        {parcel.status && parcel.stage && (
+          <p role="status">
             {lang(
               locale,
               'Statut chez le transporteur',
               'الحالة لدى شركة التوصيل',
               'Status at the courier',
             )}
-            : <bdi>{parcel.status}</bdi>
+            : <strong>{COURIER_STAGE_LABELS[parcel.stage][locale]}</strong> (
+            <bdi>{parcel.status}</bdi>)
+            {parcel.statusReadAt &&
+              ` · ${lang(locale, 'relevé le', 'آخر قراءة', 'read on')} ${new Date(
+                parcel.statusReadAt,
+              ).toLocaleString(intlLocale(locale), {
+                dateStyle: 'short',
+                timeStyle: 'short',
+                timeZone: 'Africa/Algiers',
+              })}`}
+          </p>
+        )}
+        {parcel.stage === 'DELIVERED' && order.status === 'SHIPPED' && (
+          // The courier's word is not enough: the order changes only when the seller says so.
+          <p>
+            {lang(
+              locale,
+              'Le transporteur indique la livraison : vous pouvez la déclarer ci-dessous.',
+              'تشير شركة التوصيل إلى التسليم: يمكنك الإبلاغ عنه أدناه.',
+              'The courier reports delivery: you can report it below.',
+            )}
           </p>
         )}
         {parcel.labelUrl && (

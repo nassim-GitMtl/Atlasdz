@@ -7,6 +7,7 @@ import { createLogger, loadRuntimeConfig } from '@atlas/platform';
 
 import { createApiApplication } from './bootstrap/http.js';
 import { ORDER_REPOSITORY, type OrderRepositoryPort } from './commerce/order-infrastructure.js';
+import { COURIER_SERVICE, type CourierService } from './couriers/courier-service.js';
 import {
   MARKETPLACE_NOTIFIER,
   type MarketplaceNotifier,
@@ -61,12 +62,14 @@ async function build(): Promise<Ready> {
   );
   // Live cash-on-delivery stays off on the test copy; expiry only matters when it is on.
   const liveCheckout = process.env['ATLAS_LIVE_CHECKOUT'] === 'true';
+  const couriers = app.get<CourierService>(COURIER_SERVICE);
   return {
     handle: app.getHttpAdapter().getInstance() as Handler,
     tick: async () => ({
       emails: await dispatcher.drain(),
       reminders: await dispatcher.remind(),
       expired: liveCheckout ? await orders.expireDue() : 0,
+      parcels: (await couriers.syncStatuses()).read,
     }),
   };
 }

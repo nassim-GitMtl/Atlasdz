@@ -64,7 +64,8 @@ async function transaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T
     client.release(broken);
   }
 }
-const SELLER_JSON = `jsonb_build_object('id', so.id, 'orderId', so.order_id, 'status', so.status,
+// The courier's last reading is added only once a parcel was read (absent otherwise).
+const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 'status', so.status,
   'version', so.row_version, 'createdAt', to_char(so.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
   'acceptanceDeadline', to_char(so.acceptance_deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
   'snapshot', so.snapshot,
@@ -79,7 +80,12 @@ const SELLER_JSON = `jsonb_build_object('id', so.id, 'orderId', so.order_id, 'st
   'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('version',h.version,'status',h.status,
     'attribution',CASE h.actor_type WHEN 'seller_user' THEN 'SELLER' WHEN 'customer' THEN 'CUSTOMER' ELSE 'SYSTEM' END,
     'occurredAt',to_char(h.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'reason',h.reason) ORDER BY h.version)
-    FROM commerce.seller_order_history h WHERE h.seller_order_id=so.id),'[]'::jsonb))`;
+    FROM commerce.seller_order_history h WHERE h.seller_order_id=so.id),'[]'::jsonb))
+  || COALESCE((SELECT jsonb_build_object('courierStatus',jsonb_build_object('provider',cp.provider,
+    'stage',cp.stage,'status',cp.status,
+    'readAt',to_char(cp.status_read_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+    FROM commerce.courier_parcels cp WHERE cp.seller_order_id=so.id AND cp.stage IS NOT NULL),
+    '{}'::jsonb))`;
 async function readOrder(
   db: Pool | PoolClient,
   customerId: string,

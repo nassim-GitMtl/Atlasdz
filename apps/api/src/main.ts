@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 
 import { createApiApplication } from './bootstrap/http.js';
 import { ORDER_REPOSITORY, type OrderRepositoryPort } from './commerce/order-infrastructure.js';
+import { COURIER_SERVICE, type CourierService } from './couriers/courier-service.js';
 import { ReadinessState } from './health/readiness-state.js';
 import { InMemoryRateLimiter } from './rate-limit/in-memory-rate-limiter.js';
 import { HttpSmsSender } from './commerce/cod-risk.js';
@@ -90,6 +91,23 @@ const expiryTimer = liveCheckout
     }, 60_000)
   : undefined;
 expiryTimer?.unref();
+// Courier status of open parcels (each read at most every 30 minutes; shown on the order).
+let parcelRun: Promise<unknown> | undefined;
+const couriers = app.get<CourierService>(COURIER_SERVICE);
+const parcelTimer = setInterval(() => {
+  if (parcelRun) return;
+  parcelRun = couriers
+    .syncStatuses()
+    .then(({ read, failed }) => {
+      if (failed > 0)
+        logger.warn({ code: 'COURIER_STATUS_FAILED', read, failed }, 'courier reads failed');
+    })
+    .catch(() => logger.warn({ code: 'COURIER_STATUS_FAILED' }, 'courier status sync failed'))
+    .finally(() => {
+      parcelRun = undefined;
+    });
+}, 60_000);
+parcelTimer.unref();
 const dispatcher = new OutboxDispatcher(
   app.get(SharedDatabasePool).pool,
   app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER),
@@ -107,6 +125,7 @@ async function shutdown(signal: string): Promise<void> {
 
   shuttingDown = true;
   if (expiryTimer) clearInterval(expiryTimer);
+  clearInterval(parcelTimer);
   await dispatcher.stop();
   app.get(ReadinessState).beginDrain();
   logger.info({ signal }, 'shutdown started');
@@ -119,6 +138,7 @@ async function shutdown(signal: string): Promise<void> {
 
   try {
     await expiryRun;
+    await parcelRun;
     await app.close();
     logger.info({ signal }, 'shutdown completed');
   } catch {
