@@ -85,6 +85,10 @@ test order never offers a courier parcel. No request reaches a real courier.
 from its card (shown as the main photo), the demo admin sees it read-only while reviewing, the
 seller removes it. The test proposal is refused at the end.
 
+`link-previews.mjs` (shop, API; no browser needed, run with the shop's `CUSTOMER_WEB_ORIGIN`
+set): a product, a store and the home page fetched like WhatsApp's and Facebook's crawlers carry
+Open Graph tags (price line, absolute image) and the image loads as JPEG/PNG under 600 KB.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

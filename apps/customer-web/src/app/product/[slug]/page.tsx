@@ -25,6 +25,8 @@ import {
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
 import { copy, localizedHref, resolveLocale, text, type SearchParams, lang } from '@/lib/i18n';
+import { productShareLine, shareImage, shareLocale } from '@/lib/share-meta';
+import { formatMoney } from '@/lib/catalog-view';
 
 export async function generateMetadata({
   params,
@@ -39,6 +41,14 @@ export async function generateMetadata({
   if (product === null) return {};
   const title = text(product.title, locale);
   const description = text(product.description, locale).slice(0, 180);
+  // The preview states the lowest current price, who sells it and cash on delivery.
+  const lowest = product.offers.reduce((best, offer) =>
+    offer.priceMinor < best.priceMinor ? offer : best,
+  );
+  const sellers = [...new Set(product.offers.map((offer) => offer.seller.name))];
+  const line = productShareLine(locale, formatMoney(lowest.priceMinor, locale), sellers);
+  const image = shareImage(product.imageUrl);
+  const url = locale === 'fr' ? `/product/${slug}` : `/product/${slug}?lang=${locale}`;
   return {
     title,
     description,
@@ -50,7 +60,20 @@ export async function generateMetadata({
         en: `/product/${slug}?lang=en`,
       },
     },
-    openGraph: { title, description, images: [{ url: product.imageUrl }] },
+    openGraph: {
+      type: 'website',
+      siteName: 'atlas dz',
+      locale: shareLocale(locale),
+      url,
+      title,
+      description: `${line}. ${description}`.slice(0, 300),
+      images: [image],
+    },
+    twitter: { card: 'summary_large_image', title, description: line, images: [image.url] },
+    other: {
+      'product:price:amount': (lowest.priceMinor / 100).toFixed(2),
+      'product:price:currency': 'DZD',
+    },
   };
 }
 

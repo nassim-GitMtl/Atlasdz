@@ -316,6 +316,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // A 640 px variant is stored for cards and thumbnails.
     const variant = (url: string) => url.replace('.webp', '-640.webp');
     await http().get(variant(photo.body.imageUrl)).expect(200).expect('content-type', 'image/webp');
+    // Link previews get a JPEG copy (WhatsApp and Facebook do not all read WebP).
+    const shared = await http()
+      .get(photo.body.imageUrl.replace('.webp', '-share.jpg'))
+      .expect(200)
+      .expect('content-type', 'image/jpeg');
+    assert.equal((shared.body as Buffer).subarray(0, 2).toString('hex'), 'ffd8');
+    await http().get(`/media/${randomUUID()}-share.jpg`).expect(404);
+    await http().get(`/media/../etc-share.jpg`).expect(404);
 
     // Photos on a new proposal: staff see them before approving; approval makes them the
     // product's cover and gallery (same files).

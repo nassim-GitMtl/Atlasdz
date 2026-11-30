@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
 import { ServiceWorker } from '@/components/pwa';
+import { DEFAULT_SHARE_IMAGE } from '@/lib/share-meta';
 
 /** Search engines may index the shop only once real orders are open (ATLAS_LIVE_CHECKOUT). */
 export function generateMetadata(): Metadata {
@@ -23,7 +24,13 @@ export function generateMetadata(): Metadata {
     description:
       'Découvrez et comparez les offres de vendeurs algériens avec leurs prix, stocks et conditions de livraison.',
     robots: live ? { index: true, follow: true } : { index: false, follow: false },
-    openGraph: { siteName: 'atlas dz', type: 'website', locale: 'fr_DZ' },
+    openGraph: {
+      siteName: 'atlas dz',
+      type: 'website',
+      locale: 'fr_DZ',
+      images: [DEFAULT_SHARE_IMAGE],
+    },
+    twitter: { card: 'summary_large_image', images: [DEFAULT_SHARE_IMAGE.url] },
     // Installable app (see app/manifest.ts): home-screen icon and full-screen on iPhone too.
     applicationName: 'atlas dz',
     appleWebApp: { capable: true, title: 'atlas dz', statusBarStyle: 'default' },

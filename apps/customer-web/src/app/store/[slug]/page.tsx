@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/states';
 import { CatalogNotFoundError, getProductPage, getReviews, getSeller } from '@/lib/catalog-api';
 import { copy, intlLocale, lang, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 import type { Metadata } from 'next';
+import { shareImage, shareLocale } from '@/lib/share-meta';
 
 export async function generateMetadata({
   params,
@@ -23,9 +24,28 @@ export async function generateMetadata({
   const seller = await getSeller(slug).catch(() => null);
   if (seller === null) return {};
   const path = `/store/${slug}`;
+  const description =
+    text(seller.description, locale).slice(0, 180) ||
+    lang(
+      locale,
+      'Boutique sur atlas dz — paiement à la livraison.',
+      'متجر على atlas dz — الدفع عند الاستلام.',
+      'Shop on atlas dz — cash on delivery.',
+    );
+  const image = shareImage(seller.logoUrl);
   return {
     title: seller.name,
-    description: text(seller.description, locale).slice(0, 180),
+    description,
+    openGraph: {
+      type: 'website',
+      siteName: 'atlas dz',
+      locale: shareLocale(locale),
+      url: locale === 'fr' ? path : `${path}?lang=${locale}`,
+      title: seller.name,
+      description,
+      images: [image],
+    },
+    twitter: { card: 'summary', title: seller.name, description, images: [image.url] },
     alternates: {
       canonical: path,
       languages: { fr: path, ar: `${path}?lang=ar`, en: `${path}?lang=en` },

@@ -25,7 +25,7 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 ## 4. Sharing with link previews
 
-- [ ] 4.1 Open Graph/Twitter tags per product and store (title, price, photo)
+- [x] 4.1 Link previews: product (price, seller, COD), store, default card; JPEG copies
 - [ ] 4.2 Share to WhatsApp/Facebook buttons (shop and app)
 
 ## 5. Verified seller badge

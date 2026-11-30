@@ -192,6 +192,26 @@ export async function normalizeLogo(bytes: Buffer): Promise<Buffer | null> {
   }
 }
 
+/** `<uuid>-share.jpg`: the JPEG copy of a stored photo, for link previews. */
+export const SHARE_FILE_PATTERN =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-share\.jpg$/;
+
+/**
+ * Link previews (WhatsApp, Facebook) do not all read WebP: a JPEG copy, at most 1200 px, on a
+ * white background. Null for undecodable input.
+ */
+export async function shareJpeg(bytes: Buffer): Promise<Buffer | null> {
+  try {
+    return await sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' })
+      .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+  } catch {
+    return null;
+  }
+}
+
 export type AttachOutcome = 'ATTACHED' | 'NOT_FOUND' | 'SELLER_NOT_APPROVED' | 'LIMIT_REACHED';
 
 /** Extra photos a product may show after its cover. */

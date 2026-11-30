@@ -1,7 +1,7 @@
 import { customerApiOrigin } from '@/lib/customer-security';
 
 const FILE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-640)?\.(jpg|png|webp)$/;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:(?:-640)?\.(jpg|png|webp)|-share\.jpg)$/;
 
 /** Streams seller product photos from the internal API (the API is never public). */
 export async function GET(_request: Request, context: { params: Promise<{ file: string }> }) {
@@ -16,14 +16,22 @@ export async function GET(_request: Request, context: { params: Promise<{ file: 
     // and order history that still reference them.
     return new Response(null, {
       status: 302,
-      headers: { location: '/assets/product-placeholder.svg', 'cache-control': 'no-store' },
+      headers: {
+        // A link preview of a removed photo falls back to the default card.
+        location: file.endsWith('-share.jpg')
+          ? '/og-default.png'
+          : '/assets/product-placeholder.svg',
+        'cache-control': 'no-store',
+      },
     });
   }
   if (!upstream?.ok || !upstream.body) return new Response(null, { status: upstream ? 404 : 502 });
   return new Response(upstream.body, {
     headers: {
       'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream',
-      'cache-control': 'public, max-age=31536000, immutable',
+      // Photos never change (immutable); preview copies are kept a day (see the API).
+      'cache-control':
+        upstream.headers.get('cache-control') ?? 'public, max-age=31536000, immutable',
       'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'; sandbox",
     },

@@ -20,6 +20,8 @@ import {
   normalizeLogo,
   WEBP,
   type ProductMediaService,
+  SHARE_FILE_PATTERN,
+  shareJpeg,
 } from './media.js';
 
 /** The seller behind a photo request, after checking the product id. */
@@ -304,6 +306,8 @@ export class MediaController {
 
   @Get(':file')
   public async serve(@Param('file') file: string, @Res() response: Response): Promise<void> {
+    const share = SHARE_FILE_PATTERN.exec(file);
+    if (share) return this.serveShare(share[1] ?? '', response);
     if (!MEDIA_FILE_PATTERN.test(file)) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     // Photos uploaded before small variants existed are served at full size instead.
     const variantOf = /^(.+)-640(\.\w+)$/.exec(file);
@@ -320,5 +324,25 @@ export class MediaController {
     response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     response.status(200).end(bytes);
+  }
+
+  /** The JPEG copy of a stored photo or logo for link previews, made on request. */
+  private async serveShare(id: string, response: Response): Promise<void> {
+    let source: Buffer | null = null;
+    for (const ext of ['webp', 'png', 'jpg']) {
+      source = await this.media.read(`${id}.${ext}`);
+      if (source !== null) break;
+    }
+    const jpeg = source === null ? null : await shareJpeg(source);
+    if (jpeg === null) {
+      response.setHeader('Cache-Control', 'no-store');
+      response.status(404).json({ code: 'RESOURCE_NOT_FOUND' });
+      return;
+    }
+    response.setHeader('Content-Type', 'image/jpeg');
+    // Derived from a file that never changes; a day lets a removed photo disappear from caches.
+    response.setHeader('Cache-Control', 'public, max-age=86400');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    response.status(200).end(jpeg);
   }
 }
