@@ -3,6 +3,7 @@ import {
   ConnectCourierInputSchema,
   CourierProviderSchema,
   SetSellerDeliveryRateInputSchema,
+  StopDeskIdSchema,
   UuidSchema,
 } from '@atlas/contracts';
 import { headers } from 'next/headers';
@@ -123,9 +124,16 @@ export async function createParcelAction(
   if (!token) return { error: 'unauthorized' };
   const id = UuidSchema.safeParse(form.get('sellerOrderId'));
   const provider = CourierProviderSchema.safeParse(form.get('provider'));
-  if (!id.success || !provider.success) return { error: 'invalid' };
+  // A stop desk only with the customer's agreement (confirmed by the seller).
+  const desk = form.has('stopDeskId') ? StopDeskIdSchema.safeParse(form.get('stopDeskId')) : null;
+  if (
+    !id.success ||
+    !provider.success ||
+    (desk && (!desk.success || form.get('stopDeskAgreed') !== 'yes'))
+  )
+    return { error: 'invalid' };
   try {
-    await createOrderParcel(token, id.data, provider.data);
+    await createOrderParcel(token, id.data, provider.data, desk?.data);
   } catch (error) {
     return failure(error);
   }

@@ -68,6 +68,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       return { tracking: 'yal-TEST1', labelUrl: 'https://yalidine.app/label/yal-TEST1' };
     },
     status: async () => ({ status: 'Sorti en livraison', stage: 'OUT_FOR_DELIVERY', final: false }),
+    stopDesks: async () => [
+      {
+        id: '160101',
+        name: 'Agence Bab Ezzouar',
+        address: 'Cité 5 juillet',
+        communeName: 'Bab Ezzouar',
+      },
+    ],
   };
   let couriers: CourierService;
   let databaseCreated = false;
@@ -1198,12 +1206,33 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     );
     assert.equal(sealed.rows[0]?.clear, false);
     await http().post(parcelPath).set(bearer(customer)).send({ provider: 'yalidine' }).expect(403);
+    // Stop desk: the customer agreed to collect at a Yalidine office of their wilaya.
+    const desks = await http()
+      .get(`${parcelPath}/stop-desks?provider=yalidine`)
+      .set(bearer(seller))
+      .expect(200);
+    assert.equal(desks.body.items[0].name, 'Agence Bab Ezzouar');
+    await http()
+      .get(`${parcelPath}/stop-desks?provider=yalidine`)
+      .set(bearer(customer))
+      .expect(403);
+    const unknownDesk = await http()
+      .post(parcelPath)
+      .set(bearer(seller))
+      .send({ provider: 'yalidine', stopDeskId: '999999' })
+      .expect(422);
+    assert.equal(unknownDesk.body.details.fields[0].reason, 'STOP_DESK_UNAVAILABLE');
+    assert.equal(courierCalls.length, 0);
     const created = await http()
       .post(parcelPath)
       .set(bearer(seller))
-      .send({ provider: 'yalidine' })
+      .send({ provider: 'yalidine', stopDeskId: '160101' })
       .expect(200);
     assert.equal(created.body.tracking, 'yal-TEST1');
+    assert.deepEqual(created.body.stopDesk, {
+      name: 'Agence Bab Ezzouar',
+      address: 'Cité 5 juillet',
+    });
     const again = await http()
       .post(parcelPath)
       .set(bearer(seller))
@@ -1214,6 +1243,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const sent = courierCalls[0];
     assert.equal(sent?.account.credentials.token, 'secret-token-1');
     assert.equal(sent?.parcel.recipientName, sellerOrder.deliveryContact.recipientName);
+    assert.deepEqual(sent?.parcel.stopDesk, { id: '160101', communeName: 'Bab Ezzouar' });
     assert.equal(sent?.parcel.amountDzd, Math.round(sellerOrder.snapshot.totalMinor / 100));
     assert.equal(
       sent?.parcel.wilayaCode,
@@ -1237,6 +1267,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(200);
     assert.equal(buyerView.body.sellerOrders[0].courierStatus.stage, 'OUT_FOR_DELIVERY');
     assert.equal(buyerView.body.sellerOrders[0].courierStatus.provider, 'yalidine');
+    assert.equal(buyerView.body.sellerOrders[0].courierPickup.name, 'Agence Bab Ezzouar');
     await transition(
       {
         action: 'SHIP',

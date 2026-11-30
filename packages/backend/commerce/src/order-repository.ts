@@ -85,6 +85,10 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
     'stage',cp.stage,'status',cp.status,
     'readAt',to_char(cp.status_read_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
     FROM commerce.courier_parcels cp WHERE cp.seller_order_id=so.id AND cp.stage IS NOT NULL),
+    '{}'::jsonb)
+  || COALESCE((SELECT jsonb_build_object('courierPickup',jsonb_build_object('provider',cp.provider,
+    'name',cp.stop_desk_name,'address',cp.stop_desk_address))
+    FROM commerce.courier_parcels cp WHERE cp.seller_order_id=so.id AND cp.stop_desk_id IS NOT NULL),
     '{}'::jsonb))`;
 async function readOrder(
   db: Pool | PoolClient,

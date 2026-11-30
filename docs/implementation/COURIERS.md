@@ -40,4 +40,10 @@ ZR Express (two APIs, `procolis.com/api_v1` and `api.zrexpress.app`) and Maystro
   the order's shipment (the existing "shipped" step), visible to the buyer.
 - **Tracking:** the scheduled tick reads the status of open shipments (rate-limited) and shows
   it to buyer and seller. Order states still change only by seller action in this version.
-- **Stop desks:** later step (1.5), from the courier's centre list.
+- **Stop desks:** Yalidine: when the customer agrees (usually by phone) to collect at a Yalidine
+  office, the seller lists the offices of the customer's wilaya (`centers/?wilaya_id=`, read only
+  when asked), picks one, and the parcel is created with `is_stopdesk`, `stopdesk_id` and the
+  office's commune. The customer's order shows the office. EcoTrack: not offered yet, because the
+  two open-source clients disagree on the create fields (JSON `stop_desk` vs query `stop_desk` +
+  `code_postal`); to check with a real account first. A stop-desk choice at checkout (with its
+  own fee) is a later step.

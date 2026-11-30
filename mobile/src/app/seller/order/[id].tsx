@@ -24,7 +24,7 @@ import {
 } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import { courierLine } from '@/lib/courier-status';
+import { courierLine, pickupLine } from '@/lib/courier-status';
 import { statusTone } from '@/lib/order-status';
 import { deliverySlip } from '@/lib/seller-tools';
 import { useSession } from '@/lib/session';
@@ -213,6 +213,9 @@ export default function SellerOrderScreen() {
               <Text style={text.body}>
                 {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
               </Text>
+              {data.courierPickup ? (
+                <Text style={text.body}>{pickupLine(data.courierPickup, t)}</Text>
+              ) : null}
               {data.courierStatus ? (
                 <Text style={text.body}>{courierLine(data.courierStatus, t, locale)}</Text>
               ) : null}

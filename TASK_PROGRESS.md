@@ -5,11 +5,11 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 
 ## 1. Courier integration
 
-- [x] 1.1 Research courier APIs (Yalidine, ZR Express, Maystro, EcoTrack): create parcel, label, tracking, stop desks
-- [x] 1.2 Design: seller connects their own courier account (keys encrypted at rest), provider adapter
-- [x] 1.3 Yalidine + EcoTrack adapters (mock-tested), sealed seller accounts, "create the parcel" fills the ship form (migration 000050)
-- [x] 1.4 Tick reads open parcels (≤ every 30 min), stage shown to buyer (shop, app) and seller (migration 000051)
-- [ ] 1.5 Stop desk (pickup point) delivery option
+- [x] 1.1–1.2 Research and design (seller's own account, sealed keys)
+- [x] 1.3 Yalidine + EcoTrack parcels from the order (000050)
+- [x] 1.4 Status sync on the tick, shown to buyer and seller (000051)
+- [x] 1.5 Yalidine stop desk chosen by the seller (000052)
+- [ ] 1.6 Buyer picks stop desk at checkout (seller-set fee); EcoTrack stop desk after a real-account check
 - [ ] **[owner]** a courier account to test with real keys
 
 ## 2. Order confirmation (SMS / WhatsApp)
@@ -34,6 +34,6 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 
 ## Notes
 
-- Courier research + design: docs/implementation/COURIERS.md (Yalidine + EcoTrack first; some reply fields unconfirmed).
+- Couriers: docs/implementation/COURIERS.md (some fields unconfirmed).
 - Earlier checkpoint (2026-11-28) is in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Vercel/Supabase test copy: migrations 000050–000051 not applied, not redeployed since 793bc85.
+- Vercel/Supabase test copy: migrations 000050–000052 not applied, not redeployed since 793bc85.

@@ -10,7 +10,13 @@ import { ProcessOrderForm } from '@/components/process-order-form';
 import { CustomerSignalPanel } from '@/components/customer-signal';
 import { OrderNotes } from '@/components/order-notes';
 import { customerSignal } from '@/lib/auth';
-import { getOrderParcel, getSellerOrder, listCouriers, listOrderNotes } from '@/lib/api';
+import {
+  getOrderParcel,
+  getSellerOrder,
+  listCouriers,
+  listOrderNotes,
+  listStopDesks,
+} from '@/lib/api';
 import { OrderParcel } from '@/components/courier-forms';
 import { carrierName } from '@/lib/courier-copy';
 import {
@@ -59,6 +65,13 @@ export default async function OrderDetail({
       .catch(() => null),
   ]);
   const parcelAccount = couriers?.find((account) => account.provider === parcel?.provider);
+  // Courier offices are read only when the seller asks (the customer prefers a stop desk).
+  const stopDesks =
+    query.stopdesk === 'yalidine' && !parcel && couriers?.some((a) => a.provider === 'yalidine')
+      ? await listStopDesks(token, sellerOrderId, 'yalidine')
+          .then((data) => data.items)
+          .catch(() => 'unavailable' as const)
+      : null;
   const shipDefaults = parcel
     ? {
         carrier: carrierName(parcel.provider, parcelAccount?.host ?? null),
@@ -209,7 +222,13 @@ export default async function OrderDetail({
             </>
           )}
           {couriers && (
-            <OrderParcel order={result.order} parcel={parcel} accounts={couriers} locale={locale} />
+            <OrderParcel
+              order={result.order}
+              parcel={parcel}
+              accounts={couriers}
+              stopDesks={stopDesks}
+              locale={locale}
+            />
           )}
           <ProcessOrderForm
             key={`${result.order.version}-${parcel?.tracking ?? ''}`}

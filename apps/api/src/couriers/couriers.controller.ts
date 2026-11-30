@@ -5,7 +5,7 @@ import {
   SafeApplicationError,
   UuidSchema,
 } from '@atlas/contracts';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 
 import {
   getRequestPrincipal,
@@ -43,6 +43,8 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
     if (error instanceof ParcelError) {
       if (error.code === 'ORDER_STATE') throw new SafeApplicationError('ORDER_STATE_CONFLICT');
       if (error.code === 'NOT_CONNECTED') throw refused('provider', 'COURIER_NOT_CONNECTED');
+      if (error.code === 'STOP_DESK_UNAVAILABLE')
+        throw refused('stopDeskId', 'STOP_DESK_UNAVAILABLE');
       throw refused('destination', 'DESTINATION_MISSING');
     }
     throw error;
@@ -127,7 +129,31 @@ export class SellerOrderParcelController {
     const order = await this.orders.getSellerOrder(sellerId, sellerOrderId);
     if (!order) throw new SafeApplicationError('ORDER_NOT_FOUND');
     return mapped(() =>
-      this.couriers.createParcel(order, userId, input.data.provider, request.correlationId),
+      this.couriers.createParcel(
+        order,
+        userId,
+        input.data.provider,
+        request.correlationId,
+        input.data.stopDeskId,
+      ),
     );
+  }
+
+  /** The courier's offices in the order's wilaya (read from the courier when asked). */
+  @Get('stop-desks')
+  @RequirePermission('order.process', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_order_parcel.stop_desks')
+  public async stopDesks(
+    @Req() request: Request,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Query('provider') provider: unknown,
+  ) {
+    const { sellerId } = seller(request);
+    const parsed = CourierProviderSchema.safeParse(provider);
+    if (!UuidSchema.safeParse(sellerOrderId).success || !parsed.success)
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    const order = await this.orders.getSellerOrder(sellerId, sellerOrderId);
+    if (!order) throw new SafeApplicationError('ORDER_NOT_FOUND');
+    return { items: await mapped(() => this.couriers.stopDesks(order, parsed.data)) };
   }
 }

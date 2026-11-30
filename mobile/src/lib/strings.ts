@@ -210,6 +210,7 @@ const fr = {
     carrier: 'Transporteur : {carrier}',
     tracking: 'Suivi : {tracking}',
     courierStatus: 'Selon le transporteur ({date}) : {stage}',
+    courierPickup: 'À retirer au bureau du transporteur : {office}',
     courierStages: {
       PENDING: 'Colis enregistré chez le transporteur',
       IN_TRANSIT: 'En transit',
@@ -974,6 +975,7 @@ const ar: Strings = {
     carrier: 'شركة النقل: {carrier}',
     tracking: 'رقم التتبع: {tracking}',
     courierStatus: 'حسب شركة التوصيل ({date}): {stage}',
+    courierPickup: 'يُستلم من مكتب شركة التوصيل: {office}',
     courierStages: {
       PENDING: 'الطرد مسجَّل لدى شركة التوصيل',
       IN_TRANSIT: 'في الطريق',
@@ -1721,6 +1723,7 @@ const en: Strings = {
     carrier: 'Carrier: {carrier}',
     tracking: 'Tracking: {tracking}',
     courierStatus: 'According to the courier ({date}): {stage}',
+    courierPickup: 'Collect at the courier office: {office}',
     courierStages: {
       PENDING: 'Parcel registered with the courier',
       IN_TRANSIT: 'In transit',

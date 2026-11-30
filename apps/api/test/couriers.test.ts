@@ -40,6 +40,7 @@ const parcel: CourierParcel = {
   amountDzd: 13000,
   products: 'Friteuse sans huile 5 L × 1',
   note: 'Sonner deux fois',
+  stopDesk: null,
 };
 const yalidineAccount: CourierAccount = {
   provider: 'yalidine',
@@ -88,6 +89,51 @@ describe('Yalidine', () => {
     assert.equal(sent?.['from_wilaya_name'], 'Blida');
     assert.equal(sent?.['price'], 13000);
     assert.equal(sent?.['is_stopdesk'], false);
+    assert.equal('stopdesk_id' in (sent ?? {}), false);
+  });
+  it('lists the offices of a wilaya and sends a stop-desk parcel to the office commune', async () => {
+    const { calls, fetcher } = fakeCourier(
+      {
+        status: 200,
+        body: {
+          has_more: false,
+          data: [
+            {
+              center_id: 160101,
+              name: 'Agence Bab Ezzouar',
+              address: 'Cité 5 juillet',
+              commune_name: 'Bab Ezzouar',
+            },
+            { center_id: 'bad id!', name: 'x', commune_name: 'y' },
+            { center_id: 160102, name: '', commune_name: 'Kouba' },
+          ],
+        },
+      },
+      {
+        status: 200,
+        body: { [parcel.reference]: { success: true, tracking: 'yal-SD1', label: null } },
+      },
+    );
+    const courier = yalidine(fetcher);
+    const desks = await courier.stopDesks(yalidineAccount, '16');
+    assert.deepEqual(desks, [
+      {
+        id: '160101',
+        name: 'Agence Bab Ezzouar',
+        address: 'Cité 5 juillet',
+        communeName: 'Bab Ezzouar',
+      },
+    ]);
+    assert.equal(calls[0]?.url, 'https://api.yalidine.app/v1/centers/?wilaya_id=16');
+    await courier.create(yalidineAccount, {
+      ...parcel,
+      communeName: 'Alger Centre',
+      stopDesk: { id: '160101', communeName: 'Bab Ezzouar' },
+    });
+    const [sent] = JSON.parse(String(calls[1]?.init.body)) as Record<string, unknown>[];
+    assert.equal(sent?.['is_stopdesk'], true);
+    assert.equal(sent?.['stopdesk_id'], '160101');
+    assert.equal(sent?.['to_commune_name'], 'Bab Ezzouar');
   });
   it('reports the courier message when it refuses a parcel', async () => {
     const { fetcher } = fakeCourier({
@@ -234,6 +280,7 @@ describe('Parcels', () => {
         return { tracking: 'yal-1', labelUrl: null };
       },
       status: async () => null,
+      stopDesks: async () => [],
     }));
     const order = {
       id: parcel.reference,

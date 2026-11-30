@@ -4,6 +4,7 @@ import {
   COURIER_STAGE_LABELS,
   type CourierAccount,
   type CourierParcel,
+  type CourierStopDesk,
   type SellerOrder,
 } from '@atlas/contracts';
 import {
@@ -205,11 +206,14 @@ export function OrderParcel({
   order,
   parcel,
   accounts,
+  stopDesks,
   locale,
 }: {
   readonly order: SellerOrder;
   readonly parcel: CourierParcel | null;
   readonly accounts: readonly CourierAccount[];
+  /** Yalidine offices of the order's wilaya, read when the seller asked; 'unavailable' on error. */
+  readonly stopDesks: readonly CourierStopDesk[] | 'unavailable' | null;
   readonly locale: Locale;
 }) {
   const [state, action, pending] = useActionState(createParcelAction, {});
@@ -228,6 +232,23 @@ export function OrderParcel({
             {parcel.tracking}
           </bdi>
         </p>
+        {parcel.stopDesk && (
+          <p>
+            {lang(
+              locale,
+              'À retirer par le client au bureau',
+              'يستلمه الزبون من المكتب',
+              'Customer collects at the office',
+            )}
+            : <bdi>{parcel.stopDesk.name}</bdi>
+            {parcel.stopDesk.address && (
+              <>
+                {' — '}
+                <bdi>{parcel.stopDesk.address}</bdi>
+              </>
+            )}
+          </p>
+        )}
         {parcel.status && parcel.stage && (
           <p role="status">
             {lang(
@@ -286,35 +307,102 @@ export function OrderParcel({
       </p>
     );
   return (
-    <form action={action} className="order-reject-form" aria-labelledby="parcel-title">
-      <h2 id="parcel-title">
-        {lang(locale, 'Créer le colis', 'إنشاء الطرد', 'Create the parcel')}
-      </h2>
-      <p>
-        {lang(
-          locale,
-          'Envoie au transporteur le nom, le téléphone et l’adresse du client, les articles et le montant à encaisser :',
-          'يُرسل إلى شركة التوصيل اسم الزبون وهاتفه وعنوانه والمنتجات والمبلغ الواجب تحصيله:',
-          'Sends the customer’s name, phone and address, the items and the amount to collect to the courier:',
-        )}{' '}
-        <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
-      </p>
-      <input type="hidden" name="sellerOrderId" value={order.id} />
-      {accounts.map((account) => (
-        <button
-          key={account.provider}
-          className="button"
-          name="provider"
-          value={account.provider}
-          type="submit"
-          disabled={pending}
-        >
-          {pending
-            ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
-            : `${lang(locale, 'Créer chez', 'إنشاء لدى', 'Create with')} ${courierLabel(account.provider, account.host)}`}
-        </button>
-      ))}
+    <section aria-labelledby="parcel-title">
+      <form action={action} className="order-reject-form">
+        <h2 id="parcel-title">
+          {lang(locale, 'Créer le colis', 'إنشاء الطرد', 'Create the parcel')}
+        </h2>
+        <p>
+          {lang(
+            locale,
+            'Envoie au transporteur le nom, le téléphone et l’adresse du client, les articles et le montant à encaisser :',
+            'يُرسل إلى شركة التوصيل اسم الزبون وهاتفه وعنوانه والمنتجات والمبلغ الواجب تحصيله:',
+            'Sends the customer’s name, phone and address, the items and the amount to collect to the courier:',
+          )}{' '}
+          <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
+        </p>
+        <input type="hidden" name="sellerOrderId" value={order.id} />
+        {accounts.map((account) => (
+          <button
+            key={account.provider}
+            className="button"
+            name="provider"
+            value={account.provider}
+            type="submit"
+            disabled={pending}
+          >
+            {pending
+              ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
+              : `${lang(locale, 'Créer chez', 'إنشاء لدى', 'Create with')} ${courierLabel(account.provider, account.host)}`}
+          </button>
+        ))}
+      </form>
+      {accounts.some((account) => account.provider === 'yalidine') &&
+        (stopDesks === null ? (
+          <a href={`${href(`/orders/${order.id}`, locale)}&stopdesk=yalidine#parcel-title`}>
+            {lang(
+              locale,
+              'Le client préfère retirer au bureau Yalidine (stop desk)…',
+              'الزبون يفضّل الاستلام من مكتب Yalidine (stop desk)…',
+              'The customer prefers to collect at a Yalidine office (stop desk)…',
+            )}
+          </a>
+        ) : stopDesks === 'unavailable' || stopDesks.length === 0 ? (
+          <p className="notice" role="status">
+            {stopDesks === 'unavailable'
+              ? lang(
+                  locale,
+                  'Yalidine ne répond pas : liste des bureaux indisponible pour le moment.',
+                  'Yalidine لا تستجيب: قائمة المكاتب غير متاحة حاليًا.',
+                  'Yalidine is not answering: the office list is unavailable for now.',
+                )
+              : lang(
+                  locale,
+                  'Aucun bureau Yalidine dans la wilaya du client.',
+                  'لا يوجد مكتب Yalidine في ولاية الزبون.',
+                  'No Yalidine office in the customer’s wilaya.',
+                )}
+          </p>
+        ) : (
+          <form action={action} className="order-reject-form">
+            <input type="hidden" name="sellerOrderId" value={order.id} />
+            <input type="hidden" name="provider" value="yalidine" />
+            <h3>
+              {lang(
+                locale,
+                'Retrait au bureau Yalidine (stop desk)',
+                'الاستلام من مكتب Yalidine (stop desk)',
+                'Pickup at a Yalidine office (stop desk)',
+              )}
+            </h3>
+            <label htmlFor="parcel-stop-desk">{lang(locale, 'Bureau', 'المكتب', 'Office')}</label>
+            <select id="parcel-stop-desk" name="stopDeskId" required>
+              {stopDesks.map((desk) => (
+                <option key={desk.id} value={desk.id}>
+                  {desk.communeName} — {desk.name}
+                </option>
+              ))}
+            </select>
+            <label>
+              <input type="checkbox" name="stopDeskAgreed" value="yes" required />{' '}
+              {lang(
+                locale,
+                'Le client a accepté de retirer son colis à ce bureau',
+                'وافق الزبون على استلام طرده من هذا المكتب',
+                'The customer agreed to collect the parcel at this office',
+              )}
+            </label>
+            <button className="button secondary" type="submit" disabled={pending}>
+              {lang(
+                locale,
+                'Créer le colis pour ce bureau',
+                'إنشاء الطرد لهذا المكتب',
+                'Create the parcel for this office',
+              )}
+            </button>
+          </form>
+        ))}
       <Problem state={state} locale={locale} />
-    </form>
+    </section>
   );
 }

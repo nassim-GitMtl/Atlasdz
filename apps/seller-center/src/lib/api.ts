@@ -31,6 +31,7 @@ import {
   REPORT_REASONS,
   CourierAccountSchema,
   CourierParcelSchema,
+  CourierStopDeskSchema,
   type ConnectCourierInput,
   type CourierProvider,
 } from '@atlas/contracts';
@@ -183,12 +184,19 @@ export const createOrderParcel = (
   token: string,
   sellerOrderId: string,
   provider: CourierProvider,
+  stopDeskId?: string,
 ) =>
   request(
     `/api/v1/seller/orders/${encodeURIComponent(sellerOrderId)}/parcel`,
     CourierParcelSchema,
     token,
-    { provider },
+    { provider, ...(stopDeskId ? { stopDeskId } : {}) },
+  );
+export const listStopDesks = (token: string, sellerOrderId: string, provider: CourierProvider) =>
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(sellerOrderId)}/parcel/stop-desks?provider=${encodeURIComponent(provider)}`,
+    z.object({ items: CourierStopDeskSchema.array().max(200) }).strict(),
+    token,
   );
 export const listOffers = (token: string) =>
   request('/api/v1/seller/offers', OfferListSchema, token);

@@ -45,9 +45,35 @@ export const CourierAccountSchema = z
   .strict();
 export type CourierAccount = z.infer<typeof CourierAccountSchema>;
 
-export const CreateCourierParcelInputSchema = z
-  .object({ provider: CourierProviderSchema })
+/** A courier office the customer can collect the parcel from (stop desk). */
+export const StopDeskIdSchema = z.string().regex(/^[0-9A-Za-z_-]{1,40}$/);
+export const CourierStopDeskSchema = z
+  .object({
+    id: StopDeskIdSchema,
+    name: z.string().min(1).max(120),
+    address: z.string().max(300).nullable(),
+    communeName: z.string().min(1).max(80),
+  })
   .strict();
+export type CourierStopDesk = z.infer<typeof CourierStopDeskSchema>;
+
+export const CreateCourierParcelInputSchema = z
+  .object({
+    provider: CourierProviderSchema,
+    /** Only when the customer agreed to collect at this office (Yalidine). */
+    stopDeskId: StopDeskIdSchema.optional(),
+  })
+  .strict();
+
+/** Where the customer collects a stop-desk parcel (shown on the order). */
+export const OrderCourierPickupSchema = z
+  .object({
+    provider: CourierProviderSchema,
+    name: z.string().min(1).max(120),
+    address: z.string().max(300).nullable(),
+  })
+  .strict();
+export type OrderCourierPickup = z.infer<typeof OrderCourierPickupSchema>;
 
 /** Where a parcel is, from the courier's own status (OTHER: shown in the courier's words). */
 export const COURIER_STAGES = [
@@ -110,6 +136,10 @@ export const CourierParcelSchema = z
     provider: CourierProviderSchema,
     tracking: z.string().min(1).max(80),
     labelUrl: z.string().max(500).nullable(),
+    stopDesk: z
+      .object({ name: z.string().min(1).max(120), address: z.string().max(300).nullable() })
+      .strict()
+      .nullable(),
     /** The courier's own wording, as last read. */
     status: z.string().max(120).nullable(),
     stage: CourierStageSchema.nullable(),

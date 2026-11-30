@@ -18,6 +18,7 @@ import {
   type CourierAccount,
   type CourierAdapter,
   type CourierParcel,
+  type StopDesk,
 } from './couriers.js';
 
 export const COURIER_SERVICE = Symbol('atlas.couriers');
@@ -25,7 +26,8 @@ export const COURIER_SERVICE = Symbol('atlas.couriers');
 /** Why a parcel cannot be created, beyond the courier's own refusals (CourierError). */
 export class ParcelError extends Error {
   public constructor(
-    public readonly code: 'NOT_CONNECTED' | 'ORDER_STATE' | 'DESTINATION_MISSING',
+    public readonly code:
+      'NOT_CONNECTED' | 'ORDER_STATE' | 'DESTINATION_MISSING' | 'STOP_DESK_UNAVAILABLE',
   ) {
     super(code);
     this.name = 'ParcelError';
@@ -36,6 +38,8 @@ const iso = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const PARCEL_JSON = `jsonb_build_object('sellerOrderId', seller_order_id, 'provider', provider,
   'tracking', tracking, 'labelUrl', label_url, 'status', status, 'stage', stage,
+  'stopDesk', CASE WHEN stop_desk_id IS NULL THEN NULL
+    ELSE jsonb_build_object('name', stop_desk_name, 'address', stop_desk_address) END,
   'statusReadAt', ${iso('status_read_at')}, 'createdAt', ${iso('created_at')})`;
 
 /**
@@ -149,6 +153,7 @@ export class CourierService {
     userId: string,
     provider: CourierProvider,
     correlationId: string,
+    stopDeskId?: string,
   ): Promise<CourierParcelView> {
     const sellerId = order.snapshot.sellerId;
     const existing = await this.parcel(sellerId, order.id);
@@ -159,26 +164,16 @@ export class CourierService {
     const contact = order.deliveryContact;
     const destination = order.snapshot.deliveryRate?.destination;
     if (!contact || !destination?.wilaya) throw new ParcelError('DESTINATION_MISSING');
-    const stored = await this.pool.query<{
-      host: string | null;
-      from_wilaya_name: string | null;
-      credentials: Buffer;
-    }>(
-      `SELECT host, from_wilaya_name, credentials FROM sellers.courier_accounts
-       WHERE seller_id = $1 AND provider = $2`,
-      [sellerId, provider],
-    );
-    const row = stored.rows[0];
-    if (!row) throw new ParcelError('NOT_CONNECTED');
-    const account: CourierAccount = {
-      provider,
-      host: row.host,
-      fromWilayaName: row.from_wilaya_name,
-      credentials: JSON.parse(openSecret(this.key, row.credentials).toString('utf8')) as {
-        apiId?: string;
-        token: string;
-      },
-    };
+    const account = await this.account(sellerId, provider);
+    let stopDesk: StopDesk | null = null;
+    if (stopDeskId !== undefined) {
+      // The office must be one the courier lists for the order's wilaya, read now.
+      stopDesk =
+        (await this.desks(account, destination.wilaya.code)).find(
+          (desk) => desk.id === stopDeskId,
+        ) ?? null;
+      if (stopDesk === null) throw new ParcelError('STOP_DESK_UNAVAILABLE');
+    }
     const parcel: CourierParcel = {
       reference: order.id,
       recipientName: contact.recipientName,
@@ -196,22 +191,74 @@ export class CourierService {
         .join(', ')
         .slice(0, 250),
       note: contact.note ?? null,
+      stopDesk: stopDesk && { id: stopDesk.id, communeName: stopDesk.communeName },
     };
     const created = await this.adapters(provider).create(account, parcel);
     const saved = await this.pool.query<{ parcel: unknown }>(
       `INSERT INTO commerce.courier_parcels
-         (seller_order_id, seller_id, provider, tracking, label_url, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (seller_order_id, seller_id, provider, tracking, label_url, created_by, stop_desk_id,
+          stop_desk_name, stop_desk_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (seller_order_id) DO NOTHING RETURNING ${PARCEL_JSON} AS parcel`,
-      [order.id, sellerId, provider, created.tracking, created.labelUrl, userId],
+      [
+        order.id,
+        sellerId,
+        provider,
+        created.tracking,
+        created.labelUrl,
+        userId,
+        stopDesk?.id ?? null,
+        stopDesk?.name ?? null,
+        stopDesk?.address ?? null,
+      ],
     );
     // A concurrent request created it first: keep that one.
     if (!saved.rows[0]) return (await this.parcel(sellerId, order.id)) as CourierParcelView;
     await this.audit(userId, sellerId, 'order.parcel_created', order.id, correlationId, {
       provider,
       tracking: created.tracking,
+      stopDeskId: stopDesk?.id ?? null,
     });
     return CourierParcelSchema.parse(saved.rows[0].parcel);
+  }
+
+  /** The courier offices in the order's wilaya, for a stop-desk parcel (Yalidine only). */
+  public async stopDesks(order: SellerOrder, provider: CourierProvider): Promise<StopDesk[]> {
+    const wilaya = order.snapshot.deliveryRate?.destination.wilaya;
+    if (!wilaya) throw new ParcelError('DESTINATION_MISSING');
+    return this.desks(await this.account(order.snapshot.sellerId, provider), wilaya.code);
+  }
+
+  private async desks(account: CourierAccount, wilayaCode: string): Promise<StopDesk[]> {
+    if (account.provider !== 'yalidine') throw new ParcelError('STOP_DESK_UNAVAILABLE');
+    return this.adapters(account.provider).stopDesks(account, wilayaCode);
+  }
+
+  /** The seller's account for a courier, credentials opened (never leaves the API). */
+  private async account(sellerId: string, provider: CourierProvider): Promise<CourierAccount> {
+    const stored = await this.pool.query<{
+      host: string | null;
+      from_wilaya_name: string | null;
+      credentials: Buffer;
+    }>(
+      `SELECT host, from_wilaya_name, credentials FROM sellers.courier_accounts
+       WHERE seller_id = $1 AND provider = $2`,
+      [sellerId, provider],
+    );
+    const row = stored.rows[0];
+    if (!row) throw new ParcelError('NOT_CONNECTED');
+    return {
+      provider,
+      host: row.host,
+      fromWilayaName: row.from_wilaya_name,
+      credentials: this.open(row.credentials),
+    };
+  }
+
+  private open(sealed: Buffer): CourierAccount['credentials'] {
+    return JSON.parse(
+      openSecret(this.key, sealed).toString('utf8'),
+    ) as CourierAccount['credentials'];
   }
 
   /**
@@ -253,10 +300,7 @@ export class CourierService {
               provider: row.provider,
               host: row.host,
               fromWilayaName: row.from_wilaya_name,
-              credentials: JSON.parse(openSecret(this.key, row.credentials).toString('utf8')) as {
-                apiId?: string;
-                token: string;
-              },
+              credentials: this.open(row.credentials),
             },
             row.tracking,
           );

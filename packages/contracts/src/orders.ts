@@ -6,7 +6,7 @@ import {
   SellerLegalSchema,
 } from './catalog.js';
 import { IsoTimestampSchema, UuidSchema } from './primitives.js';
-import { OrderCourierStatusSchema } from './couriers.js';
+import { OrderCourierPickupSchema, OrderCourierStatusSchema } from './couriers.js';
 import { CodCollectorSchema, DeliveryDaysSchema, DeliveryDestinationSchema } from './delivery.js';
 
 const TotalSchema = z.number().int().min(0).max(10_100_000_000_000);
@@ -246,6 +246,8 @@ export const SellerOrderSchema = z
     shipment: TestShipmentSchema.nullable(),
     /** The courier's last reading, once a parcel was created and read (absent otherwise). */
     courierStatus: OrderCourierStatusSchema.optional(),
+    /** The courier office to collect from, when the parcel goes to a stop desk. */
+    courierPickup: OrderCourierPickupSchema.optional(),
     rejectionReason: z
       .enum(['OUT_OF_STOCK', 'DELIVERY_UNAVAILABLE', 'UNABLE_TO_FULFILL', 'LEGACY_TEST_REJECTION'])
       .nullable(),

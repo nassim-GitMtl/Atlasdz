@@ -40,6 +40,16 @@ export interface CourierParcel {
   readonly amountDzd: number;
   readonly products: string;
   readonly note: string | null;
+  /** Collect at this courier office instead of home delivery (customer agreed). */
+  readonly stopDesk: { readonly id: string; readonly communeName: string } | null;
+}
+
+/** A courier office in the destination wilaya. */
+export interface StopDesk {
+  readonly id: string;
+  readonly name: string;
+  readonly address: string | null;
+  readonly communeName: string;
 }
 
 export interface CreatedParcel {
@@ -191,7 +201,8 @@ export function yalidine(fetcher: HttpFetch = fetch) {
             contact_phone: parcel.phone,
             address: parcel.address,
             to_wilaya_name: parcel.wilayaName,
-            to_commune_name: parcel.communeName,
+            // A stop-desk parcel goes to the office's own commune (avoids a refusal).
+            to_commune_name: parcel.stopDesk?.communeName ?? parcel.communeName,
             product_list: parcel.products,
             price: parcel.amountDzd,
             do_insurance: false,
@@ -201,7 +212,8 @@ export function yalidine(fetcher: HttpFetch = fetch) {
             height: 0,
             weight: 0,
             freeshipping: false,
-            is_stopdesk: false,
+            is_stopdesk: parcel.stopDesk !== null,
+            ...(parcel.stopDesk ? { stopdesk_id: parcel.stopDesk.id } : {}),
             has_exchange: false,
           },
         ]),
@@ -227,6 +239,27 @@ export function yalidine(fetcher: HttpFetch = fetch) {
       const parcel = (body as { data?: Record<string, unknown>[] } | null)?.data?.[0];
       const last = message(parcel?.['last_status']);
       return last === null ? null : readStatus('yalidine', last);
+    },
+    /** Offices in a wilaya (`centers/?wilaya_id=`, the wilaya number). */
+    async stopDesks(account: CourierAccount, wilayaCode: string): Promise<StopDesk[]> {
+      const { status, body } = await call(
+        fetcher,
+        `${base}/centers/?wilaya_id=${Number(wilayaCode)}`,
+        { method: 'GET', headers: headers(account.credentials) },
+      );
+      if (status !== 200) throw new CourierError('UNAVAILABLE');
+      const list = (body as { data?: unknown } | null)?.data ?? body;
+      return (Array.isArray(list) ? (list as Record<string, unknown>[]) : [])
+        .flatMap((center) => {
+          const id = center['center_id'];
+          const name = message(center['name'])?.slice(0, 120) ?? null;
+          const communeName = message(center['commune_name'])?.slice(0, 80) ?? null;
+          const key = typeof id === 'number' || typeof id === 'string' ? String(id) : '';
+          if (!/^[0-9A-Za-z_-]{1,40}$/.test(key) || name === null || communeName === null)
+            return [];
+          return [{ id: key, name, address: message(center['address']), communeName }];
+        })
+        .slice(0, 200);
     },
   };
 }
@@ -289,6 +322,13 @@ export function ecotrack(fetcher: HttpFetch = fetch) {
       const activity = (body as { activity?: Record<string, unknown>[] } | null)?.activity;
       const last = message(activity?.at(-1)?.['status']);
       return last === null ? null : readStatus('ecotrack', last);
+    },
+    /**
+     * Not offered yet: the two open-source clients disagree on how EcoTrack creates a stop-desk
+     * order (COURIERS.md). Home delivery only until checked with a real account.
+     */
+    async stopDesks(): Promise<StopDesk[]> {
+      return [];
     },
   };
 }

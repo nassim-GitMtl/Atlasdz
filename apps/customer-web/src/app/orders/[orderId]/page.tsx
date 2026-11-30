@@ -154,6 +154,27 @@ export default async function OrderDetail({
                       </strong>
                     </p>
                   )}
+                  {seller.courierPickup && (
+                    // Stop desk: the seller chose this office with the customer's agreement.
+                    <p className="courier-pickup">
+                      {lang(
+                        locale,
+                        'À retirer au bureau du transporteur',
+                        'يُستلم من مكتب شركة التوصيل',
+                        'Collect at the courier office',
+                      )}
+                      {lang(locale, ' : ', ' : ', ': ')}
+                      <strong>
+                        <bdi>{seller.courierPickup.name}</bdi>
+                      </strong>
+                      {seller.courierPickup.address && (
+                        <>
+                          {' — '}
+                          <bdi>{seller.courierPickup.address}</bdi>
+                        </>
+                      )}
+                    </p>
+                  )}
                   {seller.status === 'DELIVERY_REPORTED' && (
                     <OrderForm
                       live={liveCheckoutEnabled()}

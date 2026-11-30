@@ -51,6 +51,13 @@ export function courierProblem(reason: string | undefined, locale: Locale): stri
         'لم تعد شركة التوصيل هذه مربوطة بمتجرك (صفحة التوصيل).',
         'This courier is no longer connected to your shop (Delivery page).',
       );
+    case 'STOP_DESK_UNAVAILABLE':
+      return pick(
+        locale,
+        'Ce bureau n’est plus proposé par le transporteur pour la wilaya du client. Rechargez la liste.',
+        'لم تعد شركة التوصيل تقترح هذا المكتب في ولاية الزبون. أعد تحميل القائمة.',
+        'The courier no longer offers this office for the customer’s wilaya. Reload the list.',
+      );
     case 'DESTINATION_MISSING':
       return pick(
         locale,
