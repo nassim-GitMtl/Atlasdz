@@ -9,7 +9,9 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 - [x] 1.3 Yalidine + EcoTrack parcels from the order (000050)
 - [x] 1.4 Status sync on the tick, shown to buyer and seller (000051)
 - [x] 1.5 Yalidine stop desk chosen by the seller (000052)
-- [ ] 1.6 Buyer picks stop desk at checkout (seller-set fee); EcoTrack stop desk after a real-account check
+- [x] 1.6a Stop desk fee per wilaya, priced by the API (000053)
+- [ ] 1.6b Stop desk choice at checkout (shop, app); shown on buyer pages and print
+- [ ] 1.7 EcoTrack stop desk after a real-account check
 - [ ] **[owner]** a courier account to test with real keys
 
 ## 2. Order confirmation (SMS / WhatsApp)
@@ -35,5 +37,5 @@ Owner decisions are marked **[owner]**: build around them, never fake them.
 ## Notes
 
 - Couriers: docs/implementation/COURIERS.md (some fields unconfirmed).
-- Earlier checkpoint (2026-11-28) is in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Vercel/Supabase test copy: migrations 000050–000052 not applied, not redeployed since 793bc85.
+- Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
+- Vercel/Supabase test copy: migrations 000050–000053 not applied, not redeployed since 793bc85.

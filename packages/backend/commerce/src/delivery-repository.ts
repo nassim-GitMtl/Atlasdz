@@ -185,9 +185,10 @@ export async function readSellerDeliveryRates(
     use_wilaya_rate: boolean;
     delivery_min_days: number | null;
     delivery_max_days: number | null;
+    stop_desk_fee_minor: number | null;
   }>(
-    `SELECT id,seller_id,commune_id,row_version,enabled,shipping_fee_minor,cod_collector,updated_at,use_wilaya_rate,delivery_min_days,delivery_max_days FROM sellers.delivery_rates WHERE seller_id=$1 AND commune_id=ANY($2::uuid[])
-     UNION ALL SELECT id,seller_id,wilaya_id,row_version,enabled,shipping_fee_minor,cod_collector,updated_at,false,delivery_min_days,delivery_max_days FROM sellers.wilaya_delivery_rates WHERE seller_id=$1 AND wilaya_id=ANY($2::uuid[]) ORDER BY commune_id`,
+    `SELECT id,seller_id,commune_id,row_version,enabled,shipping_fee_minor,cod_collector,updated_at,use_wilaya_rate,delivery_min_days,delivery_max_days,NULL::integer AS stop_desk_fee_minor FROM sellers.delivery_rates WHERE seller_id=$1 AND commune_id=ANY($2::uuid[])
+     UNION ALL SELECT id,seller_id,wilaya_id,row_version,enabled,shipping_fee_minor,cod_collector,updated_at,false,delivery_min_days,delivery_max_days,stop_desk_fee_minor FROM sellers.wilaya_delivery_rates WHERE seller_id=$1 AND wilaya_id=ANY($2::uuid[]) ORDER BY commune_id`,
     [sellerId, destinations.map((d) => d.id)],
   );
   return result.rows.map((row) =>
@@ -205,6 +206,7 @@ export async function readSellerDeliveryRates(
         row.delivery_min_days === null || row.delivery_max_days === null
           ? null
           : { min: row.delivery_min_days, max: row.delivery_max_days },
+      ...(row.stop_desk_fee_minor === null ? {} : { stopDeskFeeMinor: row.stop_desk_fee_minor }),
     }),
   );
 }
@@ -235,6 +237,24 @@ export async function resolveSellerDeliveryRate(
   );
   return inherited ? { ...inherited, destination } : undefined;
 }
+/**
+ * Stop desk to a destination: the seller's wilaya rate, enabled and offering it, priced at its
+ * stop desk fee (a commune's own home-delivery settings do not apply to the courier's office).
+ */
+export async function resolveSellerStopDesk(
+  db: Pool | PoolClient,
+  sellerId: string,
+  destinationId: string,
+) {
+  const destination = (await readDeliveryDestinations(db)).find((d) => d.id === destinationId);
+  if (!destination?.wilaya) return undefined;
+  const wilaya = (await readSellerDeliveryRates(db, sellerId)).find(
+    (r) => r.destination.kind === 'WILAYA' && r.destination.id === destination.wilaya?.id,
+  );
+  return wilaya?.enabled && wilaya.stopDeskFeeMinor !== undefined
+    ? { ...wilaya, destination, shippingFeeMinor: wilaya.stopDeskFeeMinor }
+    : undefined;
+}
 const sameDays = (a: DeliveryDays | null, b: DeliveryDays | null) =>
   a === null || b === null ? a === b : a.min === b.min && a.max === b.max;
 export class PostgresDeliveryRepository {
@@ -255,14 +275,18 @@ export class PostgresDeliveryRepository {
     return Promise.all(
       sellerIds.map(async (sellerId) => {
         const rate = await resolveSellerDeliveryRate(this.pool, UuidSchema.parse(sellerId), id);
+        const desk = await resolveSellerStopDesk(this.pool, UuidSchema.parse(sellerId), id);
+        // Only when offered (older clients see the same reply as before).
+        const stopDesk = desk ? { stopDeskFeeMinor: desk.shippingFeeMinor } : {};
         return rate?.enabled
           ? {
               sellerId,
               available: true,
               shippingFeeMinor: rate.shippingFeeMinor,
               deliveryDays: rate.deliveryDays ?? null,
+              ...stopDesk,
             }
-          : { sellerId, available: false, shippingFeeMinor: null };
+          : { sellerId, available: false, shippingFeeMinor: null, ...stopDesk };
       }),
     );
   }
@@ -311,13 +335,21 @@ export class PostgresDeliveryRepository {
       // Omitted days keep what the seller stated before (older clients send none).
       const days =
         input.deliveryDays === undefined ? (previous?.deliveryDays ?? null) : input.deliveryDays;
+      // Stop desk is offered per wilaya; omitted keeps the stored fee, null stops offering it.
+      if (!wilaya && input.stopDeskFeeMinor !== undefined && input.stopDeskFeeMinor !== null)
+        throw new DeliveryWriteError('DELIVERY_CONFLICT');
+      const stopDesk =
+        input.stopDeskFeeMinor === undefined
+          ? (previous?.stopDeskFeeMinor ?? null)
+          : input.stopDeskFeeMinor;
       const same =
         previous &&
         previous.enabled === input.enabled &&
         previous.shippingFeeMinor === input.shippingFeeMinor &&
         previous.codCollector === input.codCollector &&
         Boolean(previous.useWilayaRate) === Boolean(input.useWilayaRate) &&
-        sameDays(previous.deliveryDays ?? null, days);
+        sameDays(previous.deliveryDays ?? null, days) &&
+        (previous.stopDeskFeeMinor ?? null) === (wilaya ? stopDesk : null);
       if (previous?.version === input.expectedVersion + 1 && same) return previous;
       if ((previous?.version ?? 0) !== input.expectedVersion)
         throw new DeliveryWriteError('DELIVERY_CONFLICT');
@@ -325,7 +357,7 @@ export class PostgresDeliveryRepository {
         await db.query(
           `UPDATE ${table} SET enabled=$2,shipping_fee_minor=$3,cod_collector=$4,
           delivery_min_days=$5,delivery_max_days=$6,
-          ${wilaya ? '' : 'use_wilaya_rate=$7,'}
+          ${wilaya ? 'stop_desk_fee_minor=$7,' : 'use_wilaya_rate=$7,'}
           row_version=row_version+1,updated_at=date_trunc('milliseconds',clock_timestamp()) WHERE id=$1`,
           [
             previous.id,
@@ -334,14 +366,14 @@ export class PostgresDeliveryRepository {
             input.codCollector,
             days?.min ?? null,
             days?.max ?? null,
-            ...(wilaya ? [] : [input.useWilayaRate ?? false]),
+            wilaya ? stopDesk : (input.useWilayaRate ?? false),
           ],
         );
       } else {
         await db.query(
           `INSERT INTO ${table}(seller_id,${column},enabled,shipping_fee_minor,cod_collector,
-          delivery_min_days,delivery_max_days${wilaya ? '' : ',use_wilaya_rate'})
-          VALUES($1,$2,$3,$4,$5,$6,$7${wilaya ? '' : ',$8'})`,
+          delivery_min_days,delivery_max_days,${wilaya ? 'stop_desk_fee_minor' : 'use_wilaya_rate'})
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
           [
             sellerId,
             destinationId,
@@ -350,7 +382,7 @@ export class PostgresDeliveryRepository {
             input.codCollector,
             days?.min ?? null,
             days?.max ?? null,
-            ...(wilaya ? [] : [input.useWilayaRate ?? false]),
+            wilaya ? stopDesk : (input.useWilayaRate ?? false),
           ],
         );
       }

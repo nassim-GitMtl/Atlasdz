@@ -218,6 +218,7 @@ export function OrderParcel({
 }) {
   const [state, action, pending] = useActionState(createParcelAction, {});
   const open = order.status === 'ACCEPTED' || order.status === 'PREPARING';
+  const chosenStopDesk = order.snapshot.deliveryRate?.mode === 'STOP_DESK';
   if (parcel) {
     const account = accounts.find((a) => a.provider === parcel.provider);
     return (
@@ -322,20 +323,39 @@ export function OrderParcel({
           <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
         </p>
         <input type="hidden" name="sellerOrderId" value={order.id} />
-        {accounts.map((account) => (
-          <button
-            key={account.provider}
-            className="button"
-            name="provider"
-            value={account.provider}
-            type="submit"
-            disabled={pending}
-          >
-            {pending
-              ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
-              : `${lang(locale, 'Créer chez', 'إنشاء لدى', 'Create with')} ${courierLabel(account.provider, account.host)}`}
-          </button>
-        ))}
+        {chosenStopDesk && (
+          // The customer chose (and was charged for) collection at the courier's office.
+          <p role="status">
+            {accounts.some((account) => account.provider === 'yalidine')
+              ? lang(
+                  locale,
+                  'Le client a choisi le retrait au bureau : choisissez le bureau Yalidine ci-dessous.',
+                  'اختار الزبون الاستلام من المكتب: اختر مكتب Yalidine أدناه.',
+                  'The customer chose office pickup: pick the Yalidine office below.',
+                )
+              : lang(
+                  locale,
+                  'Le client a choisi le retrait au bureau. Votre transporteur relié ne le gère pas encore ici : créez le colis « stop desk » dans votre espace transporteur, puis saisissez le suivi à l’expédition.',
+                  'اختار الزبون الاستلام من المكتب. شركة التوصيل المربوطة لا تدعمه هنا بعد: أنشئ طرد «stop desk» من حسابك لديها، ثم أدخل رقم التتبع عند الشحن.',
+                  'The customer chose office pickup. Your connected courier does not support it here yet: create the stop-desk parcel in your courier account, then enter its tracking when shipping.',
+                )}
+          </p>
+        )}
+        {!chosenStopDesk &&
+          accounts.map((account) => (
+            <button
+              key={account.provider}
+              className="button"
+              name="provider"
+              value={account.provider}
+              type="submit"
+              disabled={pending}
+            >
+              {pending
+                ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
+                : `${lang(locale, 'Créer chez', 'إنشاء لدى', 'Create with')} ${courierLabel(account.provider, account.host)}`}
+            </button>
+          ))}
       </form>
       {accounts.some((account) => account.provider === 'yalidine') &&
         (stopDesks === null ? (

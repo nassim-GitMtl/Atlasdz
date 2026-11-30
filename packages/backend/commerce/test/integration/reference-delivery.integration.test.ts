@@ -65,7 +65,7 @@ describe('reference wilayas and commune shipping', () => {
     e instanceof DeliveryWriteError && e.code === 'DELIVERY_UNAVAILABLE';
   async function set(
     target: string,
-    patch: Partial<typeof input & { useWilayaRate: boolean }> = {},
+    patch: Partial<typeof input & { useWilayaRate: boolean; stopDeskFeeMinor: number | null }> = {},
     sellerId = seller,
   ) {
     const previous = (await rates.listSellerRates(sellerId)).find(
@@ -184,6 +184,69 @@ describe('reference wilayas and commune shipping', () => {
         reason: 'CUSTOMER_CANCELLED',
         correlationId: randomUUID(),
       });
+  });
+  it('offers a stop desk only where every seller sets a wilaya fee, priced by the server', async () => {
+    const wilaya = required(commune.wilaya).id;
+    await set(wilaya, { shippingFeeMinor: 60000 });
+    await set(wilaya, { shippingFeeMinor: 70000 }, other);
+    const c = await customer(true);
+    const stopDesk = () =>
+      c.orders.createQuote(c.customerId, c.version, commune.id, contact, false, [], 'STOP_DESK');
+    await assert.rejects(stopDesk(), unavailable);
+    // Offered per wilaya, never on a commune rate.
+    await assert.rejects(set(commune.id, { stopDeskFeeMinor: 30000 }));
+    await set(wilaya, { shippingFeeMinor: 60000, stopDeskFeeMinor: 35000 });
+    // One seller of the cart without stop desk: not offered for the order.
+    await assert.rejects(stopDesk(), unavailable);
+    const fees = await rates.sellerFees(commune.id, [seller, other]);
+    assert.deepEqual(
+      fees.map((f) => ('stopDeskFeeMinor' in f ? f.stopDeskFeeMinor : null)),
+      [35000, null],
+    );
+    await set(wilaya, { shippingFeeMinor: 70000, stopDeskFeeMinor: 40000 }, other);
+    // A commune's own home settings (here: no home delivery) do not apply to the office.
+    await set(commune.id, { enabled: false });
+    const quote = await stopDesk();
+    const mine = quote.sellers.find((s) => s.sellerId === seller);
+    assert.equal(mine?.shippingFeeMinor, 35000);
+    assert.equal(mine?.totalMinor, (mine?.itemsSubtotalMinor ?? 0) + 35000);
+    assert.equal(quote.sellers.find((s) => s.sellerId === other)?.shippingFeeMinor, 40000);
+    assert.equal(mine?.deliveryRate?.mode, 'STOP_DESK');
+    assert.equal(mine?.deliveryRate?.destination.id, commune.id);
+    await assert.rejects(
+      c.orders.createQuote(c.customerId, c.version, commune.id, contact),
+      unavailable,
+    );
+    // Omitted keeps the stop desk fee; a change makes the quote stale at placement.
+    const kept = await set(wilaya, { shippingFeeMinor: 61000 });
+    assert.equal(kept.stopDeskFeeMinor, 35000);
+    await set(wilaya, { shippingFeeMinor: 61000, stopDeskFeeMinor: 36000 });
+    await assert.rejects(
+      c.orders.place(c.customerId, quote.id, randomUUID()),
+      (e: unknown) => e instanceof OrderWriteError && e.code === 'QUOTE_CHANGED',
+    );
+    const placed = await c.orders.place(c.customerId, (await stopDesk()).id, randomUUID());
+    for (const so of placed.sellerOrders) {
+      assert.equal(so.snapshot.deliveryRate?.mode, 'STOP_DESK');
+      await c.orders.closeSellerOrder({
+        sellerOrderId: so.id,
+        actor: { type: 'customer', id: c.customerId },
+        expectedVersion: 1,
+        reason: 'CUSTOMER_CANCELLED',
+        correlationId: randomUUID(),
+      });
+    }
+    // Null stops offering it; home delivery quotes never carry a mode.
+    await set(wilaya, { shippingFeeMinor: 61000, stopDeskFeeMinor: null });
+    await set(commune.id, { useWilayaRate: true, enabled: false, shippingFeeMinor: 0 });
+    // Placing emptied the cart: a new buyer for the last checks.
+    const d = await customer(true);
+    await assert.rejects(
+      d.orders.createQuote(d.customerId, d.version, commune.id, contact, false, [], 'STOP_DESK'),
+      unavailable,
+    );
+    const home = await d.orders.createQuote(d.customerId, d.version, commune.id, contact);
+    assert.equal('mode' in (home.sellers[0]?.deliveryRate ?? {}), false);
   });
   it('fences concurrent wilaya writes, keeps audit evidence and rejects invalid targets', async () => {
     const current = required(

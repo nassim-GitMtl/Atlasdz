@@ -2,7 +2,7 @@
 import { useActionState, useState } from 'react';
 import type { DeliveryDestination, SellerDeliveryRate } from '@atlas/contracts';
 import { saveDeliveryAction } from '@/app/delivery/actions';
-import { copy, href, type Locale } from '@/lib/i18n';
+import { copy, href, lang, type Locale } from '@/lib/i18n';
 import { deliveryCopy } from '@/lib/delivery-copy';
 export function DeliveryRateForm({
   destination,
@@ -24,6 +24,9 @@ export function DeliveryRateForm({
   const [collector, setCollector] = useState(rate?.codCollector ?? '');
   const [minDays, setMinDays] = useState(rate?.deliveryDays ? String(rate.deliveryDays.min) : '');
   const [maxDays, setMaxDays] = useState(rate?.deliveryDays ? String(rate.deliveryDays.max) : '');
+  const [stopDeskFee, setStopDeskFee] = useState(
+    rate?.stopDeskFeeMinor === undefined ? '' : (rate.stopDeskFeeMinor / 100).toFixed(2),
+  );
   return (
     <form action={action} className="order-reject-form">
       <input type="hidden" name="destinationId" value={destination.id} />
@@ -103,6 +106,35 @@ export function DeliveryRateForm({
             onChange={(e) => setMaxDays(e.target.value)}
           />
         </div>
+        {destination.kind === 'WILAYA' && (
+          // Offered per wilaya: the customer collects at the courier's office (stop desk).
+          <>
+            <label htmlFor={`stop-desk-${suffix}`}>
+              {lang(
+                locale,
+                'Retrait au bureau du transporteur (stop desk) : frais en DA',
+                'الاستلام من مكتب شركة التوصيل (stop desk): الرسوم بالدينار',
+                'Pickup at the courier office (stop desk): fee in DZD',
+              )}
+            </label>
+            <input
+              id={`stop-desk-${suffix}`}
+              name="stopDeskFee"
+              inputMode="decimal"
+              maxLength={12}
+              value={stopDeskFee}
+              onChange={(e) => setStopDeskFee(e.target.value)}
+            />
+            <p className="muted">
+              {lang(
+                locale,
+                'Vide : non proposé. Proposé au client seulement si votre transporteur a un bureau dans sa wilaya ; vous choisissez le bureau en créant le colis.',
+                'فارغ: غير مقترح. يُقترح على الزبون فقط إذا كان لشركة التوصيل مكتب في ولايته؛ تختار المكتب عند إنشاء الطرد.',
+                'Empty: not offered. Offer it only if your courier has an office in the wilaya; you pick the office when creating the parcel.',
+              )}
+            </p>
+          </>
+        )}
       </fieldset>
       <label>
         <input type="checkbox" name="confirm" value="yes" required /> {t.confirm}

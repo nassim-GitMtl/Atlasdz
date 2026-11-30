@@ -845,6 +845,23 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         },
       })
       .expect(422);
+    // Stop desk is offered only where the seller set a stop desk fee for the wilaya.
+    const noStopDesk = await http()
+      .post('/api/v1/checkout/quotes')
+      .set(bearer(customer))
+      .send({
+        expectedCartVersion: filled.body.version,
+        destinationId: destination.id,
+        deliveryContact: {
+          recipientName: 'Amina B.',
+          phone: '+213555000000',
+          addressLine: '12 rue des Oliviers',
+          city: 'Tlemcen',
+        },
+        deliveryMode: 'STOP_DESK',
+      })
+      .expect(409);
+    assert.equal(noStopDesk.body.code, 'DELIVERY_UNAVAILABLE');
     const quote = await http()
       .post('/api/v1/checkout/quotes')
       .set(bearer(customer))

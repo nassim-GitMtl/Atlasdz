@@ -36,6 +36,8 @@ export const SetSellerDeliveryRateInputSchema = z
     useWilayaRate: z.boolean().optional(),
     /** Omitted keeps the stored value; null clears it. */
     deliveryDays: DeliveryDaysSchema.nullable().optional(),
+    /** Wilaya rates only: fee for collection at the courier's office; omitted keeps, null stops. */
+    stopDeskFeeMinor: z.number().int().min(0).max(2_000_000_000).nullable().optional(),
   })
   .strict();
 export const SellerDeliveryRateSchema = z
@@ -50,8 +52,13 @@ export const SellerDeliveryRateSchema = z
     updatedAt: IsoTimestampSchema,
     useWilayaRate: z.boolean().optional(),
     deliveryDays: DeliveryDaysSchema.nullable().optional(),
+    /** Present on a wilaya rate that offers stop desk (collection at the courier's office). */
+    stopDeskFeeMinor: z.number().int().min(0).max(2_000_000_000).optional(),
   })
   .strict();
+/** Home delivery, or collection at the courier's office in the buyer's wilaya (stop desk). */
+export const DeliveryModeSchema = z.enum(['HOME', 'STOP_DESK']);
+export type DeliveryMode = z.infer<typeof DeliveryModeSchema>;
 export const DeliveryRateChangedV1PayloadSchema = z
   .object({
     sellerId: UuidSchema,
@@ -86,6 +93,8 @@ export const DeliveryFeesSchema = z
             available: z.boolean(),
             shippingFeeMinor: z.number().int().min(0).max(2_000_000_000).nullable(),
             deliveryDays: DeliveryDaysSchema.nullable().optional(),
+            /** Stop desk fee in the destination's wilaya; null when not offered. */
+            stopDeskFeeMinor: z.number().int().min(0).max(2_000_000_000).nullable().optional(),
           })
           .strict(),
       )

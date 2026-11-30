@@ -1,7 +1,8 @@
 // Courier accounts on the local stack (Seller Center 3002, API 3003): the Delivery page offers
 // to connect Yalidine or EcoTrack, the token field is masked, a host outside ecotrack.dz is
-// refused before anything is sent, and the order page points to the Delivery page when no
-// courier is connected. No request reaches a real courier; synthetic data only.
+// refused before anything is sent, a wilaya rate saves a stop desk fee (restored after), and the
+// order page points to the Delivery page when no courier is connected. No request reaches a
+// real courier; synthetic data only.
 import { chromium } from 'playwright';
 
 const SC = 'http://127.0.0.1:3002';
@@ -77,6 +78,44 @@ await check('Delivery page: a host outside ecotrack.dz is refused, nothing sent'
   const listed = await (await api('/api/v1/seller/couriers')).json();
   expect(listed.items.length === 0, 'an account was saved');
 });
+
+await check(
+  'Delivery page: a wilaya offers stop desk at its own fee (restored after)',
+  async () => {
+    await page.goto(`${SC}/delivery?lang=fr`);
+    const wilaya = await page.locator('#delivery-wilaya').inputValue();
+    const rateOf = async () =>
+      (await (await api('/api/v1/seller/delivery')).json()).items.find(
+        (r) => r.destination.id === wilaya,
+      );
+    const before = await rateOf();
+    const card = page.locator('article', { has: page.locator(`#stop-desk-${wilaya}`) });
+    await card.locator('input[name=enabled]').check();
+    await page.fill(`#fee-${wilaya}`, '600');
+    await page.selectOption(`#collector-${wilaya}`, 'SELLER');
+    await page.fill(`#stop-desk-${wilaya}`, '350');
+    await card.getByLabel(/Je confirme/).check();
+    await card.getByRole('button', { name: 'Enregistrer ce tarif' }).click();
+    let saved;
+    for (let i = 0; i < 20 && saved?.stopDeskFeeMinor !== 35000; i += 1) {
+      await page.waitForTimeout(500);
+      saved = await rateOf();
+    }
+    expect(saved?.stopDeskFeeMinor === 35000, `stop desk fee ${saved?.stopDeskFeeMinor}`);
+    const restored = await fetch(`${API}/api/v1/seller/delivery/${wilaya}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        expectedVersion: saved.version,
+        enabled: before?.enabled ?? false,
+        shippingFeeMinor: before?.shippingFeeMinor ?? 0,
+        codCollector: before?.codCollector ?? 'SELLER',
+        stopDeskFeeMinor: before?.stopDeskFeeMinor ?? null,
+      }),
+    });
+    expect(restored.ok, `restore ${restored.status}`);
+  },
+);
 
 await check('Delivery page in Arabic: the card is translated', async () => {
   await page.goto(`${SC}/delivery?lang=ar`);

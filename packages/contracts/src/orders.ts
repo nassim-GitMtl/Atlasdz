@@ -7,7 +7,12 @@ import {
 } from './catalog.js';
 import { IsoTimestampSchema, UuidSchema } from './primitives.js';
 import { OrderCourierPickupSchema, OrderCourierStatusSchema } from './couriers.js';
-import { CodCollectorSchema, DeliveryDaysSchema, DeliveryDestinationSchema } from './delivery.js';
+import {
+  CodCollectorSchema,
+  DeliveryDaysSchema,
+  DeliveryDestinationSchema,
+  DeliveryModeSchema,
+} from './delivery.js';
 
 const TotalSchema = z.number().int().min(0).max(10_100_000_000_000);
 /** A seller discount code: 4–20 letters or digits, compared in upper case. */
@@ -47,6 +52,8 @@ export const CreateCheckoutQuoteInputSchema = z
     acceptPreorder: z.literal(true).optional(),
     /** Seller discount codes typed by the buyer; each must apply to one seller of the cart. */
     couponCodes: z.array(CouponCodeSchema).min(1).max(10).optional(),
+    /** Omitted: home delivery. STOP_DESK only where every seller of the cart offers it. */
+    deliveryMode: DeliveryModeSchema.optional(),
   })
   .strict();
 export const CloseSellerOrderInputSchema = z
@@ -119,6 +126,8 @@ export const SellerOrderSnapshotSchema = z
         codCollector: CodCollectorSchema,
         /** The delivery time the seller stated for this destination when the order was quoted. */
         deliveryDays: DeliveryDaysSchema.nullish(),
+        /** The buyer chose to collect at the courier's office (absent: home delivery). */
+        mode: z.literal('STOP_DESK').optional(),
       })
       .strict()
       .optional(),

@@ -41,6 +41,7 @@ export async function saveDeliveryAction(
     !enabled || (minDays === '' && maxDays === '')
       ? null
       : { min: Number(minDays), max: Number(maxDays) };
+  const deskFee = form.has('stopDeskFee') ? String(form.get('stopDeskFee')).trim() : null;
   const input = SetSellerDeliveryRateInputSchema.safeParse({
     expectedVersion: Number(form.get('version')),
     enabled,
@@ -48,6 +49,10 @@ export async function saveDeliveryAction(
     codCollector: enabled ? form.get('collector') : 'SELLER',
     useWilayaRate: inherited,
     ...(inherited ? {} : { deliveryDays }),
+    // Wilaya forms only: empty stops offering stop desk; an unreadable amount is refused (-1).
+    ...(deskFee === null
+      ? {}
+      : { stopDeskFeeMinor: deskFee === '' ? null : (moneyToMinor(deskFee) ?? -1) }),
   });
   if (!id.success || !input.success || form.get('confirm') !== 'yes') return { error: 'invalid' };
   try {

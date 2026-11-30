@@ -45,5 +45,8 @@ ZR Express (two APIs, `procolis.com/api_v1` and `api.zrexpress.app`) and Maystro
   when asked), picks one, and the parcel is created with `is_stopdesk`, `stopdesk_id` and the
   office's commune. The customer's order shows the office. EcoTrack: not offered yet, because the
   two open-source clients disagree on the create fields (JSON `stop_desk` vs query `stop_desk` +
-  `code_postal`); to check with a real account first. A stop-desk choice at checkout (with its
-  own fee) is a later step.
+  `code_postal`); to check with a real account first.
+- **Stop desk at checkout:** a seller sets a stop desk fee on a wilaya rate (empty: not offered).
+  The buyer can choose it only when every seller of the cart offers it in the buyer's wilaya;
+  the API prices it (never the browser), and placing the order checks the fee again. The seller
+  sees the choice and picks the office when creating the parcel.

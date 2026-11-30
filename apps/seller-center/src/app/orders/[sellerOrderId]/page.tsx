@@ -65,9 +65,16 @@ export default async function OrderDetail({
       .catch(() => null),
   ]);
   const parcelAccount = couriers?.find((account) => account.provider === parcel?.provider);
-  // Courier offices are read only when the seller asks (the customer prefers a stop desk).
+  // Courier offices are read only when needed: the customer chose stop desk at checkout, or the
+  // seller asks (the customer prefers it on the phone); open live orders without a parcel.
+  const order = result.order;
   const stopDesks =
-    query.stopdesk === 'yalidine' && !parcel && couriers?.some((a) => a.provider === 'yalidine')
+    order &&
+    (query.stopdesk === 'yalidine' || order.snapshot.deliveryRate?.mode === 'STOP_DESK') &&
+    order.dataClass === 'live' &&
+    (order.status === 'ACCEPTED' || order.status === 'PREPARING') &&
+    !parcel &&
+    couriers?.some((a) => a.provider === 'yalidine')
       ? await listStopDesks(token, sellerOrderId, 'yalidine')
           .then((data) => data.items)
           .catch(() => 'unavailable' as const)
@@ -130,6 +137,18 @@ export default async function OrderDetail({
           {result.order.snapshot.deliveryRate && (
             <div className="notice">
               <p>{localized(result.order.snapshot.deliveryRate.destination.name, locale)}</p>
+              {result.order.snapshot.deliveryRate.mode === 'STOP_DESK' && (
+                <p>
+                  <strong>
+                    {lang(
+                      locale,
+                      'Le client a choisi le retrait au bureau du transporteur (stop desk) dans sa wilaya.',
+                      'اختار الزبون الاستلام من مكتب شركة التوصيل (stop desk) في ولايته.',
+                      'The customer chose to collect at the courier office (stop desk) in their wilaya.',
+                    )}
+                  </strong>
+                </p>
+              )}
               <p>
                 {deliveryCopy[locale].collector}{' '}
                 {deliveryCopy[locale][result.order.snapshot.deliveryRate.codCollector]}

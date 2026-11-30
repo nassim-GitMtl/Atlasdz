@@ -4,6 +4,7 @@ import {
   CorrelationIdSchema,
   CustomerOrderSchema,
   DeliveryContactSchema,
+  DeliveryModeSchema,
   EventEnvelopeSchema,
   SellerOrderSchema,
   SellerLegalSchema,
@@ -13,6 +14,7 @@ import {
   type CheckoutQuote,
   type CustomerOrder,
   type DeliveryContact,
+  type DeliveryMode,
   type SellerOrder,
   type SellerOrderSnapshot,
   type ProcessSellerOrderInput,
@@ -25,6 +27,7 @@ import {
   DeliveryWriteError,
   PostgresDeliveryRepository,
   resolveSellerDeliveryRate,
+  resolveSellerStopDesk,
 } from './delivery-repository.js';
 import { validateCheckoutPolicy, type CheckoutPolicy } from './checkout-policy.js';
 
@@ -133,6 +136,7 @@ async function lockedTerms(
   destinationId: string,
   live: boolean,
   couponCodes: readonly string[] = [],
+  mode: DeliveryMode = 'HOME',
 ): Promise<SellerOrderSnapshot[]> {
   const cart = await client.query<{ row_version: number }>(
     'SELECT row_version FROM commerce.carts WHERE customer_id=$1 FOR UPDATE',
@@ -205,7 +209,11 @@ async function lockedTerms(
     group.itemsSubtotalMinor += offer.priceMinor * line.quantity;
   }
   for (const group of groups.values()) {
-    const rate = await resolveSellerDeliveryRate(client, group.sellerId, destinationId);
+    // Stop desk only if every seller of the cart offers it in the buyer's wilaya.
+    const rate =
+      mode === 'STOP_DESK'
+        ? await resolveSellerStopDesk(client, group.sellerId, destinationId)
+        : await resolveSellerDeliveryRate(client, group.sellerId, destinationId);
     if (!rate?.enabled) throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
     group.shippingFeeMinor = rate.shippingFeeMinor;
     group.totalMinor = group.itemsSubtotalMinor + rate.shippingFeeMinor;
@@ -215,6 +223,8 @@ async function lockedTerms(
       destination: rate.destination,
       codCollector: rate.codCollector,
       deliveryDays: rate.deliveryDays ?? null,
+      // Last, as in the snapshot schema (quotes compare as JSON); absent for home delivery.
+      ...(mode === 'STOP_DESK' ? { mode: 'STOP_DESK' as const } : {}),
     };
   }
   // The seller's legal identity at quote time, printed on the order summary (law 18-05).
@@ -402,6 +412,7 @@ export class PostgresOrderRepository {
     deliveryContact: DeliveryContact,
     acceptPreorder = false,
     couponCodes: readonly string[] = [],
+    deliveryMode: DeliveryMode = 'HOME',
   ): Promise<CheckoutQuote> {
     const policy = this.enabled(customerId);
     UuidSchema.parse(destinationId);
@@ -416,6 +427,7 @@ export class PostgresOrderRepository {
         destinationId,
         policy.environment === 'live',
         couponCodes,
+        DeliveryModeSchema.parse(deliveryMode),
       );
       // Pre-order items need the buyer's explicit acceptance of the estimated delay.
       const preorder = sellers.some((seller) => seller.items.some((item) => item.preorder));
@@ -501,6 +513,8 @@ export class PostgresOrderRepository {
         quote.destination.id,
         live,
         quote.couponCodes ?? [],
+        // The quoted mode, priced again: a stop desk fee change makes the quote stale.
+        quote.sellers[0]?.deliveryRate?.mode ?? 'HOME',
       );
       const now = await clock(client);
       if (new Date(quote.expiresAt).getTime() <= now.getTime())
