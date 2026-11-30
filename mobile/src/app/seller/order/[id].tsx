@@ -24,6 +24,7 @@ import {
 } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { whatsappLink } from '@/lib/whatsapp';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 import { statusTone } from '@/lib/order-status';
 import { deliverySlip } from '@/lib/seller-tools';
@@ -179,6 +180,20 @@ export default function SellerOrderScreen() {
                 variant="secondary"
                 onPress={() => void Linking.openURL(`tel:${contact.phone}`)}
               />
+              {data && ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(data.status)
+                ? (['fr', 'ar'] as const).map((language) => {
+                    // The seller's own WhatsApp, with a prefilled message they edit and send.
+                    const link = whatsappLink(data, language);
+                    return link ? (
+                      <Button
+                        key={language}
+                        label={language === 'fr' ? t.seller.whatsappFr : t.seller.whatsappAr}
+                        variant="secondary"
+                        onPress={() => void Linking.openURL(link)}
+                      />
+                    ) : null;
+                  })
+                : null}
             </Card>
           ) : null}
           {signal.data ? (

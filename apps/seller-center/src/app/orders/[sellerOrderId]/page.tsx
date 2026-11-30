@@ -19,6 +19,7 @@ import {
 } from '@/lib/api';
 import { OrderParcel } from '@/components/courier-forms';
 import { carrierName } from '@/lib/courier-copy';
+import { whatsappLink } from '@/lib/whatsapp';
 import {
   href,
   localeFrom,
@@ -186,6 +187,40 @@ export default async function OrderDetail({
             ) : (
               <p>{t.contactMissing}</p>
             )}
+            {result.order.deliveryContact &&
+              ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(result.order.status) && (
+                // The seller's own WhatsApp: prefilled message, edited and sent by the seller.
+                <p className="whatsapp-confirm">
+                  {(['fr', 'ar'] as const).map((language) => {
+                    const link = result.order ? whatsappLink(result.order, language) : null;
+                    return (
+                      link && (
+                        <a
+                          key={language}
+                          className="button secondary small"
+                          href={link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {language === 'fr'
+                            ? lang(
+                                locale,
+                                'Confirmer par WhatsApp (message en français)',
+                                'التأكيد عبر واتساب (رسالة بالفرنسية)',
+                                'Confirm on WhatsApp (message in French)',
+                              )
+                            : lang(
+                                locale,
+                                'Confirmer par WhatsApp (message en arabe)',
+                                'التأكيد عبر واتساب (رسالة بالعربية)',
+                                'Confirm on WhatsApp (message in Arabic)',
+                              )}
+                        </a>
+                      )
+                    );
+                  })}
+                </p>
+              )}
           </section>
           <dl className="seller-order-totals">
             <div>

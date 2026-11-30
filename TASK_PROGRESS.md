@@ -17,7 +17,7 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 ## 2. Order confirmation (SMS / WhatsApp)
 
 - [x] 2.1 Signed confirmation link (email; SMS when a gateway is set); seller sees the answer (000054)
-- [ ] 2.2 WhatsApp click-to-chat for sellers (no provider needed), prefilled confirmation message
+- [x] 2.2 WhatsApp click-to-chat (FR/AR prefilled confirmation), Seller Center and app
 - [ ] **[owner]** SMS/WhatsApp provider account
 
 ## 3. Android app on Play Store

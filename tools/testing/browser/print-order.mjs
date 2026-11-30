@@ -1,7 +1,8 @@
 // Printable order summary on the local stack (shop 3001, Seller Center 3002, API 3003): the demo
 // customer places a test order through the API, opens the printable summary from the shop order
-// page (seller legal identity, lines, totals), the demo seller opens its parcel copy in Seller
-// Center; the order is cancelled at the end. Synthetic data.
+// page (seller legal identity, lines, totals), the demo seller sees the WhatsApp confirmation
+// links and opens its parcel copy in Seller Center; the order is cancelled at the end. Synthetic
+// data.
 import { chromium } from 'playwright';
 
 const SHOP = 'http://127.0.0.1:3001';
@@ -93,7 +94,7 @@ await check('shop: the order page opens the printable summary', async () => {
   const header = await page.locator('header, nav').count();
   if (header !== 0) throw new Error('site chrome shown on the printable page');
 });
-await check('Seller Center: the seller prints the parcel copy', async () => {
+await check('Seller Center: WhatsApp confirmation links, then the parcel copy', async () => {
   const page = await (
     await browser.newContext({ viewport: { width: 1280, height: 900 } })
   ).newPage();
@@ -104,6 +105,14 @@ await check('Seller Center: the seller prints the parcel copy', async () => {
     .click();
   await page.waitForTimeout(2000);
   await page.goto(`${SC}/orders/${sellerOrder.id}?lang=fr`);
+  // WhatsApp confirmation (French and Arabic) on the buyer's number, from the seller's own app.
+  const links = await page
+    .locator('a[href^="https://wa.me/"]')
+    .evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? ''));
+  if (links.length !== 2 || !links[0].startsWith('https://wa.me/213555123456?text='))
+    throw new Error(`WhatsApp links: ${links.map((l) => l.slice(0, 40)).join(' ')}`);
+  if (!decodeURIComponent(links[0].split('?text=')[1]).includes('Bonjour Client Démo'))
+    throw new Error('WhatsApp message without the customer name');
   await page.getByRole('link', { name: /Imprimer le récapitulatif/ }).click();
   await page
     .getByRole('heading', { name: 'Récapitulatif de commande' })
