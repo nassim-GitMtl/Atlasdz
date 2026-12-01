@@ -14,8 +14,9 @@
       "en": "./locales/en.json"
     },
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "dz.atlasdz.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "dz.atlasdz.app",
+      "config": { "usesNonExemptEncryption": false }
     },
     "android": {
       "package": "dz.atlasdz.app",
