@@ -1,8 +1,9 @@
 /**
- * Operator command: create a marketplace staff account.
- *   echo -n 'the password' | node dist/create-staff.js staff@example.dz
+ * Operator command: create a marketplace administrator account (every staff power, and the
+ * staff team: administrators invite staff members from the Seller Center).
+ *   echo -n 'the password' | node dist/create-staff.js admin@example.dz
  * The password is read from stdin so it never appears in shell history or `ps`.
- * The staff member enrolls an authenticator app on first sign-in.
+ * The administrator enrolls an authenticator app on first sign-in.
  */
 import { loadRuntimeConfig } from '@atlas/platform';
 import { Pool } from 'pg';
@@ -44,7 +45,7 @@ try {
   );
   process.stdout.write(
     result.status === 'CREATED'
-      ? `Staff account created for ${email}. Sign in to Seller Center to enroll an authenticator.\n`
+      ? `Administrator account created for ${email}. Sign in to Seller Center to enroll an authenticator.\n`
       : `An account already exists for ${email}.\n`,
   );
   process.exitCode = result.status === 'CREATED' ? 0 : 1;

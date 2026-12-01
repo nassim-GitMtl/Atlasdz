@@ -19,12 +19,14 @@ import {
   UserCircle,
   Users,
   UsersThree,
+  UserGear,
 } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { copy, href, lang, languageNames, locales, type Locale } from '@/lib/i18n';
+import { staffCopy } from '@/lib/staff-copy';
 import { DocumentLocale } from './document-locale';
 import { orderCopy } from '@/lib/orders-copy';
 import { deliveryCopy } from '@/lib/delivery-copy';
@@ -34,7 +36,7 @@ import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { adminCopy } from '@/lib/admin-copy';
-import { accountKind } from '@/lib/session';
+import { accountKind, isAdministrator } from '@/lib/session';
 
 const groups = {
   fr: {
@@ -163,12 +165,19 @@ export async function Shell({
     { path: '/moderation/products', label: productsCopy[locale].review, Icon: Package },
     { path: '/moderation/sellers', label: authCopy[locale].sellerRequests, Icon: Storefront },
     { path: '/admin/sellers', label: g.vendors, Icon: IdentificationCard, prefix: true },
-    { path: '/admin/customers', label: g.customers, Icon: Users },
-    { path: '/admin/audit', label: g.audit, Icon: ClockCounterClockwise },
     { path: '/admin/questions', label: g.questions, Icon: ChatCircleText },
     { path: '/admin/reports', label: g.reports, Icon: Flag },
     { path: '/admin', label: adminCopy[locale].nav, Icon: Gauge },
   ];
+  // The administrator's pages (team members are refused them by the API anyway).
+  if (kind !== 'staff' || (await isAdministrator()))
+    staff.splice(
+      4,
+      0,
+      { path: '/admin/customers', label: g.customers, Icon: Users },
+      { path: '/admin/audit', label: g.audit, Icon: ClockCounterClockwise },
+      { path: '/admin/staff', label: staffCopy[locale].title, Icon: UserGear },
+    );
   // Sellers already reach support from their own menu.
   if (kind === 'staff')
     staff.splice(3, 0, { path: '/support', label: g.escalations, Icon: Lifebuoy });

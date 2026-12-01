@@ -5,7 +5,7 @@ import { ServiceState } from '@/components/states';
 import { listProductReports } from '@/lib/api';
 import { href, lang, localeFrom, type Locale, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
-import { accessToken } from '@/lib/session';
+import { accessToken, accountKind, isAdministrator } from '@/lib/session';
 
 const reasonLabel = (reason: string, locale: Locale) =>
   ({
@@ -25,6 +25,7 @@ export default async function AdminReports({
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
+  const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
   const result = await listProductReports(token)
     .then((data) => ({ items: data.items, error: undefined }))
     .catch((error: unknown) => ({ items: undefined, error }));
@@ -75,7 +76,7 @@ export default async function AdminReports({
                   </ul>
                 )}
               </span>
-              <ResolveReportsForm productId={item.productId} locale={locale} />
+              <ResolveReportsForm productId={item.productId} locale={locale} canRemove={admin} />
             </li>
           ))}
         </ul>

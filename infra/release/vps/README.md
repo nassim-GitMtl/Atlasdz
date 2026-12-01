@@ -52,14 +52,17 @@ atlas up -d
 atlas ps                                         # all services healthy
 ```
 
-Create the first staff account (password read from stdin, never from the command line):
+Create the administrator account (password read from stdin, never from the command line). It
+has every staff power; staff members are then invited from **Équipe Atlas** in the Seller Center:
 
 ```sh
 read -rs PW && printf '%s' "$PW" | atlas run --rm -T api node start-release.mjs create-staff ops@atlas.dz
 ```
 
 Sign in at `https://vendeur.atlas.dz/login`; the first sign-in shows the authenticator key.
-Staff approve sellers under **Demandes vendeurs**, products and offers under moderation.
+Staff approve sellers under **Demandes vendeurs**, products and offers under moderation. Only the
+administrator suspends sellers, closes accounts, deletes content, edits categories and sees the
+audit log.
 
 ## 4. Go-live switch
 

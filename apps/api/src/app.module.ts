@@ -136,6 +136,7 @@ import {
   PasswordChangeController,
   SellerAccountController,
   SellerTeamController,
+  MarketplaceStaffController,
 } from './identity/password/auth.controller.js';
 import {
   composeCredentialVerifiers,
@@ -332,6 +333,7 @@ export class AppModule {
               PasswordChangeController,
               SellerAccountController,
               SellerTeamController,
+              MarketplaceStaffController,
               AdminSellersController,
               PhoneVerificationController,
               CustomerAccountController,

@@ -106,6 +106,12 @@ form requires a main photo and sends it with the proposal; a proposal without ph
 for the seller, its Approve button is off for staff and the API refuses it (422). The test
 proposals are refused at the end.
 
+`staff-levels.mjs` (Seller Center, API, local database; run with
+`node --env-file=.env.local staff-levels.mjs <repo> <output dir>`): an administrator made with
+the operator command signs in with an authenticator code, invites a team member and gets a
+one-time link; the member sets a password, signs in, sees only the approval tools and is
+refused the administrator's pages; once removed, the member's access ends.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

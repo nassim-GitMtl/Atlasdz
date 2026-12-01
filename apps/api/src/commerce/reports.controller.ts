@@ -61,8 +61,9 @@ export class ProductReportsController {
 }
 
 /** Staff review reported listings: dismiss the reports or remove the product. */
+// Staff handle reports (moderation); removing the product stays the administrator's.
 @Controller('api/v1/admin/reports')
-@RequirePermission('account.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+@RequirePermission('review.moderate', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
 export class AdminReportsController {
   public constructor(
     @Inject(PRODUCT_REPORTS) private readonly reports: ReportsPort,
@@ -90,6 +91,8 @@ export class AdminReportsController {
     const input = ResolveReportsInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
     if (input.data.action === 'REMOVE_PRODUCT') {
+      if (!principal.permissionGrants.some((grant) => grant.permission === 'account.manage'))
+        throw new SafeApplicationError('FORBIDDEN');
       if (this.accounts === null) throw new SafeApplicationError('SERVICE_UNAVAILABLE');
       // Already inactive is fine: the reports are still closed as acted upon.
       await this.accounts.removeProduct(productId, principal.userId, req.correlationId);

@@ -1,12 +1,13 @@
-// Creates a marketplace staff account (all staff powers) on the Vercel TEST copy. Database
+// Creates the marketplace ADMINISTRATOR account (every staff power, manages the team) on the
+// Vercel TEST copy; staff members are then invited from the Seller Center (Équipe Atlas). Database
 // address and identity key come from ~/atlas-vercel; the password is read from stdin, never from
 // an argument, so it stays out of shell history. Run from the repository root (API built):
 //
-//   read -rs "PW?Staff password: " && printf '%s' "$PW" | \
+//   read -rs "PW?Administrator password: " && printf '%s' "$PW" | \
 //     node tools/deployment/test-copy-create-staff.mjs you@example.com; unset PW
 //
 // `--check` only checks that the configuration loads (no account is created).
-// The staff member then signs in at https://atlas-dz-vendeur.vercel.app/login and enrolls an
+// The administrator then signs in at https://atlas-dz-vendeur.vercel.app/login and enrolls an
 // authenticator app (required for staff).
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';

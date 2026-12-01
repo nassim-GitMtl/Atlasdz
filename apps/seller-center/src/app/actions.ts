@@ -36,7 +36,7 @@ import { changedRows } from '@/lib/quick-edit';
 import { moneyToMinor } from '@/lib/offer-input';
 import { importRows, parseCsv, type ImportProblem } from '@/lib/csv-import';
 import { localAccountsEnabled, trustedMutationOrigin } from '@/lib/security';
-import { accessToken, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
+import { accessToken, ADMIN_COOKIE, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
 
 export interface ActionState {
   readonly error?:
@@ -112,6 +112,7 @@ export async function logoutAction(_state: ActionState, form: FormData): Promise
   const jar = await cookies();
   jar.delete(SESSION_COOKIE);
   jar.delete(KIND_COOKIE);
+  jar.delete(ADMIN_COOKIE);
   redirect(href('/', localeFrom(String(form.get('lang')))));
 }
 

@@ -65,9 +65,10 @@ Prerequisites: the server is deployed (`infra/release/vps/README.md` §1–3) wi
 `atlas.env` values, SMTP working (send yourself a password reset first), and
 `ATLAS_LIVE_CHECKOUT=false` until the last step.
 
-1. **Staff account.** `read -rs PW && printf '%s' "$PW" | atlas run --rm -T api node start-release.mjs create-staff you@yourdomain.dz`.
+1. **Administrator account.** `read -rs PW && printf '%s' "$PW" | atlas run --rm -T api node start-release.mjs create-staff you@yourdomain.dz`.
    Sign in at `https://<seller-domain>/login`, scan the authenticator key, keep the recovery of
-   that phone in mind (there is no SMS fallback for staff).
+   that phone in mind (there is no SMS fallback for staff). Invite staff members (approval work
+   only) from **Équipe Atlas** (`/admin/staff`) with a one-time link.
 2. **Categories.** Eight starter categories are seeded; review names and the restricted-goods
    policy in Seller Center → Administration before inviting sellers.
 3. **Vendor registration.** The vendor opens `https://<seller-domain>/register` and enters the

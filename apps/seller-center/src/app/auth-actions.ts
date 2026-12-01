@@ -27,7 +27,8 @@ import type { AuthError } from '@/lib/auth-copy';
 import { href, localeFrom } from '@/lib/i18n';
 import { legalDraft, legalFromForm, type LegalDraft } from '@/lib/legal';
 import { trustedMutationOrigin } from '@/lib/security';
-import { accessToken, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
+import { staffIsAdministrator } from '@/lib/admin';
+import { accessToken, ADMIN_COOKIE, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
 
 export interface LoginState {
   readonly error?: AuthError;
@@ -102,6 +103,9 @@ export async function sellerLoginAction(state: LoginState, form: FormData): Prom
     const jar = await cookies();
     jar.set(SESSION_COOKIE, result.accessToken, options);
     jar.set(KIND_COOKIE, result.actorType === 'staff' ? 'staff' : 'seller', options);
+    if (result.actorType === 'staff' && (await staffIsAdministrator(result.accessToken)))
+      jar.set(ADMIN_COOKIE, '1', options);
+    else jar.delete(ADMIN_COOKIE);
     destination = result.actorType === 'staff' ? '/moderation/sellers' : '/account';
   } catch (error) {
     return { ...state, error: authFailure(error) };

@@ -64,9 +64,11 @@ in `packages/database` with the `atlas_owner` URL (pooler port 5432) and
 `NODE_EXTRA_CA_CERTS=~/atlas-vercel/supabase-ca.pem`. `.vercelignore` keeps `.env*`, secrets and
 local data out of every upload.
 
-## Staff account
+## Administrator and staff
 
-Staff accounts have every staff power (one role, `MARKETPLACE_STAFF`). The test copy has none
-until the owner creates one with `tools/deployment/test-copy-create-staff.mjs` (password typed
-in the terminal, read from stdin), then signs in to the Seller Center and enrolls an
-authenticator app.
+Two levels (migration 000058): the **administrator** (`PLATFORM_ADMIN`) has every staff power
+and manages the team; **staff members** (`MARKETPLACE_STAFF`) do the approval work only. The
+owner creates the administrator with `tools/deployment/test-copy-create-staff.mjs` (password
+typed in the terminal, read from stdin), signs in to the Seller Center and enrolls an
+authenticator app, then invites staff from **Équipe Atlas** (`/admin/staff`): a one-time link
+(7 days) to send to each member.

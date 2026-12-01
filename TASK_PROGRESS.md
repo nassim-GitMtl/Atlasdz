@@ -13,6 +13,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] Link previews and share bar (product, store, app)
 - [x] Verified seller badge: RC + NIF check (000056)
 - [x] Push notifications: tokens per sign-in (000057), new order → sellers, status → buyer
+- [x] Staff levels: administrator (CLI) + invited staff, approvals only (000058)
 
 ## Open
 

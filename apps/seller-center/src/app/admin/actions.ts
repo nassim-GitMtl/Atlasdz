@@ -18,6 +18,8 @@ import {
   verifySeller,
   setSellerStatus,
   updateCategory,
+  inviteStaff,
+  removeStaff,
 } from '@/lib/admin';
 import { trustedMutationOrigin } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -139,4 +141,51 @@ export async function accountAction(_s: AdminState, form: FormData): Promise<Adm
     default:
       return { error: 'invalid' };
   }
+}
+
+export interface InviteStaffState extends AdminState {
+  readonly link?: string;
+  readonly email?: string;
+  readonly reason?: 'conflict' | 'full';
+}
+
+/** The administrator invites a staff member: the one-time link is shown to hand over. */
+export async function inviteStaffAction(
+  _s: InviteStaffState,
+  form: FormData,
+): Promise<InviteStaffState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const email = str(form, 'email').toLowerCase();
+  const language = str(form, 'locale');
+  const locale = language === 'ar' || language === 'en' ? language : 'fr';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254)
+    return { error: 'invalid', email };
+  try {
+    const invited = await inviteStaff(token, email, locale);
+    const host = h.get('host') ?? '';
+    const origin =
+      process.env['SELLER_WEB_ORIGIN'] ||
+      `${/^(127\.0\.0\.1|localhost)(:|$)/.test(host) ? 'http' : 'https'}://${host}`;
+    revalidatePath('/admin/staff');
+    return {
+      done: true,
+      email,
+      link: `${origin}/reset-password?token=${invited.setPasswordToken}&lang=${locale}&welcome=1`,
+    };
+  } catch (error) {
+    if (error instanceof AdminApiError && error.code === 'conflict')
+      return { error: 'conflict', reason: 'conflict', email };
+    if (error instanceof AdminApiError && error.code === 'invalid')
+      return { error: 'invalid', reason: 'full', email };
+    return { error: error instanceof AdminApiError ? error.code : 'unavailable', email };
+  }
+}
+
+export async function removeStaffAction(_s: AdminState, form: FormData) {
+  const userId = str(form, 'userId');
+  if (!UUID.test(userId)) return { error: 'invalid' as const };
+  return run((token) => removeStaff(token, userId));
 }

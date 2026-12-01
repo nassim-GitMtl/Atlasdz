@@ -129,7 +129,7 @@ export class AdminController {
   }
 
   @Get('sellers/all')
-  @RequirePermission('seller.manage', GLOBAL)
+  @RequirePermission('seller.approve', GLOBAL)
   @RateLimited('authenticated', 'admin.sellers.read')
   public async sellers(@Req() request: StaffRequest, @Query('status') status?: string) {
     staff(request);
@@ -172,7 +172,7 @@ export class AdminController {
    */
   @Post('sellers/:id/verification')
   @HttpCode(200)
-  @RequirePermission('seller.manage', GLOBAL)
+  @RequirePermission('seller.approve', GLOBAL)
   @RateLimited('authenticated', 'admin.sellers.verification')
   public async verifySeller(
     @Req() request: StaffRequest,
@@ -195,7 +195,7 @@ export class AdminController {
 
   @Post('sellers/:id/verification/remove')
   @HttpCode(200)
-  @RequirePermission('seller.manage', GLOBAL)
+  @RequirePermission('seller.approve', GLOBAL)
   @RateLimited('authenticated', 'admin.sellers.verification')
   public async removeSellerVerification(
     @Req() request: StaffRequest,
@@ -252,7 +252,7 @@ export class AccountAdminController {
   public constructor(@Inject(ACCOUNT_ADMIN) private readonly accounts: AccountAdminService) {}
 
   @Get('sellers/:id/detail')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('seller.approve', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.seller')
   public async seller(@Req() request: StaffRequest, @Param('id') id: string) {
     staff(request);

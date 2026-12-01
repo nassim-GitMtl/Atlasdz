@@ -12,7 +12,7 @@ import { AdminApiError, getSellerDetail } from '@/lib/admin';
 import { accountsCopy } from '@/lib/accounts-copy';
 import { href, localeFrom, money, type SearchParams, localized } from '@/lib/i18n';
 import { orderDate, orderText } from '@/lib/orders-copy';
-import { accessToken } from '@/lib/session';
+import { accessToken, accountKind, isAdministrator } from '@/lib/session';
 
 const tone = (status: string) =>
   status === 'DELIVERED' || status === 'APPROVED'
@@ -35,6 +35,8 @@ export default async function AdminSeller({
   const o = orderText(locale, true);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
+  // Suspending, deleting and closing are the administrator's (team members only approve).
+  const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
   const result = await getSellerDetail(token, id)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
@@ -76,7 +78,7 @@ export default async function AdminSeller({
                 )}
               </dl>
               <p>{localized(d.seller.description, locale)}</p>
-              {!closed && (
+              {!closed && admin && (
                 <SellerStatusForm
                   locale={locale}
                   seller={{
@@ -152,7 +154,7 @@ export default async function AdminSeller({
                         {t.stock}
                       </th>
                       <th scope="col">{t.status}</th>
-                      <th scope="col">{t.actions}</th>
+                      {admin && <th scope="col">{t.actions}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -175,43 +177,45 @@ export default async function AdminSeller({
                             {offer.status}
                           </span>
                         </td>
-                        <td>
-                          <div className="decision">
-                            {offer.status === 'SUSPENDED' ? (
-                              !closed && (
+                        {admin && (
+                          <td>
+                            <div className="decision">
+                              {offer.status === 'SUSPENDED' ? (
+                                !closed && (
+                                  <AccountActionForm
+                                    action="restore-offer"
+                                    id={offer.offerId}
+                                    label={t.restore}
+                                    locale={locale}
+                                  />
+                                )
+                              ) : (
                                 <AccountActionForm
-                                  action="restore-offer"
+                                  action="suspend-offer"
                                   id={offer.offerId}
-                                  label={t.restore}
+                                  label={t.suspend}
                                   locale={locale}
                                 />
-                              )
-                            ) : (
+                              )}
                               <AccountActionForm
-                                action="suspend-offer"
+                                action="remove-offer"
                                 id={offer.offerId}
-                                label={t.suspend}
+                                label={t.removeOffer}
                                 locale={locale}
+                                danger
+                                warning={t.removeOfferWarn}
                               />
-                            )}
-                            <AccountActionForm
-                              action="remove-offer"
-                              id={offer.offerId}
-                              label={t.removeOffer}
-                              locale={locale}
-                              danger
-                              warning={t.removeOfferWarn}
-                            />
-                            <AccountActionForm
-                              action="remove-product"
-                              id={offer.productId}
-                              label={t.removeProduct}
-                              locale={locale}
-                              danger
-                              warning={t.removeProductWarn}
-                            />
-                          </div>
-                        </td>
+                              <AccountActionForm
+                                action="remove-product"
+                                id={offer.productId}
+                                label={t.removeProduct}
+                                locale={locale}
+                                danger
+                                warning={t.removeProductWarn}
+                              />
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -261,14 +265,16 @@ export default async function AdminSeller({
                         {'★'.repeat(review.rating)} · {review.product}
                         <small>{review.body ?? ''}</small>
                       </span>
-                      <AccountActionForm
-                        action="delete-review"
-                        id={review.reviewId}
-                        label={t.deleteReview}
-                        locale={locale}
-                        danger
-                        warning={t.deleteReviewWarn}
-                      />
+                      {admin && (
+                        <AccountActionForm
+                          action="delete-review"
+                          id={review.reviewId}
+                          label={t.deleteReview}
+                          locale={locale}
+                          danger
+                          warning={t.deleteReviewWarn}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -276,7 +282,7 @@ export default async function AdminSeller({
             </section>
           </div>
 
-          {!closed && (
+          {!closed && admin && (
             <section className="panel panel--pad danger-zone" aria-labelledby="danger">
               <h2 id="danger" className="panel-title">
                 {t.danger}

@@ -7,9 +7,12 @@ import { copy, lang, type Locale } from '@/lib/i18n';
 export function ResolveReportsForm({
   productId,
   locale,
+  canRemove = true,
 }: {
   readonly productId: string;
   readonly locale: Locale;
+  /** Removing the product is the administrator's; team members dismiss or escalate. */
+  readonly canRemove?: boolean;
 }) {
   const [state, action, pending] = useActionState(resolveReportsAction, {});
   if (state.done)
@@ -43,15 +46,17 @@ export function ResolveReportsForm({
       >
         {lang(locale, 'Classer sans suite', 'حفظ دون إجراء', 'Dismiss')}
       </button>
-      <button
-        className="button danger small"
-        type="submit"
-        name="action"
-        value="REMOVE_PRODUCT"
-        disabled={pending}
-      >
-        {lang(locale, 'Retirer le produit', 'سحب المنتج', 'Remove the product')}
-      </button>
+      {canRemove && (
+        <button
+          className="button danger small"
+          type="submit"
+          name="action"
+          value="REMOVE_PRODUCT"
+          disabled={pending}
+        >
+          {lang(locale, 'Retirer le produit', 'سحب المنتج', 'Remove the product')}
+        </button>
+      )}
     </form>
   );
 }

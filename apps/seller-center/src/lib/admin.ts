@@ -287,3 +287,34 @@ export const auditLog = (
     token,
   );
 };
+
+// The marketplace team (administrator only, except `staffIsAdministrator`).
+const StaffMember = z.object({
+  userId: z.string(),
+  email: z.string(),
+  role: z.enum(['ADMIN', 'STAFF']),
+  since: z.string(),
+  active: z.boolean(),
+});
+export type StaffMember = z.infer<typeof StaffMember>;
+export const getStaff = (token: string) =>
+  call('/api/v1/admin/staff', z.object({ items: StaffMember.array() }), token);
+export const inviteStaff = (token: string, email: string, locale: 'fr' | 'ar' | 'en') =>
+  call(
+    '/api/v1/admin/staff/invite',
+    z.object({ userId: z.string(), setPasswordToken: z.string(), expiresAt: z.string() }),
+    token,
+    { email, locale },
+  );
+export const removeStaff = (token: string, userId: string) =>
+  call(
+    `/api/v1/admin/staff/${encodeURIComponent(userId)}/remove`,
+    z.object({ removed: z.boolean() }),
+    token,
+    {},
+  );
+/** Display only (menus): the API checks every administrator call itself. */
+export const staffIsAdministrator = (token: string) =>
+  call('/api/v1/admin/staff/me', z.object({ administrator: z.boolean() }), token)
+    .then((result) => result.administrator)
+    .catch(() => false);

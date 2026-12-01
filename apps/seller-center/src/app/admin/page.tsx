@@ -12,7 +12,7 @@ import { ServiceState } from '@/components/states';
 import { getCategories, getDashboard, getReviews, getSellers } from '@/lib/admin';
 import { adminCopy } from '@/lib/admin-copy';
 import { href, localeFrom, money, type SearchParams, localized, intlLocale } from '@/lib/i18n';
-import { accessToken } from '@/lib/session';
+import { accessToken, accountKind, isAdministrator } from '@/lib/session';
 
 export default async function Admin({
   searchParams,
@@ -23,7 +23,13 @@ export default async function Admin({
   const t = adminCopy[locale];
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
-  const result = await Promise.all([getDashboard(token), getSellers(token), getCategories(token)])
+  // Categories, suspensions and photo removal are the administrator's.
+  const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
+  const result = await Promise.all([
+    getDashboard(token),
+    getSellers(token),
+    admin ? getCategories(token) : Promise.resolve({ items: [] }),
+  ])
     .then(([metrics, sellers, categories]) => ({ metrics, sellers, categories, error: undefined }))
     .catch((error: unknown) => ({
       metrics: {},
@@ -69,20 +75,22 @@ export default async function Admin({
                     /{seller.slug} · {seller.approvedOffers} {t.offers} · {seller.orders} {t.orders}
                   </p>
                   {seller.suspendedReason && <p>{seller.suspendedReason}</p>}
-                  <SellerStatusForm seller={seller} locale={locale} />
+                  {admin && <SellerStatusForm seller={seller} locale={locale} />}
                 </li>
               ))}
             </ul>
           </section>
-          <section aria-labelledby="admin-categories">
-            <h2 id="admin-categories">{t.categories}</h2>
-            <div className="admin-table">
-              {result.categories.items.map((category) => (
-                <CategoryEditForm key={category.id} category={category} locale={locale} />
-              ))}
-            </div>
-            <CategoryCreateForm locale={locale} />
-          </section>
+          {admin && (
+            <section aria-labelledby="admin-categories">
+              <h2 id="admin-categories">{t.categories}</h2>
+              <div className="admin-table">
+                {result.categories.items.map((category) => (
+                  <CategoryEditForm key={category.id} category={category} locale={locale} />
+                ))}
+              </div>
+              <CategoryCreateForm locale={locale} />
+            </section>
+          )}
           <section aria-labelledby="admin-reviews">
             <h2 id="admin-reviews">{t.reviews}</h2>
             {reviews === null ? (
@@ -122,10 +130,12 @@ export default async function Admin({
               </ul>
             )}
           </section>
-          <section aria-labelledby="admin-photos" className="offers-panel">
-            <h2 id="admin-photos">{t.photos}</h2>
-            <RemovePhotoForm locale={locale} />
-          </section>
+          {admin && (
+            <section aria-labelledby="admin-photos" className="offers-panel">
+              <h2 id="admin-photos">{t.photos}</h2>
+              <RemovePhotoForm locale={locale} />
+            </section>
+          )}
         </>
       )}
     </Shell>

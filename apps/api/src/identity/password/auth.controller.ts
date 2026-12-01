@@ -610,3 +610,87 @@ export class CustomerAccountController {
     return { status: 'DELETED' };
   }
 }
+
+const GLOBAL_MFA = { scope: { type: 'GLOBAL' as const }, minimumAssurance: 'MFA' as const };
+
+/**
+ * The marketplace team. Administrators (created by the operator's command) invite staff members
+ * for the approval work, with a one-time link to hand over, and remove them.
+ */
+@Controller('api/v1/admin/staff')
+export class MarketplaceStaffController {
+  public constructor(
+    @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
+  ) {}
+
+  private admin(request: AuthenticatedRequest): string {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'staff') throw new SafeApplicationError('FORBIDDEN');
+    return principal.userId;
+  }
+
+  /** Whether the signed-in staff account is an administrator (menus; each call is checked). */
+  @Get('me')
+  @RequirePermission('offer.approve', GLOBAL_MFA)
+  @RateLimited('authenticated', 'admin.staff.me')
+  public me(@Req() request: AuthenticatedRequest) {
+    this.admin(request);
+    return {
+      administrator: getRequestPrincipal(request).permissionGrants.some(
+        (grant) => grant.permission === 'staff.manage',
+      ),
+    };
+  }
+
+  @Get()
+  @RequirePermission('staff.manage', GLOBAL_MFA)
+  @RateLimited('authenticated', 'admin.staff.list')
+  public async list(@Req() request: AuthenticatedRequest) {
+    this.admin(request);
+    return { items: await this.identity.listStaff() };
+  }
+
+  @Post('invite')
+  @HttpCode(201)
+  @RequirePermission('staff.manage', GLOBAL_MFA)
+  @RateLimited('authenticated', 'admin.staff.invite')
+  public async invite(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
+    const adminId = this.admin(request);
+    const raw = object(body, ['email', 'locale']);
+    const outcome = await this.identity.inviteStaff(
+      { adminId, email: email(raw), locale: locale(raw) },
+      { correlationId: request.correlationId },
+    );
+    if (outcome.status !== 'INVITED') {
+      if (outcome.status === 'CONFLICT') throw new SafeApplicationError('ACCOUNT_CONFLICT');
+      return invalid('email', 'TEAM_FULL');
+    }
+    // The administrator hands the link over (no email service is needed).
+    return {
+      userId: outcome.userId,
+      setPasswordToken: outcome.setPasswordToken,
+      expiresAt: outcome.expiresAt,
+    };
+  }
+
+  @Post(':userId/remove')
+  @HttpCode(200)
+  @RequirePermission('staff.manage', GLOBAL_MFA)
+  @RateLimited('authenticated', 'admin.staff.remove')
+  public async remove(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('userId') memberId: string,
+  ) {
+    const adminId = this.admin(request);
+    if (!UuidSchema.safeParse(memberId).success || memberId === adminId)
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const removed = await this.identity.removeStaff(adminId, memberId, {
+      correlationId: request.correlationId,
+    });
+    if (!removed) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { removed: true };
+  }
+}

@@ -208,7 +208,7 @@ export class PasswordIdentityRepository {
   private async assignRole(
     client: PoolClient,
     userId: string,
-    roleCode: 'CUSTOMER' | 'SELLER_OWNER' | 'MARKETPLACE_STAFF',
+    roleCode: 'CUSTOMER' | 'SELLER_OWNER' | 'MARKETPLACE_STAFF' | 'PLATFORM_ADMIN',
     scopeId: string | null,
     reason: string,
   ): Promise<void> {
@@ -378,11 +378,18 @@ export class PasswordIdentityRepository {
     try {
       return await inTransaction(this.pool, async (client) => {
         const userId = await this.createUser(client, email, passwordHash, 'fr');
-        await this.assignRole(client, userId, 'MARKETPLACE_STAFF', null, 'Operator-created staff');
+        // The operator's command creates administrators; staff members are invited by them.
+        await this.assignRole(
+          client,
+          userId,
+          'PLATFORM_ADMIN',
+          null,
+          'Operator-created administrator',
+        );
         await audit(client, {
           actorType: 'anonymous',
           actorId: null,
-          action: 'identity.staff_created',
+          action: 'identity.admin_created',
           outcome: 'SUCCEEDED',
           entityType: 'user',
           entityId: userId,
@@ -980,6 +987,165 @@ export class PasswordIdentityRepository {
         entityId: memberId,
         correlationId: context.correlationId,
         after: { sellerId },
+      });
+      return true;
+    });
+  }
+
+  /** The marketplace team: administrators first, then staff members (oldest first). */
+  public async listStaff(): Promise<
+    readonly {
+      userId: string;
+      email: string;
+      role: 'ADMIN' | 'STAFF';
+      since: string;
+      /** Signed in once: password chosen and authenticator app enrolled. */
+      active: boolean;
+    }[]
+  > {
+    const result = await this.pool.query<{
+      user_id: string;
+      email: string;
+      role: string;
+      since: Date;
+      active: boolean;
+    }>(
+      `SELECT u.id AS user_id, c.email, r.code AS role, a.valid_from AS since,
+         EXISTS (SELECT 1 FROM identity.totp_factors t
+           WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL) AS active
+       FROM identity.user_role_assignments a
+       JOIN identity.roles r ON r.id = a.role_id AND r.code IN ('PLATFORM_ADMIN', 'MARKETPLACE_STAFF')
+       JOIN identity.users u ON u.id = a.user_id AND u.status = 'ACTIVE'
+       JOIN identity.password_credentials c ON c.user_id = u.id
+       WHERE a.revoked_at IS NULL
+       ORDER BY r.code = 'PLATFORM_ADMIN' DESC, a.valid_from, u.id
+       LIMIT 200`,
+    );
+    return result.rows.map((row) => ({
+      userId: row.user_id,
+      email: row.email,
+      role: row.role === 'PLATFORM_ADMIN' ? ('ADMIN' as const) : ('STAFF' as const),
+      since: row.since.toISOString(),
+      active: row.active,
+    }));
+  }
+
+  /**
+   * An administrator invites a staff member (approval work only). The account has no usable
+   * password: the returned one-time token (7 days) lets the member choose one, then enroll an
+   * authenticator app at first sign-in.
+   */
+  public async inviteStaff(
+    input: { adminId: string; email: string; locale: Locale },
+    context: AuditContext,
+  ): Promise<
+    | { status: 'INVITED'; userId: string; setPasswordToken: string; expiresAt: string }
+    | { status: 'CONFLICT' | 'TEAM_FULL' }
+  > {
+    const unusable = await hashPassword(randomBytes(32).toString('base64url'));
+    const token = randomBytes(32).toString('base64url');
+    try {
+      return await inTransaction(this.pool, async (client) => {
+        // Serializes concurrent invitations (the team size check below).
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('atlas.staff-invite'))");
+        const members = await client.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM identity.user_role_assignments a
+           JOIN identity.roles r ON r.id = a.role_id AND r.code = 'MARKETPLACE_STAFF'
+           WHERE a.revoked_at IS NULL`,
+        );
+        if ((members.rows[0]?.n ?? 0) >= 50) return { status: 'TEAM_FULL' } as const;
+        const userId = await this.createUser(client, input.email, unusable, input.locale);
+        const assigned = await client.query(
+          `INSERT INTO identity.user_role_assignments
+             (user_id, role_id, actor_type, scope_type, granted_by, granted_reason)
+           SELECT $1, r.id, r.actor_type, r.assignment_scope_type, $2, 'Invited by an administrator'
+           FROM identity.roles r WHERE r.code = 'MARKETPLACE_STAFF' AND r.status = 'ACTIVE' AND r.is_system`,
+          [userId, input.adminId],
+        );
+        if (assigned.rowCount !== 1)
+          throw new Error('System role MARKETPLACE_STAFF is unavailable');
+        const expires = await client.query<{ expires_at: Date }>(
+          `INSERT INTO identity.password_reset_tokens (user_id, token_hash, expires_at)
+           VALUES ($1, $2, clock_timestamp() + interval '7 days') RETURNING expires_at`,
+          [userId, tokenHash(token)],
+        );
+        await audit(client, {
+          actorType: 'staff',
+          actorId: input.adminId,
+          action: 'staff.member_invited',
+          outcome: 'SUCCEEDED',
+          entityType: 'user',
+          entityId: userId,
+          correlationId: context.correlationId,
+        });
+        return {
+          status: 'INVITED',
+          userId,
+          setPasswordToken: token,
+          expiresAt: (expires.rows[0]?.expires_at ?? new Date()).toISOString(),
+        } as const;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) return { status: 'CONFLICT' };
+      throw error;
+    }
+  }
+
+  /**
+   * Removes a staff member (never an administrator): access ends at once (sessions, open links)
+   * and the account, created for this job, is erased so the address can be invited again.
+   */
+  public async removeStaff(
+    adminId: string,
+    memberId: string,
+    context: AuditContext,
+  ): Promise<boolean> {
+    const unusable = await hashPassword(randomBytes(32).toString('base64url'));
+    return inTransaction(this.pool, async (client) => {
+      const revoked = await client.query(
+        `UPDATE identity.user_role_assignments a
+         SET revoked_at = clock_timestamp(), revoked_by = $2, revoke_reason = 'Removed by an administrator'
+         FROM identity.roles r
+         WHERE r.id = a.role_id AND r.code = 'MARKETPLACE_STAFF' AND a.user_id = $1
+           AND a.revoked_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM identity.user_role_assignments b
+             JOIN identity.roles admin ON admin.id = b.role_id AND admin.code = 'PLATFORM_ADMIN'
+             WHERE b.user_id = $1 AND b.revoked_at IS NULL)`,
+        [memberId, adminId],
+      );
+      if (revoked.rowCount !== 1) return false;
+      await client.query(
+        `UPDATE identity.password_credentials
+         SET email = 'deleted-' || user_id::text || '@deleted.invalid', password_hash = $2,
+             phone_e164 = NULL, phone_verified_at = NULL, email_verified_at = NULL,
+             updated_at = clock_timestamp()
+         WHERE user_id = $1`,
+        [memberId, unusable],
+      );
+      await client.query('DELETE FROM identity.totp_factors WHERE user_id = $1', [memberId]);
+      await client.query('DELETE FROM identity.push_devices WHERE user_id = $1', [memberId]);
+      await client.query(
+        `UPDATE identity.users
+         SET status = 'DISABLED', disabled_at = clock_timestamp(),
+             pseudonymized_at = clock_timestamp(), session_epoch = session_epoch + 1,
+             row_version = row_version + 1, updated_at = clock_timestamp()
+         WHERE id = $1`,
+        [memberId],
+      );
+      await client.query(
+        `UPDATE identity.password_reset_tokens SET used_at = clock_timestamp()
+         WHERE user_id = $1 AND used_at IS NULL`,
+        [memberId],
+      );
+      await audit(client, {
+        actorType: 'staff',
+        actorId: adminId,
+        action: 'staff.member_removed',
+        outcome: 'SUCCEEDED',
+        entityType: 'user',
+        entityId: memberId,
+        correlationId: context.correlationId,
       });
       return true;
     });

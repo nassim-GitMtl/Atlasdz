@@ -14,3 +14,9 @@ export async function accountKind(): Promise<AccountKind | undefined> {
   const value = (await cookies()).get(KIND_COOKIE)?.value;
   return value === 'seller' || value === 'staff' ? value : undefined;
 }
+
+/** Set at sign-in for a platform administrator (display only, like the kind). */
+export const ADMIN_COOKIE = 'atlas_seller_admin';
+export async function isAdministrator(): Promise<boolean> {
+  return (await cookies()).get(ADMIN_COOKIE)?.value === '1';
+}

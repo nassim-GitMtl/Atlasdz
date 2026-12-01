@@ -804,6 +804,86 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(rechecked.body.seller.verification.current, true);
     assert.equal(rechecked.body.seller.verification.verifiedBy, 'ops@example.dz');
 
+    // Two staff levels: the operator's account is an administrator; it invites a staff member
+    // (one-time link) who does the approval work but cannot suspend, close, delete or manage
+    // staff. Removing the member ends its access at once.
+    const staffApi = '/api/v1/admin/staff';
+    assert.deepEqual((await http().get(`${staffApi}/me`).set(bearer(staff)).expect(200)).body, {
+      administrator: true,
+    });
+    await http().get(staffApi).set(bearer(seller)).expect(403);
+    const staffInvite = await http()
+      .post(`${staffApi}/invite`)
+      .set(bearer(staff))
+      .send({ email: 'moderateur@example.dz', locale: 'fr' })
+      .expect(201);
+    assert.match(staffInvite.body.setPasswordToken, /^[A-Za-z0-9_-]{43}$/);
+    await http()
+      .post(`${staffApi}/invite`)
+      .set(bearer(staff))
+      .send({ email: 'moderateur@example.dz', locale: 'fr' })
+      .expect(409);
+    await http()
+      .post('/api/v1/auth/password/reset')
+      .send({ token: staffInvite.body.setPasswordToken, password })
+      .expect(200);
+    const moderator = await mfaLogin('moderateur@example.dz');
+    assert.deepEqual((await http().get(`${staffApi}/me`).set(bearer(moderator)).expect(200)).body, {
+      administrator: false,
+    });
+    const sellerAdmin = `/api/v1/admin/sellers/${account.body.sellerId}`;
+    // Approval work: seller list and detail, verified badge, reports.
+    await http().get('/api/v1/admin/sellers/all').set(bearer(moderator)).expect(200);
+    await http().get(`${sellerAdmin}/detail`).set(bearer(moderator)).expect(200);
+    await http().post(verifyUrl).set(bearer(moderator)).send(checked).expect(200);
+    await http().get('/api/v1/admin/reports').set(bearer(moderator)).expect(200);
+    // Administrator only: staff, suspending or closing accounts, deleting, categories, audit.
+    await http().get(staffApi).set(bearer(moderator)).expect(403);
+    await http()
+      .post(`${staffApi}/invite`)
+      .set(bearer(moderator))
+      .send({ email: 'autre@example.dz', locale: 'fr' })
+      .expect(403);
+    await http()
+      .post(`${sellerAdmin}/status`)
+      .set(bearer(moderator))
+      .send({ status: 'SUSPENDED', reason: 'Test.' })
+      .expect(403);
+    await http()
+      .post(`${sellerAdmin}/close`)
+      .set(bearer(moderator))
+      .send({ reason: 'Test.' })
+      .expect(403);
+    await http().get('/api/v1/admin/audit').set(bearer(moderator)).expect(403);
+    await http().get('/api/v1/admin/customers').set(bearer(moderator)).expect(403);
+    await http()
+      .post(`/api/v1/admin/reports/${randomUUID()}/resolve`)
+      .set(bearer(moderator))
+      .send({ action: 'REMOVE_PRODUCT' })
+      .expect(403);
+    const marketplaceTeam = (await http().get(staffApi).set(bearer(staff)).expect(200)).body
+      .items as {
+      userId: string;
+      email: string;
+      role: string;
+      active: boolean;
+    }[];
+    assert.deepEqual(
+      marketplaceTeam.map((member) => [member.email, member.role, member.active]),
+      [
+        ['ops@example.dz', 'ADMIN', true],
+        ['moderateur@example.dz', 'STAFF', true],
+      ],
+    );
+    const adminId = marketplaceTeam[0]?.userId;
+    await http().post(`${staffApi}/${adminId}/remove`).set(bearer(staff)).expect(404);
+    await http()
+      .post(`${staffApi}/${staffInvite.body.userId}/remove`)
+      .set(bearer(staff))
+      .expect(200);
+    await http().get(`${staffApi}/me`).set(bearer(moderator)).expect(401);
+    assert.equal((await http().get(staffApi).set(bearer(staff)).expect(200)).body.items.length, 1);
+
     // Store logo: re-encoded square WebP, shown on the store, replaced and removed by the seller.
     await http()
       .post('/api/v1/seller/logo')
