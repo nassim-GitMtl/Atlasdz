@@ -78,3 +78,8 @@ the script adds the administrator role to it; the seller sign-up with that addre
 adds a shop to it. The Seller Center then asks "Administration Atlas" or "Ma boutique" after the
 password (each needs the authenticator code) and offers a switch in the header; the shop always
 signs the account in as a customer.
+
+No email service on the test copy: "forgot password" links are not delivered. The owner sets a
+new password with `tools/deployment/test-copy-reset-password.mjs <email>` (typed in the
+terminal, read from stdin): the app's own reset runs (password rules, lockout cleared, every
+open session signed out).

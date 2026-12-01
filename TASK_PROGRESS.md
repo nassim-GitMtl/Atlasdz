@@ -27,5 +27,5 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 ## Notes
 
 - Couriers: docs/implementation/COURIERS.md; launch status: LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API + Seller Center (60b5172) by hand; Supabase at 000058.
+- Test copy: shop auto-deploys; API + Seller Center (3e1f993) by hand; Supabase at 000058.
 - `eas.json` preview/testflight builds point at the test copy.
