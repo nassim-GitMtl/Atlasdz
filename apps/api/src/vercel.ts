@@ -13,6 +13,7 @@ import {
   type MarketplaceNotifier,
 } from './notifications/marketplace-notifier.js';
 import { OutboxDispatcher } from './notifications/outbox-dispatcher.js';
+import { pushNotifierFromEnv } from './notifications/push.js';
 import { InMemoryRateLimiter } from './rate-limit/in-memory-rate-limiter.js';
 import { SharedDatabasePool } from './shared-database-pool.js';
 
@@ -61,6 +62,7 @@ async function build(): Promise<Ready> {
     app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER),
     logger,
     orders,
+    pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
   );
   // Live cash-on-delivery stays off on the test copy; expiry only matters when it is on.
   const liveCheckout = process.env['ATLAS_LIVE_CHECKOUT'] === 'true';

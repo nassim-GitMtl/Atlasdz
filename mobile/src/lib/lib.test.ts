@@ -6,6 +6,7 @@ import { API_URL, imageUri, shareLink, SHOP_URL, webPage } from './config';
 import { contactErrors, emptyContact } from './contact';
 import { fill, formatMoney, formatTime, normalizePhone } from './format';
 import { canCancel, canConfirmReceipt, statusTone } from './order-status';
+import { notificationPath } from './push-path';
 import { errorMessage, strings } from './strings';
 
 const photo = '/media/0b6a1c1e-9f6e-4c1e-8a7e-1d2c3b4a5f60.webp';
@@ -163,4 +164,19 @@ describe('strings', () => {
     }
     assert.equal(errorMessage(strings.ar, 'SOMETHING_NEW'), strings.ar.errors.UNKNOWN);
   });
+});
+
+it('a notification opens only an order screen', () => {
+  const id = '0b7e4a52-6a43-4c1e-9d55-1f3a2b4c5d6e';
+  assert.equal(notificationPath({ path: `/order/${id}` }), `/order/${id}`);
+  assert.equal(notificationPath({ path: `/seller/order/${id}` }), `/seller/order/${id}`);
+  for (const data of [
+    { path: 'https://evil.example/order/1' },
+    { path: `/order/${id}/../../account` },
+    { path: '/delete-account' },
+    { path: 42 },
+    null,
+    'path',
+  ])
+    assert.equal(notificationPath(data), null);
 });

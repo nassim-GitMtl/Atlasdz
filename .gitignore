@@ -27,3 +27,6 @@ var/
 .expo/
 .claude/settings.local.json
 tools/testing/browser/mobile-shots/
+
+# Local code graph (graphify)
+graphify-out/

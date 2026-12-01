@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 
 import type { MarketplaceNotifier } from './marketplace-notifier.js';
+import type { PushNotifier } from './push.js';
 
 /** What the dispatcher reads to build order emails (the order repository). */
 export interface DispatcherOrders {
@@ -20,6 +21,8 @@ export const REMINDER_AFTER_HOURS = 6;
  * Live order events become emails: new order (seller, and the buyer's confirmation), status
  * changes (buyer), buyer cancellation (seller), expiry (buyer); staff offer decisions (seller). A failed send is retried with
  * backoff, then parked as FAILED (counted on the staff dashboard and by the VPS monitor).
+ * Phone notifications (new order for the seller, status changes for the buyer) follow the emails
+ * when push is configured; they come last and never fail the event, so a retry never repeats them.
  */
 export class OutboxDispatcher {
   private readonly queue: PostgresOutboxQueue;
@@ -32,6 +35,7 @@ export class OutboxDispatcher {
     private readonly notifier: MarketplaceNotifier | null,
     private readonly logger: Logger,
     private readonly orders: DispatcherOrders,
+    private readonly push: PushNotifier | null = null,
   ) {
     this.stockAlerts = new PostgresStockAlertRepository(pool);
     this.queue = new PostgresOutboxQueue(pool, 'atlas-api-dispatcher', {
@@ -82,7 +86,7 @@ export class OutboxDispatcher {
     if (claim.eventType === 'offer.updated') return;
     const { sellerOrderId, sellerId, orderId, status, dataClass } = claim.data;
     if (
-      this.notifier === null ||
+      (this.notifier === null && this.push === null) ||
       dataClass !== 'live' ||
       typeof sellerOrderId !== 'string' ||
       typeof sellerId !== 'string'
@@ -90,7 +94,7 @@ export class OutboxDispatcher {
       return;
     if (claim.eventType === 'seller_order.routed') {
       const sellerOrder = await this.orders.getSellerOrder(sellerId, sellerOrderId);
-      if (sellerOrder) await this.notifier.newSellerOrder(sellerOrder);
+      if (sellerOrder) await this.notifier?.newSellerOrder(sellerOrder);
       // The buyer's confirmation lists every seller: sent once, with the order's first part.
       const first = await this.pool.query<{ customer_id: string; first: boolean }>(
         `SELECT o.customer_id,
@@ -103,21 +107,26 @@ export class OutboxDispatcher {
       const row = first.rows[0];
       if (row?.first && typeof orderId === 'string') {
         const order = await this.orders.getCustomerOrder(row.customer_id, orderId);
-        if (order) await this.notifier.customerOrderPlaced(order, row.customer_id);
+        if (order) await this.notifier?.customerOrderPlaced(order, row.customer_id);
       }
+      // Last, once every email of this event went out: a retry never repeats the push.
+      if (sellerOrder) await this.push?.newSellerOrder(sellerOrder);
       return;
     }
     if (claim.eventType !== 'seller_order.progressed' && claim.eventType !== 'seller_order.closed')
       return;
     if (status === 'EXPIRED') {
-      await this.notifier.sellerOrderExpired(sellerOrderId);
+      await this.notifier?.sellerOrderExpired(sellerOrderId);
+      await this.push?.customerOrderStatus(sellerOrderId, 'EXPIRED');
       return;
     }
     const sellerOrder = await this.orders.getSellerOrder(sellerId, sellerOrderId);
     if (!sellerOrder) return;
-    if (status === 'CANCELLED') await this.notifier.sellerOrderCancelled(sellerOrder);
-    else if (typeof status === 'string')
-      await this.notifier.customerOrderStatus(sellerOrder, status);
+    if (status === 'CANCELLED') await this.notifier?.sellerOrderCancelled(sellerOrder);
+    else if (typeof status === 'string') {
+      await this.notifier?.customerOrderStatus(sellerOrder, status);
+      await this.push?.customerOrderStatus(sellerOrderId, status);
+    }
   }
 
   public async drain(): Promise<number> {

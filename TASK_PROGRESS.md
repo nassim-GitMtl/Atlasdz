@@ -32,8 +32,13 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 - [x] 5.1 RC + NIF check recorded at approval or by staff (000056); badge on store, offers, app
 
+## 6. Push notifications (owner: yes)
+
+- [x] 6.1 Phone tokens per sign-in (000057); new order → seller team, status → buyer; app card + tap opens order
+- [ ] **[owner]** Expo account (EAS projectId in the build) + `PUSH_GATEWAY_URL` on the server
+
 ## Notes
 
 - Couriers: docs/implementation/COURIERS.md.
 - Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000055 (000056 not applied).
+- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000055 (000056–000057 not applied).

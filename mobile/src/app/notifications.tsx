@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { PushCard } from '@/components/push-notifications';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Card, Empty, LoadState, Screen, text } from '@/components/ui';
@@ -55,6 +56,7 @@ export default function NotificationsScreen() {
 
   return (
     <Screen refreshing={first.loading && !!first.data} onRefresh={() => void reload()}>
+      <PushCard />
       <LoadState
         loading={first.loading && !first.data}
         error={first.data ? undefined : first.error}

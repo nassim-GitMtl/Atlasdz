@@ -11,6 +11,7 @@ import {
 
 import { api, ApiError, type RequestOptions } from './api';
 import { SHOP_URL } from './config';
+import { pushToken } from './push';
 import { readValue, removeValue, writeValue } from './storage';
 import type { SellerLegal, Account, Locale, LoginResult, SellerAccount } from './types';
 
@@ -238,7 +239,17 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
   );
 
   const signOut = useCallback(async () => {
-    if (stored) await revoke(stored.token);
+    if (stored) {
+      // This phone stops getting the account's order notifications (revoking the sign-in also
+      // stops them on the server, so a failure here changes nothing).
+      const phone = await pushToken(false).catch(() => null);
+      if (phone)
+        await api('/api/v1/push-devices/remove', {
+          token: stored.token,
+          body: { token: phone },
+        }).catch(() => undefined);
+      await revoke(stored.token);
+    }
     await forget();
   }, [stored, forget]);
 

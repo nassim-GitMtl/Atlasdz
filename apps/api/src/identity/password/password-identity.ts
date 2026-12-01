@@ -957,6 +957,7 @@ export class PasswordIdentityRepository {
         [memberId, unusable],
       );
       await client.query('DELETE FROM identity.totp_factors WHERE user_id = $1', [memberId]);
+      await client.query('DELETE FROM identity.push_devices WHERE user_id = $1', [memberId]);
       await client.query(
         `UPDATE identity.users
          SET status = 'DISABLED', disabled_at = clock_timestamp(),
@@ -1465,6 +1466,7 @@ export class PasswordIdentityRepository {
         [userId, unusable],
       );
       await client.query('DELETE FROM identity.totp_factors WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM identity.push_devices WHERE user_id = $1', [userId]);
       // Confirmation codes carry the phone numbers the customer entered.
       await client.query('DELETE FROM identity.phone_verification_codes WHERE user_id = $1', [
         userId,

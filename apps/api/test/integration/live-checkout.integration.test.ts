@@ -37,6 +37,7 @@ import {
   type OrderRepositoryPort,
 } from '../../src/commerce/order-infrastructure.js';
 import { OutboxDispatcher } from '../../src/notifications/outbox-dispatcher.js';
+import { PushNotifier, type PushMessage, type PushResult } from '../../src/notifications/push.js';
 import { createLogger as createTestLogger } from '@atlas/platform';
 
 const settle = async (check: () => boolean) => {
@@ -89,6 +90,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     while ((await dispatcher.drain()) > 0);
   };
   const mailer = new LogMailer();
+  /** Phone notifications handed to the push service; tokens with "gone" are reported removed. */
+  const pushes: PushMessage[] = [];
+  const pushTransport = {
+    send: async (messages: readonly PushMessage[]) => {
+      pushes.push(...messages);
+      return messages.map((message): PushResult => (message.to.includes('gone') ? 'gone' : 'ok'));
+    },
+  };
   const texts: { to: string; message: string }[] = [];
   const sms = {
     send: async (to: string, message: string) => {
@@ -150,6 +159,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER),
       createTestLogger({ service: 'outbox-test', environment: 'test', level: 'silent' }),
       app.get<OrderRepositoryPort>(ORDER_REPOSITORY),
+      new PushNotifier(
+        pool,
+        pushTransport,
+        createTestLogger({ service: 'push-test', environment: 'test', level: 'silent' }),
+      ),
     );
   });
 
@@ -1070,6 +1084,18 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     for (let i = 0; i < 3; i += 1) await codeTo(second, 202);
     await codeTo(await anotherCustomer('third@example.dz'), 429);
     assert.equal(texts.filter((text) => text.to === victim).length, 5);
+    // Phones register for notifications after sign-in (a seller phone, a stale one, the buyer's).
+    const registerPhone = (token: string, as: string, locale = 'fr', status = 204) =>
+      http()
+        .put('/api/v1/push-devices')
+        .set(bearer(as))
+        .send({ token, platform: 'android', locale })
+        .expect(status);
+    await registerPhone('ExponentPushToken[seller-phone-1]', seller);
+    await registerPhone('ExponentPushToken[seller-gone-01]', seller);
+    await registerPhone('ExponentPushToken[buyer-phone-01]', customer, 'ar');
+    await registerPhone('not-a-push-token', customer, 'fr', 422);
+    await http().put('/api/v1/push-devices').send({}).expect(401);
     const order = await http()
       .post(`/api/v1/checkout/quotes/${quote.body.id}/place`)
       .set(bearer(customer))
@@ -1244,6 +1270,22 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         (mail) => mail.to === 'boutique@example.dz' && /Nouvelle commande/.test(mail.subject),
       ),
     );
+    // The seller's phone gets it too and opens the order; a phone that is gone is forgotten.
+    const sellerPush = pushes.find((push) => push.to === 'ExponentPushToken[seller-phone-1]');
+    assert.equal(sellerPush?.title, 'Nouvelle commande');
+    assert.match(sellerPush?.body ?? '', /^Commande de .+ DA à accepter avant le /);
+    assert.deepEqual(sellerPush?.data, { path: `/seller/order/${sellerOrder.id}` });
+    assert.ok(!pushes.some((push) => push.to === 'ExponentPushToken[buyer-phone-01]'));
+    const phones = async () =>
+      (
+        await pool.query<{ token: string }>(
+          'SELECT token FROM identity.push_devices ORDER BY token',
+        )
+      ).rows.map((row) => row.token);
+    assert.deepEqual(await phones(), [
+      'ExponentPushToken[buyer-phone-01]',
+      'ExponentPushToken[seller-phone-1]',
+    ]);
     assert.equal(await dispatcher.remind(0), 1);
     assert.equal(await dispatcher.remind(0), 0);
     assert.equal(
@@ -1320,6 +1362,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .send(body)
         .expect(status);
     await transition({ action: 'ACCEPT', expectedVersion: 1 });
+    // The buyer's phone hears it in the buyer's language and opens the order.
+    await flush();
+    const buyerPush = pushes.find((push) => push.to === 'ExponentPushToken[buyer-phone-01]');
+    assert.equal(buyerPush?.title, 'طلبك');
+    assert.match(buyerPush?.body ?? '', /قبل طلبك/);
+    assert.deepEqual(buyerPush?.data, { path: `/order/${order.body.id}` });
+    // Only its owner can remove a phone (signing out removes it in the app).
+    const removePhone = (token: string, as: string) =>
+      http().post('/api/v1/push-devices/remove').set(bearer(as)).send({ token }).expect(204);
+    await removePhone('ExponentPushToken[buyer-phone-01]', seller);
+    assert.equal((await phones()).length, 2);
+    await removePhone('ExponentPushToken[buyer-phone-01]', customer);
+    assert.deepEqual(await phones(), ['ExponentPushToken[seller-phone-1]']);
     await transition({ action: 'PREPARE', expectedVersion: 2 });
 
     // Courier: the owner connects their own account (checked with the courier, stored sealed);

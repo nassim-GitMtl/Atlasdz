@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { PushNotifications } from '@/components/push-notifications';
 import { CartProvider } from '@/lib/cart';
 import { fontFiles, fontFor } from '@/lib/fonts';
 import { I18nProvider, useI18n } from '@/lib/i18n';
@@ -29,6 +30,7 @@ function Navigator() {
   if (loading) return null;
   return (
     <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
+      <PushNotifications />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.card },

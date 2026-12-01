@@ -252,6 +252,8 @@ const statusText = {
 } as const;
 export type NotifiedStatus = keyof (typeof statusText)['fr'];
 export const NOTIFIED_STATUSES = Object.keys(statusText.fr) as NotifiedStatus[];
+export const orderStatusText = (locale: Locale, status: NotifiedStatus): string =>
+  statusText[locale][status];
 
 export function customerOrderStatusMail(
   to: string,

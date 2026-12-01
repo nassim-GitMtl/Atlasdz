@@ -97,11 +97,13 @@ atlas dz sells nothing itself: each order is prepared, delivered and collected b
 
 - **Data collected:** email address, name, phone number, postal address (delivery contact),
   purchase history (orders), user-generated content (reviews, questions, support messages,
-  sellers' product photos and logo), and technical security logs (may include IP addresses).
+  sellers' product photos and logo), technical security logs (may include IP addresses), and a
+  push notification token (device ID) when the user turns on order notifications.
 - **Shared with third parties:** the delivery contact (name, phone, address, commune) and the
-  ordered items go to the seller of the order, to deliver it (app functionality). Nothing is sold.
+  ordered items go to the seller of the order, to deliver it (app functionality). The push token
+  and the notification text go to Expo's push service (a service provider). Nothing is sold.
 - **Not collected:** precise or approximate location, contacts, financial or card data (cash on
-  delivery), health, browsing history outside the app. No analytics, advertising or push SDK.
+  delivery), health, browsing history outside the app. No analytics or advertising SDK.
 - **Security:** data encrypted in transit (HTTPS only in store builds); passwords stored as
   one-way hashes.
 - **Deletion:** users can delete their account in the app (Account → Delete my account) and on
@@ -111,7 +113,8 @@ atlas dz sells nothing itself: each order is prepared, delivered and collected b
 
 ## Permissions in the store build
 
-`INTERNET`, `CAMERA` (seller photos, asked when used), `VIBRATE`. Blocked in `app.config.ts`:
+`INTERNET`, `CAMERA` (seller photos, asked when used), `VIBRATE`, `POST_NOTIFICATIONS` (asked
+only when the user taps "Activer les notifications"). Blocked in `app.config.ts`:
 storage and media reads (the system photo picker needs none), microphone, and "display over
 other apps" (development menu only). No photo/video permission declaration is needed.
 

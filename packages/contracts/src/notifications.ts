@@ -39,3 +39,19 @@ export const NotificationReadResultSchema = z.object({ readAt: IsoTimestampSchem
 export type NotificationReadInput = z.infer<typeof NotificationReadInputSchema>;
 export type OrderNotification = z.infer<typeof OrderNotificationSchema>;
 export type NotificationPage = z.infer<typeof NotificationPageSchema>;
+
+/** An Expo push token, as `getExpoPushTokenAsync` returns it. */
+export const PushTokenSchema = z
+  .string()
+  .max(260)
+  .regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{8,200}\]$/);
+/** The phone app registers itself for order notifications after sign-in. */
+export const PushDeviceInputSchema = z
+  .object({
+    token: PushTokenSchema,
+    platform: z.enum(['ios', 'android']),
+    locale: z.enum(['fr', 'ar', 'en']),
+  })
+  .strict();
+export const PushDeviceRemoveInputSchema = z.object({ token: PushTokenSchema }).strict();
+export type PushDeviceInput = z.infer<typeof PushDeviceInputSchema>;

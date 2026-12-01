@@ -43,6 +43,7 @@ services:
       SMTP_URL_FILE: /run/secrets/smtp_url
       # Optional HTTPS SMS gateway (POST {to, message}); enables phone verification for COD.
       SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      PUSH_GATEWAY_URL: ${PUSH_GATEWAY_URL:-}
       SMS_GATEWAY_TOKEN_FILE: /run/secrets/sms_token
       MAIL_FROM: ${MAIL_FROM:-Atlas DZ <no-reply@invalid.example>}
       SELLER_WEB_ORIGIN: ${SELLER_WEB_ORIGIN:?Set HTTPS origin}

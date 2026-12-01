@@ -139,6 +139,8 @@ describe('route access inventory', () => {
       'ProductQuestionsController.ask:permission-protected',
       'ProductQuestionsController.list:public',
       'ProductReportsController.report:permission-protected',
+      'PushDevicesController.register:authenticated-only',
+      'PushDevicesController.remove:authenticated-only',
       'SellerCouponsController.create:permission-protected',
       'SellerCouponsController.list:permission-protected',
       'SellerCouponsController.setActive:permission-protected',

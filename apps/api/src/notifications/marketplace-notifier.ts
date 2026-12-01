@@ -30,11 +30,11 @@ export interface MarketplaceLinks {
   readonly customerWebOrigin?: string | null;
 }
 
-const formatDzd = (minor: number) =>
+export const formatDzd = (minor: number) =>
   new Intl.NumberFormat('fr-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
     minor / 100,
   );
-const formatDate = (iso: string, locale: 'fr' | 'ar' | 'en') =>
+export const formatDate = (iso: string, locale: 'fr' | 'ar' | 'en') =>
   new Intl.DateTimeFormat(locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-GB' : 'fr-DZ', {
     dateStyle: 'medium',
     timeStyle: 'short',

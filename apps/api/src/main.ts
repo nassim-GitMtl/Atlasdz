@@ -11,6 +11,7 @@ import { ReadinessState } from './health/readiness-state.js';
 import { InMemoryRateLimiter } from './rate-limit/in-memory-rate-limiter.js';
 import { HttpSmsSender } from './commerce/cod-risk.js';
 import { OutboxDispatcher } from './notifications/outbox-dispatcher.js';
+import { pushNotifierFromEnv } from './notifications/push.js';
 import {
   MARKETPLACE_NOTIFIER,
   type MarketplaceNotifier,
@@ -113,6 +114,7 @@ const dispatcher = new OutboxDispatcher(
   app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER),
   logger,
   app.get<OrderRepositoryPort>(ORDER_REPOSITORY),
+  pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
 );
 dispatcher.start();
 let shuttingDown = false;
