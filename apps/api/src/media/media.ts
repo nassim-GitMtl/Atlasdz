@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { MAX_PROPOSAL_PHOTOS } from '@atlas/contracts';
 import type { Pool } from 'pg';
 import sharp from 'sharp';
 
@@ -154,15 +155,29 @@ export type NormalizedImage = { large: Buffer; small: Buffer };
 /**
  * Re-encodes an upload to WebP in two sizes (1600 px for product pages, 640 px for cards and
  * thumbnails), EXIF orientation applied and all metadata such as GPS location stripped.
+ * `maxPixels` also caps the large copy's area (proposal photos stay under 2 megapixels).
  * Returns null for undecodable or oversized (pixel-bomb) images.
  */
-export async function normalizeImage(bytes: Buffer): Promise<NormalizedImage | null> {
+export async function normalizeImage(
+  bytes: Buffer,
+  maxPixels?: number,
+): Promise<NormalizedImage | null> {
   try {
     const source = sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' }).rotate();
+    let side = 1600;
+    if (maxPixels !== undefined) {
+      const { width = 0, height = 0 } = await source.metadata();
+      if (width === 0 || height === 0) return null;
+      // A box of `side` keeps the long edge at `side` and the area within maxPixels.
+      side = Math.min(
+        side,
+        Math.floor(Math.max(width, height) * Math.sqrt(maxPixels / (width * height))),
+      );
+    }
     const [large, small] = await Promise.all([
       source
         .clone()
-        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+        .resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 82 })
         .toBuffer(),
       source
@@ -530,7 +545,7 @@ export class ProductMediaService {
         'SELECT count(*)::int AS n FROM catalog.submission_photos WHERE submission_id = $1',
         [input.submissionId],
       );
-      if ((count.rows[0]?.n ?? 0) >= MAX_GALLERY_PHOTOS + 1) {
+      if ((count.rows[0]?.n ?? 0) >= MAX_PROPOSAL_PHOTOS) {
         await client.query('ROLLBACK');
         return { outcome: 'LIMIT_REACHED' };
       }

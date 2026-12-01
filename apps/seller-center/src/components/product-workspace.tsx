@@ -143,6 +143,7 @@ export async function ProductWorkspace({
                       submissionId={s.id}
                       photos={s.proposalPhotos ?? []}
                       editable={!review && s.status === 'PENDING_REVIEW'}
+                      pending={s.status === 'PENDING_REVIEW'}
                     />
                   )}
                   {review ? (

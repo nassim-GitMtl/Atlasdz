@@ -38,6 +38,8 @@ export const SafeErrorCodeSchema = z.enum([
   'METHOD_NOT_ALLOWED',
   'PAYLOAD_TOO_LARGE',
   'PHOTO_LIMIT_REACHED',
+  'PROPOSAL_PHOTO_LIMIT_REACHED',
+  'PRODUCT_PHOTO_REQUIRED',
   'UNSUPPORTED_MEDIA_TYPE',
   'VALIDATION_FAILED',
   'RATE_LIMITED',
@@ -119,6 +121,14 @@ export const SAFE_ERROR_DEFINITIONS: Readonly<
   PHOTO_LIMIT_REACHED: {
     status: 409,
     message: 'This product already has the maximum number of photos.',
+  },
+  PROPOSAL_PHOTO_LIMIT_REACHED: {
+    status: 409,
+    message: 'A product proposal has at most 2 photos.',
+  },
+  PRODUCT_PHOTO_REQUIRED: {
+    status: 422,
+    message: 'A new product needs at least one photo before approval.',
   },
   PAYLOAD_TOO_LARGE: { status: 413, message: 'The request payload is too large.' },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, message: 'The media type is not supported.' },

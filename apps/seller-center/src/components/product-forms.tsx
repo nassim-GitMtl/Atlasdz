@@ -57,7 +57,25 @@ export function ProductForm({
           {state.error === 'conflict' ? t.conflict : common[state.error]}
         </p>
       )}
-      <p className="notice">{t.photo}</p>
+      {!revision && (
+        <fieldset>
+          <legend>{t.photo}</legend>
+          <div className="field">
+            <label htmlFor="photo1">{t.photoMain}</label>
+            <input
+              id="photo1"
+              name="photo1"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="photo2">{t.photoSecond}</label>
+            <input id="photo2" name="photo2" type="file" accept="image/jpeg,image/png,image/webp" />
+          </div>
+        </fieldset>
+      )}
       {revision && <p className="notice">{t.revisionBody}</p>}
       <div className="field">
         <label htmlFor="categoryId">{t.category}</label>
@@ -172,6 +190,9 @@ export function ProductReviewForm({
 }) {
   const [state, action, pending] = useActionState(reviewProductAction, {});
   const t = productsCopy[locale];
+  // A new product needs a photo from its proposal (the API refuses it too).
+  const missingPhoto =
+    submission.revisionOfSubmissionId === null && (submission.proposalPhotos?.length ?? 0) === 0;
   return (
     <form action={action} className="offer-form product-form">
       <input type="hidden" name="lang" value={locale} />
@@ -197,7 +218,7 @@ export function ProductReviewForm({
       )}
       <button
         className={decision === 'APPROVED' ? 'button' : 'button secondary'}
-        disabled={pending}
+        disabled={pending || (decision === 'APPROVED' && missingPhoto)}
       >
         {pending ? copy[locale].submitting : decision === 'APPROVED' ? t.approved : t.rejected}
       </button>

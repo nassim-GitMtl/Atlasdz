@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
 
 import { PlacePicker, type Place } from '@/components/place-picker';
@@ -7,10 +9,18 @@ import { Button, Field, LoadState, Notice, Screen, Segmented, text } from '@/com
 import { optionsValid, splitOptions } from '@/lib/collections';
 import { errorCode } from '@/lib/api';
 import { localized } from '@/lib/format';
+import {
+  MAX_PROPOSAL_PHOTOS,
+  photoBytes,
+  pickPhoto,
+  PROPOSAL_PHOTO_SIDE,
+  type PhotoSource,
+} from '@/lib/photo';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import type { CatalogCategory, ProductSpecKey, ProductSubmission } from '@/lib/types';
+import { colors } from '@/lib/theme';
 import { useRequest } from '@/lib/use-request';
 import { newRequestId } from '@/lib/uuid';
 import { SPEC_KEYS } from '@/lib/specs';
@@ -39,6 +49,17 @@ export default function NewProductScreen() {
   const [optionText, setOptionText] = useState('');
   const labels = splitOptions(optionText);
   const optionsOk = optionKind === 'none' || optionsValid(labels);
+  // 1 or 2 photos go with the proposal (staff cannot approve a new product without one).
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [denied, setDenied] = useState(false);
+
+  async function addPhoto(source: PhotoSource) {
+    setDenied(false);
+    const picked = await pickPhoto(source, PROPOSAL_PHOTO_SIDE);
+    if (picked === 'denied') setDenied(true);
+    else if (picked !== null)
+      setPhotos((current) => [...current, picked].slice(0, MAX_PROPOSAL_PHOTOS));
+  }
 
   async function submit() {
     if (!category) return;
@@ -68,6 +89,18 @@ export default function NewProductScreen() {
           ...(optionKind === 'none' ? {} : { variants: { kind: optionKind, labels } }),
         },
       });
+      // A photo that fails here shows as missing on the proposal, where it can be added again.
+      for (const photo of photos) {
+        try {
+          await session.request(`/api/v1/seller/product-submissions/${created.id}/photos`, {
+            rawBody: await photoBytes(photo),
+            contentType: 'image/jpeg',
+            timeoutMs: 60_000,
+          });
+        } catch {
+          // Shown on the next screen.
+        }
+      }
       router.replace(`/seller/product/${created.id}`);
     } catch (error) {
       setFailure(errorCode(error));
@@ -77,7 +110,10 @@ export default function NewProductScreen() {
   }
 
   const complete =
-    category && optionsOk && Object.values(form).every((value) => value.trim().length > 0);
+    category &&
+    optionsOk &&
+    photos.length > 0 &&
+    Object.values(form).every((value) => value.trim().length > 0);
   return (
     <Screen>
       <Text style={text.muted}>{t.catalog.reviewNote}</Text>
@@ -170,6 +206,42 @@ export default function NewProductScreen() {
           error={optionText.trim() !== '' && !optionsOk}
         />
       )}
+      <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
+      <Text style={text.muted}>{t.catalog.proposalNote}</Text>
+      {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
+      {photos.map((photo, index) => (
+        <View key={photo} style={styles.photoRow}>
+          <Photo
+            uri={photo}
+            label={`${t.catalog.proposalPhotos} ${index + 1}`}
+            style={styles.thumb}
+          />
+          <View style={styles.photoActions}>
+            <Button
+              label={t.catalog.removeExtra}
+              variant="secondary"
+              disabled={busy}
+              onPress={() => setPhotos((current) => current.filter((item) => item !== photo))}
+            />
+          </View>
+        </View>
+      ))}
+      {photos.length < MAX_PROPOSAL_PHOTOS ? (
+        <>
+          <Button
+            label={t.catalog.takePhoto}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => void addPhoto('camera')}
+          />
+          <Button
+            label={t.catalog.choosePhoto}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => void addPhoto('library')}
+          />
+        </>
+      ) : null}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       <Button
         label={t.catalog.submit}
@@ -180,3 +252,9 @@ export default function NewProductScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  photoRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  thumb: { width: 88, height: 88, borderRadius: 10, backgroundColor: colors.soft },
+  photoActions: { flex: 1, gap: 8 },
+});

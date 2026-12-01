@@ -9,7 +9,13 @@ import { errorCode } from '@/lib/api';
 import { imageUri } from '@/lib/config';
 import { fill, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
-import { photoBytes, pickPhoto, type PhotoSource } from '@/lib/photo';
+import {
+  MAX_PROPOSAL_PHOTOS,
+  photoBytes,
+  pickPhoto,
+  PROPOSAL_PHOTO_SIDE,
+  type PhotoSource,
+} from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { colors, radius } from '@/lib/theme';
@@ -50,7 +56,7 @@ export default function SellerProductScreen() {
     setFailure(null);
     setDenied(false);
     try {
-      const picked = await pickPhoto(source);
+      const picked = await pickPhoto(source, target === 'proposal' ? PROPOSAL_PHOTO_SIDE : 1600);
       if (picked === 'denied') {
         setDenied(true);
         return;
@@ -159,6 +165,9 @@ export default function SellerProductScreen() {
             <Card>
               <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
               <Text style={text.muted}>{t.catalog.proposalNote}</Text>
+              {proposalPhotos.length === 0 ? (
+                <Notice tone="error">{t.catalog.proposalMissing}</Notice>
+              ) : null}
               {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
               {failure && failedIn === 'proposal' ? (
                 <Notice tone="error">{errorMessage(t, failure)}</Notice>
@@ -180,7 +189,7 @@ export default function SellerProductScreen() {
                   </View>
                 </View>
               ))}
-              {proposalPhotos.length < MAX_EXTRA_PHOTOS + 1 ? (
+              {proposalPhotos.length < MAX_PROPOSAL_PHOTOS ? (
                 <>
                   <Button
                     label={t.catalog.takePhoto}

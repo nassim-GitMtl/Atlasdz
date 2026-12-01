@@ -135,6 +135,8 @@ export const copy = {
     variantSold: 'Option vendue :',
     variantsLocked:
       'Ce produit est déjà vendu sans options : proposez un nouveau produit pour la version avec tailles ou couleurs.',
+    photoRequired: 'Au moins une photo du produit est nécessaire (2 au plus) avant la validation.',
+    photoInvalid: 'Photo refusée : choisissez une image JPEG, PNG ou WebP de 5 Mo au plus.',
     unauthorized: 'Votre session a expiré. Reconnectez-vous pour continuer.',
     conflict:
       'Cette offre existe déjà ou son statut a changé. Actualisez la liste avant de réessayer.',
@@ -236,6 +238,8 @@ export const copy = {
     variantSold: 'Option sold:',
     variantsLocked:
       'This product is already sold without options: propose a new product for the version with sizes or colours.',
+    photoRequired: 'At least one product photo is needed (2 at most) before approval.',
+    photoInvalid: 'Photo refused: choose a JPEG, PNG or WebP image of at most 5 MB.',
     unauthorized: 'Your session expired. Sign in again to continue.',
     conflict:
       'This offer already exists or its status changed. Refresh the list before trying again.',
@@ -334,6 +338,8 @@ export const copy = {
     variantSold: 'الخيار المعروض:',
     variantsLocked:
       'هذا المنتج يُباع بالفعل دون خيارات: اقترح منتجًا جديدًا للنسخة ذات المقاسات أو الألوان.',
+    photoRequired: 'يلزم وجود صورة واحدة على الأقل للمنتج (صورتان كحد أقصى) قبل الموافقة.',
+    photoInvalid: 'الصورة مرفوضة: اختر صورة JPEG أو PNG أو WebP لا تتجاوز 5 ميغابايت.',
     unauthorized: 'انتهت جلستك. سجل الدخول من جديد للمتابعة.',
     conflict: 'هذا العرض موجود بالفعل أو تغيرت حالته. حدّث القائمة قبل المحاولة مجدداً.',
     unavailable: 'الخدمة لا تستجيب. يرجى المحاولة بعد قليل.',

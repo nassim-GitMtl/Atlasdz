@@ -13,7 +13,9 @@ export const productsCopy = {
     review: 'Modération des produits',
     body: 'Créez une fiche en français et en arabe. Après validation, ajoutez votre offre et configurez vos tarifs de livraison.',
     photo:
-      'Après l’envoi, ajoutez jusqu’à 8 photos à votre proposition depuis la liste ci-dessous (JPEG, PNG ou WebP, 5 Mo au plus) : l’équipe les voit avant de valider. Aucun lien externe.',
+      'Joignez 1 ou 2 photos du produit (JPEG, PNG ou WebP, 5 Mo au plus ; elles sont réduites à moins de 2 mégapixels) : l’équipe les voit avant de valider. Aucun lien externe.',
+    photoMain: 'Photo principale (obligatoire)',
+    photoSecond: 'Deuxième photo (facultative)',
     category: 'Catégorie',
     choose: 'Choisir une catégorie',
     titleFr: 'Nom du produit — français',
@@ -69,7 +71,9 @@ export const productsCopy = {
     review: 'Product moderation',
     body: 'Create a product page in French and Arabic. Once approved, add your offer and set your delivery rates.',
     photo:
-      'After sending, add up to 8 photos to your proposal from the list below (JPEG, PNG or WebP, 5 MB max): staff see them before approving. No external links.',
+      'Attach 1 or 2 product photos (JPEG, PNG or WebP, 5 MB max; they are reduced to under 2 megapixels): staff see them before approving. No external links.',
+    photoMain: 'Main photo (required)',
+    photoSecond: 'Second photo (optional)',
     category: 'Category',
     choose: 'Choose a category',
     titleFr: 'Product name — French',
@@ -124,7 +128,9 @@ export const productsCopy = {
     review: 'مراجعة المنتجات',
     body: 'أنشئ صفحة المنتج بالفرنسية والعربية. بعد الموافقة، أضف عرضك واضبط أسعار الشحن.',
     photo:
-      'بعد الإرسال، أضف حتى 8 صور إلى اقتراحك من القائمة أدناه (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى): يراها الفريق قبل الموافقة. بدون روابط خارجية.',
+      'أرفق صورة أو صورتين للمنتج (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى؛ تُصغَّر إلى أقل من 2 ميغابكسل): يراها الفريق قبل الموافقة. بدون روابط خارجية.',
+    photoMain: 'الصورة الرئيسية (إلزامية)',
+    photoSecond: 'صورة ثانية (اختيارية)',
     category: 'الفئة',
     choose: 'اختر فئة',
     titleFr: 'اسم المنتج بالفرنسية',

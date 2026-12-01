@@ -1,6 +1,7 @@
 'use client';
 import { LegalFields } from './legal-fields';
 
+import { MAX_PROPOSAL_PHOTOS } from '@atlas/contracts';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import {
@@ -376,9 +377,11 @@ const photoCopy = {
     full: 'Ce produit a déjà 7 photos supplémentaires : retirez-en une d’abord.',
     proposalTitle: 'Photos de la proposition',
     proposalNote:
-      'Vues par l’équipe avant validation. La première devient la photo principale ; 8 photos au plus.',
+      'Vues par l’équipe avant validation : 1 photo au moins, 2 au plus, réduites à moins de 2 mégapixels. La première devient la photo principale.',
+    proposalMissing:
+      'Aucune photo : l’équipe ne peut pas valider ce produit tant qu’une photo n’est pas ajoutée.',
     proposalLabel: 'Ajouter une photo (JPEG, PNG ou WebP, 5 Mo max.)',
-    proposalFull: 'Cette proposition a déjà 8 photos : retirez-en une d’abord.',
+    proposalFull: 'Cette proposition a déjà 2 photos : retirez-en une d’abord.',
     proposalClosed:
       'Cette proposition n’attend plus de validation : ses photos ne changent plus ici.',
     changed: 'Photos mises à jour.',
@@ -401,9 +404,10 @@ const photoCopy = {
     full: 'This product already has 7 extra photos: remove one first.',
     proposalTitle: 'Proposal photos',
     proposalNote:
-      'Staff see them before approving. The first becomes the main photo; 8 photos max.',
+      'Staff see them before approving: at least 1 photo, 2 at most, reduced to under 2 megapixels. The first becomes the main photo.',
+    proposalMissing: 'No photo: staff cannot approve this product until a photo is added.',
     proposalLabel: 'Add a photo (JPEG, PNG or WebP, 5 MB max.)',
-    proposalFull: 'This proposal already has 8 photos: remove one first.',
+    proposalFull: 'This proposal already has 2 photos: remove one first.',
     proposalClosed: 'This proposal is no longer awaiting review: its photos no longer change here.',
     changed: 'Photos updated.',
   },
@@ -424,9 +428,11 @@ const photoCopy = {
     removeExtra: 'إزالة',
     full: 'لهذا المنتج 7 صور إضافية بالفعل: أزل واحدة أولًا.',
     proposalTitle: 'صور الاقتراح',
-    proposalNote: 'يراها الفريق قبل الموافقة. تصبح الأولى الصورة الرئيسية؛ 8 صور كحد أقصى.',
+    proposalNote:
+      'يراها الفريق قبل الموافقة: صورة واحدة على الأقل وصورتان كحد أقصى، تُصغَّر إلى أقل من 2 ميغابكسل. تصبح الأولى الصورة الرئيسية.',
+    proposalMissing: 'لا توجد صورة: لا يمكن للفريق الموافقة على هذا المنتج قبل إضافة صورة.',
     proposalLabel: 'أضف صورة (JPEG أو PNG أو WebP، 5 ميغابايت كحد أقصى)',
-    proposalFull: 'لهذا الاقتراح 8 صور بالفعل: أزل واحدة أولًا.',
+    proposalFull: 'لهذا الاقتراح صورتان بالفعل: أزل واحدة أولًا.',
     proposalClosed: 'لم يعد هذا الاقتراح بانتظار المراجعة: لا تتغير صوره هنا بعد الآن.',
     changed: 'تم تحديث الصور.',
   },
@@ -576,18 +582,26 @@ export function ProposalPhotos({
   submissionId,
   photos,
   editable,
+  pending,
 }: {
   readonly locale: Locale;
   readonly submissionId: string;
   readonly photos: readonly { readonly id: string; readonly url: string }[];
   readonly editable: boolean;
+  /** Awaiting review: a proposal without a photo is flagged (it cannot be approved). */
+  readonly pending: boolean;
 }) {
   const t = photoCopy[locale];
-  if (!editable && photos.length === 0) return null;
+  if (!editable && !pending && photos.length === 0) return null;
   return (
     <section className="photo-strip" aria-label={t.proposalTitle}>
       <h3>{t.proposalTitle}</h3>
       <p className="muted">{t.proposalNote}</p>
+      {pending && photos.length === 0 && (
+        <p className="notice error" role="status">
+          {t.proposalMissing}
+        </p>
+      )}
       {photos.length > 0 && (
         <ul>
           {photos.map((photo, index) => (
@@ -610,7 +624,7 @@ export function ProposalPhotos({
           ))}
         </ul>
       )}
-      {editable && photos.length < 8 && (
+      {editable && photos.length < MAX_PROPOSAL_PHOTOS && (
         <ProductPhotoForm locale={locale} productId={submissionId} proposal />
       )}
     </section>

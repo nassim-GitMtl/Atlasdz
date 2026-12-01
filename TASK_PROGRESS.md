@@ -22,6 +22,7 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 ## 3b. Product photos when proposing (owner: yes)
 
 - [x] 3.2 Photos on a proposal (SC + app), seen by staff, adopted on approval (000055)
+- [x] 3.3 1–2 photos per new proposal (required before approval), stored under 2 MP
 
 ## 4. Sharing with link previews
 

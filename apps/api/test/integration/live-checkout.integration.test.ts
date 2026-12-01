@@ -6,6 +6,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import sharp from 'sharp';
 import { seedReferenceDeliveryDestinations } from '@atlas/commerce';
 import { runMigrations } from '@atlas/database';
 import { createLogger, loadRuntimeConfig } from '@atlas/platform';
@@ -297,19 +298,31 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         });
       assert.ok([400, 422].includes(refused.status), `specs ${JSON.stringify(specs)} refused`);
     }
-    const reviewed = await http()
-      .post(`/api/v1/admin/products/${submission.body.id}/review`)
-      .set(bearer(staff))
-      .send({ decision: 'APPROVED', expectedVersion: submission.body.rowVersion })
-      .expect((response) => assert.ok([200, 201].includes(response.status)));
-    const productId = reviewed.body.productId as string;
-    assert.ok(productId);
-
-    // Product photo: magic bytes are checked, then served publicly from /media.
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
       'base64',
     );
+    // A new product is approved only once its proposal has a photo.
+    const approveFirst = () =>
+      http()
+        .post(`/api/v1/admin/products/${submission.body.id}/review`)
+        .set(bearer(staff))
+        .send({ decision: 'APPROVED', expectedVersion: submission.body.rowVersion });
+    const noPhoto = await approveFirst().expect(422);
+    assert.equal(noPhoto.body.code, 'PRODUCT_PHOTO_REQUIRED');
+    await http()
+      .post(`/api/v1/seller/product-submissions/${submission.body.id}/photos`)
+      .set(bearer(seller))
+      .set('Content-Type', 'image/png')
+      .send(png)
+      .expect(201);
+    const reviewed = await approveFirst().expect((response) =>
+      assert.ok([200, 201].includes(response.status)),
+    );
+    const productId = reviewed.body.productId as string;
+    assert.ok(productId);
+
+    // Product photo: magic bytes are checked, then served publicly from /media.
     await http()
       .post(`/api/v1/seller/products/${productId}/image`)
       .set(bearer(seller))
@@ -356,15 +369,28 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       http().post(proposalPhotos).set(bearer(seller)).set('Content-Type', 'image/png');
     await http().post(proposalPhotos).set('Content-Type', 'image/png').send(png).expect(401);
     await upload().send(Buffer.from('<svg onload=alert(1)>')).expect(415);
+    // At most 2 photos per proposal, each stored under 2 megapixels.
     const cover = await upload().send(png).expect(201);
-    const extra = await upload().send(png).expect(201);
     const dropped = await upload().send(png).expect(201);
+    const third = await upload().send(png).expect(409);
+    assert.equal(third.body.code, 'PROPOSAL_PHOTO_LIMIT_REACHED');
     assert.match(cover.body.photo.url, /^\/media\/[0-9a-f-]{36}\.webp$/);
     await http()
       .post(`${proposalPhotos}/${dropped.body.photo.id}/remove`)
       .set(bearer(seller))
       .send({})
       .expect(200);
+    const big = await sharp({
+      create: { width: 2000, height: 2000, channels: 3, background: '#b5523b' },
+    })
+      .png()
+      .toBuffer();
+    const extra = await upload().send(big).expect(201);
+    const stored = await sharp(
+      (await http().get(extra.body.photo.url).expect(200)).body as Buffer,
+    ).metadata();
+    assert.ok((stored.width ?? 0) * (stored.height ?? 0) < 2_000_000, `${stored.width}px`);
+    assert.equal(stored.width, stored.height);
     await http().get(dropped.body.photo.url).expect(404);
     await http()
       .post(`${proposalPhotos}/${dropped.body.photo.id}/remove`)

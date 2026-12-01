@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { SellerApiError, submitProduct, reviewProduct } from '@/lib/api';
+import { uploadProductPhoto } from '@/lib/auth';
 import {
   parseProductValues,
   parseProductReview,
@@ -20,6 +21,7 @@ export interface ProductActionState {
   readonly values?: ProductValues;
   readonly reason?: string;
 }
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 async function originAllowed() {
   const h = await headers();
   return trustedMutationOrigin(process.env, h.get('origin'), h.get('host'));
@@ -36,13 +38,29 @@ export async function submitProductAction(
   if (!token) return { error: 'unauthorized', values };
   const parsed = parseProductValues(values);
   if (!parsed.success) return { error: 'invalid', values };
+  // A new product is sent with 1 or 2 photos (a revision keeps the product's photos).
+  const photos =
+    values.revisionOfSubmissionId === ''
+      ? ['photo1', 'photo2']
+          .map((key) => form.get(key))
+          .filter((file): file is File => file instanceof File && file.size > 0)
+      : [];
+  if (values.revisionOfSubmissionId === '') {
+    if (photos.length === 0) return { error: 'photoRequired', values };
+    if (photos.some((file) => file.size > 5 * 1024 * 1024 || !PHOTO_TYPES.includes(file.type)))
+      return { error: 'photoInvalid', values };
+  }
+  let submissionId: string;
   try {
-    await submitProduct(token, parsed.data);
+    submissionId = (await submitProduct(token, parsed.data)).id;
   } catch (error) {
     if (error instanceof SellerApiError && error.reason === 'VARIANTS_LOCKED')
       return { error: 'variantsLocked', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
+  // A photo that fails here leaves the proposal flagged "no photo" in the list, to add there.
+  for (const file of photos)
+    await uploadProductPhoto(token, submissionId, await file.arrayBuffer(), file.type, 'proposal');
   revalidatePath('/products');
   revalidatePath('/moderation/products');
   redirect(`${href('/products', localeFrom(String(form.get('lang'))))}&submitted=1`);
@@ -61,6 +79,8 @@ export async function reviewProductAction(
   try {
     await reviewProduct(token, id.data, input.data);
   } catch (error) {
+    if (error instanceof SellerApiError && error.reason === 'PRODUCT_PHOTO_REQUIRED')
+      return { error: 'photoRequired', reason };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', reason };
   }
   revalidatePath('/moderation/products');

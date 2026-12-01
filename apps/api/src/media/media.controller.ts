@@ -1,4 +1,4 @@
-import { SafeApplicationError, UuidSchema } from '@atlas/contracts';
+import { PROPOSAL_PHOTO_MAX_PIXELS, SafeApplicationError, UuidSchema } from '@atlas/contracts';
 import { Controller, Get, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -37,13 +37,13 @@ function sellerFor(request: AuthenticatedRequest, productId: string) {
 }
 
 /** Validates a raw image body and re-encodes it (the declared type is never trusted). */
-async function uploadedImage(body: unknown) {
+async function uploadedImage(body: unknown, maxPixels?: number) {
   if (!Buffer.isBuffer(body) || body.length === 0) {
     throw new SafeApplicationError('UNSUPPORTED_MEDIA_TYPE');
   }
   if (body.length > MAX_IMAGE_BYTES) throw new SafeApplicationError('PAYLOAD_TOO_LARGE');
   if (detectImage(body) === null) throw new SafeApplicationError('UNSUPPORTED_MEDIA_TYPE');
-  const normalized = await normalizeImage(body);
+  const normalized = await normalizeImage(body, maxPixels);
   if (normalized === null) throw new SafeApplicationError('UNSUPPORTED_MEDIA_TYPE');
   return normalized;
 }
@@ -120,7 +120,7 @@ export class SellerProductImageRemoveController {
 export class SellerSubmissionPhotosController {
   public constructor(@Inject(MEDIA_SERVICE) private readonly media: ProductMediaService) {}
 
-  /** Raw image body (image/jpeg, image/png or image/webp), at most 5 MiB. */
+  /** Raw image body (image/jpeg, image/png or image/webp), at most 5 MiB; stored under 2 MP. */
   @Post()
   @HttpCode(201)
   @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
@@ -130,7 +130,7 @@ export class SellerSubmissionPhotosController {
     @Param('submissionId') submissionId: string,
   ) {
     const { sellerId, userId } = sellerFor(request, submissionId);
-    const normalized = await uploadedImage(request.body);
+    const normalized = await uploadedImage(request.body, PROPOSAL_PHOTO_MAX_PIXELS);
     const result = await this.media.attachToSubmission({
       submissionId,
       sellerId,
@@ -141,7 +141,8 @@ export class SellerSubmissionPhotosController {
       correlationId: request.correlationId,
     });
     if (result.outcome === 'NOT_FOUND') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
-    if (result.outcome === 'LIMIT_REACHED') throw new SafeApplicationError('PHOTO_LIMIT_REACHED');
+    if (result.outcome === 'LIMIT_REACHED')
+      throw new SafeApplicationError('PROPOSAL_PHOTO_LIMIT_REACHED');
     return { submissionId, photo: { id: result.id, url: result.url } };
   }
 

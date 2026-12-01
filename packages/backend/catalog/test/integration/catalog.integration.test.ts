@@ -35,6 +35,13 @@ describe('PostgreSQL seller catalog', () => {
     pool = new Pool({ connectionString: testUrl.toString(), max: 6 });
     await seedSyntheticCatalog(pool, 'test');
     repository = new PostgresCatalogRepository(pool);
+    // A new product is approved only with a proposal photo: these tests attach one first, as
+    // the seller would (photo files are the API's concern; the row is what approval checks).
+    const review = repository.reviewProduct.bind(repository);
+    repository.reviewProduct = async (id, decision, reviewContext) => {
+      if (decision.decision === 'APPROVED') await attachProposalPhoto(id);
+      return review(id, decision, reviewContext);
+    };
   });
 
   after(async () => {
@@ -61,6 +68,16 @@ describe('PostgreSQL seller catalog', () => {
     deliveryFeeMinor: 50000,
   });
   const context = () => ({ actorUserId, correlationId: randomUUID() });
+  const attachProposalPhoto = (submissionId: string) =>
+    pool.query(
+      `INSERT INTO catalog.submission_photos
+         (id, submission_id, seller_id, uploaded_by, content_type, byte_size, sha256)
+       SELECT gen_random_uuid(), s.id, s.seller_id, $2, 'image/webp', 1, repeat('a', 64)
+       FROM catalog.product_submissions s
+       WHERE s.id = $1 AND s.revision_of_submission_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM catalog.submission_photos p WHERE p.submission_id = s.id)`,
+      [submissionId, actorUserId],
+    );
 
   it('updates only owned mutable offer terms with optimistic concurrency and immutable moderation', async () => {
     const sellerId = await newSeller();
@@ -435,6 +452,42 @@ describe('PostgreSQL seller catalog', () => {
     assert.equal(events.rows[0]?.['count'], 1);
   });
 
+  it('approves a new product only once its proposal has a photo', async () => {
+    const sellerId = await newSeller();
+    const category = (await repository.listProductCategories())[0];
+    assert.ok(category);
+    const proposal = await repository.submitProduct(
+      sellerId,
+      {
+        requestId: randomUUID(),
+        categoryId: category.id,
+        title: { fr: 'Produit sans photo', ar: 'منتج بلا صورة' },
+        description: { fr: 'Description de test', ar: 'وصف تجريبي' },
+      },
+      context(),
+    );
+    const withoutPhoto = Object.getPrototypeOf(repository).reviewProduct.bind(
+      repository,
+    ) as typeof repository.reviewProduct;
+    await assert.rejects(
+      withoutPhoto(proposal.id, { decision: 'APPROVED', expectedVersion: 1 }, context()),
+      (e: unknown) => e instanceof CatalogWriteError && e.code === 'PHOTO_REQUIRED',
+    );
+    // Nothing changed: still awaiting review, no product; refusing needs no photo.
+    const [pending] = (await repository.listPendingProducts()).filter(
+      (item) => item.id === proposal.id,
+    );
+    assert.equal(pending?.status, 'PENDING_REVIEW');
+    assert.equal(pending?.productId, null);
+    await attachProposalPhoto(proposal.id);
+    const approved = await withoutPhoto(
+      proposal.id,
+      { decision: 'APPROVED', expectedVersion: 1 },
+      context(),
+    );
+    assert.ok(approved.productId);
+  });
+
   it('submits products privately with concurrent retry safety and seller isolation', async () => {
     const sellerId = await newSeller();
     const other = await newSeller();
@@ -484,7 +537,8 @@ describe('PostgreSQL seller catalog', () => {
     );
     const selected = (await repository.listOfferProducts()).find((p) => p.id === review.productId);
     assert.ok(selected);
-    assert.equal(selected.imageUrl, '/assets/product-placeholder.svg');
+    // The proposal's photo became the product's cover.
+    assert.match(selected.imageUrl, /^\/media\/[0-9a-f-]{36}\.webp$/);
     assert.equal(await repository.getProduct(selected.slug), null);
     const offer = await repository.createOffer(
       sellerId,

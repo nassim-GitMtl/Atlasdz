@@ -46,7 +46,9 @@ export type CatalogWriteErrorCode =
   /** An offer on a product with options must name one of its options. */
   | 'VARIANT_REQUIRED'
   /** Options cannot be added to a product already sold without them (stock has no size). */
-  | 'VARIANTS_LOCKED';
+  | 'VARIANTS_LOCKED'
+  /** A new product is approved only with at least one photo from its proposal. */
+  | 'PHOTO_REQUIRED';
 
 export class CatalogWriteError extends Error {
   public constructor(public readonly code: CatalogWriteErrorCode) {
@@ -724,6 +726,11 @@ export class PostgresCatalogRepository {
         );
         await applyVariants(client, productId, prior.variants);
       } else if (data.decision === 'APPROVED') {
+        const photo = await client.query(
+          'SELECT 1 FROM catalog.submission_photos WHERE submission_id = $1 LIMIT 1',
+          [id],
+        );
+        if (photo.rowCount === 0) throw new CatalogWriteError('PHOTO_REQUIRED');
         productId = randomUUID();
         await client.query(
           `INSERT INTO catalog.products (id,category_id,slug,title_fr,title_ar,description_fr,description_ar,image_url,status,moderation_status,specs,title_en,description_en)

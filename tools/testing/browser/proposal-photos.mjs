@@ -1,114 +1,148 @@
-// Photos on a product proposal, local stack (Seller Center 3002, API 3003): the demo seller
-// proposes a product, adds a photo from its card in Seller Center, sees it as the main photo,
-// removes it; the demo admin sees the proposal's photos while reviewing. The test proposal is
-// refused at the end so the moderation queue stays clean. Synthetic data.
+// New-product proposals need 1–2 photos (Seller Center, local stack): the form requires a main
+// photo and sends it with the proposal; staff cannot approve a proposal without a photo. Test
+// proposals are refused at the end (local database only).
+//
+// Run from a folder where `playwright` is installed: node proposal-photos.mjs <repo> <output dir>
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
-
+const ROOT = process.argv[2];
+const OUT = process.argv[3];
+const sharp = createRequire(join(ROOT, 'apps/api/package.json'))('sharp');
 const SC = 'http://127.0.0.1:3002';
-const API = 'http://127.0.0.1:3003';
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
-);
+const API = 'http://127.0.0.1:3003/api/v1';
 const results = [];
 const check = async (name, fn) => {
   try {
     await fn();
     results.push(['PASS', name]);
-  } catch (error) {
-    results.push(['FAIL', name, String(error?.message ?? error).split('\n')[0]]);
+  } catch (e) {
+    results.push(['FAIL', name, String(e?.message ?? e).split('\n')[0]]);
   }
 };
-const call = async (path, token, body) => {
-  const response = await fetch(`${API}${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: {
-      'content-type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  if (!response.ok) throw new Error(`${path} → ${response.status}`);
-  return response.json();
+const expect = (c, m) => {
+  if (!c) throw new Error(m);
 };
 const session = async (account) =>
-  (await call('/api/v1/local/session', null, { account })).accessToken;
+  (
+    await (
+      await fetch(`${API}/local/session`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ account }),
+      })
+    ).json()
+  ).accessToken;
 const seller = await session('seller');
 const admin = await session('admin');
-const category = (await call('/api/v1/seller/products/categories', seller)).items[0];
-const proposal = await call('/api/v1/seller/products', seller, {
-  requestId: crypto.randomUUID(),
-  categoryId: category.id,
-  title: { fr: 'Proposition photo (test)', ar: 'اقتراح بصورة (اختبار)' },
-  description: { fr: 'Proposition de test.', ar: 'اقتراح تجريبي.' },
-});
-const login = async (page, account) => {
-  await page.goto(`${SC}/local-login`);
-  await page
-    .locator(`form:has(input[value=${account}]) button[type=submit], button[value=${account}]`)
-    .first()
-    .click();
-  // Wait for the signed-in redirect rather than a fixed delay.
-  await page.waitForURL((url) => !url.pathname.startsWith('/local-login'), { timeout: 15000 });
-};
+const photoFile = join(OUT, 'proposal-photo.jpg');
+await sharp({ create: { width: 2400, height: 1800, channels: 3, background: '#2f6f5e' } })
+  .jpeg()
+  .toFile(photoFile);
+const created = [];
+const tag = `Test photo ${Date.now()}`;
 const browser = await chromium.launch();
+const login = async (account) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  await page.goto(`${SC}/local-login?lang=fr`);
+  await page.locator(`form:has(input[name=account][value=${account}]) button`).first().click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/local-login'), { timeout: 15000 });
+  return page;
+};
 try {
-  const page = await (
-    await browser.newContext({ viewport: { width: 1280, height: 900 } })
-  ).newPage();
-  await login(page, 'seller');
-  const card = page.locator('article', { has: page.locator(`#proposal-${proposal.id}`) });
-  await check('seller adds a photo to the proposal and sees it as the main photo', async () => {
+  const page = await login('seller');
+  await check('the form requires a main photo and sends it with the proposal', async () => {
     await page.goto(`${SC}/products?lang=fr`);
-    await page.setInputFiles(`#proposal-${proposal.id}`, {
-      name: 'photo.png',
-      mimeType: 'image/png',
-      buffer: PNG,
-    });
-    await card.getByRole('button', { name: 'Ajouter la photo' }).click();
-    await card.getByText('Photo publiée.').waitFor({ timeout: 15000 });
-    await page.reload();
-    await card.getByText('Photo principale', { exact: true }).waitFor({ timeout: 10000 });
-    const listed = (await call('/api/v1/seller/products', seller)).items.find(
-      (item) => item.id === proposal.id,
+    expect(
+      (await page.locator('#photo1').getAttribute('required')) !== null,
+      'photo1 not required',
     );
-    if (listed?.proposalPhotos?.length !== 1) throw new Error('photo not on the proposal');
+    await page.locator('#categoryId').selectOption({ index: 1 });
+    await page.fill('#titleFr', tag);
+    await page.fill('#titleAr', 'منتج تجريبي');
+    await page.fill('#descriptionFr', 'Proposition de test avec photo.');
+    await page.fill('#descriptionAr', 'اقتراح تجريبي بصورة.');
+    await page.screenshot({ path: join(OUT, 'proposal-form.png'), fullPage: true });
+    await page.locator('#photo1').setInputFiles(photoFile);
+    await page.locator('form.product-form button.button').last().click();
+    await page.waitForURL(/\/products\?.*submitted=1/, { timeout: 20000 });
+    const mine = (
+      await (
+        await fetch(`${API}/seller/products`, { headers: { authorization: `Bearer ${seller}` } })
+      ).json()
+    ).items.find((i) => i.title.fr === tag);
+    expect(mine, 'proposal not found');
+    created.push(mine);
+    expect(mine.proposalPhotos?.length === 1, `photos ${mine.proposalPhotos?.length}`);
   });
-  await check('admin sees the proposal photo while reviewing', async () => {
-    const staff = await (
-      await browser.newContext({ viewport: { width: 1280, height: 900 } })
-    ).newPage();
-    await login(staff, 'admin');
+  // A proposal sent without photo (older proposals, or a failed upload).
+  const bare = await (
+    await fetch(`${API}/seller/products`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${seller}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        requestId: crypto.randomUUID(),
+        categoryId: created[0]?.category.id,
+        title: { fr: `${tag} sans photo`, ar: 'بلا صورة' },
+        description: { fr: 'Sans photo.', ar: 'بلا صورة.' },
+      }),
+    })
+  ).json();
+  if (bare.id) created.push(bare);
+  await check('the seller sees that a proposal without photo cannot be approved', async () => {
+    await page.goto(`${SC}/products?lang=fr`);
+    await page
+      .getByText(/Aucune photo : l’équipe ne peut pas valider/)
+      .first()
+      .waitFor({ timeout: 10000 });
+  });
+  await page.close();
+  const staff = await login('admin');
+  await check('staff: Approve is off without a photo, on with one', async () => {
     await staff.goto(`${SC}/moderation/products?lang=fr`);
-    const reviewCard = staff.locator('article', { hasText: 'Proposition photo (test)' }).first();
-    await reviewCard.getByText('Photos de la proposition').waitFor({ timeout: 10000 });
-    if ((await reviewCard.locator('img[src^="/media/"]').count()) !== 1)
-      throw new Error('photo not shown to staff');
-    if ((await reviewCard.getByRole('button', { name: 'Retirer' }).count()) !== 0)
-      throw new Error('staff view should be read-only');
-  });
-  await check('seller removes the photo', async () => {
-    await page.goto(`${SC}/products?lang=fr`);
-    await card.getByRole('button', { name: 'Retirer' }).click();
-    // The page re-renders without the photo once it is removed.
-    for (let i = 0; i < 20 && (await card.locator('img[src^="/media/"]').count()) > 0; i += 1)
-      await page.waitForTimeout(500);
-    const listed = (await call('/api/v1/seller/products', seller)).items.find(
-      (item) => item.id === proposal.id,
+    const item = (title) =>
+      staff.locator('article, li, section.card, .card').filter({ hasText: title }).last();
+    const approveOf = (title) =>
+      item(title).locator('form:has(input[name=decision][value=APPROVED]) button');
+    await approveOf(`${tag} sans photo`).waitFor({ timeout: 10000 });
+    expect(await approveOf(`${tag} sans photo`).isDisabled(), 'approve enabled without photo');
+    const withPhoto = staff
+      .locator('article, li, section.card, .card')
+      .filter({ hasText: tag })
+      .filter({ hasNotText: 'sans photo' })
+      .last();
+    expect(
+      !(await withPhoto
+        .locator('form:has(input[name=decision][value=APPROVED]) button')
+        .isDisabled()),
+      'approve disabled with photo',
     );
-    if (listed?.proposalPhotos) throw new Error('photo still on the proposal');
+    await item(`${tag} sans photo`).screenshot({ path: join(OUT, 'proposal-staff.png') });
   });
+  await check('the API refuses approving without a photo', async () => {
+    const r = await fetch(`${API}/admin/products/${bare.id}/review`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${admin}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ decision: 'APPROVED', expectedVersion: bare.rowVersion }),
+    });
+    const body = await r.json();
+    expect(r.status === 422 && body.code === 'PRODUCT_PHOTO_REQUIRED', `${r.status} ${body.code}`);
+  });
+  await staff.close();
 } finally {
+  for (const p of created)
+    await fetch(`${API}/admin/products/${p.id}/review`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${admin}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        decision: 'REJECTED',
+        expectedVersion: p.rowVersion,
+        reason: 'Proposition de test (photos), refusée automatiquement.',
+      }),
+    });
   await browser.close();
-  // Keep the local moderation queue clean: the test proposal is refused.
-  await call(`/api/v1/admin/products/${proposal.id}/review`, admin, {
-    decision: 'REJECTED',
-    expectedVersion: proposal.rowVersion,
-    reason: 'Proposition de test automatique.',
-  }).catch(() => {});
 }
-for (const [status, name, detail] of results)
-  console.log(`${status} ${name}${detail ? ` — ${detail}` : ''}`);
-const failed = results.filter(([status]) => status === 'FAIL').length;
+for (const [s, n, d] of results) console.log(`${s} ${n}${d ? ` — ${d}` : ''}`);
+const failed = results.filter(([s]) => s === 'FAIL').length;
 console.log(`${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);

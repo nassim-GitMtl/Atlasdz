@@ -101,6 +101,11 @@ store screen; a check of other values shows nothing, and the demo seller's accou
 the badge is hidden (then shown). The row is removed at the end. The staff
 panel needs a real staff login with MFA; its API flow is in the integration test.
 
+`proposal-photos.mjs` (Seller Center, API; run with `<repo> <output dir>`): the new-product
+form requires a main photo and sends it with the proposal; a proposal without photo is flagged
+for the seller, its Approve button is off for staff and the API refuses it (422). The test
+proposals are refused at the end.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

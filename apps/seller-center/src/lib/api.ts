@@ -52,9 +52,12 @@ export class SellerApiError extends Error {
 }
 const fieldReason = async (response: Response): Promise<string | undefined> => {
   const body = (await response.json().catch(() => null)) as {
+    code?: unknown;
     details?: { fields?: { reason?: unknown }[] };
   } | null;
-  const reason = body?.details?.fields?.[0]?.reason;
+  const reason =
+    body?.details?.fields?.[0]?.reason ??
+    (body?.code === 'VALIDATION_FAILED' ? undefined : body?.code);
   return typeof reason === 'string' && /^[A-Z][A-Z0-9_]{2,119}$/.test(reason) ? reason : undefined;
 };
 /** Checkout (and delivery settings) switched off in this environment, e.g. a test copy. */

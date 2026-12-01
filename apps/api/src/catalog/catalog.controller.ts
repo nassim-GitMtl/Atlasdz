@@ -49,6 +49,8 @@ export const translateWriteError = (error: unknown): never => {
       throw new SafeApplicationError('OFFER_STATE_CONFLICT');
     case 'OFFER_INVALID':
       throw new SafeApplicationError('VALIDATION_FAILED');
+    case 'PHOTO_REQUIRED':
+      throw new SafeApplicationError('PRODUCT_PHOTO_REQUIRED');
     case 'VARIANT_REQUIRED':
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [{ path: 'variantId', reason: 'VARIANT_REQUIRED' }],

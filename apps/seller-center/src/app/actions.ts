@@ -51,7 +51,10 @@ export interface ActionState {
     /** A product with options: the offer must say which option it sells. */
     | 'variantRequired'
     /** Options cannot be added to a product already sold without them. */
-    | 'variantsLocked';
+    | 'variantsLocked'
+    /** A new product proposal needs 1 or 2 photos (and staff cannot approve one without). */
+    | 'photoRequired'
+    | 'photoInvalid';
   readonly values?: OfferValues;
 }
 

@@ -206,6 +206,10 @@ export const MediaUrlSchema = z
   .regex(
     /^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png|webp)$/,
   );
+/** A new product proposal carries 1 or 2 photos (at least 1 before staff can approve it). */
+export const MAX_PROPOSAL_PHOTOS = 2;
+/** Proposal photos are stored under 2 megapixels. */
+export const PROPOSAL_PHOTO_MAX_PIXELS = 1_990_000;
 /** Extra photos a product may show after its cover photo. */
 export const MAX_GALLERY_PHOTOS = 7;
 export const GalleryPhotoSchema = z.object({ id: UuidSchema, url: MediaUrlSchema }).strict();
