@@ -63,3 +63,10 @@ New migrations: run `node dist/cli.js migrate`
 in `packages/database` with the `atlas_owner` URL (pooler port 5432) and
 `NODE_EXTRA_CA_CERTS=~/atlas-vercel/supabase-ca.pem`. `.vercelignore` keeps `.env*`, secrets and
 local data out of every upload.
+
+## Staff account
+
+Staff accounts have every staff power (one role, `MARKETPLACE_STAFF`). The test copy has none
+until the owner creates one with `tools/deployment/test-copy-create-staff.mjs` (password typed
+in the terminal, read from stdin), then signs in to the Seller Center and enrolls an
+authenticator app.
