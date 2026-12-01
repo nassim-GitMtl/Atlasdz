@@ -17,7 +17,7 @@ import { api, errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { OptionChips } from '@/components/option-chips';
 import { defaultVariant, offersFor, summarize } from '@/lib/collections';
-import { SHOP_URL } from '@/lib/config';
+import { shareLink } from '@/lib/config';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { discountPercent } from '@/lib/promotion';
@@ -81,7 +81,7 @@ export default function ProductScreen() {
   const title = item ? localized(item.title, locale) : '';
   const share = () =>
     void Share.share({
-      message: fill(t.product.shareText, { title, url: `${SHOP_URL}/product/${slug}` }),
+      message: fill(t.product.shareText, { title, url: shareLink(`/product/${slug}`, locale) }),
     });
   // Sellers browse the shop but buy with a customer account.
   const buying = session.actor !== 'seller';

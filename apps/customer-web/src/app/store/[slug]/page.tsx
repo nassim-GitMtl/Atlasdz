@@ -10,7 +10,8 @@ import { EmptyState } from '@/components/states';
 import { CatalogNotFoundError, getProductPage, getReviews, getSeller } from '@/lib/catalog-api';
 import { copy, intlLocale, lang, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 import type { Metadata } from 'next';
-import { shareImage, shareLocale } from '@/lib/share-meta';
+import { shareImage, shareLocale, sharePath } from '@/lib/share-meta';
+import { ShareButton } from '@/components/share-button';
 
 export async function generateMetadata({
   params,
@@ -40,7 +41,7 @@ export async function generateMetadata({
       type: 'website',
       siteName: 'atlas dz',
       locale: shareLocale(locale),
-      url: locale === 'fr' ? path : `${path}?lang=${locale}`,
+      url: sharePath(path, locale),
       title: seller.name,
       description,
       images: [image],
@@ -91,6 +92,12 @@ export default async function StorePage({
           <div>
             <p className="eyebrow">{t.sellerStore}</p>
             <h1>{seller.name}</h1>
+            <ShareButton
+              title={seller.name}
+              locale={locale}
+              path={sharePath(`/store/${seller.slug}`, locale)}
+              origin={process.env['CUSTOMER_WEB_ORIGIN']}
+            />
             <p>{text(seller.description, locale)}</p>
             {seller.legal && (
               <details className="seller-legal">

@@ -1529,24 +1529,30 @@ button.button[disabled] {
   font-weight: 600;
   white-space: nowrap;
 }
-/* Share a product page. */
+/* Share a product or store page. */
+.share-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
 .share-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 36px;
   padding: 6px 12px;
-  margin-bottom: 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
   font: inherit;
   font-size: 14px;
+  text-decoration: none;
   cursor: pointer;
 }
 .share-copied {
-  margin-inline-start: 8px;
   color: #067647;
   font-size: 13px;
 }

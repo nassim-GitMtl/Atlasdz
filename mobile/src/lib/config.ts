@@ -24,3 +24,7 @@ export function imageUri(path: string, size: 'small' | 'large' = 'large'): strin
 /** A page of the shop website in the chosen language (legal pages, data download). */
 export const webPage = (path: string, locale: 'fr' | 'ar' | 'en') =>
   `${SHOP_URL}${path}?lang=${locale}`;
+
+/** A shop page to share: its canonical address, keeping the reader's language (as the shop does). */
+export const shareLink = (path: string, locale: 'fr' | 'ar' | 'en') =>
+  locale === 'fr' ? `${SHOP_URL}${path}` : `${SHOP_URL}${path}?lang=${locale}`;

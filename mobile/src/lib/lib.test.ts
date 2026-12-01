@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { api, ApiError } from './api';
-import { API_URL, imageUri, SHOP_URL, webPage } from './config';
+import { API_URL, imageUri, shareLink, SHOP_URL, webPage } from './config';
 import { contactErrors, emptyContact } from './contact';
 import { fill, formatMoney, formatTime, normalizePhone } from './format';
 import { canCancel, canConfirmReceipt, statusTone } from './order-status';
@@ -26,6 +26,10 @@ describe('config', () => {
       `${SHOP_URL}/assets/product-air-fryer.png`,
     );
     assert.equal(webPage('/legal/conditions', 'ar'), `${SHOP_URL}/legal/conditions?lang=ar`);
+  });
+  it('shares shop pages at their canonical address in the reader language', () => {
+    assert.equal(shareLink('/product/air-fryer-5l', 'fr'), `${SHOP_URL}/product/air-fryer-5l`);
+    assert.equal(shareLink('/store/maison-plus', 'ar'), `${SHOP_URL}/store/maison-plus?lang=ar`);
   });
 });
 

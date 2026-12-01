@@ -37,3 +37,15 @@ export function productShareLine(
     return `${sellers.length > 1 ? 'From ' : ''}${price} · ${one ? `Sold by ${one}` : `${sellers.length} sellers`} · Cash on delivery`;
   return `${sellers.length > 1 ? 'À partir de ' : ''}${price} · ${one ? `Vendu par ${one}` : `${sellers.length} vendeurs`} · Paiement à la livraison`;
 }
+
+/** The address a page is shared at: its canonical path, with the reader's language kept. */
+export const sharePath = (path: string, locale: 'fr' | 'ar' | 'en') =>
+  locale === 'fr' ? path : `${path}?lang=${locale}`;
+
+/** WhatsApp and Facebook share links for an absolute page address. */
+export function shareTargets(url: string, title: string) {
+  return {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+  };
+}

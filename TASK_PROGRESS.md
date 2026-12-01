@@ -26,7 +26,7 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 ## 4. Sharing with link previews
 
 - [x] 4.1 Link previews: product (price, seller, COD), store, default card; JPEG copies
-- [ ] 4.2 Share to WhatsApp/Facebook buttons (shop and app)
+- [x] 4.2 Share bar (share sheet/copy, WhatsApp, Facebook) on product + store; app store share
 
 ## 5. Verified seller badge
 

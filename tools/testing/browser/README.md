@@ -89,6 +89,11 @@ seller removes it. The test proposal is refused at the end.
 set): a product, a store and the home page fetched like WhatsApp's and Facebook's crawlers carry
 Open Graph tags (price line, absolute image) and the image loads as JPEG/PNG under 600 KB.
 
+`share-buttons.mjs` (shop with `CUSTOMER_WEB_ORIGIN`, app web export, API): product and store
+pages link to WhatsApp and Facebook with their canonical address in the reader's language,
+"Partager" copies the link without a share sheet, the bar fits 360 px, and the app's store
+screen shares the store page.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

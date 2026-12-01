@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { ProductCard } from '@/components/product-card';
@@ -8,7 +9,7 @@ import { Photo } from '@/components/photo';
 import { SellerLegal } from '@/components/seller-legal';
 import { Button, Card, Empty, LoadState, Notice, text } from '@/components/ui';
 import { api } from '@/lib/api';
-import { imageUri } from '@/lib/config';
+import { imageUri, shareLink } from '@/lib/config';
 import { fill, formatDate, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { colors, gap } from '@/lib/theme';
@@ -30,6 +31,14 @@ export default function StoreScreen() {
   const reviews = useRequest(`reviews:seller:${slug}`, () =>
     api<ReviewPage>(`/api/v1/catalog/sellers/${encodeURIComponent(slug)}/reviews`),
   );
+  // The same message as a product: the store name and its shop page in the reader's language.
+  const share = () =>
+    void Share.share({
+      message: fill(t.product.shareText, {
+        title: seller.data?.name ?? '',
+        url: shareLink(`/store/${slug}`, locale),
+      }),
+    });
   const reload = () => {
     void seller.reload();
     void products.reload();
@@ -50,7 +59,24 @@ export default function StoreScreen() {
       }
       ListHeaderComponent={
         <View style={styles.header}>
-          <Stack.Screen options={{ title: seller.data?.name ?? '' }} />
+          <Stack.Screen
+            options={{
+              title: seller.data?.name ?? '',
+              headerRight: seller.data
+                ? () => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t.common.share}
+                      onPress={share}
+                      hitSlop={10}
+                      style={styles.headerButton}
+                    >
+                      <Ionicons name="share-outline" size={23} color={colors.olive} />
+                    </Pressable>
+                  )
+                : undefined,
+            }}
+          />
           <LoadState
             loading={seller.loading && !seller.data}
             error={seller.data ? undefined : seller.error}
@@ -108,4 +134,5 @@ const styles = StyleSheet.create({
   content: { padding: gap, gap: 12, paddingBottom: 40 },
   row: { gap: 12 },
   header: { gap: 12 },
+  headerButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });

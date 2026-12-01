@@ -25,7 +25,7 @@ import {
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
 import { copy, localizedHref, resolveLocale, text, type SearchParams, lang } from '@/lib/i18n';
-import { productShareLine, shareImage, shareLocale } from '@/lib/share-meta';
+import { productShareLine, shareImage, shareLocale, sharePath } from '@/lib/share-meta';
 import { formatMoney } from '@/lib/catalog-view';
 
 export async function generateMetadata({
@@ -48,7 +48,7 @@ export async function generateMetadata({
   const sellers = [...new Set(product.offers.map((offer) => offer.seller.name))];
   const line = productShareLine(locale, formatMoney(lowest.priceMinor, locale), sellers);
   const image = shareImage(product.imageUrl);
-  const url = locale === 'fr' ? `/product/${slug}` : `/product/${slug}?lang=${locale}`;
+  const url = sharePath(`/product/${slug}`, locale);
   return {
     title,
     description,
@@ -182,7 +182,12 @@ export default async function ProductPage({
           <div className="product-detail__content">
             <p className="eyebrow">{text(product.category.title, locale)}</p>
             <h1>{title}</h1>
-            <ShareButton title={title} locale={locale} />
+            <ShareButton
+              title={title}
+              locale={locale}
+              path={sharePath(`/product/${product.slug}`, locale)}
+              origin={process.env['CUSTOMER_WEB_ORIGIN']}
+            />
             <p className="product-description">{text(product.description, locale)}</p>
             <OfferSelector
               offers={product.offers}
