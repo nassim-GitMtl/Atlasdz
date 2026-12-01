@@ -154,6 +154,25 @@ const SellerDetail = z.object({
     description: Localized,
     createdAt: z.string(),
     closedAt: z.string().nullable(),
+    /** Declared register and NIF (null while incomplete), and the staff check of them. */
+    legal: z
+      .object({
+        legalName: z.string(),
+        registerKind: z.string(),
+        registerNumber: z.string(),
+        taxId: z.string(),
+      })
+      .nullable()
+      .optional(),
+    verification: z
+      .object({
+        verifiedAt: z.string(),
+        verifiedBy: z.string().nullable(),
+        /** False when the seller changed its declared identity since the check. */
+        current: z.boolean(),
+      })
+      .nullable()
+      .optional(),
   }),
   users: z.array(
     z.object({
@@ -202,6 +221,13 @@ const Done = z.object({}).passthrough();
 const path = (id: string) => encodeURIComponent(id);
 export const getSellerDetail = (token: string, id: string) =>
   call(`/api/v1/admin/sellers/${path(id)}/detail`, SellerDetail, token);
+/** Staff confirm they checked the register document and NIF (verified badge). */
+export const verifySeller = (token: string, id: string) =>
+  call(`/api/v1/admin/sellers/${path(id)}/verification`, Done, token, {
+    checks: { register: true, taxId: true },
+  });
+export const removeSellerVerification = (token: string, id: string, reason: string) =>
+  call(`/api/v1/admin/sellers/${path(id)}/verification/remove`, Done, token, { reason });
 export const closeSeller = (token: string, id: string) =>
   call(`/api/v1/admin/sellers/${path(id)}/close`, Done, token, {});
 export const setOfferStatusAdmin = (token: string, id: string, status: 'SUSPENDED' | 'APPROVED') =>

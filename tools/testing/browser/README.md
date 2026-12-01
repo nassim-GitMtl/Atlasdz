@@ -94,6 +94,12 @@ pages link to WhatsApp and Facebook with their canonical address in the reader's
 "Partager" copies the link without a share sheet, the bar fits 360 px, and the app's store
 screen shares the store page.
 
+`verified-seller.mjs` (shop, app web export, API, local database; run with
+`node --env-file=.env.local verified-seller.mjs <repo>`): a temporary register + NIF check on a
+seller shows "Vendeur vérifié" with its meaning on the shop store page, its offers and the app
+store screen; a check of other values shows nothing. The row is removed at the end. The staff
+panel needs a real staff login with MFA; its API flow is in the integration test.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

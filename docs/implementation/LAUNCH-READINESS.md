@@ -76,6 +76,10 @@ Prerequisites: the server is deployed (`infra/release/vps/README.md` §1–3) wi
 4. **Approval.** Staff → _Demandes vendeurs_: ask the vendor for the register extract and the
    NIF document, compare them with the declared values, tick both confirmations, then approve
    (the API refuses an approval without them, or while the legal identity is incomplete).
+   The approval records that check: the store and its offers show "Vendeur vérifié" with what
+   was checked and when. If the vendor later changes its name, register or NIF, the badge hides
+   until staff check again (Admin → seller → _Vérification RC + NIF_), where staff can also
+   remove it with a reason. Sellers approved before 000056 have no badge until checked there.
 5. **Vendor setup.** Delivery rates (wilaya rate plus commune exceptions, COD collector, stated
    days), products with photos (staff review each), offers with stock, optional logo, holiday
    mode off. Optional: team members and discount codes.

@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { AccountActionForm, SellerStatusForm } from '@/components/admin-forms';
+import {
+  AccountActionForm,
+  SellerStatusForm,
+  SellerVerificationPanel,
+} from '@/components/admin-forms';
+import { verificationCopy } from '@/lib/verification-copy';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getSellerDetail } from '@/lib/admin';
@@ -86,6 +91,21 @@ export default async function AdminSeller({
                   }}
                 />
               )}
+            </section>
+            <section className="panel panel--pad" aria-labelledby="verification">
+              <h2 id="verification" className="panel-title">
+                {verificationCopy[locale].title}
+              </h2>
+              <SellerVerificationPanel
+                locale={locale}
+                sellerId={d.seller.sellerId}
+                approved={d.seller.status === 'APPROVED' && !closed}
+                legal={d.seller.legal}
+                verification={d.seller.verification}
+                formatDate={
+                  d.seller.verification ? orderDate(d.seller.verification.verifiedAt, locale) : null
+                }
+              />
             </section>
             <section className="panel panel--pad" aria-labelledby="logins">
               <h2 id="logins" className="panel-title">

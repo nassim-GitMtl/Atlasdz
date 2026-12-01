@@ -23,8 +23,8 @@ function staff(request: StaffRequest): string {
   if (principal.actorType !== 'staff') throw new SafeApplicationError('FORBIDDEN');
   return principal.userId;
 }
-function invalid(path: string): never {
-  throw new SafeApplicationError('VALIDATION_FAILED', { fields: [{ path, reason: 'INVALID' }] });
+function invalid(path: string, reason = 'INVALID'): never {
+  throw new SafeApplicationError('VALIDATION_FAILED', { fields: [{ path, reason }] });
 }
 function body(input: unknown, keys: readonly string[]): Record<string, unknown> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) invalid('body');
@@ -164,6 +164,54 @@ export class AdminController {
     );
     if (!ok) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     return { sellerId: id, status };
+  }
+
+  /**
+   * Verified badge: staff confirm they checked the seller's register document and NIF against
+   * its declared identity. Both confirmations are required, as at approval.
+   */
+  @Post('sellers/:id/verification')
+  @HttpCode(200)
+  @RequirePermission('seller.manage', GLOBAL)
+  @RateLimited('authenticated', 'admin.sellers.verification')
+  public async verifySeller(
+    @Req() request: StaffRequest,
+    @Param('id') id: string,
+    @Body() input: unknown,
+  ) {
+    const actor = staff(request);
+    const checks = body(input, ['checks'])['checks'];
+    const confirmed =
+      typeof checks === 'object' &&
+      checks !== null &&
+      (checks as Record<string, unknown>)['register'] === true &&
+      (checks as Record<string, unknown>)['taxId'] === true;
+    if (!confirmed) invalid('checks', 'VERIFICATION_REQUIRED');
+    const outcome = await this.admin.verifySeller(uuid(id), actor, request.correlationId);
+    if (outcome === 'NOT_FOUND') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    if (outcome === 'LEGAL_MISSING') invalid('legal', 'LEGAL_MISSING');
+    return { sellerId: id, status: 'VERIFIED' };
+  }
+
+  @Post('sellers/:id/verification/remove')
+  @HttpCode(200)
+  @RequirePermission('seller.manage', GLOBAL)
+  @RateLimited('authenticated', 'admin.sellers.verification')
+  public async removeSellerVerification(
+    @Req() request: StaffRequest,
+    @Param('id') id: string,
+    @Body() input: unknown,
+  ) {
+    const actor = staff(request);
+    const reason = text(body(input, ['reason']), 'reason', 1000);
+    const ok = await this.admin.removeSellerVerification(
+      uuid(id),
+      reason,
+      actor,
+      request.correlationId,
+    );
+    if (!ok) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { sellerId: id, status: 'REMOVED' };
   }
 
   @Post('products/:id/photo/remove')

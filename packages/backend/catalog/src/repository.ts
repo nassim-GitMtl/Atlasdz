@@ -66,6 +66,16 @@ export const PROMO_ACTIVE = (alias: string) =>
 const utcIso = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
+/**
+ * When staff checked the seller's register document and NIF (migration 000056), only while the
+ * declared identity still matches what was checked; null otherwise.
+ */
+const VERIFIED_AT = (seller: string) => `(SELECT ${utcIso('lv.verified_at')}
+  FROM sellers.legal_verifications lv
+  WHERE lv.seller_id = ${seller}.id AND lv.legal_name = ${seller}.legal_name
+    AND lv.register_kind = ${seller}.register_kind AND lv.register_number = ${seller}.register_number
+    AND lv.tax_id = ${seller}.tax_id)`;
+
 const PRODUCT_JSON = `jsonb_build_object(
   'id', p.id, 'slug', p.slug,
   'title', jsonb_strip_nulls(jsonb_build_object('fr', p.title_fr, 'ar', p.title_ar, 'en', p.title_en)),
@@ -106,7 +116,8 @@ const publicProducts = (offerLimit = 50) => `
   JOIN catalog.categories c ON c.id = p.category_id
   JOIN LATERAL (
     SELECT jsonb_agg(jsonb_build_object(
-      'id', o.id, 'seller', jsonb_build_object('id', o.seller_id, 'slug', o.seller_slug, 'name', o.seller_name),
+      'id', o.id, 'seller', jsonb_strip_nulls(jsonb_build_object('id', o.seller_id, 'slug', o.seller_slug,
+        'name', o.seller_name, 'verifiedAt', o.seller_verified_at)),
       'priceMinor', o.effective_price, 'currency', o.currency,
       'availableQuantity', o.available_quantity, 'handlingDays', o.handling_days,
       'deliveryFeeMinor', o.delivery_fee_minor,
@@ -121,6 +132,7 @@ const publicProducts = (offerLimit = 50) => `
       bool_or(o.available_quantity > 0) AS in_stock
     FROM (
       SELECT offer.*, s.slug AS seller_slug, s.name AS seller_name, pv.label AS variant_label,
+        ${VERIFIED_AT('s')} AS seller_verified_at,
         ${PROMO_ACTIVE('offer')} AS promo_active,
         CASE WHEN ${PROMO_ACTIVE('offer')} THEN offer.promo_price_minor ELSE offer.price_minor END
           AS effective_price
@@ -875,8 +887,9 @@ export class PostgresCatalogRepository {
           THEN jsonb_build_object('legalName', legal_name, 'registerKind', register_kind,
             'registerNumber', register_number, 'taxId', tax_id, 'address', legal_address,
             'phone', contact_phone, 'email', contact_email) END,
-        'logoUrl', logo_url) AS seller
-      FROM sellers.sellers WHERE slug = $1 AND status = 'APPROVED'
+        'logoUrl', logo_url)
+        || jsonb_strip_nulls(jsonb_build_object('verifiedAt', ${VERIFIED_AT('s')})) AS seller
+      FROM sellers.sellers s WHERE slug = $1 AND status = 'APPROVED'
     `,
       [CatalogSlugSchema.parse(slug)],
     );

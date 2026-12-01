@@ -134,6 +134,9 @@ const fr = {
     about: 'À propos de la boutique',
     products: 'Produits de la boutique',
     empty: 'Cette boutique n’a pas encore de produit disponible.',
+    verified: 'Vendeur vérifié',
+    verifiedMeaning:
+      'Atlas DZ a contrôlé le document d’immatriculation (registre du commerce, carte d’artisan ou d’auto-entrepreneur) et le NIF de ce vendeur le {date}. Ce contrôle porte sur l’identité du vendeur : il ne garantit ni les produits ni la livraison.',
   },
   cart: {
     title: 'Mon panier',
@@ -917,6 +920,9 @@ const ar: Strings = {
     about: 'عن المتجر',
     products: 'منتجات المتجر',
     empty: 'لا يملك هذا المتجر منتجات متاحة بعد.',
+    verified: 'بائع موثّق',
+    verifiedMeaning:
+      'تحققت أطلس DZ من وثيقة التسجيل (السجل التجاري أو بطاقة الحرفي أو المقاول الذاتي) ورقم التعريف الجبائي لهذا البائع في {date}. يخص هذا التحقق هوية البائع فقط: لا يضمن المنتجات ولا التوصيل.',
   },
   cart: {
     title: 'سلتي',
@@ -1675,6 +1681,9 @@ const en: Strings = {
     about: 'About the shop',
     products: 'Shop products',
     empty: 'This shop has no product available yet.',
+    verified: 'Verified seller',
+    verifiedMeaning:
+      'Atlas DZ checked this seller’s registration document (commerce register, craftsman or auto-entrepreneur card) and tax ID (NIF) on {date}. The check covers the seller’s identity only: it does not guarantee the products or the delivery.',
   },
   cart: {
     title: 'My cart',

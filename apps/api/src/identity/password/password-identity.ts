@@ -714,6 +714,20 @@ export class PasswordIdentityRepository {
         [input.sellerId, status, input.reason, input.staffUserId],
       );
       if (updated.rowCount !== 1) return 'CONFLICT';
+      // The approval checks are the register and NIF check: record what was checked, for the
+      // verified badge (migration 000056).
+      if (input.checks)
+        await client.query(
+          `INSERT INTO sellers.legal_verifications
+             (seller_id, legal_name, register_kind, register_number, tax_id, verified_by)
+           SELECT id, legal_name, register_kind, register_number, tax_id, $2
+           FROM sellers.sellers WHERE id = $1
+           ON CONFLICT (seller_id) DO UPDATE SET legal_name = EXCLUDED.legal_name,
+             register_kind = EXCLUDED.register_kind, register_number = EXCLUDED.register_number,
+             tax_id = EXCLUDED.tax_id, verified_by = EXCLUDED.verified_by,
+             verified_at = clock_timestamp()`,
+          [input.sellerId, input.staffUserId],
+        );
       await audit(client, {
         actorType: 'staff',
         actorId: input.staffUserId,

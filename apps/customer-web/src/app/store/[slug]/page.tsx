@@ -12,6 +12,7 @@ import { copy, intlLocale, lang, resolveLocale, text, type SearchParams } from '
 import type { Metadata } from 'next';
 import { shareImage, shareLocale, sharePath } from '@/lib/share-meta';
 import { ShareButton } from '@/components/share-button';
+import { VerifiedBadge } from '@/components/verified-badge';
 
 export async function generateMetadata({
   params,
@@ -92,6 +93,7 @@ export default async function StorePage({
           <div>
             <p className="eyebrow">{t.sellerStore}</p>
             <h1>{seller.name}</h1>
+            <VerifiedBadge locale={locale} verifiedAt={seller.verifiedAt} detailed />
             <ShareButton
               title={seller.name}
               locale={locale}

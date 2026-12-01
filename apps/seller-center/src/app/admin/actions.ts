@@ -14,6 +14,8 @@ import {
   moderateReview,
   removeGalleryPhoto,
   removePhoto,
+  removeSellerVerification,
+  verifySeller,
   setSellerStatus,
   updateCategory,
 } from '@/lib/admin';
@@ -51,6 +53,20 @@ export async function sellerStatusAction(_s: AdminState, form: FormData) {
       str(form, 'reason') || undefined,
     ),
   );
+}
+/** Both checks must be ticked: the badge states that staff saw both documents. */
+export async function verifySellerAction(_s: AdminState, form: FormData) {
+  const sellerId = str(form, 'sellerId');
+  if (!UUID.test(sellerId)) return { error: 'invalid' as const };
+  if (str(form, 'checkRegister') !== 'yes' || str(form, 'checkTaxId') !== 'yes')
+    return { error: 'invalid' as const };
+  return run((token) => verifySeller(token, sellerId));
+}
+export async function removeVerificationAction(_s: AdminState, form: FormData) {
+  const sellerId = str(form, 'sellerId');
+  const reason = str(form, 'reason');
+  if (!UUID.test(sellerId) || !reason) return { error: 'invalid' as const };
+  return run((token) => removeSellerVerification(token, sellerId, reason));
 }
 export async function createCategoryAction(_s: AdminState, form: FormData) {
   return run((token) =>

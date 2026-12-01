@@ -7,6 +7,7 @@ import { ProductCard } from '@/components/product-card';
 import { RatingLine, ReviewItem } from '@/components/reviews';
 import { Photo } from '@/components/photo';
 import { SellerLegal } from '@/components/seller-legal';
+import { VerifiedBadge } from '@/components/verified-badge';
 import { Button, Card, Empty, LoadState, Notice, text } from '@/components/ui';
 import { api } from '@/lib/api';
 import { imageUri, shareLink } from '@/lib/config';
@@ -90,6 +91,7 @@ export default function StoreScreen() {
                 ) : null}
                 <Text style={[text.title, styles.name]}>{seller.data.name}</Text>
               </View>
+              <VerifiedBadge verifiedAt={seller.data.verifiedAt} detailed />
               {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
               <Text style={text.muted}>{t.store.about}</Text>
               <Text style={text.body}>{localized(seller.data.description, locale)}</Text>

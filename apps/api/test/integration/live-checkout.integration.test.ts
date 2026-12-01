@@ -701,6 +701,63 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       null,
     );
 
+    // Verified badge: approval recorded the register and NIF check, shown on the store and its
+    // offers. A change of declared identity hides it until staff check again; staff can remove it.
+    const storeBadge = async () =>
+      (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.verifiedAt as
+        string | undefined;
+    const approvedBadge = await storeBadge();
+    assert.ok(approvedBadge, 'approval records the register and NIF check');
+    assert.equal(
+      (await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200)).body.offers[0]
+        .seller.verifiedAt,
+      approvedBadge,
+    );
+    const verifyUrl = `/api/v1/admin/sellers/${account.body.sellerId}/verification`;
+    const checked = { checks: { register: true, taxId: true } };
+    await http().post(verifyUrl).set(bearer(seller)).send(checked).expect(403);
+    await http()
+      .post(verifyUrl)
+      .set(bearer(staff))
+      .send({ checks: { register: true } })
+      .expect(422);
+    const setLegal = (taxId: string) =>
+      http()
+        .post('/api/v1/seller/account/legal')
+        .set(bearer(seller))
+        .send({ ...corrected, taxId })
+        .expect(200);
+    await setLegal('197813010099999');
+    assert.equal(await storeBadge(), undefined, 'a new NIF needs a new check');
+    const outdated = await http()
+      .get(`/api/v1/admin/sellers/${account.body.sellerId}/detail`)
+      .set(bearer(staff))
+      .expect(200);
+    assert.equal(outdated.body.seller.verification.current, false);
+    assert.equal(outdated.body.seller.legal.taxId, '197813010099999');
+    await http().post(verifyUrl).set(bearer(staff)).send(checked).expect(200);
+    assert.ok(await storeBadge());
+    await http().post(`${verifyUrl}/remove`).set(bearer(staff)).send({}).expect(422);
+    await http()
+      .post(`${verifyUrl}/remove`)
+      .set(bearer(staff))
+      .send({ reason: 'Document à revoir.' })
+      .expect(200);
+    assert.equal(await storeBadge(), undefined);
+    await http()
+      .post(`${verifyUrl}/remove`)
+      .set(bearer(staff))
+      .send({ reason: 'Document à revoir.' })
+      .expect(404);
+    await setLegal(legal.taxId);
+    await http().post(verifyUrl).set(bearer(staff)).send(checked).expect(200);
+    const rechecked = await http()
+      .get(`/api/v1/admin/sellers/${account.body.sellerId}/detail`)
+      .set(bearer(staff))
+      .expect(200);
+    assert.equal(rechecked.body.seller.verification.current, true);
+    assert.equal(rechecked.body.seller.verification.verifiedBy, 'ops@example.dz');
+
     // Store logo: re-encoded square WebP, shown on the store, replaced and removed by the seller.
     await http()
       .post('/api/v1/seller/logo')

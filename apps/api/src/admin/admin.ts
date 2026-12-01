@@ -161,6 +161,71 @@ export class AdminService {
     return true;
   }
 
+  /**
+   * Records that staff checked the seller's register document and NIF against its declared
+   * identity (verified badge, migration 000056). Approved sellers with a complete identity only;
+   * a new check replaces the previous one.
+   */
+  public async verifySeller(
+    sellerId: string,
+    actorId: string,
+    correlationId: string,
+  ): Promise<'VERIFIED' | 'NOT_FOUND' | 'LEGAL_MISSING'> {
+    const seller = await this.pool.query<{ complete: boolean }>(
+      `SELECT (legal_name IS NOT NULL AND register_kind IS NOT NULL AND register_number IS NOT NULL
+         AND tax_id IS NOT NULL) AS complete
+       FROM sellers.sellers
+       WHERE id = $1 AND status = 'APPROVED' AND NOT is_synthetic AND closed_at IS NULL`,
+      [sellerId],
+    );
+    if (seller.rows[0] === undefined) return 'NOT_FOUND';
+    if (!seller.rows[0].complete) return 'LEGAL_MISSING';
+    const recorded = await this.pool.query<{ register_number: string; tax_id: string }>(
+      `INSERT INTO sellers.legal_verifications
+         (seller_id, legal_name, register_kind, register_number, tax_id, verified_by)
+       SELECT id, legal_name, register_kind, register_number, tax_id, $2
+       FROM sellers.sellers WHERE id = $1 AND legal_name IS NOT NULL AND register_kind IS NOT NULL
+         AND register_number IS NOT NULL AND tax_id IS NOT NULL
+       ON CONFLICT (seller_id) DO UPDATE SET legal_name = EXCLUDED.legal_name,
+         register_kind = EXCLUDED.register_kind, register_number = EXCLUDED.register_number,
+         tax_id = EXCLUDED.tax_id, verified_by = EXCLUDED.verified_by,
+         verified_at = clock_timestamp()
+       RETURNING register_number, tax_id`,
+      [sellerId, actorId],
+    );
+    const checked = recorded.rows[0];
+    if (checked === undefined) return 'LEGAL_MISSING';
+    await this.audit(actorId, 'seller.legal_verified', 'seller', sellerId, correlationId, {
+      checks: { register: true, taxId: true },
+      registerNumber: checked.register_number,
+      taxId: checked.tax_id,
+    });
+    return 'VERIFIED';
+  }
+
+  /** Removes the verified badge (documents found invalid, or checked in error). */
+  public async removeSellerVerification(
+    sellerId: string,
+    reason: string,
+    actorId: string,
+    correlationId: string,
+  ): Promise<boolean> {
+    const removed = await this.pool.query(
+      'DELETE FROM sellers.legal_verifications WHERE seller_id = $1',
+      [sellerId],
+    );
+    if (removed.rowCount !== 1) return false;
+    await this.audit(
+      actorId,
+      'seller.legal_verification_removed',
+      'seller',
+      sellerId,
+      correlationId,
+      { reason },
+    );
+    return true;
+  }
+
   public async removeProductPhoto(
     productId: string,
     actorId: string,
@@ -317,9 +382,31 @@ export class AccountAdminService {
       description_ar: string;
       created_at: Date;
       closed_at: Date | null;
+      legal: {
+        legalName: string;
+        registerKind: string;
+        registerNumber: string;
+        taxId: string;
+      } | null;
+      verification: { verifiedAt: string; verifiedBy: string | null; current: boolean } | null;
     }>(
-      `SELECT id, slug, name, status, suspended_reason, description_fr, description_ar, created_at,
-         closed_at FROM sellers.sellers WHERE id = $1`,
+      `SELECT s.id, s.slug, s.name, s.status, s.suspended_reason, s.description_fr,
+         s.description_ar, s.created_at, s.closed_at,
+         CASE WHEN s.legal_name IS NOT NULL AND s.register_kind IS NOT NULL
+           AND s.register_number IS NOT NULL AND s.tax_id IS NOT NULL
+           THEN jsonb_build_object('legalName', s.legal_name, 'registerKind', s.register_kind,
+             'registerNumber', s.register_number, 'taxId', s.tax_id) END AS legal,
+         CASE WHEN lv.seller_id IS NOT NULL THEN jsonb_build_object(
+           'verifiedAt', to_char(lv.verified_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+           'verifiedBy', vc.email,
+           'current', lv.legal_name IS NOT DISTINCT FROM s.legal_name
+             AND lv.register_kind IS NOT DISTINCT FROM s.register_kind
+             AND lv.register_number IS NOT DISTINCT FROM s.register_number
+             AND lv.tax_id IS NOT DISTINCT FROM s.tax_id) END AS verification
+       FROM sellers.sellers s
+       LEFT JOIN sellers.legal_verifications lv ON lv.seller_id = s.id
+       LEFT JOIN identity.password_credentials vc ON vc.user_id = lv.verified_by
+       WHERE s.id = $1`,
       [sellerId],
     );
     const row = seller.rows[0];
@@ -408,6 +495,9 @@ export class AccountAdminService {
         description: { fr: row.description_fr, ar: row.description_ar },
         createdAt: row.created_at.toISOString(),
         closedAt: row.closed_at?.toISOString() ?? null,
+        /** Declared register and NIF, and the staff check of them (verified badge). */
+        legal: row.legal,
+        verification: row.verification,
       },
       users: users.rows.map((u) => ({
         userId: u.id,

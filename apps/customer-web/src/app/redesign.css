@@ -1529,6 +1529,34 @@ button.button[disabled] {
   font-weight: 600;
   white-space: nowrap;
 }
+/* Verified seller: staff checked the register document and NIF (migration 000056). */
+.verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eaf0ff;
+  color: #1f40ce;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.store-hero .verified-badge {
+  margin-bottom: 6px;
+  background: #fff;
+}
+.verified-note {
+  max-width: 62ch;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.offer-seller .verified-badge {
+  margin-inline-start: 6px;
+}
 /* Share a product or store page. */
 .share-bar {
   display: flex;

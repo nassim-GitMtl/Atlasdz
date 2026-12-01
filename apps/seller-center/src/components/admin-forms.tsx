@@ -6,12 +6,16 @@ import {
   createCategoryAction,
   moderateReviewAction,
   removePhotoAction,
+  removeVerificationAction,
   sellerStatusAction,
   updateCategoryAction,
+  verifySellerAction,
   type AdminState,
 } from '@/app/admin/actions';
 import type { AdminCategory, AdminReview, AdminSeller } from '@/lib/admin';
 import { adminCopy } from '@/lib/admin-copy';
+import { legalCopy } from '@/lib/legal';
+import { verificationCopy, verificationState } from '@/lib/verification-copy';
 import type { Locale } from '@/lib/i18n';
 
 function Feedback({ state, locale }: { readonly state: AdminState; readonly locale: Locale }) {
@@ -57,6 +61,109 @@ export function SellerStatusForm({
         {suspend ? t.suspend : t.reinstate}
       </button>
     </form>
+  );
+}
+
+/**
+ * Verified badge: staff record that they saw the register document and the NIF document and
+ * that both match what the seller declared, or remove the badge with a reason.
+ */
+export function SellerVerificationPanel({
+  locale,
+  sellerId,
+  approved,
+  legal,
+  verification,
+  formatDate,
+}: {
+  readonly locale: Locale;
+  readonly sellerId: string;
+  readonly approved: boolean;
+  readonly legal:
+    | {
+        readonly legalName: string;
+        readonly registerKind: string;
+        readonly registerNumber: string;
+        readonly taxId: string;
+      }
+    | null
+    | undefined;
+  readonly verification:
+    | { readonly verifiedAt: string; readonly verifiedBy: string | null; readonly current: boolean }
+    | null
+    | undefined;
+  readonly formatDate: string | null;
+}) {
+  const [verifyState, verify, verifying] = useActionState(verifySellerAction, {});
+  const [removeState, remove, removing] = useActionState(removeVerificationAction, {});
+  const t = verificationCopy[locale];
+  const l = legalCopy[locale];
+  const state = verificationState(verification);
+  const fill = (template: string) =>
+    template
+      .replace('{date}', formatDate ?? '')
+      .replace('{who}', verification?.verifiedBy ?? t.staff);
+  return (
+    <div className="seller-verification">
+      <p className={`notice${state === 'current' ? ' success' : ''}`}>
+        {state === 'none' ? t.none : fill(t[state])}
+      </p>
+      {!legal ? (
+        <p className="notice error">{t.legalMissing}</p>
+      ) : (
+        <>
+          <h3>{t.declared}</h3>
+          <dl className="kv-list">
+            <dt>{l.legalName}</dt>
+            <dd>
+              <bdi>{legal.legalName}</bdi>
+            </dd>
+            <dt>
+              {l[legal.registerKind as 'COMMERCE' | 'ARTISAN' | 'AUTO_ENTREPRENEUR'] ??
+                l.registerKind}
+            </dt>
+            <dd>
+              <bdi>{legal.registerNumber}</bdi>
+            </dd>
+            <dt>NIF</dt>
+            <dd>
+              <bdi>{legal.taxId}</bdi>
+            </dd>
+          </dl>
+          {approved && (
+            <form action={verify} className="auth-form">
+              <input type="hidden" name="sellerId" value={sellerId} />
+              <fieldset className="review-checks">
+                <label>
+                  <input type="checkbox" name="checkRegister" value="yes" required />{' '}
+                  {t.checkRegister}
+                </label>
+                <label>
+                  <input type="checkbox" name="checkTaxId" value="yes" required /> {t.checkTaxId}
+                </label>
+              </fieldset>
+              <Feedback state={verifyState} locale={locale} />
+              <button className="button" type="submit" disabled={verifying}>
+                {state === 'none' ? t.verify : t.reverify}
+              </button>
+            </form>
+          )}
+        </>
+      )}
+      {state !== 'none' && (
+        <form action={remove} className="auth-form">
+          <input type="hidden" name="sellerId" value={sellerId} />
+          <div className="field">
+            <label htmlFor={`unverify-${sellerId}`}>{t.reason}</label>
+            <input id={`unverify-${sellerId}`} name="reason" required maxLength={1000} />
+          </div>
+          <Feedback state={removeState} locale={locale} />
+          <button className="button secondary" type="submit" disabled={removing}>
+            {t.remove}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 

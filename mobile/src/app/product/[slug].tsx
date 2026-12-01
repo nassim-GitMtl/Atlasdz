@@ -9,6 +9,7 @@ import { PhotoGallery } from '@/components/photo-gallery';
 import { StockAlertCard } from '@/components/stock-alert';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
+import { VerifiedBadge } from '@/components/verified-badge';
 import { RatingLine, RatingSummary, ReviewItem } from '@/components/reviews';
 import { SummaryCard } from '@/components/product-card';
 import { Stepper } from '@/components/stepper';
@@ -199,6 +200,7 @@ export default function ProductScreen() {
                   {fill(t.product.soldBy, { seller: offer.seller.name })}
                 </Text>
               </Pressable>
+              <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
               <Text style={text.muted}>
                 {offer.availableQuantity > 0
                   ? fill(t.product.stock, { n: offer.availableQuantity })

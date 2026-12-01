@@ -53,6 +53,11 @@ export const CatalogSellerSchema = z
     legal: SellerLegalSchema.nullish(),
     /** Square store logo uploaded by the seller (`/media/<id>.webp`), or null. */
     logoUrl: SellerLogoUrlSchema.nullish(),
+    /**
+     * When staff checked the seller's register document and NIF against its declared identity.
+     * Absent when never checked, or when the identity changed since (migration 000056).
+     */
+    verifiedAt: IsoTimestampSchema.nullish(),
   })
   .strict();
 
@@ -127,7 +132,7 @@ export const ProductVariantSchema = z
 export const CatalogOfferSchema = z
   .object({
     id: UuidSchema,
-    seller: CatalogSellerSchema.pick({ id: true, slug: true, name: true }),
+    seller: CatalogSellerSchema.pick({ id: true, slug: true, name: true, verifiedAt: true }),
     priceMinor: MoneyMinorSchema.refine((value) => value > 0),
     currency: z.literal('DZD'),
     availableQuantity: QuantitySchema,

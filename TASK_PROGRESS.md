@@ -30,10 +30,10 @@ Resume here on "continue": do the first unchecked step, tick it, commit and push
 
 ## 5. Verified seller badge
 
-- [ ] 5.1 Staff record the RC + NIF check; badge on store, offers, app
+- [x] 5.1 RC + NIF check recorded at approval or by staff (000056); badge on store, offers, app
 
 ## Notes
 
 - Couriers: docs/implementation/COURIERS.md.
 - Older checkpoint in git history; launch status: docs/implementation/LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000055.
+- Test copy: shop auto-deploys; API (32f5b28) + Seller Center (b3797f9) by hand; Supabase at 000055 (000056 not applied).
