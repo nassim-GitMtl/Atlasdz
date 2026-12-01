@@ -58,7 +58,16 @@ export type Localized = {
 };
 
 export type LoginResult =
-  | { status: 'AUTHENTICATED'; accessToken: string; expiresAt: string; actorType: string }
+  | {
+      status: 'AUTHENTICATED';
+      accessToken: string;
+      expiresAt: string;
+      actorType: string;
+      spaces?: string[];
+    }
+  /** One account can shop, sell and work for Atlas: the sign-in names its space. */
+  | { status: 'SPACE_REQUIRED'; spaces: string[] }
+  | { status: 'SPACE_UNAVAILABLE'; spaces: string[] }
   | { status: 'MFA_REQUIRED' }
   | { status: 'INVALID_CREDENTIALS' }
   | { status: 'MFA_ENROLLMENT_REQUIRED'; secret: string; otpauthUri: string };

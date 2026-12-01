@@ -112,6 +112,11 @@ the operator command signs in with an authenticator code, invites a team member 
 one-time link; the member sets a password, signs in, sees only the approval tools and is
 refused the administrator's pages; once removed, the member's access ends.
 
+`one-account.mjs` (Seller Center, shop, API, local database; the shop started without
+`CUSTOMER_WEB_ORIGIN`, which requires HTTPS for forms): a shop account becomes administrator with
+its own password, opens a shop with the same address, chooses its space at sign-in, switches
+between administration and the shop with a new code, and signs in to the shop as a customer.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

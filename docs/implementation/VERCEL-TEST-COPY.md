@@ -72,3 +72,9 @@ owner creates the administrator with `tools/deployment/test-copy-create-staff.mj
 typed in the terminal, read from stdin), signs in to the Seller Center and enrolls an
 authenticator app, then invites staff from **Équipe Atlas** (`/admin/staff`): a one-time link
 (7 days) to send to each member.
+
+One account can hold every space: given an existing account's address and **its** password,
+the script adds the administrator role to it; the seller sign-up with that address and password
+adds a shop to it. The Seller Center then asks "Administration Atlas" or "Ma boutique" after the
+password (each needs the authenticator code) and offers a switch in the header; the shop always
+signs the account in as a customer.

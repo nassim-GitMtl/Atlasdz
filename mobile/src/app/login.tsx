@@ -8,7 +8,7 @@ import { Button, Field, Notice, Screen, Segmented, text } from '@/components/ui'
 import { api, errorCode } from '@/lib/api';
 import { SHOP_URL } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
-import { useSession, type Actor, type SignInStep } from '@/lib/session';
+import { useSession, type Actor, type AppSpace, type SignInStep } from '@/lib/session';
 import { afterSignIn } from '@/lib/navigation';
 import { errorMessage } from '@/lib/strings';
 import { colors } from '@/lib/theme';
@@ -20,6 +20,8 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [step, setStep] = useState<SignInStep | null>(null);
+  // The space chosen by an account that can both shop and sell (kept for the code step).
+  const [space, setSpace] = useState<AppSpace | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,7 +31,7 @@ export default function LoginScreen() {
     else setStep(next);
   }
 
-  async function submit(code?: string) {
+  async function submit(code?: string, chosen: AppSpace | undefined = space) {
     setBusy(true);
     setFailure(null);
     try {
@@ -43,9 +45,10 @@ export default function LoginScreen() {
         afterSignIn('customer');
         return;
       }
-      const next = await session.signIn(email.trim(), password, code);
+      if (chosen !== space) setSpace(chosen);
+      const next = await session.signIn(email.trim(), password, code, chosen);
       // A code step only happens for sellers; a direct sign-in is a customer.
-      await finish(next, code ? 'seller' : 'customer');
+      await finish(next, code || chosen === 'seller_user' ? 'seller' : 'customer');
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -77,6 +80,28 @@ export default function LoginScreen() {
     } catch (error) {
       setFailure(errorCode(error));
     }
+  }
+
+  if (step?.step === 'space') {
+    return (
+      <Screen>
+        <Text style={text.heading}>{t.login.spaceTitle}</Text>
+        {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+        <Button
+          label={t.login.spaceShop}
+          busy={busy && space === 'customer'}
+          disabled={busy}
+          onPress={() => void submit(undefined, 'customer')}
+        />
+        <Button
+          label={t.login.spaceSeller}
+          variant="secondary"
+          busy={busy && space === 'seller_user'}
+          disabled={busy}
+          onPress={() => void submit(undefined, 'seller_user')}
+        />
+      </Screen>
+    );
   }
 
   if (step && step.step !== 'done') {

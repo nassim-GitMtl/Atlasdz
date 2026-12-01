@@ -23,7 +23,12 @@ export type Actor = 'customer' | 'seller';
 export type SignInStep =
   | { readonly step: 'done' }
   | { readonly step: 'code' }
-  | { readonly step: 'enroll'; readonly secret: string; readonly otpauthUri: string };
+  | { readonly step: 'enroll'; readonly secret: string; readonly otpauthUri: string }
+  /** The account can both shop and sell: sign in again naming the space. */
+  | { readonly step: 'space' };
+
+/** The app's spaces (staff work in the Seller Center website). */
+export type AppSpace = 'customer' | 'seller_user';
 
 export interface SellerRegistration {
   readonly email: string;
@@ -47,7 +52,12 @@ interface Session {
   readonly seller: SellerAccount | null;
   /** Authenticated API call; an expired session signs the user out. */
   readonly request: <T>(path: string, options?: RequestOptions) => Promise<T>;
-  readonly signIn: (email: string, password: string, totpCode?: string) => Promise<SignInStep>;
+  readonly signIn: (
+    email: string,
+    password: string,
+    totpCode?: string,
+    space?: AppSpace,
+  ) => Promise<SignInStep>;
   /** Development builds only: the local API's demo accounts (local orders are limited to them). */
   readonly signInDemo: (actor: Actor) => Promise<void>;
   readonly register: (email: string, password: string, locale: Locale) => Promise<void>;
@@ -179,10 +189,32 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
   );
 
   const signIn = useCallback(
-    async (email: string, password: string, totpCode?: string): Promise<SignInStep> => {
-      const result = await api<LoginResult>('/api/v1/auth/login', {
-        body: { email, password, ...(totpCode ? { totpCode } : {}) },
-      });
+    async (
+      email: string,
+      password: string,
+      totpCode?: string,
+      space?: AppSpace,
+    ): Promise<SignInStep> => {
+      const ask = (chosen: AppSpace | undefined) =>
+        api<LoginResult>('/api/v1/auth/login', {
+          body: {
+            email,
+            password,
+            ...(totpCode ? { totpCode } : {}),
+            ...(chosen ? { space: chosen } : {}),
+          },
+        });
+      let result = await ask(space);
+      if (result.status === 'SPACE_REQUIRED') {
+        const spaces = result.spaces.filter(
+          (item): item is AppSpace => item === 'customer' || item === 'seller_user',
+        );
+        if (spaces.length === 0) throw new ApiError('STAFF_ACCOUNT', 403);
+        if (spaces.length > 1) return { step: 'space' };
+        result = await ask(spaces[0]);
+      }
+      if (result.status === 'SPACE_REQUIRED' || result.status === 'SPACE_UNAVAILABLE')
+        throw new ApiError('SPACE_UNAVAILABLE', 403);
       if (result.status === 'INVALID_CREDENTIALS') throw new ApiError('INVALID_CREDENTIALS', 401);
       if (result.status === 'MFA_REQUIRED') return { step: 'code' };
       if (result.status === 'MFA_ENROLLMENT_REQUIRED') {

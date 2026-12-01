@@ -36,7 +36,13 @@ import { changedRows } from '@/lib/quick-edit';
 import { moneyToMinor } from '@/lib/offer-input';
 import { importRows, parseCsv, type ImportProblem } from '@/lib/csv-import';
 import { localAccountsEnabled, trustedMutationOrigin } from '@/lib/security';
-import { accessToken, ADMIN_COOKIE, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
+import {
+  accessToken,
+  ADMIN_COOKIE,
+  KIND_COOKIE,
+  OTHER_SPACE_COOKIE,
+  SESSION_COOKIE,
+} from '@/lib/session';
 
 export interface ActionState {
   readonly error?:
@@ -113,7 +119,12 @@ export async function logoutAction(_state: ActionState, form: FormData): Promise
   jar.delete(SESSION_COOKIE);
   jar.delete(KIND_COOKIE);
   jar.delete(ADMIN_COOKIE);
-  redirect(href('/', localeFrom(String(form.get('lang')))));
+  jar.delete(OTHER_SPACE_COOKIE);
+  const locale = localeFrom(String(form.get('lang')));
+  const next = form.get('switchTo');
+  if (next === 'staff' || next === 'seller_user')
+    redirect(`${href('/login', locale)}&space=${next}`);
+  redirect(href('/', locale));
 }
 
 export async function createOfferAction(_state: ActionState, form: FormData): Promise<ActionState> {

@@ -25,7 +25,11 @@ import {
 import { RUNTIME_CONFIG } from '../../tokens.js';
 import { SESSION_SELF_SERVICE } from '../tokens.js';
 import { passwordPolicyViolation } from './credential-crypto.js';
-import { normalizeEmail, type PasswordIdentityRepository } from './password-identity.js';
+import {
+  normalizeEmail,
+  type LoginSpace,
+  type PasswordIdentityRepository,
+} from './password-identity.js';
 
 export const PASSWORD_IDENTITY = Symbol('atlas.password-identity');
 
@@ -202,12 +206,20 @@ export class AuthController {
   @HttpCode(200)
   public async login(@Req() request: Request, @Body() body: unknown) {
     this.throttle('login', request.ip ?? 'unknown');
-    const raw = object(body, ['email', 'password', 'totpCode']);
+    const raw = object(body, ['email', 'password', 'totpCode', 'space']);
     const code = raw['totpCode'];
     if (code !== undefined && (typeof code !== 'string' || !/^[0-9]{6}$/.test(code))) {
       invalid('totpCode');
     }
-    const input = { email: email(raw), password: password(raw), totpCode: code };
+    const space = raw['space'];
+    if (space !== undefined && space !== 'customer' && space !== 'seller_user' && space !== 'staff')
+      invalid('space');
+    const input = {
+      email: email(raw),
+      password: password(raw),
+      totpCode: code,
+      space: space as LoginSpace | undefined,
+    };
     this.throttle('loginEmail', input.email);
     const result = await this.identity.login(input, { correlationId: request.correlationId });
     if (result.status === 'INVALID_CREDENTIALS') {

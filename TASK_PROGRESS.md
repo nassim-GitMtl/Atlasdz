@@ -14,6 +14,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] Verified seller badge: RC + NIF check (000056)
 - [x] Push notifications: tokens per sign-in (000057), new order → sellers, status → buyer
 - [x] Staff levels: administrator (CLI) + invited staff, approvals only (000058)
+- [x] One account, every space: choose admin/shop at sign-in, switch; shop = customer
 
 ## Open
 
@@ -26,5 +27,5 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 ## Notes
 
 - Couriers: docs/implementation/COURIERS.md; launch status: LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API + Seller Center (09fb270) by hand; Supabase at 000057.
+- Test copy: shop auto-deploys; API + Seller Center (60b5172) by hand; Supabase at 000058.
 - `eas.json` preview/testflight builds point at the test copy.

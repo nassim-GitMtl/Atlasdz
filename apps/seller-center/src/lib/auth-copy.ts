@@ -29,6 +29,12 @@ export const authCopy = {
     legal:
       'Vérifiez les informations légales : NIF de 15 à 20 chiffres, téléphone de 9 à 15 chiffres, e-mail valide.',
     customer: 'Ce compte est un compte client. Connectez-vous sur la boutique Atlas DZ.',
+    space: 'Ce compte n’a pas cet espace.',
+    spaceTitle: 'Choisissez votre espace',
+    spaceStaff: 'Administration Atlas',
+    spaceSeller: 'Ma boutique',
+    switchToStaff: 'Passer à l’administration',
+    switchToSeller: 'Passer à ma boutique',
     limited: 'Trop de tentatives. Réessayez dans quelques minutes.',
     unavailable: 'Service momentanément indisponible. Réessayez.',
     csrf: 'La page a expiré. Rechargez-la puis réessayez.',
@@ -91,6 +97,12 @@ export const authCopy = {
     legal:
       'Check the legal information: NIF of 15 to 20 digits, phone of 9 to 15 digits, valid email.',
     customer: 'This is a customer account. Sign in on the Atlas DZ shop.',
+    space: 'This account does not have this space.',
+    spaceTitle: 'Choose your space',
+    spaceStaff: 'Atlas administration',
+    spaceSeller: 'My shop',
+    switchToStaff: 'Switch to administration',
+    switchToSeller: 'Switch to my shop',
     limited: 'Too many attempts. Try again in a few minutes.',
     unavailable: 'Service briefly unavailable. Try again.',
     csrf: 'The page expired. Reload it and try again.',
@@ -150,6 +162,12 @@ export const authCopy = {
     legal:
       'تحقق من المعلومات القانونية: رقم جبائي من 15 إلى 20 رقمًا، هاتف من 9 إلى 15 رقمًا، بريد صحيح.',
     customer: 'هذا حساب زبون. سجّل الدخول من متجر أطلس دي زد.',
+    space: 'لا يملك هذا الحساب هذه المساحة.',
+    spaceTitle: 'اختر مساحتك',
+    spaceStaff: 'إدارة أطلس',
+    spaceSeller: 'متجري',
+    switchToStaff: 'الانتقال إلى الإدارة',
+    switchToSeller: 'الانتقال إلى متجري',
     limited: 'محاولات كثيرة. أعد المحاولة بعد بضع دقائق.',
     unavailable: 'الخدمة غير متاحة مؤقتًا. أعد المحاولة.',
     csrf: 'انتهت صلاحية الصفحة. أعد تحميلها ثم حاول مجددًا.',
@@ -184,6 +202,7 @@ export const authCopy = {
 
 export type AuthError =
   | 'invalid'
+  | 'space'
   | 'exists'
   | 'weak'
   | 'format'

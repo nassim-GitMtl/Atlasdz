@@ -1008,6 +1008,20 @@ dd small {
 .auth-form textarea {
   min-height: 96px;
 }
+/* One account with both work spaces chooses one after its password. */
+.space-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.space-choice legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
 .enroll-box {
   padding: 16px;
   border: 1px solid var(--line);

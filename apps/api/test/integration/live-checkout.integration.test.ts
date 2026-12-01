@@ -884,6 +884,83 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await http().get(`${staffApi}/me`).set(bearer(moderator)).expect(401);
     assert.equal((await http().get(staffApi).set(bearer(staff)).expect(200)).body.items.length, 1);
 
+    // One account, several spaces: a shop account made administrator by the operator command
+    // (with its own password), then opening its own shop. Each sign-in names its space and a
+    // session only carries that space's powers; the shop opens a customer space for any account.
+    const everyone = 'tout@example.dz';
+    const wrongPassword = `${password} autre`;
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ email: everyone, password })
+      .expect(201);
+    const signIn = (space?: string, code?: string) =>
+      http()
+        .post('/api/v1/auth/login')
+        .send({
+          email: everyone,
+          password,
+          ...(space ? { space } : {}),
+          ...(code ? { totpCode: code } : {}),
+        });
+    assert.equal((await signIn().expect(200)).body.status, 'AUTHENTICATED');
+    assert.equal(await identity.grantAdministrator(everyone, wrongPassword), 'WRONG_PASSWORD');
+    assert.equal(await identity.grantAdministrator(everyone, password), 'GRANTED');
+    assert.equal(await identity.grantAdministrator(everyone, password), 'ALREADY');
+    assert.deepEqual((await signIn().expect(200)).body, {
+      status: 'SPACE_REQUIRED',
+      spaces: ['customer', 'staff'],
+    });
+    await signIn('courier').expect(422);
+    const shopping = await signIn('customer').expect(200);
+    assert.equal(shopping.body.actorType, 'customer');
+    await http().get(`${staffApi}/me`).set(bearer(shopping.body.accessToken)).expect(403);
+    const enrolment = await signIn('staff').expect(200);
+    assert.equal(enrolment.body.status, 'MFA_ENROLLMENT_REQUIRED');
+    const everyoneSecret = base32Decode(enrolment.body.secret as string);
+    const administration = await signIn('staff', totpCode(everyoneSecret, step)).expect(200);
+    assert.deepEqual(
+      (await http().get(`${staffApi}/me`).set(bearer(administration.body.accessToken)).expect(200))
+        .body,
+      { administrator: true },
+    );
+    assert.deepEqual((await signIn('seller_user').expect(200)).body, {
+      status: 'SPACE_UNAVAILABLE',
+      spaces: ['customer', 'staff'],
+    });
+    // Opening a shop with the same address needs that account's password; one shop per account.
+    const ownShop = { ...registration, legal, email: everyone, storeName: 'Tout Atlas' };
+    await http()
+      .post('/api/v1/auth/register/seller')
+      .send({ ...ownShop, password: wrongPassword })
+      .expect(409);
+    await http().post('/api/v1/auth/register/seller').send(ownShop).expect(201);
+    await http().post('/api/v1/auth/register/seller').send(ownShop).expect(409);
+    assert.deepEqual((await signIn().expect(200)).body.spaces, [
+      'customer',
+      'staff',
+      'seller_user',
+    ]);
+    const shopSpace = await signIn('seller_user', totpCode(everyoneSecret, step + 1)).expect(200);
+    assert.equal(shopSpace.body.actorType, 'seller_user');
+    await http().get(`${staffApi}/me`).set(bearer(shopSpace.body.accessToken)).expect(403);
+    await http().get('/api/v1/seller/account').set(bearer(shopSpace.body.accessToken)).expect(200);
+    // The shop opens a customer space on first use, even for an administrator-only account.
+    await identity.createStaff('solo@example.dz', password);
+    const soloShopping = await http()
+      .post('/api/v1/auth/login')
+      .send({ email: 'solo@example.dz', password, space: 'customer' })
+      .expect(200);
+    assert.equal(soloShopping.body.actorType, 'customer');
+    assert.deepEqual(
+      (
+        await http()
+          .post('/api/v1/auth/login')
+          .send({ email: 'solo@example.dz', password })
+          .expect(200)
+      ).body,
+      { status: 'SPACE_REQUIRED', spaces: ['staff', 'customer'] },
+    );
+
     // Store logo: re-encoded square WebP, shown on the store, replaced and removed by the seller.
     await http()
       .post('/api/v1/seller/logo')
@@ -2052,7 +2129,9 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         (item: { actorType: string; actorEmail: string | null }) =>
           item.actorType === 'seller_user' &&
           // A removed team member's account is erased: its actions keep a placeholder address.
+          // (tout@example.dz signed in to its own shop space in the multi-space check.)
           (item.actorEmail === 'boutique@example.dz' ||
+            item.actorEmail === 'tout@example.dz' ||
             /^deleted-[0-9a-f-]{36}@deleted\.invalid$/.test(item.actorEmail ?? '')),
       ),
     );

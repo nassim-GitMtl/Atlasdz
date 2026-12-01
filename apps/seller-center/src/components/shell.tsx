@@ -36,7 +36,7 @@ import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { adminCopy } from '@/lib/admin-copy';
-import { accountKind, isAdministrator } from '@/lib/session';
+import { accountKind, isAdministrator, otherSpace } from '@/lib/session';
 
 const groups = {
   fr: {
@@ -148,6 +148,7 @@ export async function Shell({
   const g = groups[locale];
   // Older sessions have no hint: show both menus; the API still decides what each can do.
   const kind = signedIn ? await accountKind() : undefined;
+  const switchTo = signedIn ? await otherSpace() : undefined;
   const shop: NavItem[] = [
     { path: '/', label: g.dashboard, Icon: SquaresFour },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
@@ -244,6 +245,17 @@ export async function Shell({
                 ))}
               </ul>
             </details>
+            {signedIn && switchTo && (
+              <LogoutForm
+                locale={locale}
+                switchTo={switchTo}
+                label={
+                  switchTo === 'staff'
+                    ? authCopy[locale].switchToStaff
+                    : authCopy[locale].switchToSeller
+                }
+              />
+            )}
             {signedIn && <LogoutForm locale={locale} />}
           </div>
         </header>

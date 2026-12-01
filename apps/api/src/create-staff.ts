@@ -39,16 +39,24 @@ const pool = new Pool({
   max: 1,
 });
 try {
-  const result = await new PasswordIdentityRepository(pool, config.identitySecretKey).createStaff(
-    email,
-    password,
-  );
-  process.stdout.write(
-    result.status === 'CREATED'
-      ? `Administrator account created for ${email}. Sign in to Seller Center to enroll an authenticator.\n`
-      : `An account already exists for ${email}.\n`,
-  );
-  process.exitCode = result.status === 'CREATED' ? 0 : 1;
+  const identity = new PasswordIdentityRepository(pool, config.identitySecretKey);
+  const result = await identity.createStaff(email, password);
+  if (result.status === 'CREATED') {
+    process.stdout.write(
+      `Administrator account created for ${email}. Sign in to Seller Center to enroll an authenticator.\n`,
+    );
+  } else {
+    // An existing account (shop or seller) becomes an administrator too, with its own password.
+    const granted = await identity.grantAdministrator(email, password);
+    process.stdout.write(
+      granted === 'GRANTED'
+        ? `The existing account ${email} is now also an administrator. Sign in to Seller Center and choose Administration.\n`
+        : granted === 'ALREADY'
+          ? `${email} is already an administrator.\n`
+          : `An account exists for ${email} but this is not its password: nothing changed.\n`,
+    );
+    process.exitCode = granted === 'GRANTED' || granted === 'ALREADY' ? 0 : 1;
+  }
 } finally {
   await pool.end();
 }

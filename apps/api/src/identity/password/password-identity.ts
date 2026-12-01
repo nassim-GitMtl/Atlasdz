@@ -39,14 +39,26 @@ export interface IssuedSession {
 }
 
 export type LoginResult =
-  | ({ readonly status: 'AUTHENTICATED' } & IssuedSession)
+  | ({
+      readonly status: 'AUTHENTICATED';
+      /** Every space of the account (to offer switching), the signed-in one included. */
+      readonly spaces: readonly LoginSpace[];
+    } & IssuedSession)
   | { readonly status: 'MFA_REQUIRED' }
   | {
       readonly status: 'MFA_ENROLLMENT_REQUIRED';
       readonly secret: string;
       readonly otpauthUri: string;
     }
-  | { readonly status: 'INVALID_CREDENTIALS' };
+  | { readonly status: 'INVALID_CREDENTIALS' }
+  /** The account has several spaces: sign in again naming one (after a correct password). */
+  | { readonly status: 'SPACE_REQUIRED'; readonly spaces: readonly LoginSpace[] }
+  /** The requested space is not one of this account's (after a correct password). */
+  | { readonly status: 'SPACE_UNAVAILABLE'; readonly spaces: readonly LoginSpace[] };
+
+/** One account can be a customer, a seller (owner or team) and marketplace staff. */
+export type LoginSpace = 'customer' | 'seller_user' | 'staff';
+const LOGIN_SPACES: readonly string[] = ['customer', 'seller_user', 'staff'];
 
 export type RegistrationResult =
   { readonly status: 'CREATED'; readonly userId: string } | { readonly status: 'CONFLICT' };
@@ -309,6 +321,11 @@ export class PasswordIdentityRepository {
     }
   }
 
+  /**
+   * A new shop, awaiting staff approval. The address may belong to an existing account (a
+   * customer, or an administrator): with that account's password, the shop is added to it and
+   * the account chooses its space at sign-in. An account already in a shop cannot open another.
+   */
   public async registerSeller(
     input: {
       email: string;
@@ -325,51 +342,93 @@ export class PasswordIdentityRepository {
     try {
       return await inTransaction(this.pool, async (client) => {
         const userId = await this.createUser(client, input.email, passwordHash, input.locale);
-        const base = slugify(input.storeName);
-        const taken = await client.query<{ slug: string }>(
-          `SELECT slug FROM sellers.sellers WHERE slug = $1 OR slug LIKE $1 || '-%'`,
-          [base],
-        );
-        const used = new Set(taken.rows.map((row) => row.slug));
-        let slug = base;
-        for (let suffix = 2; used.has(slug); suffix += 1) slug = `${base}-${suffix}`;
-        const seller = await client.query<{ id: string }>(
-          `INSERT INTO sellers.sellers (slug, name, description_fr, description_ar, status,
-             legal_name, register_kind, register_number, tax_id, legal_address, contact_phone, contact_email)
-           VALUES ($1, $2, $3, $4, 'PENDING_REVIEW', $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-          [
-            slug,
-            input.storeName.trim(),
-            input.descriptionFr.trim(),
-            input.descriptionAr.trim(),
-            input.legal.legalName,
-            input.legal.registerKind,
-            input.legal.registerNumber,
-            input.legal.taxId,
-            input.legal.address,
-            input.legal.phone,
-            input.legal.email,
-          ],
-        );
-        const sellerId = seller.rows[0]?.id;
-        if (sellerId === undefined) throw new Error('Seller was not created');
-        await this.assignRole(client, userId, 'SELLER_OWNER', sellerId, 'Seller self-registration');
-        await audit(client, {
-          actorType: 'anonymous',
-          actorId: null,
-          action: 'identity.seller_registered',
-          outcome: 'SUCCEEDED',
-          entityType: 'seller',
-          entityId: sellerId,
-          correlationId: context.correlationId,
-          after: { slug, status: 'PENDING_REVIEW' },
-        });
+        await this.createSeller(client, userId, input, context);
         return { status: 'CREATED', userId } as const;
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
+    const found = await this.pool.query<{
+      user_id: string;
+      password_hash: string;
+      usable: boolean;
+      in_shop: boolean;
+    }>(
+      `SELECT c.user_id, c.password_hash,
+         (u.status = 'ACTIVE' AND (c.locked_until IS NULL OR c.locked_until <= clock_timestamp())) AS usable,
+         EXISTS (SELECT 1 FROM identity.user_role_assignments a
+           WHERE a.user_id = c.user_id AND a.actor_type = 'seller_user' AND a.revoked_at IS NULL) AS in_shop
+       FROM identity.password_credentials c JOIN identity.users u ON u.id = c.user_id
+       WHERE c.email = $1`,
+      [input.email],
+    );
+    const account = found.rows[0];
+    if (account === undefined || !account.usable || account.in_shop) return { status: 'CONFLICT' };
+    if (!(await verifyPassword(input.password, account.password_hash))) {
+      await this.recordFailure(account.user_id, context);
+      return { status: 'CONFLICT' };
+    }
+    try {
+      return await inTransaction(this.pool, async (client) => {
+        await this.createSeller(client, account.user_id, input, context);
+        return { status: 'CREATED', userId: account.user_id } as const;
       });
     } catch (error) {
       if (isUniqueViolation(error)) return { status: 'CONFLICT' };
       throw error;
     }
+  }
+
+  private async createSeller(
+    client: PoolClient,
+    userId: string,
+    input: {
+      storeName: string;
+      descriptionFr: string;
+      descriptionAr: string;
+      legal: SellerLegal;
+    },
+    context: AuditContext,
+  ): Promise<void> {
+    const base = slugify(input.storeName);
+    const taken = await client.query<{ slug: string }>(
+      `SELECT slug FROM sellers.sellers WHERE slug = $1 OR slug LIKE $1 || '-%'`,
+      [base],
+    );
+    const used = new Set(taken.rows.map((row) => row.slug));
+    let slug = base;
+    for (let suffix = 2; used.has(slug); suffix += 1) slug = `${base}-${suffix}`;
+    const seller = await client.query<{ id: string }>(
+      `INSERT INTO sellers.sellers (slug, name, description_fr, description_ar, status,
+         legal_name, register_kind, register_number, tax_id, legal_address, contact_phone, contact_email)
+       VALUES ($1, $2, $3, $4, 'PENDING_REVIEW', $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+      [
+        slug,
+        input.storeName.trim(),
+        input.descriptionFr.trim(),
+        input.descriptionAr.trim(),
+        input.legal.legalName,
+        input.legal.registerKind,
+        input.legal.registerNumber,
+        input.legal.taxId,
+        input.legal.address,
+        input.legal.phone,
+        input.legal.email,
+      ],
+    );
+    const sellerId = seller.rows[0]?.id;
+    if (sellerId === undefined) throw new Error('Seller was not created');
+    await this.assignRole(client, userId, 'SELLER_OWNER', sellerId, 'Seller self-registration');
+    await audit(client, {
+      actorType: 'anonymous',
+      actorId: null,
+      action: 'identity.seller_registered',
+      outcome: 'SUCCEEDED',
+      entityType: 'seller',
+      entityId: sellerId,
+      correlationId: context.correlationId,
+      after: { slug, status: 'PENDING_REVIEW' },
+    });
   }
 
   /** Operator-only bootstrap (CLI); there is no public staff registration. */
@@ -403,39 +462,112 @@ export class PasswordIdentityRepository {
     }
   }
 
+  /**
+   * Signs in to one space of the account: `space` names it (the shop asks for `customer`, which
+   * any account may open); without it, an account with a single space opens that one, and one
+   * with several answers SPACE_REQUIRED. Seller and staff spaces need the authenticator code.
+   */
+  /**
+   * Operator command on an existing account: adds the administrator role once the account's own
+   * password is given (so the role lands on the intended account). The account keeps its other
+   * spaces (shop, seller) and chooses one at sign-in.
+   */
+  public async grantAdministrator(
+    email: string,
+    password: string,
+  ): Promise<'GRANTED' | 'ALREADY' | 'NOT_FOUND' | 'WRONG_PASSWORD'> {
+    const found = await this.pool.query<{ user_id: string; password_hash: string }>(
+      `SELECT c.user_id, c.password_hash FROM identity.password_credentials c
+       JOIN identity.users u ON u.id = c.user_id AND u.status = 'ACTIVE'
+       WHERE c.email = $1`,
+      [email],
+    );
+    const row = found.rows[0];
+    if (row === undefined) return 'NOT_FOUND';
+    if (!(await verifyPassword(password, row.password_hash))) return 'WRONG_PASSWORD';
+    return inTransaction(this.pool, async (client) => {
+      const added = await client.query(
+        `INSERT INTO identity.user_role_assignments
+           (user_id, role_id, actor_type, scope_type, granted_reason)
+         SELECT $1, r.id, r.actor_type, r.assignment_scope_type, 'Operator: existing account made administrator'
+         FROM identity.roles r WHERE r.code = 'PLATFORM_ADMIN' AND r.status = 'ACTIVE' AND r.is_system
+         ON CONFLICT DO NOTHING`,
+        [row.user_id],
+      );
+      if (added.rowCount !== 1) return 'ALREADY';
+      await audit(client, {
+        actorType: 'anonymous',
+        actorId: null,
+        action: 'identity.admin_granted',
+        outcome: 'SUCCEEDED',
+        entityType: 'user',
+        entityId: row.user_id,
+        correlationId: randomUUID(),
+      });
+      return 'GRANTED';
+    });
+  }
+
   public async login(
-    input: { email: string; password: string; totpCode?: string | undefined },
+    input: {
+      email: string;
+      password: string;
+      totpCode?: string | undefined;
+      space?: LoginSpace | undefined;
+    },
     context: AuditContext,
   ): Promise<LoginResult> {
-    const found = await this.pool.query<AssignmentRow>(
+    const found = await this.pool.query<
+      Omit<AssignmentRow, 'actor_type' | 'scope_type' | 'scope_id'> & {
+        assignments: Pick<AssignmentRow, 'actor_type' | 'scope_type' | 'scope_id'>[];
+      }
+    >(
       `SELECT c.user_id, c.password_hash, c.failed_attempts,
          (c.locked_until IS NOT NULL AND c.locked_until > clock_timestamp()) AS locked,
          u.status AS user_status, u.session_epoch,
-         a.actor_type, a.scope_type, a.scope_id
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object('actor_type', a.actor_type,
+             'scope_type', a.scope_type, 'scope_id', a.scope_id) ORDER BY a.valid_from)
+           FROM identity.user_role_assignments a
+           JOIN identity.roles r ON r.id = a.role_id
+           WHERE a.user_id = c.user_id AND a.revoked_at IS NULL AND r.is_system
+             AND r.status = 'ACTIVE' AND a.valid_from <= clock_timestamp()
+             AND (a.valid_until IS NULL OR a.valid_until > clock_timestamp())
+         ), '[]'::jsonb) AS assignments
        FROM identity.password_credentials c
        JOIN identity.users u ON u.id = c.user_id
-       LEFT JOIN LATERAL (
-         SELECT a.actor_type, a.scope_type, a.scope_id
-         FROM identity.user_role_assignments a
-         JOIN identity.roles r ON r.id = a.role_id
-         WHERE a.user_id = c.user_id AND a.revoked_at IS NULL AND r.is_system
-           AND r.status = 'ACTIVE' AND a.valid_from <= clock_timestamp()
-           AND (a.valid_until IS NULL OR a.valid_until > clock_timestamp())
-         ORDER BY a.valid_from LIMIT 1
-       ) a ON true
        WHERE c.email = $1`,
       [input.email],
     );
-    const row = found.rows[0];
-    if (row === undefined) {
+    const account = found.rows[0];
+    if (account === undefined) {
       await verifyPassword(input.password, DUMMY_PASSWORD_HASH);
       return { status: 'INVALID_CREDENTIALS' };
     }
-    const passwordOk = await verifyPassword(input.password, row.password_hash);
-    if (row.locked || row.user_status !== 'ACTIVE' || row.actor_type === null || !passwordOk) {
-      if (!passwordOk && !row.locked) await this.recordFailure(row.user_id, context);
+    const assignments = account.assignments.filter((a) => LOGIN_SPACES.includes(a.actor_type));
+    const passwordOk = await verifyPassword(input.password, account.password_hash);
+    if (
+      account.locked ||
+      account.user_status !== 'ACTIVE' ||
+      assignments.length === 0 ||
+      !passwordOk
+    ) {
+      if (!passwordOk && !account.locked) await this.recordFailure(account.user_id, context);
       return { status: 'INVALID_CREDENTIALS' };
     }
+    const spaces = [...new Set(assignments.map((a) => a.actor_type as LoginSpace))];
+    if (input.space === undefined && spaces.length > 1) return { status: 'SPACE_REQUIRED', spaces };
+    const chosen =
+      input.space === undefined
+        ? assignments[0]
+        : assignments.find((a) => a.actor_type === input.space);
+    // Any account may shop: the customer space is opened on first use.
+    const openCustomer = chosen === undefined && input.space === 'customer';
+    if (chosen === undefined && !openCustomer) return { status: 'SPACE_UNAVAILABLE', spaces };
+    const row: AssignmentRow = {
+      ...account,
+      ...(chosen ?? { actor_type: 'customer', scope_type: 'GLOBAL', scope_id: null }),
+    };
 
     const needsMfa = row.actor_type === 'seller_user' || row.actor_type === 'staff';
     let mfaStep: number | null = null;
@@ -502,6 +634,15 @@ export class PasswordIdentityRepository {
          WHERE user_id = $1`,
         [row.user_id],
       );
+      if (openCustomer)
+        await client.query(
+          `INSERT INTO identity.user_role_assignments
+             (user_id, role_id, actor_type, scope_type, granted_reason)
+           SELECT $1, r.id, r.actor_type, r.assignment_scope_type, 'Shopping with an existing account'
+           FROM identity.roles r WHERE r.code = 'CUSTOMER' AND r.status = 'ACTIVE' AND r.is_system
+           ON CONFLICT DO NOTHING`,
+          [row.user_id],
+        );
       const issued = await this.issueSession(client, row, mfaStep !== null);
       await audit(client, {
         actorType: row.actor_type,
@@ -515,7 +656,11 @@ export class PasswordIdentityRepository {
       return issued;
     });
     if (session === null) return { status: 'INVALID_CREDENTIALS' };
-    return { status: 'AUTHENTICATED', ...session };
+    return {
+      status: 'AUTHENTICATED',
+      ...session,
+      spaces: openCustomer ? [...spaces, 'customer'] : spaces,
+    };
   }
 
   private async recordFailure(

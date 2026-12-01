@@ -29,7 +29,12 @@ export default async function Login({
             {t.registered}
           </p>
         )}
-        <SellerLoginForm locale={locale} />
+        <SellerLoginForm
+          locale={locale}
+          {...(params.space === 'staff' || params.space === 'seller_user'
+            ? { space: params.space }
+            : {})}
+        />
         <p>
           <Link href={href('/register', locale)}>{t.becomeSeller}</Link>
           {' · '}

@@ -39,7 +39,14 @@ function Field({
   );
 }
 
-export function SellerLoginForm({ locale }: { readonly locale: Locale }) {
+export function SellerLoginForm({
+  locale,
+  space,
+}: {
+  readonly locale: Locale;
+  /** Preselected space (switching from the other one). */
+  readonly space?: 'staff' | 'seller_user';
+}) {
   const [state, action, pending] = useActionState<LoginState, FormData>(sellerLoginAction, {
     step: 'password',
   });
@@ -50,6 +57,9 @@ export function SellerLoginForm({ locale }: { readonly locale: Locale }) {
   return (
     <form action={action} className="auth-form">
       <input type="hidden" name="lang" value={locale} />
+      {state.step !== 'space' && (state.space ?? space) && (
+        <input type="hidden" name="space" value={state.space ?? space} />
+      )}
       <Field id="login-email" label={t.email}>
         <input
           id="login-email"
@@ -117,9 +127,34 @@ export function SellerLoginForm({ locale }: { readonly locale: Locale }) {
           {t[state.error]}
         </p>
       )}
-      <button className="button full" type="submit" disabled={pending}>
-        {pending ? t.busy : needsCode ? t.continue : t.signIn}
-      </button>
+      {state.step === 'space' ? (
+        // One account with both spaces: each choice signs in to that space.
+        <fieldset className="space-choice">
+          <legend>{t.spaceTitle}</legend>
+          <button
+            className="button full"
+            type="submit"
+            name="space"
+            value="staff"
+            disabled={pending}
+          >
+            {t.spaceStaff}
+          </button>
+          <button
+            className="button secondary full"
+            type="submit"
+            name="space"
+            value="seller_user"
+            disabled={pending}
+          >
+            {t.spaceSeller}
+          </button>
+        </fieldset>
+      ) : (
+        <button className="button full" type="submit" disabled={pending}>
+          {pending ? t.busy : needsCode ? t.continue : t.signIn}
+        </button>
+      )}
     </form>
   );
 }

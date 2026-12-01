@@ -18,6 +18,10 @@ const LoginResponse = z.discriminatedUnion('status', [
       accessToken: z.string().min(1).max(8192),
       expiresAt: z.iso.datetime(),
       actorType: z.enum(['customer', 'seller_user', 'staff']),
+      spaces: z
+        .array(z.enum(['customer', 'seller_user', 'staff']))
+        .max(3)
+        .optional(),
     })
     .strict(),
   z.object({ status: z.literal('MFA_REQUIRED') }).strict(),
@@ -78,7 +82,8 @@ async function post(path: string, body: unknown, clientIp?: string): Promise<unk
 
 export async function loginCustomer(email: string, password: string, clientIp?: string) {
   const result = LoginResponse.safeParse(
-    await post('/api/v1/auth/login', { email, password }, clientIp),
+    // The shop is always the customer space (opened on first use for a seller or staff account).
+    await post('/api/v1/auth/login', { email, password, space: 'customer' }, clientIp),
   );
   if (!result.success) throw new AuthApiError('unavailable');
   if (result.data.status !== 'AUTHENTICATED' || result.data.actorType !== 'customer') {

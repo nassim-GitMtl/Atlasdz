@@ -12,6 +12,7 @@ export class AuthApiError extends Error {
   }
 }
 
+const LoginSpacesSchema = z.array(z.enum(['customer', 'seller_user', 'staff'])).max(3);
 export const LoginResponseSchema = z.discriminatedUnion('status', [
   z
     .object({
@@ -19,9 +20,16 @@ export const LoginResponseSchema = z.discriminatedUnion('status', [
       accessToken: z.string().min(1).max(8192),
       expiresAt: z.iso.datetime(),
       actorType: z.enum(['customer', 'seller_user', 'staff']),
+      spaces: z
+        .array(z.enum(['customer', 'seller_user', 'staff']))
+        .max(3)
+        .optional(),
     })
     .strict(),
   z.object({ status: z.literal('MFA_REQUIRED') }).strict(),
+  // One account can be a customer, a seller and staff: the sign-in names its space.
+  z.object({ status: z.literal('SPACE_REQUIRED'), spaces: LoginSpacesSchema }).strict(),
+  z.object({ status: z.literal('SPACE_UNAVAILABLE'), spaces: LoginSpacesSchema }).strict(),
   z
     .object({
       status: z.literal('MFA_ENROLLMENT_REQUIRED'),
@@ -101,9 +109,15 @@ async function call<T>(
   return parsed.data;
 }
 
-export const login = (email: string, password: string, totpCode?: string, clientIp?: string) =>
+export const login = (
+  email: string,
+  password: string,
+  totpCode?: string,
+  clientIp?: string,
+  space?: 'seller_user' | 'staff',
+) =>
   call('/api/v1/auth/login', LoginResponseSchema, {
-    body: { email, password, ...(totpCode ? { totpCode } : {}) },
+    body: { email, password, ...(totpCode ? { totpCode } : {}), ...(space ? { space } : {}) },
     clientIp,
   });
 

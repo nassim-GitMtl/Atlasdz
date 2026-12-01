@@ -28,13 +28,24 @@ import { href, localeFrom } from '@/lib/i18n';
 import { legalDraft, legalFromForm, type LegalDraft } from '@/lib/legal';
 import { trustedMutationOrigin } from '@/lib/security';
 import { staffIsAdministrator } from '@/lib/admin';
-import { accessToken, ADMIN_COOKIE, KIND_COOKIE, SESSION_COOKIE } from '@/lib/session';
+import {
+  accessToken,
+  ADMIN_COOKIE,
+  KIND_COOKIE,
+  OTHER_SPACE_COOKIE,
+  SESSION_COOKIE,
+} from '@/lib/session';
 
+type WorkSpace = 'seller_user' | 'staff';
 export interface LoginState {
   readonly error?: AuthError;
-  readonly step?: 'password' | 'code' | 'enroll';
+  readonly step?: 'password' | 'code' | 'enroll' | 'space';
   readonly secret?: string;
   readonly otpauthUri?: string;
+  /** The space being signed in to (kept through the code steps). */
+  readonly space?: WorkSpace;
+  /** This account's Seller Center spaces, when it has both. */
+  readonly spaces?: readonly WorkSpace[];
 }
 export interface RegisterState {
   readonly error?: AuthError;
@@ -82,13 +93,33 @@ export async function sellerLoginAction(state: LoginState, form: FormData): Prom
   if (!email || !password || (code !== '' && !/^[0-9]{6}$/.test(code))) {
     return { ...state, error: 'format' };
   }
+  const asked = str(form, 'space');
+  let space: WorkSpace | undefined =
+    asked === 'staff' || asked === 'seller_user' ? asked : undefined;
   let destination: string;
   try {
     const ip = forwardedClientIp((await headers()).get('x-forwarded-for'));
-    const result = await login(email, password, code || undefined, ip);
-    if (result.status === 'MFA_REQUIRED') return { step: 'code' };
+    let result = await login(email, password, code || undefined, ip, space);
+    if (result.status === 'SPACE_REQUIRED') {
+      // The shop is the customer space: here only the seller and staff spaces count.
+      const spaces = result.spaces.filter(
+        (s): s is WorkSpace => s === 'staff' || s === 'seller_user',
+      );
+      if (spaces.length === 0) return { error: 'customer' };
+      if (spaces.length > 1) return { step: 'space', spaces };
+      space = spaces[0];
+      result = await login(email, password, code || undefined, ip, space);
+    }
+    if (result.status === 'SPACE_UNAVAILABLE' || result.status === 'SPACE_REQUIRED')
+      return { error: 'space' };
+    if (result.status === 'MFA_REQUIRED') return { step: 'code', ...(space ? { space } : {}) };
     if (result.status === 'MFA_ENROLLMENT_REQUIRED') {
-      return { step: 'enroll', secret: result.secret, otpauthUri: result.otpauthUri };
+      return {
+        step: 'enroll',
+        secret: result.secret,
+        otpauthUri: result.otpauthUri,
+        ...(space ? { space } : {}),
+      };
     }
     if (result.actorType === 'customer') return { error: 'customer' };
     const expires = new Date(result.expiresAt);
@@ -106,6 +137,10 @@ export async function sellerLoginAction(state: LoginState, form: FormData): Prom
     if (result.actorType === 'staff' && (await staffIsAdministrator(result.accessToken)))
       jar.set(ADMIN_COOKIE, '1', options);
     else jar.delete(ADMIN_COOKIE);
+    // An account with both spaces gets a switch in the menu (display only).
+    const other = result.actorType === 'staff' ? 'seller_user' : 'staff';
+    if (result.spaces?.includes(other)) jar.set(OTHER_SPACE_COOKIE, other, options);
+    else jar.delete(OTHER_SPACE_COOKIE);
     destination = result.actorType === 'staff' ? '/moderation/sellers' : '/account';
   } catch (error) {
     return { ...state, error: authFailure(error) };
