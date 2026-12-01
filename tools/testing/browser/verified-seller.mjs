@@ -14,6 +14,7 @@ import { chromium } from 'playwright';
 const ROOT = process.argv[2] ?? process.cwd();
 const pg = createRequire(join(ROOT, 'packages/database/package.json'))('pg');
 const SHOP = process.env.ATLAS_SHOP_URL ?? 'http://127.0.0.1:3001';
+const SC = 'http://127.0.0.1:3002';
 const APP = process.env.ATLAS_APP_URL ?? 'http://127.0.0.1:8090';
 const API = 'http://127.0.0.1:3003';
 const results = [];
@@ -33,6 +34,23 @@ await db.connect();
 const host = new URL(process.env.DATABASE_URL).hostname;
 if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error('local database only');
 
+// The local demo seller's shop comes first: its Seller Center account page is checked too.
+const sellerToken = (
+  await (
+    await fetch(`${API}/api/v1/local/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account: 'seller' }),
+    })
+  ).json()
+).accessToken;
+const localSeller = (
+  await (
+    await fetch(`${API}/api/v1/seller/account`, {
+      headers: { authorization: `Bearer ${sellerToken}` },
+    })
+  ).json()
+).sellerId;
 // A seller with a complete identity, a product on sale and no check yet (test sellers first,
 // then the synthetic demo sellers).
 const candidates = await db.query(
@@ -42,7 +60,8 @@ const candidates = await db.query(
      AND s.register_number IS NOT NULL AND s.tax_id IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM sellers.legal_verifications v WHERE v.seller_id = s.id)
      AND EXISTS (SELECT 1 FROM offers.offers o WHERE o.seller_id = s.id AND o.status = 'APPROVED')
-   ORDER BY s.is_synthetic, s.created_at DESC LIMIT 20`,
+   ORDER BY s.id = $1 DESC, s.is_synthetic, s.created_at DESC LIMIT 20`,
+  [localSeller],
 );
 let target = null;
 for (const seller of candidates.rows) {
@@ -111,6 +130,24 @@ try {
     expect((await page.locator('.verified-badge').count()) === 0, 'badge still shown');
     await page.close();
   });
+  if (target.id === localSeller)
+    await check('the seller sees on its account page that the badge is hidden', async () => {
+      const page = await browser.newPage();
+      await page.goto(`${SC}/local-login`);
+      await page
+        .locator('form:has(input[value=seller]) button[type=submit], button[value=seller]')
+        .first()
+        .click();
+      await page.waitForURL((url) => !url.pathname.startsWith('/local-login'), {
+        timeout: 15000,
+      });
+      await page.goto(`${SC}/account?lang=fr`);
+      await page.getByText(/badge « Vendeur vérifié » est masqué/).waitFor({ timeout: 15000 });
+      await record(null);
+      await page.reload();
+      await page.getByText(/Votre boutique affiche le badge « Vendeur vérifié »/).waitFor();
+      await page.close();
+    });
 } finally {
   await browser.close();
   await db.query('DELETE FROM sellers.legal_verifications WHERE seller_id = $1', [target.id]);

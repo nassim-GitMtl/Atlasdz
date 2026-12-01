@@ -426,6 +426,8 @@ export class SellerAccountController {
       status,
       holidayUntil: await this.identity.sellerHoliday(principal.scope.id),
       legal: await this.identity.sellerLegal(principal.scope.id),
+      /** Staff register + NIF check behind the verified badge; `current` false once changed. */
+      verification: await this.identity.sellerVerification(principal.scope.id),
       logoUrl: await this.identity.sellerLogo(principal.scope.id),
       role: await this.identity.sellerRole(principal.userId, principal.scope.id),
     };

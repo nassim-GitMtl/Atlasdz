@@ -727,8 +727,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .set(bearer(seller))
         .send({ ...corrected, taxId })
         .expect(200);
+    const ownView = async () =>
+      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body
+        .verification as { verifiedAt: string; current: boolean } | null;
+    assert.equal((await ownView())?.current, true);
     await setLegal('197813010099999');
     assert.equal(await storeBadge(), undefined, 'a new NIF needs a new check');
+    assert.equal((await ownView())?.current, false, 'the seller sees the badge is hidden');
     const outdated = await http()
       .get(`/api/v1/admin/sellers/${account.body.sellerId}/detail`)
       .set(bearer(staff))
@@ -744,6 +749,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ reason: 'Document à revoir.' })
       .expect(200);
     assert.equal(await storeBadge(), undefined);
+    assert.equal(await ownView(), null);
     await http()
       .post(`${verifyUrl}/remove`)
       .set(bearer(staff))

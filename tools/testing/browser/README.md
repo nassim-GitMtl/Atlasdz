@@ -97,7 +97,8 @@ screen shares the store page.
 `verified-seller.mjs` (shop, app web export, API, local database; run with
 `node --env-file=.env.local verified-seller.mjs <repo>`): a temporary register + NIF check on a
 seller shows "Vendeur vérifié" with its meaning on the shop store page, its offers and the app
-store screen; a check of other values shows nothing. The row is removed at the end. The staff
+store screen; a check of other values shows nothing, and the demo seller's account page says
+the badge is hidden (then shown). The row is removed at the end. The staff
 panel needs a real staff login with MFA; its API flow is in the integration test.
 
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;

@@ -10,14 +10,25 @@ import { LegalFields } from './legal-fields';
 export function LegalForm({
   locale,
   legal,
+  verification,
 }: {
   readonly locale: Locale;
   readonly legal: SellerLegal | null | undefined;
+  /** Staff register + NIF check (verified badge), with its date already formatted. */
+  readonly verification?: { readonly date: string; readonly current: boolean } | null | undefined;
 }) {
   const [state, action, pending] = useActionState(legalAction, {});
   const t = legalCopy[locale];
   return (
     <form action={action} className="legal-form">
+      {verification && (
+        <p className={`notice${verification.current ? ' success' : ''}`}>
+          {(verification.current ? t.verified : t.verifiedOutdated).replace(
+            '{date}',
+            verification.date,
+          )}
+        </p>
+      )}
       {!legal && !state.done && (
         <p className="notice error" role="alert">
           {t.missing}

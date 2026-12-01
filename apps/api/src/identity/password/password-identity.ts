@@ -759,6 +759,23 @@ export class PasswordIdentityRepository {
     return result.rows[0]?.legal ?? null;
   }
 
+  /** The staff register + NIF check (verified badge), and whether it still matches. */
+  public async sellerVerification(
+    sellerId: string,
+  ): Promise<{ verifiedAt: string; current: boolean } | null> {
+    const result = await this.pool.query<{ verified_at: Date; current: boolean | null }>(
+      `SELECT v.verified_at, (v.legal_name = s.legal_name AND v.register_kind = s.register_kind
+         AND v.register_number = s.register_number AND v.tax_id = s.tax_id) AS current
+       FROM sellers.legal_verifications v JOIN sellers.sellers s ON s.id = v.seller_id
+       WHERE v.seller_id = $1`,
+      [sellerId],
+    );
+    const row = result.rows[0];
+    return row
+      ? { verifiedAt: row.verified_at.toISOString(), current: row.current === true }
+      : null;
+  }
+
   /** Updates the legal identity shown to buyers; audited with the previous values. */
   public async setSellerLegal(
     sellerId: string,

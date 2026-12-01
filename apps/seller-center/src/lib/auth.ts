@@ -133,6 +133,11 @@ export const sellerAccount = (token: string) =>
       /** End of the holiday while the shop is closed; null when open. */
       holidayUntil: z.string().nullable().optional(),
       legal: SellerLegalSchema.nullable().optional(),
+      /** Staff register + NIF check (verified badge); `current` false once the identity changed. */
+      verification: z
+        .object({ verifiedAt: z.string(), current: z.boolean() })
+        .nullable()
+        .optional(),
       logoUrl: z.string().nullable().optional(),
       /** OWNER manages the shop; STAFF (team member) handles orders, delivery and support. */
       role: z.enum(['OWNER', 'STAFF']).nullable().optional(),

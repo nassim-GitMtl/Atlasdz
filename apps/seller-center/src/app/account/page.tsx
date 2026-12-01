@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { HolidayForm } from '@/components/holiday-form';
 import { LegalForm } from '@/components/legal-form';
+import { orderDate } from '@/lib/orders-copy';
 import { LogoForm } from '@/components/logo-form';
 import { PasswordForm } from '@/components/password-form';
 import { Shell } from '@/components/shell';
@@ -62,7 +63,20 @@ export default async function Account({
           {account.status === 'APPROVED' && account.role !== 'STAFF' && (
             <LogoForm locale={locale} logoUrl={account.logoUrl} />
           )}
-          {account.role !== 'STAFF' && <LegalForm locale={locale} legal={account.legal} />}
+          {account.role !== 'STAFF' && (
+            <LegalForm
+              locale={locale}
+              legal={account.legal}
+              verification={
+                account.verification
+                  ? {
+                      date: orderDate(account.verification.verifiedAt, locale),
+                      current: account.verification.current,
+                    }
+                  : null
+              }
+            />
+          )}
           <PasswordForm locale={locale} />
         </section>
       )}

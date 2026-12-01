@@ -22,6 +22,10 @@ export const legalCopy = {
     saved: 'Informations légales enregistrées.',
     missing:
       'Complétez vos informations légales : elles sont obligatoires et affichées aux clients.',
+    verified:
+      'Votre boutique affiche le badge « Vendeur vérifié » (contrôle du {date}). Modifier le nom, l’immatriculation ou le NIF le masque jusqu’à un nouveau contrôle par Atlas DZ.',
+    verifiedOutdated:
+      'Le badge « Vendeur vérifié » est masqué : votre nom, immatriculation ou NIF a changé depuis le contrôle du {date}. Atlas DZ doit contrôler les nouveaux documents pour le rétablir.',
   },
   en: {
     title: 'Legal information',
@@ -41,6 +45,10 @@ export const legalCopy = {
     save: 'Save',
     saved: 'Legal information saved.',
     missing: 'Complete your legal information: it is required and shown to customers.',
+    verified:
+      'Your shop shows the “Verified seller” badge (checked on {date}). Changing the name, registration or NIF hides it until Atlas DZ checks again.',
+    verifiedOutdated:
+      'The “Verified seller” badge is hidden: your name, registration or NIF changed since the check on {date}. Atlas DZ must check the new documents to restore it.',
   },
   ar: {
     title: 'المعلومات القانونية',
@@ -60,6 +68,10 @@ export const legalCopy = {
     save: 'حفظ',
     saved: 'تم حفظ المعلومات القانونية.',
     missing: 'أكمل معلوماتك القانونية: إنها إلزامية وتُعرض للزبائن.',
+    verified:
+      'يظهر على متجرك شعار «بائع موثّق» (تحقق بتاريخ {date}). تغيير الاسم أو رقم التسجيل أو رقم التعريف الجبائي يخفيه حتى تحقق جديد من أطلس DZ.',
+    verifiedOutdated:
+      'شعار «بائع موثّق» مخفي: تغيّر اسمك أو رقم تسجيلك أو رقم التعريف الجبائي منذ التحقق بتاريخ {date}. يجب أن تتحقق أطلس DZ من الوثائق الجديدة لإعادته.',
   },
 } as const;
 
