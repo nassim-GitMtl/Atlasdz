@@ -55,7 +55,17 @@ export function customerLocalCheckoutEnabled(
 ): boolean {
   return env['ATLAS_LOCAL_CHECKOUT'] === 'true' && customerLocalEnabled(env, host);
 }
-/** Checkout is open when the deployment runs live COD, or in the explicit local test harness. */
+/**
+ * Checkout is open when the deployment runs live COD, a pilot of test orders (the online test
+ * copy), or the explicit local test harness.
+ */
 export function customerCheckoutEnabled(env: CustomerEnvironment, host: string | null): boolean {
-  return env['ATLAS_LIVE_CHECKOUT'] === 'true' || customerLocalCheckoutEnabled(env, host);
+  return (
+    env['ATLAS_LIVE_CHECKOUT'] === 'true' ||
+    pilotCheckoutEnabled(env) ||
+    customerLocalCheckoutEnabled(env, host)
+  );
 }
+/** Test orders from real accounts (never together with live COD). */
+export const pilotCheckoutEnabled = (env: CustomerEnvironment) =>
+  env['ATLAS_PILOT_CHECKOUT'] === 'true' && env['ATLAS_LIVE_CHECKOUT'] !== 'true';

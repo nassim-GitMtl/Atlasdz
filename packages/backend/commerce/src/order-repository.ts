@@ -31,7 +31,7 @@ import {
   resolveSellerDeliveryRate,
   resolveSellerStopDesk,
 } from './delivery-repository.js';
-import { validateCheckoutPolicy, type CheckoutPolicy } from './checkout-policy.js';
+import { realInventory, validateCheckoutPolicy, type CheckoutPolicy } from './checkout-policy.js';
 
 export class OrderWriteError extends Error {
   constructor(
@@ -374,18 +374,23 @@ export class PostgresOrderRepository {
   ) {
     if (policy) {
       validateCheckoutPolicy(policy);
-      if (policy.environment !== 'live') UuidSchema.parse(policy.customerId);
+      if (policy.environment === 'local' || policy.environment === 'test')
+        UuidSchema.parse(policy.customerId);
     }
     this.policy = policy ? Object.freeze({ ...policy }) : null;
     this.delivery = new PostgresDeliveryRepository(
       pool,
-      policy?.environment ?? (options.deliveryWithoutCheckout === true ? 'preview' : null),
+      // A pilot uses the test copy's delivery settings (any approved or pending shop).
+      policy?.environment === 'pilot'
+        ? 'preview'
+        : (policy?.environment ?? (options.deliveryWithoutCheckout === true ? 'preview' : null)),
     );
   }
   /** Whether an existing order (by owner and payment state) belongs to this checkout mode. */
   private owns(customerId: string, paymentState: string): boolean {
     if (!this.policy) return false;
     if (this.policy.environment === 'live') return paymentState === 'CASH_ON_DELIVERY';
+    if (this.policy.environment === 'pilot') return paymentState === 'NOT_APPLICABLE_TEST';
     return paymentState === 'NOT_APPLICABLE_TEST' && customerId === this.policy.customerId;
   }
   sellerFees(destinationId: string, sellerIds: readonly string[]) {
@@ -419,7 +424,8 @@ export class PostgresOrderRepository {
     UuidSchema.parse(customerId);
     if (
       !this.policy ||
-      (this.policy.environment !== 'live' && this.policy.customerId !== customerId)
+      ((this.policy.environment === 'local' || this.policy.environment === 'test') &&
+        this.policy.customerId !== customerId)
     )
       throw new OrderWriteError('CHECKOUT_DISABLED');
     return this.policy;
@@ -444,7 +450,7 @@ export class PostgresOrderRepository {
         customerId,
         expectedVersion,
         destinationId,
-        policy.environment === 'live',
+        realInventory(policy),
         couponCodes,
         DeliveryModeSchema.parse(deliveryMode),
       );
@@ -530,7 +536,7 @@ export class PostgresOrderRepository {
         customerId,
         quote.cartVersion,
         quote.destination.id,
-        live,
+        realInventory(policy),
         quote.couponCodes ?? [],
         // The quoted mode, priced again: a stop desk fee change makes the quote stale.
         quote.sellers[0]?.deliveryRate?.mode ?? 'HOME',
@@ -886,15 +892,20 @@ export class PostgresOrderRepository {
   }
   async expireDue(): Promise<number> {
     if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
+    const policy = this.policy;
     const due = await this.pool.query<{ id: string; row_version: number }>(
-      this.policy.environment === 'live'
+      policy.environment === 'live'
         ? `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
           WHERE so.status='AWAITING_SELLER' AND so.acceptance_deadline<=clock_timestamp()
             AND o.payment_state='CASH_ON_DELIVERY' ORDER BY so.acceptance_deadline,so.id LIMIT 100`
-        : `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+        : policy.environment === 'pilot'
+          ? `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+          WHERE so.status='AWAITING_SELLER' AND so.acceptance_deadline<=clock_timestamp()
+            AND o.payment_state='NOT_APPLICABLE_TEST' ORDER BY so.acceptance_deadline,so.id LIMIT 100`
+          : `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
           WHERE so.status='AWAITING_SELLER' AND so.acceptance_deadline<=clock_timestamp() AND o.customer_id=$1
             AND o.payment_state='NOT_APPLICABLE_TEST' ORDER BY so.acceptance_deadline,so.id LIMIT 100`,
-      this.policy.environment === 'live' ? [] : [this.policy.customerId],
+      policy.environment === 'local' || policy.environment === 'test' ? [policy.customerId] : [],
     );
     let count = 0;
     for (const row of due.rows) {

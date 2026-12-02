@@ -31,6 +31,16 @@ off (`ATLAS_LIVE_CHECKOUT=false`), no payments. The real launch stays on an Alge
 - **Security headers** come from `next.config.ts` (web) and the API itself, the same values as
   the VPS proxy.
 
+## Pilot: test orders with friends (2026-12-02)
+
+`ATLAS_PILOT_CHECKOUT=true` on the API and shop projects opens ordering to any registered
+account, from shops created by real accounts (the built-in demo shops cannot be ordered). Every
+order is a **test order**: no payment, no delivery promise, `NOT_APPLICABLE_TEST` in the
+database, "Test" for staff and sellers, never sent to a courier, expired after 24 h without an
+answer. A banner on every shop page asks testers to use made-up details. Real cash on delivery
+(`ATLAS_LIVE_CHECKOUT`) stays for the server in Algeria (hosting law); the API refuses to run
+both. To stop the pilot: remove the variable from both projects and redeploy them.
+
 ## Not working yet
 
 - **Email**: no mail provider is set (`SMTP_URL`), so confirmation and password emails are not sent.

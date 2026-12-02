@@ -47,7 +47,7 @@ export const orderCopy = {
     checkout: 'Vérifier la commande test',
     confirm: 'Confirmer la commande test',
     notice:
-      'TEST LOCAL — Aucun paiement, aucune expédition réelle. Les montants et délais servent uniquement à tester le routage vers les vendeurs.',
+      'TEST — Aucun paiement, aucune expédition réelle. Les montants et délais servent uniquement à tester le routage vers les vendeurs.',
     policy:
       'Règle de test : par vendeur, le plus élevé des frais de livraison des offres est appliqué une seule fois. Ce n’est pas une politique commerciale approuvée.',
     received: 'Commande test enregistrée',
@@ -170,8 +170,7 @@ export const orderCopy = {
     title: 'My orders',
     checkout: 'Review the test order',
     confirm: 'Confirm the test order',
-    notice:
-      'LOCAL TEST — No payment, no real shipping. Amounts and times only test routing to sellers.',
+    notice: 'TEST — No payment, no real shipping. Amounts and times only test routing to sellers.',
     policy:
       'Test rule: per seller, the highest delivery fee among the offers is charged once. This is not an approved commercial policy.',
     received: 'Test order recorded',
@@ -291,7 +290,7 @@ export const orderCopy = {
     checkout: 'مراجعة الطلب التجريبي',
     confirm: 'تأكيد الطلب التجريبي',
     notice:
-      'اختبار محلي — لا دفع ولا شحن حقيقي. المبالغ والمهل مخصصة فقط لاختبار إرسال الطلبات إلى البائعين.',
+      'اختبار — لا دفع ولا شحن حقيقي. المبالغ والمهل مخصصة فقط لاختبار إرسال الطلبات إلى البائعين.',
     policy:
       'قاعدة تجريبية: تُطبق أعلى رسوم توصيل بين عروض كل بائع مرة واحدة فقط. هذه ليست سياسة تجارية معتمدة.',
     received: 'تم تسجيل الطلب التجريبي',

@@ -14,7 +14,20 @@ export interface LiveCheckoutPolicy {
   readonly quoteLifetimeSeconds: number;
   readonly acceptanceWindowSeconds: number;
 }
-export type CheckoutPolicy = SyntheticCheckoutPolicy | LiveCheckoutPolicy;
+/**
+ * PILOT (the online test copy): any registered customer may order from approved shops, as a
+ * test: no payment, no delivery promise, every order stored and shown as a test. Not the launch
+ * (which needs the server in Algeria and `live`).
+ */
+export interface PilotCheckoutPolicy {
+  readonly environment: 'pilot';
+  readonly quoteLifetimeSeconds: number;
+  readonly acceptanceWindowSeconds: number;
+}
+export type CheckoutPolicy = SyntheticCheckoutPolicy | LiveCheckoutPolicy | PilotCheckoutPolicy;
+/** Real shops and products (live, or a pilot with them); otherwise synthetic fixtures only. */
+export const realInventory = (policy: CheckoutPolicy) =>
+  policy.environment === 'live' || policy.environment === 'pilot';
 
 export function validateSyntheticCheckoutPolicy(policy: SyntheticCheckoutPolicy): void {
   const minimumSeconds = policy.environment === 'test' ? 1 : 60;
@@ -34,17 +47,19 @@ export function validateSyntheticCheckoutPolicy(policy: SyntheticCheckoutPolicy)
 }
 
 export function validateCheckoutPolicy(policy: CheckoutPolicy): void {
-  if (policy.environment !== 'live') {
+  if (policy.environment === 'local' || policy.environment === 'test') {
     validateSyntheticCheckoutPolicy(policy);
     return;
   }
+  // Pilot orders are test orders: their acceptance window stays within a day.
+  const longest = policy.environment === 'pilot' ? 86400 : 7 * 86400;
   if (
     !Number.isInteger(policy.quoteLifetimeSeconds) ||
     policy.quoteLifetimeSeconds < 60 ||
     policy.quoteLifetimeSeconds > 3600 ||
     !Number.isInteger(policy.acceptanceWindowSeconds) ||
     policy.acceptanceWindowSeconds < 3600 ||
-    policy.acceptanceWindowSeconds > 7 * 86400
+    policy.acceptanceWindowSeconds > longest
   ) {
     throw new Error('Live checkout policy requires bounded quote and acceptance windows');
   }

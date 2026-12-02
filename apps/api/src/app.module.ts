@@ -22,7 +22,11 @@ import {
   DeliveryDestinationsController,
   SellerDeliveryController,
 } from './commerce/delivery.controller.js';
-import type { LiveCheckoutPolicy, SyntheticCheckoutPolicy } from '@atlas/commerce';
+import type {
+  LiveCheckoutPolicy,
+  PilotCheckoutPolicy,
+  SyntheticCheckoutPolicy,
+} from '@atlas/commerce';
 import {
   CheckoutController,
   CustomerOrdersController,
@@ -206,6 +210,8 @@ export interface AppModuleOptions {
   readonly localCheckoutPolicy?: SyntheticCheckoutPolicy;
   /** Real cash-on-delivery checkout; requires password identity and excludes the fixture policy. */
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
+  /** Test orders from real accounts on the online test copy (never with the other two). */
+  readonly pilotCheckoutPolicy?: PilotCheckoutPolicy;
   /** Test copy: sellers set delivery rates while checkout stays off (ignored with a policy). */
   readonly deliverySettingsWithoutCheckout?: boolean;
   readonly localSessionIssuer?: LocalSessionIssuer;
@@ -252,6 +258,15 @@ export class AppModule {
       (options.localCheckoutPolicy !== undefined || options.passwordIdentity === undefined)
     ) {
       throw new Error('Live checkout requires password identity and no fixture checkout policy');
+    }
+    if (
+      options.pilotCheckoutPolicy !== undefined &&
+      (options.localCheckoutPolicy !== undefined ||
+        options.liveCheckoutPolicy !== undefined ||
+        options.passwordIdentity === undefined ||
+        options.pilotCheckoutPolicy.environment !== 'pilot')
+    ) {
+      throw new Error('Pilot checkout requires password identity and no other checkout policy');
     }
     if (
       options.localSessionIssuer !== undefined &&
@@ -367,7 +382,11 @@ export class AppModule {
       providers: [
         {
           provide: LOCAL_CHECKOUT_POLICY,
-          useValue: options.localCheckoutPolicy ?? options.liveCheckoutPolicy ?? null,
+          useValue:
+            options.localCheckoutPolicy ??
+            options.liveCheckoutPolicy ??
+            options.pilotCheckoutPolicy ??
+            null,
         },
         {
           provide: DELIVERY_WITHOUT_CHECKOUT,

@@ -12,7 +12,7 @@ export const orderCopy = {
     inbox: 'Commandes reçues',
     body: 'Uniquement les articles destinés à votre boutique. La boîte de réception reste disponible même si une notification échoue.',
     notice:
-      'TEST LOCAL — Aucun paiement ni envoi physique. Les étapes ci-dessous simulent le traitement par le vendeur. Une livraison déclarée par le vendeur n’est pas une confirmation du client.',
+      'TEST — Aucun paiement ni envoi physique. Les étapes ci-dessous simulent le traitement par le vendeur. Une livraison déclarée par le vendeur n’est pas une confirmation du client.',
     empty: 'Aucune commande reçue.',
     detail: 'Détail de la commande vendeur',
     total: 'Total test',
@@ -71,7 +71,7 @@ export const orderCopy = {
     inbox: 'Orders received',
     body: 'Only the items for your shop. The inbox stays available even if a notification fails.',
     notice:
-      'LOCAL TEST — No payment or physical shipment. The steps below simulate seller processing. A delivery reported by the seller is not a customer confirmation.',
+      'TEST — No payment or physical shipment. The steps below simulate seller processing. A delivery reported by the seller is not a customer confirmation.',
     empty: 'No orders received.',
     detail: 'Seller order details',
     total: 'Test total',
@@ -129,7 +129,7 @@ export const orderCopy = {
     inbox: 'الطلبات الواردة',
     body: 'تظهر فقط المنتجات الموجهة إلى متجرك. تبقى الطلبات متاحة حتى عند تعذر إرسال الإشعارات.',
     notice:
-      'اختبار محلي — لا دفع ولا شحن فعلي. الخطوات التالية تحاكي معالجة البائع للطلب. تصريح البائع بالتوصيل لا يعني تأكيد العميل للاستلام.',
+      'اختبار — لا دفع ولا شحن فعلي. الخطوات التالية تحاكي معالجة البائع للطلب. تصريح البائع بالتوصيل لا يعني تأكيد العميل للاستلام.',
     empty: 'لا توجد طلبات واردة.',
     detail: 'تفاصيل طلب البائع',
     total: 'المجموع التجريبي',

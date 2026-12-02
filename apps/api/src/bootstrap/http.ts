@@ -17,7 +17,11 @@ import { NestLogger } from './nest-logger.js';
 import type { CatalogRepositoryPort } from '../catalog/catalog-infrastructure.js';
 import type { CartRepositoryPort } from '../commerce/cart-infrastructure.js';
 import type { OrderRepositoryPort } from '../commerce/order-infrastructure.js';
-import type { LiveCheckoutPolicy, SyntheticCheckoutPolicy } from '@atlas/commerce';
+import type {
+  LiveCheckoutPolicy,
+  PilotCheckoutPolicy,
+  SyntheticCheckoutPolicy,
+} from '@atlas/commerce';
 import type { LocalSessionIssuer } from '../identity/local-session.controller.js';
 import type { PasswordIdentityRepository } from '../identity/password/password-identity.js';
 import type { Mailer } from '../notifications/mailer.js';
@@ -36,6 +40,7 @@ export interface CreateApiApplicationOptions {
   readonly orders?: OrderRepositoryPort;
   readonly localCheckoutPolicy?: SyntheticCheckoutPolicy;
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
+  readonly pilotCheckoutPolicy?: PilotCheckoutPolicy;
   readonly localSessionIssuer?: LocalSessionIssuer;
   readonly passwordIdentity?: PasswordIdentityRepository | true;
   readonly mailer?: Mailer;

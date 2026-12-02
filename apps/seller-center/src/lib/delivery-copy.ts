@@ -19,7 +19,7 @@ export const deliveryCopy = {
     title: 'Livraison et paiement à réception',
     body: 'Un seul tarif par commande vendeur et destination, quel que soit le nombre d’articles. Une destination sans couverture active bloque la commande.',
     notice:
-      'TEST LOCAL — Répertoire géographique de référence et destinations fictives séparées. Aucun tarif prérempli, paiement ni envoi réel. Atlas DZ ne collecte pas les fonds. Ces réglages ne sont pas une activation commerciale.',
+      'TEST — Répertoire géographique de référence et destinations fictives séparées. Aucun tarif prérempli, paiement ni envoi réel. Atlas DZ ne collecte pas les fonds. Ces réglages ne sont pas une activation commerciale.',
     liveNotice:
       'Vos clients voient ces tarifs avant de confirmer. Vous livrez et encaissez à la livraison (vous-même ou votre transporteur) ; Atlas DZ ne collecte pas les fonds.',
     enabled: 'Desservir cette destination',
@@ -64,7 +64,7 @@ export const deliveryCopy = {
     title: 'Delivery and cash on delivery',
     body: 'One rate per seller order and destination, whatever the number of items. A destination without active coverage blocks the order.',
     notice:
-      'LOCAL TEST — Reference geography and separate fictitious destinations. No pre-filled rate, payment or real shipment. Atlas DZ does not collect funds. These settings are not a commercial activation.',
+      'TEST — Reference geography and separate fictitious destinations. No pre-filled rate, payment or real shipment. Atlas DZ does not collect funds. These settings are not a commercial activation.',
     liveNotice:
       'Your customers see these rates before confirming. You deliver and collect cash on delivery (yourself or your courier); Atlas DZ does not collect funds.',
     enabled: 'Deliver to this destination',
@@ -108,7 +108,7 @@ export const deliveryCopy = {
     title: 'التوصيل والدفع عند الاستلام',
     body: 'رسم واحد لكل طلب بائع ووجهة مهما كان عدد المنتجات. لا يمكن الطلب إلى وجهة غير مغطاة.',
     notice:
-      'اختبار محلي — دليل جغرافي مرجعي ووجهات وهمية منفصلة. لا أسعار محددة مسبقًا ولا دفع أو شحن حقيقي. أطلس لا يجمع الأموال. هذه الإعدادات لا تفعّل البيع التجاري.',
+      'اختبار — دليل جغرافي مرجعي ووجهات وهمية منفصلة. لا أسعار محددة مسبقًا ولا دفع أو شحن حقيقي. أطلس لا يجمع الأموال. هذه الإعدادات لا تفعّل البيع التجاري.',
     liveNotice:
       'يرى زبائنك هذه الأسعار قبل التأكيد. أنت توصل وتحصّل عند الاستلام (بنفسك أو عبر ناقلك)؛ أطلس DZ لا يجمع الأموال.',
     enabled: 'تغطية هذه الوجهة',

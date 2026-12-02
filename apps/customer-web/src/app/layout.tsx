@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
 import { ServiceWorker } from '@/components/pwa';
+import { pilotCheckoutEnabled } from '@/lib/customer-security';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/share-meta';
 
 /** Search engines may index the shop only once real orders are open (ATLAS_LIVE_CHECKOUT). */
@@ -56,6 +57,15 @@ export default async function RootLayout({ children }: { readonly children: Reac
   return (
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} suppressHydrationWarning>
       <body>
+        {pilotCheckoutEnabled(process.env) && (
+          <p className="pilot-banner" role="note">
+            {locale === 'ar'
+              ? 'موقع تجريبي: الطلبات للتجربة فقط، لا دفع ولا توصيل. استعمل بيانات وهمية.'
+              : locale === 'en'
+                ? 'Test site: orders are trials only, nothing is paid or delivered. Use made-up details.'
+                : 'Site de test : les commandes sont des essais, rien n’est payé ni livré. Utilisez des coordonnées fictives.'}
+          </p>
+        )}
         {children}
         <ServiceWorker />
       </body>

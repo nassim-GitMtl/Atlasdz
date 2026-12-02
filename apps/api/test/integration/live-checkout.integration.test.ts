@@ -111,6 +111,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   let databaseCreated = false;
   let pool: Pool;
   let app: INestApplication;
+  let config: ReturnType<typeof loadRuntimeConfig>;
   let identity: PasswordIdentityRepository;
   let mediaDirectory: string;
   let dispatcher: OutboxDispatcher;
@@ -144,7 +145,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await seedReferenceDeliveryDestinations(pool, 'live');
     identity = new PasswordIdentityRepository(pool, randomBytes(32));
     mediaDirectory = await mkdtemp(join(tmpdir(), 'atlas-media-it-'));
-    const config = loadRuntimeConfig({
+    config = loadRuntimeConfig({
       NODE_ENV: 'test',
       SERVICE_NAME: 'atlas-live-checkout-integration',
       HOST: '127.0.0.1',
@@ -2087,6 +2088,105 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       [offer.body.id],
     );
     assert.equal(stock.rows[0]?.available_quantity, 1);
+
+    // Pilot (the online test copy): with the same accounts and shop, a second API in pilot mode
+    // takes orders from any registered customer, but only as TEST orders (no payment, no
+    // delivery), which live checkout never mixes with real ones.
+    const pilotApp = await createApiApplication({
+      config,
+      logger: createLogger({ service: config.serviceName, environment: 'test', level: 'silent' }),
+      passwordIdentity: identity,
+      mediaDirectory,
+      mailer,
+      sms,
+      links: {
+        sellerWebOrigin: 'https://seller.example.dz',
+        customerWebOrigin: 'http://localhost:3001',
+      },
+      pilotCheckoutPolicy: {
+        environment: 'pilot',
+        quoteLifetimeSeconds: 900,
+        acceptanceWindowSeconds: 24 * 3600,
+      },
+      rateLimiter: {
+        consume: async () => ({
+          allowed: true,
+          limit: 1000,
+          remaining: 999,
+          resetAfterSeconds: 60,
+        }),
+      },
+    });
+    await pilotApp.init();
+    try {
+      const pilot = () => request(pilotApp.getHttpServer());
+      const pilotCart = await pilot().get('/api/v1/cart').set(bearer(customer)).expect(200);
+      const pilotFilled = await pilot()
+        .put(`/api/v1/cart/items/${offer.body.id}`)
+        .set(bearer(customer))
+        .send({ quantity: 1, expectedVersion: pilotCart.body.version })
+        .expect(200);
+      const pilotQuote = await pilot()
+        .post('/api/v1/checkout/quotes')
+        .set(bearer(customer))
+        .send({
+          expectedCartVersion: pilotFilled.body.version,
+          destinationId: destination.id,
+          deliveryContact: {
+            recipientName: 'Essai Pilote',
+            phone: '0555000000',
+            addressLine: '1 rue de l’Essai',
+            city: 'Alger',
+          },
+        })
+        .expect(201);
+      assert.equal(pilotQuote.body.dataClass, 'synthetic');
+      assert.equal(pilotQuote.body.paymentArrangement, 'TEST_ONLY_NO_PAYMENT');
+      assert.equal(pilotQuote.body.delivery, 'LOCAL_TEST_NO_SHIPMENT');
+      // The live API never places a test quote.
+      await http()
+        .post(`/api/v1/checkout/quotes/${pilotQuote.body.id}/place`)
+        .set(bearer(customer))
+        .set('Idempotency-Key', pilotQuote.body.id)
+        .send({})
+        .expect((response) =>
+          assert.ok([409, 403].includes(response.status), `${response.status}`),
+        );
+      const pilotOrder = await pilot()
+        .post(`/api/v1/checkout/quotes/${pilotQuote.body.id}/place`)
+        .set(bearer(customer))
+        .set('Idempotency-Key', pilotQuote.body.id)
+        .send({})
+        .expect((response) =>
+          assert.ok([200, 201].includes(response.status), `${response.status}`),
+        );
+      assert.equal(pilotOrder.body.paymentState, 'NOT_APPLICABLE_TEST');
+      // Staff see it as a test order; the seller sees it to practise the steps.
+      const desk = await http()
+        .get(`/api/v1/admin/orders?q=${pilotOrder.body.id.slice(0, 8)}`)
+        .set(bearer(staff))
+        .expect(200);
+      assert.equal(desk.body.items[0]?.live, false);
+      const sellerView = await pilot()
+        .get(`/api/v1/seller/orders/${pilotOrder.body.sellerOrders[0].id}`)
+        .set(bearer(seller))
+        .expect(200);
+      assert.equal(sellerView.body.status, 'AWAITING_SELLER');
+      // The pilot is closed: the seller refuses it, so the accounts can close below.
+      await pilot()
+        .post(`/api/v1/seller/orders/${pilotOrder.body.sellerOrders[0].id}/reject`)
+        .set(bearer(seller))
+        .send({ reasonCode: 'OUT_OF_STOCK', expectedVersion: sellerView.body.version })
+        .expect(200);
+      // Refusing the test order puts the item back in stock.
+      const restocked = await pool.query<{ available_quantity: number }>(
+        'SELECT available_quantity FROM offers.offers WHERE id = $1',
+        [offer.body.id],
+      );
+      assert.equal(restocked.rows[0]?.available_quantity, 1);
+    } finally {
+      await pilotApp.close();
+    }
 
     // Guest checkout: no sign-up. The account is created for the email, signed in, and a
     // 7-day link to choose a password is emailed. An existing address must sign in instead.

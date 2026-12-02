@@ -41,6 +41,7 @@ async function build(): Promise<Ready> {
     level: config.logLevel,
   });
   const trustProxy = process.env['TRUST_PROXY'];
+  const pilot = process.env['ATLAS_PILOT_CHECKOUT'] === 'true';
   const app = await createApiApplication({
     config,
     logger,
@@ -50,8 +51,19 @@ async function build(): Promise<Ready> {
       customerWebOrigin: process.env['CUSTOMER_WEB_ORIGIN'] ?? null,
     },
     mediaInDatabase: true,
-    // Sellers can set delivery rates on the test copy; quotes and orders stay refused.
+    // Sellers can set delivery rates on the test copy. Orders stay refused unless the owner
+    // turns the pilot on (ATLAS_PILOT_CHECKOUT=true): then real accounts place TEST orders only
+    // (no payment, no delivery), never live cash on delivery here (hosting law: live = Algeria).
     deliverySettingsWithoutCheckout: true,
+    ...(pilot
+      ? {
+          pilotCheckoutPolicy: {
+            environment: 'pilot' as const,
+            quoteLifetimeSeconds: 15 * 60,
+            acceptanceWindowSeconds: 24 * 60 * 60,
+          },
+        }
+      : {}),
     rateLimiter: new InMemoryRateLimiter(),
     ...(trustProxy ? { trustProxy } : {}),
   });
@@ -64,15 +76,14 @@ async function build(): Promise<Ready> {
     orders,
     pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
   );
-  // Live cash-on-delivery stays off on the test copy; expiry only matters when it is on.
-  const liveCheckout = process.env['ATLAS_LIVE_CHECKOUT'] === 'true';
+  // Unanswered pilot (test) orders expire like real ones would.
   const couriers = app.get<CourierService>(COURIER_SERVICE);
   return {
     handle: app.getHttpAdapter().getInstance() as Handler,
     tick: async () => ({
       emails: await dispatcher.drain(),
       reminders: await dispatcher.remind(),
-      expired: liveCheckout ? await orders.expireDue() : 0,
+      expired: pilot ? await orders.expireDue() : 0,
       parcels: (await couriers.syncStatuses()).read,
     }),
   };

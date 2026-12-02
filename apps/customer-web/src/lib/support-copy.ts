@@ -3,7 +3,7 @@ export const supportCopy = {
     loadError: 'Impossible de charger cette demande. Vérifiez la connexion et réessayez.',
     title: 'Aide et retours',
     notice:
-      'TEST LOCAL — Messages fictifs uniquement. Le vendeur organise les retours et les solutions. Une demande ou sa clôture ne déclenche ni remboursement, ni transport, ni mouvement de stock.',
+      'TEST — Messages fictifs uniquement. Le vendeur organise les retours et les solutions. Une demande ou sa clôture ne déclenche ni remboursement, ni transport, ni mouvement de stock.',
     liveNotice:
       'Le vendeur organise les retours et les solutions. Une demande ou sa clôture ne déclenche ni remboursement, ni transport, ni mouvement de stock automatiques.',
     empty: 'Aucune demande. Ouvrez une commande pour contacter son vendeur.',
@@ -37,7 +37,7 @@ export const supportCopy = {
     loadError: 'This request could not be loaded. Check your connection and try again.',
     title: 'Help and returns',
     notice:
-      'LOCAL TEST — Fictitious messages only. The seller arranges returns and solutions. A request or its closure triggers no refund, transport or stock movement.',
+      'TEST — Fictitious messages only. The seller arranges returns and solutions. A request or its closure triggers no refund, transport or stock movement.',
     liveNotice:
       'The seller arranges returns and solutions. A request or its closure triggers no automatic refund, transport or stock movement.',
     empty: 'No requests. Open an order to contact its seller.',
@@ -71,7 +71,7 @@ export const supportCopy = {
     loadError: 'تعذر تحميل طلب المساعدة. تحقق من الاتصال وحاول مجددًا.',
     title: 'المساعدة والإرجاع',
     notice:
-      'اختبار محلي — رسائل وهمية فقط. البائع مسؤول عن الإرجاع والحلول. إنشاء الطلب أو إغلاقه لا ينفذ استرداد أموال أو نقلًا أو تغييرًا للمخزون.',
+      'اختبار — رسائل وهمية فقط. البائع مسؤول عن الإرجاع والحلول. إنشاء الطلب أو إغلاقه لا ينفذ استرداد أموال أو نقلًا أو تغييرًا للمخزون.',
     liveNotice:
       'البائع مسؤول عن الإرجاع والحلول. إنشاء الطلب أو إغلاقه لا ينفذ تلقائيًا استرداد أموال أو نقلًا أو تغييرًا للمخزون.',
     empty: 'لا توجد طلبات مساعدة. افتح طلب شراء للتواصل مع بائعه.',

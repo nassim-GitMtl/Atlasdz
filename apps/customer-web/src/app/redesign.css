@@ -1873,3 +1873,15 @@ button.button[disabled] {
   font: inherit;
   text-transform: uppercase;
 }
+
+/* Pilot of test orders on the online test copy: always visible, above the header. */
+.pilot-banner {
+  margin: 0;
+  padding: 8px 16px;
+  background: #fff4e5;
+  border-bottom: 1px solid #f3d3a5;
+  color: #6b3a00;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}

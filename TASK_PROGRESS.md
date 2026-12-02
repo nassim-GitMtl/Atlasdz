@@ -32,6 +32,11 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] S1 Seller imports courier prices (Yalidine per commune, EcoTrack per wilaya): preview, apply, unserved communes off
 - [x] Deploy test copy (authorized): f708366, Supabase 000059
 
+## Pilot (owner: test orders with friends on the test copy)
+
+- [x] P1 Pilot checkout mode: real accounts, test orders only; banner; 24 h expiry
+- [ ] P2 Deploy with ATLAS_PILOT_CHECKOUT=true (API + shop); owner sets up a test shop
+
 ## Open
 
 - [ ] Before App Review: report a review/question, block a user (guideline 1.2)
