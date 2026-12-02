@@ -1,0 +1,151 @@
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { Shell } from '@/components/shell';
+import { ServiceState } from '@/components/states';
+import { AdminApiError, getAdminOrders } from '@/lib/admin';
+import { ADMIN_ORDER_VIEWS, adminOrdersCopy, statusTone } from '@/lib/admin-orders-copy';
+import { href, localeFrom, money, type SearchParams } from '@/lib/i18n';
+import { orderDate } from '@/lib/orders-copy';
+import { accessToken } from '@/lib/session';
+
+/** Staff orders desk: every order across shops, searched and filtered (read-only). */
+export default async function AdminOrders({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  const locale = localeFrom(params.lang);
+  const t = adminOrdersCopy[locale];
+  const token = await accessToken();
+  if (!token) redirect(href('/login', locale));
+  const q = typeof params.q === 'string' ? params.q.trim().slice(0, 254) : '';
+  const asked = typeof params.view === 'string' ? params.view : 'all';
+  const view = (ADMIN_ORDER_VIEWS as readonly string[]).includes(asked) ? asked : 'all';
+  const cursor = typeof params.cursor === 'string' ? params.cursor : undefined;
+  const result = await getAdminOrders(token, { q, view, ...(cursor ? { cursor } : {}) })
+    .then((data) => ({ data, error: undefined }))
+    .catch((error: unknown) => ({ data: undefined, error }));
+  const link = (next: Record<string, string>) => {
+    const query = new URLSearchParams({ lang: locale, ...next });
+    return `/admin/orders?${query.toString()}`;
+  };
+  const invalidSearch = result.error instanceof AdminApiError && result.error.code === 'invalid';
+  return (
+    <Shell locale={locale} currentPath="/admin/orders" signedIn>
+      <div className="page-heading">
+        <div>
+          <h1>{t.title}</h1>
+          <p>{t.body}</p>
+        </div>
+      </div>
+      <div className="order-filters">
+        <nav className="category-chips" aria-label={t.status}>
+          {ADMIN_ORDER_VIEWS.map((which) => (
+            <Link
+              key={which}
+              href={link({ view: which, ...(q ? { q } : {}) })}
+              className={which === view ? 'is-selected' : ''}
+              aria-current={which === view ? 'page' : undefined}
+            >
+              {t.views[which]}
+            </Link>
+          ))}
+        </nav>
+        <form action="/admin/orders" className="order-search" role="search">
+          <input type="hidden" name="lang" value={locale} />
+          <input type="hidden" name="view" value={view} />
+          <label htmlFor="admin-order-q" className="sr-only">
+            {t.search}
+          </label>
+          <input
+            id="admin-order-q"
+            name="q"
+            type="search"
+            maxLength={254}
+            defaultValue={q}
+            placeholder={t.search}
+            aria-describedby="admin-order-q-hint"
+          />
+          <button className="button small" type="submit">
+            {t.searchButton}
+          </button>
+        </form>
+      </div>
+      <p id="admin-order-q-hint" className="muted">
+        {t.searchHint}
+      </p>
+      {invalidSearch ? (
+        <p className="notice error" role="alert">
+          {t.invalid}
+        </p>
+      ) : result.data === undefined ? (
+        <ServiceState error={result.error} locale={locale} retryPath="/admin/orders" />
+      ) : result.data.items.length === 0 ? (
+        <p className="panel panel-empty">{t.empty}</p>
+      ) : (
+        <section className="panel" aria-live="polite">
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t.date}</th>
+                  <th scope="col">{t.reference}</th>
+                  <th scope="col">{t.shop}</th>
+                  <th scope="col">{t.buyer}</th>
+                  <th scope="col">{t.status}</th>
+                  <th scope="col" className="num">
+                    {t.total}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.data.items.map((row) => (
+                  <tr key={row.sellerOrderId}>
+                    <td>{orderDate(row.createdAt, locale)}</td>
+                    <td>
+                      <Link
+                        className="mono"
+                        href={href(`/admin/orders/${row.sellerOrderId}`, locale)}
+                      >
+                        {row.sellerOrderId.slice(0, 8)}
+                      </Link>
+                    </td>
+                    <td>{row.seller.name}</td>
+                    <td>
+                      {row.buyer.name ?? '—'}
+                      <br />
+                      <small className="muted" dir="ltr">
+                        {row.buyer.phone ?? row.buyer.email ?? ''}
+                      </small>
+                    </td>
+                    <td>
+                      <span className={`badge badge--${statusTone(row.status)}`}>
+                        {t.statuses[row.status as keyof typeof t.statuses] ?? row.status}
+                      </span>{' '}
+                      {row.late && <span className="badge badge--bad">{t.late}</span>}{' '}
+                      {!row.live && <span className="badge">{t.test}</span>}
+                    </td>
+                    <td className="num">
+                      <bdi>{money(row.totalMinor, locale)}</bdi>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {result.data.nextCursor && (
+            <p>
+              <Link
+                className="button secondary small"
+                href={link({ view, ...(q ? { q } : {}), cursor: result.data.nextCursor })}
+              >
+                {t.more}
+              </Link>
+            </p>
+          )}
+        </section>
+      )}
+    </Shell>
+  );
+}

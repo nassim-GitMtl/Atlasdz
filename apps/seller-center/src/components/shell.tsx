@@ -27,6 +27,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { copy, href, lang, languageNames, locales, type Locale } from '@/lib/i18n';
 import { staffCopy } from '@/lib/staff-copy';
+import { adminOrdersCopy } from '@/lib/admin-orders-copy';
 import { DocumentLocale } from './document-locale';
 import { orderCopy } from '@/lib/orders-copy';
 import { deliveryCopy } from '@/lib/delivery-copy';
@@ -166,6 +167,7 @@ export async function Shell({
     { path: '/moderation/products', label: productsCopy[locale].review, Icon: Package },
     { path: '/moderation/sellers', label: authCopy[locale].sellerRequests, Icon: Storefront },
     { path: '/admin/sellers', label: g.vendors, Icon: IdentificationCard, prefix: true },
+    { path: '/admin/orders', label: adminOrdersCopy[locale].nav, Icon: Receipt, prefix: true },
     { path: '/admin/questions', label: g.questions, Icon: ChatCircleText },
     { path: '/admin/reports', label: g.reports, Icon: Flag },
     { path: '/admin', label: adminCopy[locale].nav, Icon: Gauge },

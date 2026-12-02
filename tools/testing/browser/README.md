@@ -117,6 +117,10 @@ refused the administrator's pages; once removed, the member's access ends.
 its own password, opens a shop with the same address, chooses its space at sign-in, switches
 between administration and the shop with a new code, and signs in to the shop as a customer.
 
+`orders-desk.mjs` (Seller Center, API; demo staff login): the staff orders desk lists orders
+from every shop, filters (closed) and searches by reference (a too-short search is explained),
+opens an order with its items, buyer details and history; a seller cannot open it.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.

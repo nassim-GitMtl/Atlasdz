@@ -1,3 +1,4 @@
+import { SellerOrderSchema } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
 
@@ -318,3 +319,48 @@ export const staffIsAdministrator = (token: string) =>
   call('/api/v1/admin/staff/me', z.object({ administrator: z.boolean() }), token)
     .then((result) => result.administrator)
     .catch(() => false);
+
+// Orders desk (staff): every order across shops, read-only.
+const AdminOrderRow = z.object({
+  sellerOrderId: z.string(),
+  orderId: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+  acceptanceDeadline: z.string(),
+  late: z.boolean(),
+  totalMinor: z.number(),
+  seller: z.object({ id: z.string(), name: z.string(), slug: z.string() }),
+  buyer: z.object({
+    email: z.string().nullable(),
+    name: z.string().nullable(),
+    phone: z.string().nullable(),
+  }),
+  live: z.boolean(),
+});
+export type AdminOrderRow = z.infer<typeof AdminOrderRow>;
+export const getAdminOrders = (
+  token: string,
+  input: { readonly q?: string; readonly view?: string; readonly cursor?: string },
+) => {
+  const params = new URLSearchParams();
+  if (input.q) params.set('q', input.q);
+  if (input.view && input.view !== 'all') params.set('view', input.view);
+  if (input.cursor) params.set('cursor', input.cursor);
+  const query = params.toString();
+  return call(
+    `/api/v1/admin/orders${query ? `?${query}` : ''}`,
+    z.object({ items: AdminOrderRow.array(), nextCursor: z.string().nullable() }),
+    token,
+  );
+};
+export const getAdminOrder = (token: string, sellerOrderId: string) =>
+  call(
+    `/api/v1/admin/orders/${encodeURIComponent(sellerOrderId)}`,
+    z.object({
+      order: SellerOrderSchema,
+      seller: z.object({ id: z.string(), name: z.string(), slug: z.string() }),
+      buyerEmail: z.string().nullable(),
+      late: z.boolean(),
+    }),
+    token,
+  );

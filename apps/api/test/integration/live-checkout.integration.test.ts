@@ -1471,6 +1471,43 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     ]);
     assert.equal(await dispatcher.remind(0), 1);
     assert.equal(await dispatcher.remind(0), 0);
+
+    // Orders desk: staff find any order by reference, buyer email or phone, open it (the view
+    // is audited); sellers cannot; work lists filter it.
+    const desk = (query: string) =>
+      http().get(`/api/v1/admin/orders${query}`).set(bearer(staff)).expect(200);
+    const onDesk = (body: { items: { sellerOrderId: string }[] }) =>
+      body.items.some((item) => item.sellerOrderId === sellerOrder.id);
+    await http().get('/api/v1/admin/orders').set(bearer(seller)).expect(403);
+    assert.ok(onDesk((await desk('')).body));
+    assert.ok(onDesk((await desk(`?q=${(sellerOrder.id as string).slice(0, 8)}`)).body));
+    assert.ok(onDesk((await desk('?q=CLIENT@example.dz')).body));
+    const contactPhone = sellerView.body.deliveryContact.phone as string;
+    assert.ok(onDesk((await desk(`?q=0${contactPhone.slice(-9)}`)).body));
+    assert.ok(onDesk((await desk('?view=open')).body));
+    assert.ok(!onDesk((await desk('?view=closed')).body));
+    await http().get('/api/v1/admin/orders?view=nope').set(bearer(staff)).expect(422);
+    await http().get('/api/v1/admin/orders?q=ab').set(bearer(staff)).expect(422);
+    const row = (await desk(`?q=${sellerOrder.id}`)).body.items[0];
+    assert.equal(row.buyer.email, 'client@example.dz');
+    assert.equal(row.live, true);
+    assert.equal(row.status, 'AWAITING_SELLER');
+    const opened = await desk(`/${sellerOrder.id}`);
+    assert.equal(opened.body.order.id, sellerOrder.id);
+    assert.equal(opened.body.buyerEmail, 'client@example.dz');
+    assert.equal(opened.body.seller.id, account.body.sellerId);
+    assert.equal(opened.body.order.deliveryContact.phone, contactPhone);
+    await http().get(`/api/v1/admin/orders/${randomUUID()}`).set(bearer(staff)).expect(404);
+    assert.equal(
+      (
+        await pool.query(
+          `SELECT count(*)::int AS n FROM platform.audit_events
+           WHERE action = 'admin.order_viewed' AND entity_id = $1`,
+          [sellerOrder.id],
+        )
+      ).rows[0]?.n,
+      1,
+    );
     assert.equal(
       mailer.sent.filter(
         (mail) =>

@@ -16,6 +16,12 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] Staff levels: administrator (CLI) + invited staff, approvals only (000058)
 - [x] One account, every space: choose admin/shop at sign-in, switch; shop = customer
 
+## Admin (owner: these three, each deployed to the test copy)
+
+- [x] A1 Orders desk: all orders, search (ref, phone, email), filters, order detail
+- [ ] A2 To-do dashboard: queues with links, menu counts, 7/30-day trends
+- [ ] A3 Seller performance: acceptance, time to accept, cancellations, failures, rating; flags
+
 ## Open
 
 - [ ] Before App Review: report a review/question, block a user (guideline 1.2)

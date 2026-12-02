@@ -115,6 +115,7 @@ import { OrderConfirmationController } from './commerce/order-confirmation.contr
 import { PhoneVerificationController } from './commerce/phone.controller.js';
 import { ACCOUNT_ADMIN, ADMIN_SERVICE, AccountAdminService, AdminService } from './admin/admin.js';
 import { AccountAdminController, AdminController } from './admin/admin.controller.js';
+import { AdminOrdersController } from './admin/orders-desk.js';
 import {
   MediaController,
   SellerLogoController,
@@ -339,6 +340,7 @@ export class AppModule {
               CustomerAccountController,
               AdminController,
               AccountAdminController,
+              AdminOrdersController,
               // Couriers seal credentials with a key derived from the identity key.
               ...(options.config.identitySecretKey === null && options.couriers === undefined
                 ? []
