@@ -41,7 +41,10 @@ async function build(): Promise<Ready> {
     level: config.logLevel,
   });
   const trustProxy = process.env['TRUST_PROXY'];
-  const pilot = process.env['ATLAS_PILOT_CHECKOUT'] === 'true';
+  // Owner decision (2026-12-02): real cash-on-delivery orders on this copy for the trial with
+  // friends and colleagues (ATLAS_LIVE_CHECKOUT=true). Otherwise the pilot of test orders.
+  const live = process.env['ATLAS_LIVE_CHECKOUT'] === 'true';
+  const pilot = !live && process.env['ATLAS_PILOT_CHECKOUT'] === 'true';
   const app = await createApiApplication({
     config,
     logger,
@@ -51,10 +54,19 @@ async function build(): Promise<Ready> {
       customerWebOrigin: process.env['CUSTOMER_WEB_ORIGIN'] ?? null,
     },
     mediaInDatabase: true,
-    // Sellers can set delivery rates on the test copy. Orders stay refused unless the owner
-    // turns the pilot on (ATLAS_PILOT_CHECKOUT=true): then real accounts place TEST orders only
-    // (no payment, no delivery), never live cash on delivery here (hosting law: live = Algeria).
+    // Sellers can set delivery rates on this copy. Orders: real cash on delivery when the owner
+    // sets ATLAS_LIVE_CHECKOUT=true, a pilot of test orders with ATLAS_PILOT_CHECKOUT=true,
+    // otherwise refused. (The launch itself belongs on the server in Algeria: law 18-05.)
     deliverySettingsWithoutCheckout: true,
+    ...(live
+      ? {
+          liveCheckoutPolicy: {
+            environment: 'live' as const,
+            quoteLifetimeSeconds: 15 * 60,
+            acceptanceWindowSeconds: 48 * 60 * 60,
+          },
+        }
+      : {}),
     ...(pilot
       ? {
           pilotCheckoutPolicy: {
@@ -76,14 +88,14 @@ async function build(): Promise<Ready> {
     orders,
     pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
   );
-  // Unanswered pilot (test) orders expire like real ones would.
+  // Unanswered orders expire (48 h real, 24 h pilot).
   const couriers = app.get<CourierService>(COURIER_SERVICE);
   return {
     handle: app.getHttpAdapter().getInstance() as Handler,
     tick: async () => ({
       emails: await dispatcher.drain(),
       reminders: await dispatcher.remind(),
-      expired: pilot ? await orders.expireDue() : 0,
+      expired: live || pilot ? await orders.expireDue() : 0,
       parcels: (await couriers.syncStatuses()).read,
     }),
   };

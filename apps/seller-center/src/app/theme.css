@@ -1282,6 +1282,138 @@ body {
   gap: 8px;
   align-items: flex-start;
 }
+
+/* Shared seller visual system: compact commerce workspace, consistent on every route. */
+.workspace:not(.workspace--staff) .main-column main {
+  max-width: 1320px;
+}
+.workspace:not(.workspace--staff) .page-heading {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.workspace:not(.workspace--staff) .page-heading h1 {
+  margin-bottom: 6px;
+  font-size: clamp(28px, 3vw, 36px);
+}
+.workspace:not(.workspace--staff) .page-heading p {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.workspace:not(.workspace--staff) .panel,
+.workspace:not(.workspace--staff) .offers-panel,
+.workspace:not(.workspace--staff) .seller-order-card,
+.workspace:not(.workspace--staff) .trend,
+.workspace:not(.workspace--staff) .order-notes {
+  box-shadow: 0 1px 2px rgba(23, 28, 36, 0.035);
+}
+.workspace:not(.workspace--staff) .data-table tbody tr {
+  transition: background-color 120ms ease;
+}
+.workspace:not(.workspace--staff) .data-table tbody tr:hover {
+  background: #fafbff;
+}
+.workspace:not(.workspace--staff) .data-table th {
+  background: #fbfcfe;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.workspace:not(.workspace--staff) .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.workspace:not(.workspace--staff) .badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.workspace:not(.workspace--staff)
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.workspace:not(.workspace--staff) select,
+.workspace:not(.workspace--staff) textarea {
+  border-color: var(--border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.workspace:not(.workspace--staff)
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus,
+.workspace:not(.workspace--staff) select:focus,
+.workspace:not(.workspace--staff) textarea:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--soft);
+  outline: 0;
+}
+.workspace:not(.workspace--staff) fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px;
+}
+.workspace:not(.workspace--staff) legend {
+  padding-inline: 6px;
+  font-weight: 800;
+}
+.workspace:not(.workspace--staff) label {
+  font-weight: 700;
+}
+.workspace:not(.workspace--staff) .notice {
+  border: 1px solid #cdd7ff;
+  line-height: 1.55;
+}
+.workspace:not(.workspace--staff) .notice.success {
+  border-color: #b9ddc2;
+  background: #edf8f0;
+}
+.workspace:not(.workspace--staff) .notice.error {
+  border-color: #f1b8b2;
+  background: #fff1ef;
+}
+.workspace:not(.workspace--staff) details > summary {
+  border-radius: 8px;
+}
+.workspace:not(.workspace--staff) details > summary:hover {
+  background: var(--surface);
+}
+.workspace:not(.workspace--staff) .seller-order-list {
+  gap: 14px;
+}
+.workspace:not(.workspace--staff) .seller-order-card {
+  padding: 18px 20px;
+}
+.workspace:not(.workspace--staff) .tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.workspace:not(.workspace--staff) .tabs::-webkit-scrollbar {
+  display: none;
+}
+.workspace:not(.workspace--staff) .empty-state {
+  min-height: 260px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .workspace:not(.workspace--staff) .page-heading {
+    align-items: stretch;
+  }
+  .workspace:not(.workspace--staff) .heading-actions {
+    width: 100%;
+  }
+  .workspace:not(.workspace--staff) .heading-actions .button {
+    flex: 1 1 auto;
+  }
+}
 .order-history-note {
   margin: 0 0 12px;
   color: var(--muted);

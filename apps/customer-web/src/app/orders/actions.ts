@@ -75,8 +75,6 @@ export async function quoteAction(
     deliveryContact: {
       recipientName: form.get('recipientName'),
       phone: form.get('phone'),
-      addressLine: form.get('addressLine'),
-      city: form.get('city'),
       // Optional: an empty field is simply left out.
       ...(String(form.get('note') ?? '').trim() ? { note: form.get('note') } : {}),
     },

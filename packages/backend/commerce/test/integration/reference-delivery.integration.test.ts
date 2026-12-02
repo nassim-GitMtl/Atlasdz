@@ -130,6 +130,11 @@ describe('reference wilayas and commune shipping', () => {
   it('charges each seller once, applies commune overrides/exclusions and restores inheritance', async () => {
     const base = await set(required(commune.wilaya).id);
     await set(required(commune.wilaya).id, { shippingFeeMinor: 70000 }, other);
+    // A wilaya price alone does not activate its communes: the seller opts each commune in.
+    await set(commune.id, { useWilayaRate: true, enabled: false, shippingFeeMinor: 0 });
+    await set(commune.id, { useWilayaRate: true, enabled: false, shippingFeeMinor: 0 }, other);
+    await set(sibling.id, { useWilayaRate: true, enabled: false, shippingFeeMinor: 0 });
+    await set(sibling.id, { useWilayaRate: true, enabled: false, shippingFeeMinor: 0 }, other);
     const c = await customer(true);
     const original = await c.orders.createQuote(c.customerId, c.version, commune.id, contact);
     assert.equal(original.sellers.find((s) => s.sellerId === seller)?.shippingFeeMinor, 45050);
@@ -175,7 +180,12 @@ describe('reference wilayas and commune shipping', () => {
       next.orders.createQuote(next.customerId, 1, commune.id, contact),
       unavailable,
     );
-    assert.equal((await rates.listSellerRates(other))[0]?.enabled, true);
+    assert.equal(
+      (await rates.listSellerRates(other)).find(
+        (rate) => rate.destination.id === required(commune.wilaya).id,
+      )?.enabled,
+      true,
+    );
     for (const so of placed.sellerOrders)
       await c.orders.closeSellerOrder({
         sellerOrderId: so.id,

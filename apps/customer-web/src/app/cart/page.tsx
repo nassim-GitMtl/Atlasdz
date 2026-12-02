@@ -2,7 +2,8 @@ import { PromoPrice } from '@/components/promo-price';
 import { CheckoutSteps } from '@/components/checkout-steps';
 import { ProductPhoto } from '@/components/product-photo';
 import Link from 'next/link';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { OrderForm } from '@/components/order-forms';
 import { OrderError } from '@/components/order-summary';
 import { getDestinations } from '@/lib/catalog-api';
@@ -68,6 +69,7 @@ export default async function CartPage({
     : await guestCart(await readGuestCart())
         .then((cart) => ({ cart, error: undefined }))
         .catch((error: unknown) => ({ cart: undefined, error }));
+  const saved = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
   // Signed-in repeat buyers: the last order's delivery details are offered again.
   const previous =
     token && checkout && result.cart?.items.length
@@ -229,6 +231,13 @@ export default async function CartPage({
                             ? previous
                             : null
                         }
+                        place={(() => {
+                          // The commune chosen earlier on the site, preselected with its prices.
+                          const chosen = destinations.items.find((item) => item.id === saved?.id);
+                          return chosen?.wilaya
+                            ? { destinationId: chosen.id, wilayaId: chosen.wilaya.id }
+                            : null;
+                        })()}
                         sellers={sellerGroups(result.cart.items).flatMap((group) =>
                           group.seller ? [{ id: group.seller.id, name: group.seller.name }] : [],
                         )}

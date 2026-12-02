@@ -242,6 +242,9 @@ export async function resolveSellerDeliveryRate(
   const rates = await readSellerDeliveryRates(db, sellerId);
   const own = rates.find((r) => r.destination.id === destination.id);
   if (own && !own.useWilayaRate) return own;
+  // A wilaya rate is never inherited implicitly. Every commune starts disabled and only follows
+  // the wilaya after the seller explicitly saves that choice for the commune.
+  if (!own?.useWilayaRate) return undefined;
   const inherited = rates.find(
     (r) => r.destination.kind === 'WILAYA' && r.destination.id === destination.wilaya?.id,
   );
@@ -543,8 +546,7 @@ export class PostgresDeliveryRepository {
         if (kinds.get(row.destinationId) !== 'COMMUNE')
           throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
         const before = previous.get(row.destinationId);
-        // A commune that simply follows its wilaya needs no row of its own.
-        if (!before && row.useWilayaRate) continue;
+        // Keep an explicit row when a commune follows its wilaya: absence means disabled.
         if (
           before &&
           before.enabled === row.enabled &&

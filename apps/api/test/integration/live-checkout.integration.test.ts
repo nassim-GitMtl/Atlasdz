@@ -2138,12 +2138,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .send({
           expectedCartVersion: pilotFilled.body.version,
           destinationId: destination.id,
-          deliveryContact: {
-            recipientName: 'Essai Pilote',
-            phone: '0555000000',
-            addressLine: '1 rue de l’Essai',
-            city: 'Alger',
-          },
+          // The simple checkout: name and phone only (no street address).
+          deliveryContact: { recipientName: 'Essai Pilote', phone: '0555000000' },
         })
         .expect(201);
       assert.equal(pilotQuote.body.dataClass, 'synthetic');

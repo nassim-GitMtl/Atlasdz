@@ -227,10 +227,12 @@ export class CourierService {
       reference: order.id,
       recipientName: contact.recipientName,
       phone: contact.phone,
-      address: contact.addressLine,
+      // No street address since the simple checkout: the courier calls; the commune locates it.
+      address: contact.addressLine ?? destination.name.fr,
       wilayaCode: destination.wilaya.code,
       wilayaName: destination.wilaya.name.fr,
-      communeName: destination.kind === 'WILAYA' ? contact.city : destination.name.fr,
+      communeName:
+        destination.kind === 'WILAYA' ? (contact.city ?? destination.name.fr) : destination.name.fr,
       amountDzd: Math.round(order.snapshot.totalMinor / 100),
       products: order.snapshot.items
         .map(

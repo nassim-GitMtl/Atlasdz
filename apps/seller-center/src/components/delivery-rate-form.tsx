@@ -19,9 +19,7 @@ export function DeliveryRateForm({
   const [state, action, pending] = useActionState(saveDeliveryAction, {});
   const t = deliveryCopy[locale];
   const suffix = destination.id;
-  const [inherited, setInherited] = useState(
-    Boolean(destination.wilaya && (!rate || rate.useWilayaRate)),
-  );
+  const [inherited, setInherited] = useState(Boolean(destination.wilaya && rate?.useWilayaRate));
   const [enabled, setEnabled] = useState(rate?.enabled ?? false);
   const [fee, setFee] = useState(rate ? (rate.shippingFeeMinor / 100).toFixed(2) : '');
   const [collector, setCollector] = useState(rate?.codCollector ?? '');

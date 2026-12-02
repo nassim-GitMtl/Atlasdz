@@ -91,8 +91,6 @@ await check('shop: an unknown code is refused, a valid one discounts the order',
   await page.selectOption('#checkout-destination', value);
   await page.fill('#checkout-recipientName', 'Nadia K.');
   await page.fill('#checkout-phone', '0555112233');
-  await page.fill('#checkout-addressLine', '5 rue des Frères Bouadou');
-  await page.fill('#checkout-city', 'Constantine');
   await page.fill('#checkout-coupon', 'INCONNU99');
   await page.click('.order-form button[type=submit]');
   await page

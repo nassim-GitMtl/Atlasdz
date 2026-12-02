@@ -67,8 +67,6 @@ await check('shop: the checkout form carries the courier note to the order', asy
   await page.selectOption('#checkout-destination', value);
   await page.fill('#checkout-recipientName', 'Nadia K.');
   await page.fill('#checkout-phone', '0555112233');
-  await page.fill('#checkout-addressLine', '5 rue des Frères Bouadou');
-  await page.fill('#checkout-city', 'Constantine');
   await page.fill('#checkout-note', NOTE);
   await page.click('.order-form button[type=submit]');
   await page.waitForURL(/\/checkout\/[0-9a-f-]{36}/, { timeout: 20000 });

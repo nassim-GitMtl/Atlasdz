@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { rememberCommune, savedCommune } from '@/lib/commune-cookie';
 import { formatMoney } from '@/lib/catalog-view';
 import { deliveryDaysLabel, deliveryDaysNote, type DeliveryDays } from '@/lib/delivery-days';
 import { contentLocale, type Locale } from '@/lib/i18n';
@@ -66,14 +67,11 @@ export function DeliveryEstimate({
   const [commune, setCommune] = useState('');
   const [fees, setFees] = useState<Fee[] | 'loading' | 'error' | null>(null);
 
-  const loadFees = (id: string) => {
+  const loadFees = (id: string, name?: string) => {
     setCommune(id);
     if (!id) return setFees(null);
-    try {
-      localStorage.setItem(KEY, id);
-    } catch {
-      // Remembering the commune is only a convenience.
-    }
+    // Remembered site-wide (header, other products, checkout).
+    if (name) rememberCommune(id, name);
     setFees('loading');
     const query = new URLSearchParams({
       destinationId: id,
@@ -90,20 +88,28 @@ export function DeliveryEstimate({
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('places'))))
       .then((data: { items: Place[] }) => {
         setPlaces(data.items);
-        let saved = '';
-        try {
-          saved = localStorage.getItem(KEY) ?? '';
-        } catch {
-          saved = '';
-        }
+        let saved = savedCommune()?.id ?? '';
+        if (!saved)
+          try {
+            // Chosen before the cookie existed.
+            saved = localStorage.getItem(KEY) ?? '';
+          } catch {
+            saved = '';
+          }
         const known = data.items.find((p) => p.id === saved);
         if (known) {
           setWilaya(known.wilaya?.id ?? 'test');
-          loadFees(known.id);
+          loadFees(known.id, known.name[contentLocale(locale)]);
         }
       })
       .catch(() => setPlaces('error'));
   };
+
+  // A commune chosen earlier: its prices show without a click.
+  useEffect(() => {
+    if (savedCommune()) open();
+    // Once, on arrival.
+  }, []);
 
   if (places === null)
     return (
@@ -153,7 +159,14 @@ export function DeliveryEstimate({
         </label>
         <label>
           {t.commune}
-          <select value={commune} disabled={!wilaya} onChange={(e) => loadFees(e.target.value)}>
+          <select
+            value={commune}
+            disabled={!wilaya}
+            onChange={(e) => {
+              const chosen = visible.find((p) => p.id === e.target.value);
+              loadFees(e.target.value, chosen?.name[contentLocale(locale)]);
+            }}
+          >
             <option value="">{t.choose}</option>
             {visible.map((p) => (
               <option key={p.id} value={p.id}>

@@ -92,7 +92,7 @@ export const orderCopy = {
     codBlocked:
       'Le paiement à la livraison n’est plus disponible pour ce compte après plusieurs livraisons non abouties. Contactez le support.',
     accountLink: 'Mon compte',
-    acceptTerms: 'J’ai lu et j’accepte les',
+    acceptTerms: 'En confirmant la commande, vous acceptez les',
     termsLink: 'conditions générales',
     terms: 'Acceptez les conditions générales pour confirmer la commande.',
     AWAITING_SELLER: 'En attente du vendeur',
@@ -213,7 +213,7 @@ export const orderCopy = {
     codBlocked:
       'Cash on delivery is no longer available for this account after several failed deliveries. Contact support.',
     accountLink: 'My account',
-    acceptTerms: 'I have read and accept the',
+    acceptTerms: 'By confirming the order, you accept the',
     termsLink: 'terms and conditions',
     terms: 'Accept the terms and conditions to confirm the order.',
     AWAITING_SELLER: 'Waiting for the seller',
@@ -330,7 +330,7 @@ export const orderCopy = {
     codBlocked:
       'الدفع عند الاستلام غير متاح لهذا الحساب بعد عدة عمليات توصيل فاشلة. تواصل مع الدعم.',
     accountLink: 'حسابي',
-    acceptTerms: 'قرأت وأوافق على',
+    acceptTerms: 'بتأكيد الطلب، فإنك توافق على',
     termsLink: 'الشروط العامة',
     terms: 'وافق على الشروط العامة لتأكيد الطلب.',
     AWAITING_SELLER: 'بانتظار البائع',
@@ -374,7 +374,7 @@ export function orderDate(value: string, locale: 'fr' | 'ar' | 'en') {
 const liveOverrides = {
   fr: {
     contactHint:
-      'Ces coordonnées sont transmises uniquement aux vendeurs de cette commande pour la livraison.',
+      'Juste votre nom et un numéro joignable : le vendeur ou le livreur vous appelle pour convenir du lieu exact. Ces coordonnées ne vont qu’aux vendeurs de cette commande.',
     phoneHint: 'Numéro joignable pour la livraison, par exemple +213555123456 ou 0555123456.',
     contactMissing: 'Aucune coordonnée enregistrée pour cette commande.',
     destinationHint:
@@ -400,7 +400,8 @@ const liveOverrides = {
     originalTotal: 'Montant initial (avant annulations)',
   },
   en: {
-    contactHint: 'These details are shared only with this order’s sellers, for delivery.',
+    contactHint:
+      'Just your name and a reachable number: the seller or courier calls you to agree on the exact place. Only this order’s sellers see them.',
     phoneHint: 'A number reachable for delivery, for example +213555123456 or 0555123456.',
     contactMissing: 'No details saved for this order.',
     destinationHint:
@@ -426,7 +427,8 @@ const liveOverrides = {
     originalTotal: 'Original amount (before cancellations)',
   },
   ar: {
-    contactHint: 'تُرسل هذه البيانات فقط إلى بائعي هذا الطلب من أجل التوصيل.',
+    contactHint:
+      'اسمك ورقم يمكن الاتصال به فقط: يتصل بك البائع أو عامل التوصيل للاتفاق على المكان بالضبط. لا يراها إلا بائعو هذا الطلب.',
     phoneHint: 'رقم يمكن الاتصال به للتوصيل، مثل +213555123456 أو 0555123456.',
     contactMissing: 'لا توجد بيانات توصيل مسجلة لهذا الطلب.',
     destinationHint: 'اختر ولاية وبلدية التوصيل. يحدد كل بائع ما إذا كان يوصل إليها.',

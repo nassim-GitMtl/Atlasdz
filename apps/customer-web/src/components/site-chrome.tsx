@@ -28,6 +28,9 @@ import {
 } from '@/lib/i18n';
 
 import { DocumentLocale } from './document-locale';
+import { DeliverTo } from './deliver-to';
+import { cookies } from 'next/headers';
+import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { SearchSuggest } from './search-suggest';
 import { InstallApp } from './pwa';
 import { LEGAL_PAGES, legalTitles } from '@/lib/legal-content';
@@ -100,6 +103,12 @@ const navCopy = {
     legal: 'معلومات قانونية',
   },
 } as const;
+
+/** The commune chosen once on the site (cookie), shown and changeable from the header. */
+async function DeliverToSlot({ locale }: { readonly locale: Locale }) {
+  const saved = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
+  return <DeliverTo locale={locale} saved={saved} />;
+}
 
 /** Items in the cart (account cart, or the cookie cart when signed out). */
 async function cartCount(): Promise<number> {
@@ -205,6 +214,9 @@ export function SiteChrome({
             <button type="submit">{t.searchAction}</button>
           </form>
           <nav className="header-actions" aria-label={nav.actions}>
+            <Suspense fallback={null}>
+              <DeliverToSlot locale={locale} />
+            </Suspense>
             <details className="language-menu">
               <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
                 <GlobeHemisphereWest aria-hidden="true" size={20} />

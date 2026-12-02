@@ -119,9 +119,7 @@ export function OrderDocument({
               </dd>
               <dt>{lang(locale, 'Adresse', 'العنوان', 'Address')}</dt>
               <dd>
-                <bdi>
-                  {contact.addressLine}, {contact.city}
-                </bdi>
+                <bdi>{[contact.addressLine, contact.city].filter(Boolean).join(', ') || '—'}</bdi>
               </dd>
               {contact.note && (
                 <>

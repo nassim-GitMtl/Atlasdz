@@ -1885,3 +1885,83 @@ button.button[disabled] {
   font-weight: 700;
   text-align: center;
 }
+
+/* Header: "Livrer à <commune>", chosen once for prices everywhere. */
+.deliver-to {
+  position: relative;
+}
+.deliver-to__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: start;
+}
+.deliver-to__button:hover {
+  border-color: currentColor;
+}
+.deliver-to__button small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.deliver-to__button strong {
+  display: block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deliver-to__panel {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  width: min(320px, 90vw);
+  padding: 16px;
+  border: 1px solid #e3e7ef;
+  border-radius: 14px;
+  background: #fff;
+  color: #171c24;
+  box-shadow: 0 12px 32px rgba(23, 28, 36, 0.16);
+}
+.deliver-to__panel p {
+  margin: 0;
+  font-size: 13px;
+  color: #5b6779;
+}
+.deliver-to__panel label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.deliver-to__panel select {
+  min-height: 42px;
+  border: 1px solid #d5dbe5;
+  border-radius: 10px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 500;
+  background: #fff;
+}
+.deliver-to__close {
+  justify-self: end;
+  border: 0;
+  background: transparent;
+  color: #5b6779;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}

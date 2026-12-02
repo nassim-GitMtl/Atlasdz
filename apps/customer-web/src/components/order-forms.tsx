@@ -8,6 +8,7 @@ import {
   confirmDeliveryAction,
 } from '@/app/orders/actions';
 import { orderText } from '@/lib/orders-copy';
+import { rememberCommune } from '@/lib/commune-cookie';
 import { localizedHref, type Locale, contentLocale } from '@/lib/i18n';
 import { preorderCopy } from '@/lib/preorder';
 import { formatMoney } from '@/lib/catalog-view';
@@ -72,6 +73,7 @@ export function OrderForm({
   guest = false,
   preorder = null,
   sellers = [],
+  place = null,
   initial = null,
 }: {
   readonly kind: 'quote' | 'place' | 'cancel' | 'receipt';
@@ -86,6 +88,8 @@ export function OrderForm({
   readonly preorder?: { readonly min: number; readonly max: number } | null;
   /** Sellers in the cart: their delivery fee to the chosen commune is shown before review. */
   readonly sellers?: readonly { readonly id: string; readonly name: string }[];
+  /** The commune the shopper chose earlier on the site (cookie), when there is no last order. */
+  readonly place?: { readonly destinationId: string; readonly wilayaId: string } | null;
   /** Details of the customer's last order, offered again (always editable). */
   readonly initial?: {
     readonly contact: DeliveryContact;
@@ -96,7 +100,7 @@ export function OrderForm({
   // Kept in state: React resets uncontrolled fields after a refused action.
   const [coupon, setCoupon] = useState('');
   const [contact, setContact] = useState<DeliveryContact>(
-    initial?.contact ?? { recipientName: '', phone: '', addressLine: '', city: '' },
+    initial?.contact ?? { recipientName: '', phone: '' },
   );
   const [state, action, pending] = useActionState(
     kind === 'quote'
@@ -109,13 +113,14 @@ export function OrderForm({
     {},
   );
   const t = orderText(locale, live);
-  const [wilayaId, setWilayaId] = useState(initial?.wilayaId ?? '');
-  const [destinationId, setDestinationId] = useState(initial?.destinationId ?? '');
+  const start = initial ?? place;
+  const [wilayaId, setWilayaId] = useState(start?.wilayaId ?? '');
+  const [destinationId, setDestinationId] = useState(start?.destinationId ?? '');
   const [fees, setFees] = useState<readonly Fee[] | 'loading' | 'error' | null>(
-    initial && sellers.length > 0 ? 'loading' : null,
+    start && sellers.length > 0 ? 'loading' : null,
   );
-  // A commune carried over from the last order: show its fees without a change event.
-  const firstDestination = initial?.destinationId ?? '';
+  // A commune carried over (last order, or chosen earlier on the site): its fees show at once.
+  const firstDestination = start?.destinationId ?? '';
   const sellerKey = sellers.map((s) => s.id).join(',');
   useEffect(() => {
     if (!firstDestination || !sellerKey) return;
@@ -217,6 +222,9 @@ export function OrderForm({
               setDestinationId(e.target.value);
               setMode('HOME');
               loadFees(e.target.value);
+              // Remembered for the next visit (prices on product pages, this form preselected).
+              const chosen = destinations.find((d) => d.id === e.target.value);
+              if (chosen) rememberCommune(chosen.id, chosen.name[contentLocale(locale)]);
             }}
             disabled={wilayas.length > 0 && !wilayaId}
             aria-describedby="destination-hint"
@@ -348,8 +356,6 @@ export function OrderForm({
               [
                 ['recipientName', 2, 120],
                 ['phone', 7, 16],
-                ['addressLine', 5, 240],
-                ['city', 2, 120],
               ] as const
             ).map(([field, min, max]) => (
               <label key={field} htmlFor={`checkout-${field}`}>
@@ -359,13 +365,14 @@ export function OrderForm({
                   name={field}
                   type={field === 'phone' ? 'tel' : 'text'}
                   dir={field === 'phone' ? 'ltr' : 'auto'}
-                  autoComplete="off"
+                  // The browser fills them in again next time.
+                  autoComplete={field === 'phone' ? 'tel' : 'name'}
                   required
                   minLength={min}
                   maxLength={max}
                   pattern={field === 'phone' ? '[+]?[0-9]{7,15}' : undefined}
                   aria-describedby={field === 'phone' ? 'contact-phone-hint' : undefined}
-                  value={contact[field]}
+                  value={contact[field] ?? ''}
                   onChange={(event) => setContact({ ...contact, [field]: event.target.value })}
                 />
               </label>
@@ -424,12 +431,15 @@ export function OrderForm({
         </label>
       )}
       {kind === 'place' && live && (
-        <label className="terms-check">
-          <input type="checkbox" name="acceptTerms" value="yes" required /> {t.acceptTerms}{' '}
+        // No box to tick: confirming the order is the acceptance, stated next to the button.
+        <p className="terms-check">
+          <input type="hidden" name="acceptTerms" value="yes" />
+          {t.acceptTerms}{' '}
           <a href={localizedHref('/legal/conditions', locale)} target="_blank" rel="noreferrer">
             {t.termsLink}
           </a>
-        </label>
+          .
+        </p>
       )}
       <button
         className={`button ${kind === 'cancel' ? 'button--secondary' : 'button--primary'}`}

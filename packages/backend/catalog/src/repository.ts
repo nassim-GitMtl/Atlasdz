@@ -105,9 +105,9 @@ const DELIVERS_TO = (product: string, commune: string) => `
       EXISTS (SELECT 1 FROM sellers.delivery_rates r
               WHERE r.seller_id = dto.seller_id AND r.commune_id = ${commune}
                 AND NOT r.use_wilaya_rate AND r.enabled)
-      OR (NOT EXISTS (SELECT 1 FROM sellers.delivery_rates r
-                      WHERE r.seller_id = dto.seller_id AND r.commune_id = ${commune}
-                        AND NOT r.use_wilaya_rate)
+      OR (EXISTS (SELECT 1 FROM sellers.delivery_rates r
+                  WHERE r.seller_id = dto.seller_id AND r.commune_id = ${commune}
+                    AND r.use_wilaya_rate)
           AND EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates w
                       JOIN locations.communes lc ON lc.wilaya_id = w.wilaya_id
                       WHERE lc.id = ${commune} AND w.seller_id = dto.seller_id AND w.enabled)))`;

@@ -1,0 +1,170 @@
+'use client';
+import { MapPin } from '@phosphor-icons/react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { rememberCommune, type SavedCommune } from '@/lib/commune-cookie';
+import { contentLocale, type Locale } from '@/lib/i18n';
+
+type Place = {
+  id: string;
+  name: { fr: string; ar: string };
+  wilaya: { id: string; code: string; name: { fr: string; ar: string } } | null;
+};
+const copy = {
+  fr: {
+    to: 'Livrer à',
+    choose: 'Choisir ma commune',
+    title: 'Où livrer ?',
+    hint: 'Vos frais de livraison s’affichent ensuite sur chaque produit et au panier.',
+    wilaya: 'Wilaya',
+    commune: 'Commune',
+    pick: 'Choisir',
+    loading: 'Chargement…',
+    error: 'Indisponible pour le moment.',
+    close: 'Fermer',
+  },
+  en: {
+    to: 'Deliver to',
+    choose: 'Choose my commune',
+    title: 'Where to deliver?',
+    hint: 'Your delivery prices then show on every product and in the cart.',
+    wilaya: 'Wilaya',
+    commune: 'Commune',
+    pick: 'Choose',
+    loading: 'Loading…',
+    error: 'Not available right now.',
+    close: 'Close',
+  },
+  ar: {
+    to: 'التوصيل إلى',
+    choose: 'اختر بلديتي',
+    title: 'أين نوصل؟',
+    hint: 'تظهر بعدها رسوم التوصيل على كل منتج وفي السلة.',
+    wilaya: 'الولاية',
+    commune: 'البلدية',
+    pick: 'اختر',
+    loading: 'جارٍ التحميل…',
+    error: 'غير متاح حاليًا.',
+    close: 'إغلاق',
+  },
+} as const;
+
+/** The register writes French names in capitals: « MOSTAGANEM » reads « Mostaganem ». */
+const pretty = (name: string) =>
+  name === name.toUpperCase()
+    ? name
+        .toLowerCase()
+        .replace(
+          /(^|[\s'’-])(\p{L})/gu,
+          (_, sep: string, letter: string) => sep + letter.toUpperCase(),
+        )
+    : name;
+
+/**
+ * Header: the shopper's commune, chosen once (kept in a cookie), so delivery prices show on
+ * products and the checkout starts filled in.
+ */
+export function DeliverTo({
+  locale,
+  saved,
+}: {
+  readonly locale: Locale;
+  readonly saved: SavedCommune | null;
+}) {
+  const t = copy[locale];
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [places, setPlaces] = useState<Place[] | 'loading' | 'error' | null>(null);
+  const [wilaya, setWilaya] = useState('');
+  const show = () => {
+    setOpen(!open);
+    if (places !== null && places !== 'error') return;
+    setPlaces('loading');
+    fetch('/delivery-destinations')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('places'))))
+      .then((data: { items: Place[] }) => {
+        const real = data.items.filter((p) => p.wilaya);
+        setPlaces(real);
+        const current = real.find((p) => p.id === saved?.id);
+        if (current?.wilaya) setWilaya(current.wilaya.id);
+      })
+      .catch(() => setPlaces('error'));
+  };
+  const wilayas = Array.isArray(places)
+    ? [...new Map(places.map((p) => [p.wilaya?.id, p.wilaya] as const)).values()].flatMap((w) =>
+        w ? [w] : [],
+      )
+    : [];
+  const communes = Array.isArray(places) ? places.filter((p) => p.wilaya?.id === wilaya) : [];
+  return (
+    <div className="deliver-to">
+      <button
+        type="button"
+        className="deliver-to__button"
+        aria-expanded={open}
+        aria-controls="deliver-to-panel"
+        onClick={show}
+      >
+        <MapPin aria-hidden="true" size={18} weight={saved ? 'fill' : 'regular'} />
+        <span>
+          {saved ? (
+            <>
+              <small>{t.to}</small> <strong>{pretty(saved.name)}</strong>
+            </>
+          ) : (
+            t.choose
+          )}
+        </span>
+      </button>
+      {open && (
+        <div id="deliver-to-panel" className="deliver-to__panel" role="group" aria-label={t.title}>
+          <strong>{t.title}</strong>
+          <p>{t.hint}</p>
+          {places === 'loading' || places === null ? (
+            <p role="status">{t.loading}</p>
+          ) : places === 'error' ? (
+            <p role="alert">{t.error}</p>
+          ) : (
+            <>
+              <label>
+                {t.wilaya}
+                <select value={wilaya} onChange={(e) => setWilaya(e.target.value)}>
+                  <option value="">{t.pick}</option>
+                  {wilayas.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.code} — {w.name[contentLocale(locale)]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t.commune}
+                <select
+                  value={communes.some((p) => p.id === saved?.id) ? saved?.id : ''}
+                  disabled={!wilaya}
+                  onChange={(e) => {
+                    const chosen = communes.find((p) => p.id === e.target.value);
+                    if (!chosen) return;
+                    rememberCommune(chosen.id, chosen.name[contentLocale(locale)]);
+                    setOpen(false);
+                    router.refresh();
+                  }}
+                >
+                  <option value="">{t.pick}</option>
+                  {communes.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name[contentLocale(locale)]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <button type="button" className="deliver-to__close" onClick={() => setOpen(false)}>
+            {t.close}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

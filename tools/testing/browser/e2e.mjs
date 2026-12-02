@@ -277,8 +277,6 @@ const fillCheckout = async (p) => {
   await p.selectOption('#checkout-destination', value);
   await p.fill('#checkout-recipientName', 'Nadia K.');
   await p.fill('#checkout-phone', '0555112233');
-  await p.fill('#checkout-addressLine', '5 rue des Frères Bouadou');
-  await p.fill('#checkout-city', 'Constantine');
 };
 
 await check('shop without an account: cart kept, email asked at checkout', async () => {

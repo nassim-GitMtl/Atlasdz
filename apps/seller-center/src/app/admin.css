@@ -13,6 +13,57 @@
   max-width: 1240px;
   padding: 28px 32px 56px;
 }
+.workspace--staff .main-column {
+  background: var(--surface);
+}
+.workspace--staff .sidebar {
+  box-shadow: 1px 0 0 var(--line);
+}
+.workspace--staff .nav-link {
+  position: relative;
+}
+.workspace--staff .nav-link.active::before {
+  content: '';
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--blue);
+}
+.workspace--staff input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.workspace--staff select,
+.workspace--staff textarea {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.workspace--staff input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus,
+.workspace--staff select:focus,
+.workspace--staff textarea:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--soft);
+  outline: 0;
+}
+.workspace--staff fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.workspace--staff legend,
+.workspace--staff label {
+  font-weight: 700;
+}
+.workspace--staff .panel,
+.workspace--staff .seller-order-card,
+.workspace--staff .queue-list,
+.workspace--staff .kpi-grid {
+  box-shadow: 0 1px 2px rgba(23, 28, 36, 0.035);
+}
 .crumbs {
   display: flex;
   flex-wrap: wrap;

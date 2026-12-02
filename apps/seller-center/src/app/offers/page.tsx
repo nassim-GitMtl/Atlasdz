@@ -41,6 +41,24 @@ export default async function Offers({
       error: undefined,
     }))
     .catch((error: unknown) => ({ offers: [], products: [], error }));
+  const query = typeof params.q === 'string' ? params.q.slice(0, 100).trim() : '';
+  const status =
+    typeof params.status === 'string' &&
+    ['APPROVED', 'PENDING_REVIEW', 'REJECTED', 'SUSPENDED'].includes(params.status)
+      ? params.status
+      : '';
+  const normalizedQuery = query.toLocaleLowerCase();
+  const shownOffers = result.offers.filter((offer) => {
+    const product = result.products.find((item) => item.id === offer.productId);
+    const title = withVariant(
+      localized(product?.title, locale) ?? offer.productId,
+      offer.variantLabel,
+    );
+    return (
+      (!status || offer.status === status) &&
+      (!normalizedQuery || title.toLocaleLowerCase().includes(normalizedQuery))
+    );
+  });
   return (
     <Shell locale={locale} currentPath="/offers" signedIn local={local}>
       {result.error ? (
@@ -114,11 +132,46 @@ export default async function Offers({
               </strong>
             </div>
           </div>
-          <section className="offers-panel">
-            <div className="panel-heading">
-              <h2>{t.offers}</h2>
-              <span className="count-pill">{result.offers.length}</span>
-            </div>
+          <section className="offers-panel offer-workspace">
+            <form className="offer-toolbar" method="get">
+              <input type="hidden" name="lang" value={locale} />
+              <label className="sr-only" htmlFor="offer-search">
+                {lang(locale, 'Rechercher une offre', 'البحث عن عرض', 'Search offers')}
+              </label>
+              <input
+                id="offer-search"
+                name="q"
+                type="search"
+                maxLength={100}
+                defaultValue={query}
+                placeholder={lang(
+                  locale,
+                  'Rechercher un produit ou une variante',
+                  'ابحث عن منتج أو خيار',
+                  'Search a product or variant',
+                )}
+              />
+              <label className="sr-only" htmlFor="offer-status">
+                {lang(locale, 'Statut', 'الحالة', 'Status')}
+              </label>
+              <select id="offer-status" name="status" defaultValue={status}>
+                <option value="">
+                  {lang(locale, 'Tous les statuts', 'كل الحالات', 'All statuses')}
+                </option>
+                <option value="APPROVED">{t.APPROVED}</option>
+                <option value="PENDING_REVIEW">{t.PENDING_REVIEW}</option>
+                <option value="REJECTED">{t.REJECTED}</option>
+                <option value="SUSPENDED">{t.SUSPENDED}</option>
+              </select>
+              <button className="button secondary" type="submit">
+                {lang(locale, 'Filtrer', 'تصفية', 'Filter')}
+              </button>
+              {(query || status) && (
+                <Link href={href('/offers', locale)}>
+                  {lang(locale, 'Réinitialiser', 'إعادة ضبط', 'Reset')}
+                </Link>
+              )}
+            </form>
             {result.offers.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon" aria-hidden="true">
@@ -131,87 +184,73 @@ export default async function Offers({
                 </Link>
               </div>
             ) : (
-              <div className="offer-list">
-                {result.offers.map((offer) => {
-                  const product = result.products.find((item) => item.id === offer.productId);
-                  return (
-                    <article className="offer-row" key={offer.id}>
-                      <div className="product-marker" aria-hidden="true">
-                        {localized(product?.title, locale)?.slice(0, 1) ?? 'A'}
-                      </div>
-                      <div className="offer-identity">
-                        <h3>
-                          {withVariant(
-                            localized(product?.title, locale) ?? offer.productId,
-                            offer.variantLabel,
-                          )}
-                        </h3>
-                        <span
-                          className={`badge ${offer.status === 'APPROVED' ? 'approved' : offer.status === 'REJECTED' ? 'badge--bad' : ''}`}
-                        >
-                          {t[offer.status]}
-                        </span>
-                        {offer.promotion && (
-                          <small className="promo-note">
-                            {lang(locale, 'Promotion : ', 'تخفيض: ', 'Sale: ')}
-                            {money(offer.promotion.priceMinor, locale)} ·{' '}
-                            {new Date(offer.promotion.endsAt).toLocaleDateString(
-                              intlLocale(locale),
-                              { timeZone: 'Africa/Algiers' },
-                            )}
-                          </small>
-                        )}
-                        {offer.waitingCustomers ? (
-                          <small className="waiting-note">
-                            {lang(
-                              locale,
-                              `${offer.waitingCustomers} client(s) attendent son retour en stock`,
-                              `${offer.waitingCustomers} زبون ينتظر عودته إلى المخزون`,
-                              `${offer.waitingCustomers} customer(s) waiting for it to be back`,
-                            )}
-                          </small>
-                        ) : null}
-                        {offer.status === 'REJECTED' && offer.rejectionReason && (
-                          <small className="reject-reason">{offer.rejectionReason}</small>
-                        )}
-                        <small className="mono">{offer.id}</small>
-                        <Link href={href(`/offers/${offer.id}`, locale)}>{t.editOffer}</Link>
-                      </div>
-                      <dl className="offer-numbers">
-                        <div>
-                          <dt>{t.price}</dt>
-                          <dd>{money(offer.priceMinor, locale)}</dd>
-                        </div>
-                        <div>
-                          <dt>{t.stock}</dt>
-                          <dd>
-                            {offer.availableQuantity} <small>{t.units}</small>
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t.handling}</dt>
-                          <dd>
-                            {offer.handlingDays} <small>{t.days}</small>
-                            {offer.preorder && (
-                              <small className="badge">
-                                {t.preorder} · {offer.preorder.minDays}–{offer.preorder.maxDays}{' '}
-                                {t.days}
-                              </small>
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t.delivery}</dt>
-                          <dd>
-                            {offer.deliveryFeeMinor
-                              ? money(offer.deliveryFeeMinor, locale)
-                              : t.free}
-                          </dd>
-                        </div>
-                      </dl>
-                    </article>
-                  );
-                })}
+              <div className="table-scroll">
+                <table className="data-table offer-table">
+                  <thead>
+                    <tr>
+                      <th>
+                        {lang(locale, 'Produit / variante', 'المنتج / الخيار', 'Product / variant')}
+                      </th>
+                      <th>{lang(locale, 'Statut', 'الحالة', 'Status')}</th>
+                      <th className="num">{t.price}</th>
+                      <th className="num">{t.stock}</th>
+                      <th className="num">{t.handling}</th>
+                      <th className="end">
+                        <span className="sr-only">{lang(locale, 'Action', 'إجراء', 'Action')}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownOffers.map((offer) => {
+                      const product = result.products.find((item) => item.id === offer.productId);
+                      const title = withVariant(
+                        localized(product?.title, locale) ?? offer.productId,
+                        offer.variantLabel,
+                      );
+                      return (
+                        <tr key={offer.id}>
+                          <td>
+                            <div className="offer-product">
+                              <span className="product-marker" aria-hidden="true">
+                                {title.slice(0, 1)}
+                              </span>
+                              <strong>{title}</strong>
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={`badge ${offer.status === 'APPROVED' ? 'approved' : offer.status === 'REJECTED' ? 'badge--bad' : ''}`}
+                            >
+                              {t[offer.status]}
+                            </span>
+                          </td>
+                          <td className="num strong">{money(offer.priceMinor, locale)}</td>
+                          <td
+                            className={`num strong ${offer.availableQuantity <= 5 ? 'stock-low' : ''}`}
+                          >
+                            {offer.availableQuantity}
+                          </td>
+                          <td className="num">
+                            {offer.handlingDays} {t.days}
+                          </td>
+                          <td className="end">
+                            <Link href={href(`/offers/${offer.id}`, locale)}>{t.editOffer}</Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {shownOffers.length === 0 && (
+                  <p className="panel-empty" role="status">
+                    {lang(
+                      locale,
+                      'Aucune offre ne correspond à ces filtres.',
+                      'لا توجد عروض مطابقة.',
+                      'No offers match these filters.',
+                    )}
+                  </p>
+                )}
               </div>
             )}
           </section>

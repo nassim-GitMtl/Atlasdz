@@ -36,8 +36,12 @@ export const DeliveryContactSchema = z
       .string()
       .trim()
       .regex(/^\+?[0-9]{7,15}$/),
-    addressLine: contactText(5, 240),
-    city: contactText(2, 120),
+    /**
+     * Optional since 2026-12-02 (simple checkout: name, phone, wilaya and commune; the seller or
+     * courier calls for the exact place). Older orders keep theirs.
+     */
+    addressLine: contactText(5, 240).optional(),
+    city: contactText(2, 120).optional(),
     /** Optional single-line hint for the courier: landmark, floor, best time to call. */
     note: contactText(2, 200).optional(),
   })

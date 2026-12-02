@@ -132,7 +132,7 @@ export default async function AdminOrder({
                         <dd dir="ltr">{contact.phone}</dd>
                         <dt>{t.delivery}</dt>
                         <dd>
-                          {contact.addressLine}, {contact.city}
+                          {[contact.addressLine, contact.city].filter(Boolean).join(', ') || '—'}
                         </dd>
                       </>
                     )}

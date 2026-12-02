@@ -420,8 +420,6 @@ await step('guest checks out with delivery to Alger', bp, async () => {
   await bp.fill('#checkout-email', buyerEmail);
   await bp.fill('#checkout-recipientName', 'Samira B.');
   await bp.fill('#checkout-phone', '0555123456');
-  await bp.fill('#checkout-addressLine', '12 rue Didouche Mourad');
-  await bp.fill('#checkout-city', 'Alger Centre');
   await bp.fill('#checkout-note', 'Sonner deux fois, 3e étage');
   await bp.fill('#checkout-coupon', coupon);
   for (const box of await bp.locator('.order-form input[type=checkbox]').all()) await box.check();

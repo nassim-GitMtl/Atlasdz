@@ -47,6 +47,12 @@ staff sign in with their password only; the default everywhere else is on) and n
 there so every listed product can be ordered (`UPDATE sellers.sellers SET status='APPROVED'`
 for `is_synthetic` sellers brings them back).
 
+**Real orders on the test copy (owner decision, 2026-12-02):** `ATLAS_LIVE_CHECKOUT=true` on the
+API, shop and Seller Center: real cash-on-delivery orders for the trial with friends and
+colleagues (the pilot variable is removed). Checkout asks name, phone, wilaya and commune only;
+the commune chosen once (header "Livrer à", product page or checkout) is kept in the
+`atlas_commune` cookie. The launch itself still belongs on the server in Algeria (law 18-05).
+
 ## Not working yet
 
 - **Email**: no mail provider is set (`SMTP_URL`), so confirmation and password emails are not sent.
