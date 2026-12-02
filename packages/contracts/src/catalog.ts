@@ -266,7 +266,8 @@ export const CatalogCategoryListSchema = z
           .object({
             slug: CatalogSlugSchema,
             title: CatalogLocalizedTextSchema,
-            productCount: z.number().int().min(1),
+            // 0: an open category before its first product.
+            productCount: z.number().int().min(0),
           })
           .strict(),
       )

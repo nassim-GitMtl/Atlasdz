@@ -851,13 +851,22 @@ export class PostgresCatalogRepository {
   }
 
   /** Categories with at least one product on sale, for browsing filters. */
+  /**
+   * The shop's departments: every open real category (even before its first product, so the
+   * menu stays complete), and demo categories only while they have products on sale.
+   */
   public async listCategories(): Promise<CatalogCategoryList> {
     const result = await this.pool.query<{ category: unknown }>(
-      `SELECT jsonb_build_object('slug', c.slug,
-         'title', jsonb_strip_nulls(jsonb_build_object('fr', c.title_fr, 'ar', c.title_ar, 'en', c.title_en)),
-         'productCount', count(*)) AS category
-       ${publicProducts()}
-       GROUP BY c.id, c.slug, c.title_fr, c.title_ar, c.title_en ORDER BY c.slug`,
+      `SELECT jsonb_build_object('slug', k.slug,
+         'title', jsonb_strip_nulls(jsonb_build_object('fr', k.title_fr, 'ar', k.title_ar, 'en', k.title_en)),
+         'productCount', COALESCE(counted.products, 0)) AS category
+       FROM catalog.categories k
+       LEFT JOIN (SELECT c.id, count(*) AS products ${publicProducts()} GROUP BY c.id) counted
+         ON counted.id = k.id
+       WHERE counted.products > 0
+         OR (k.status = 'ACTIVE' AND k.moderation_status = 'APPROVED'
+           AND k.restriction_class = 'STANDARD' AND NOT k.is_synthetic)
+       ORDER BY k.slug`,
       [null, null, null],
     );
     return CatalogCategoryListSchema.parse({ items: result.rows.map((row) => row.category) });

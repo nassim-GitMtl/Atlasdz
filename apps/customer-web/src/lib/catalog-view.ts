@@ -62,9 +62,22 @@ export function formatMoney(amountMinor: number, locale: Locale): string {
   );
 }
 
+/** The shop's real departments shown with the closest picture. */
+const CATEGORY_PICTURE: Record<string, string> = {
+  'beaute-soins': 'beauty',
+  electronique: 'phones',
+  'maison-cuisine': 'kitchen',
+  'mode-vetements': 'fashion',
+  'enfants-jouets': 'baby',
+  artisanat: 'home',
+  'sport-loisirs': 'auto',
+};
 export function categoryImage(slug: string): string {
   const supported = new Set(['phones', 'kitchen', 'beauty', 'fashion', 'home', 'auto', 'baby']);
-  return supported.has(slug) ? `/assets/category-${slug}.png` : '/assets/hero-mobile-bazaar.png';
+  const picture = CATEGORY_PICTURE[slug] ?? slug;
+  return supported.has(picture)
+    ? `/assets/category-${picture}.png`
+    : '/assets/hero-mobile-bazaar.png';
 }
 
 /** A whole-dinar price bound from the URL (`min`/`max`), or undefined when absent or invalid. */

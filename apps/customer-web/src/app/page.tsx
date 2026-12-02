@@ -37,7 +37,23 @@ const editorial = {
   },
 } as const;
 
+/** Editorial headings shared by a real category and its demo twin. */
+const FEATURED_THEME: Record<string, 'phones' | 'beauty' | 'kitchen'> = {
+  electronique: 'phones',
+  phones: 'phones',
+  'beaute-soins': 'beauty',
+  beauty: 'beauty',
+  'maison-cuisine': 'kitchen',
+  kitchen: 'kitchen',
+};
+const FEATURED_ORDER = ['beaute-soins', 'electronique', 'maison-cuisine', 'mode-vetements'];
+const featuredRank = (slug: string) => {
+  const rank = FEATURED_ORDER.indexOf(slug);
+  return rank === -1 ? FEATURED_ORDER.length : rank;
+};
+
 function productCount(count: number, locale: 'fr' | 'ar' | 'en'): string {
+  if (count === 0) return locale === 'ar' ? 'قريبًا' : locale === 'en' ? 'Coming soon' : 'Bientôt';
   if (locale === 'fr') return `${count} produit${count > 1 ? 's' : ''}`;
   if (locale === 'en') return `${count} product${count > 1 ? 's' : ''}`;
   if (count === 1) return 'منتج واحد';
@@ -55,10 +71,20 @@ export default async function HomePage({
   const t = copy[locale];
   const c = editorial[locale];
   const [page, categories] = await Promise.all([getProductPage({ limit: 12 }), getCategories()]);
-  const featured = (['phones', 'beauty', 'kitchen'] as const).flatMap((slug) => {
-    const category = categories.find((item) => item.slug === slug);
-    return category ? [{ ...category, heading: c[slug] }] : [];
-  });
+  // Three departments in pictures: the busiest first, then the usual favourites (real
+  // categories, or the demo ones when they are the ones selling).
+  const featured = [...categories]
+    .sort(
+      (a, b) =>
+        b.productCount - a.productCount ||
+        featuredRank(a.slug) - featuredRank(b.slug) ||
+        a.slug.localeCompare(b.slug),
+    )
+    .slice(0, 3)
+    .map((category) => {
+      const theme = FEATURED_THEME[category.slug];
+      return { ...category, heading: theme ? c[theme] : text(category.title, locale) };
+    });
   return (
     <SiteChrome locale={locale} pathname="/" searchParams={params}>
       <div className="home-shell">
