@@ -518,7 +518,13 @@ export class AppModule {
                     provide: PASSWORD_IDENTITY,
                     inject: [SharedDatabasePool, RUNTIME_CONFIG],
                     useFactory: (database: SharedDatabasePool, config: RuntimeConfig) =>
-                      new PasswordIdentityRepository(database.pool, config.identitySecretKey),
+                      new PasswordIdentityRepository(
+                        database.pool,
+                        config.identitySecretKey,
+                        Date.now,
+                        // Authenticator codes for sellers and staff unless switched off.
+                        process.env['ATLAS_MFA_REQUIRED'] !== 'false',
+                      ),
                   }
                 : { provide: PASSWORD_IDENTITY, useValue: options.passwordIdentity },
               {

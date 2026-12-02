@@ -191,6 +191,12 @@ export class PasswordIdentityRepository {
     private readonly pool: Pool,
     private readonly secretKey: Buffer | null,
     private readonly now: () => number = Date.now,
+    /**
+     * Authenticator codes for sellers and staff (default on). Off (ATLAS_MFA_REQUIRED=false, an
+     * owner decision for testing): the password alone completes their sign-in, at the level
+     * the rest of the system expects; turning it back on asks codes again at the next sign-in.
+     */
+    private readonly mfaRequired = true,
   ) {}
 
   private requireKey(): Buffer {
@@ -571,7 +577,8 @@ export class PasswordIdentityRepository {
       ...(chosen ?? { actor_type: 'customer', scope_type: 'GLOBAL', scope_id: null }),
     };
 
-    const needsMfa = row.actor_type === 'seller_user' || row.actor_type === 'staff';
+    const workSpace = row.actor_type === 'seller_user' || row.actor_type === 'staff';
+    const needsMfa = workSpace && this.mfaRequired;
     let mfaStep: number | null = null;
     if (needsMfa) {
       const key = this.requireKey();
@@ -645,7 +652,11 @@ export class PasswordIdentityRepository {
            ON CONFLICT DO NOTHING`,
           [row.user_id],
         );
-      const issued = await this.issueSession(client, row, mfaStep !== null);
+      const issued = await this.issueSession(
+        client,
+        row,
+        mfaStep !== null || (workSpace && !this.mfaRequired),
+      );
       await audit(client, {
         actorType: row.actor_type,
         actorId: row.user_id,

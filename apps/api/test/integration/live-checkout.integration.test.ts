@@ -112,6 +112,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   let pool: Pool;
   let app: INestApplication;
   let config: ReturnType<typeof loadRuntimeConfig>;
+  let identityKey: Buffer;
   let identity: PasswordIdentityRepository;
   let mediaDirectory: string;
   let dispatcher: OutboxDispatcher;
@@ -143,7 +144,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await runMigrations(testUrl.toString());
     pool = new Pool({ connectionString: testUrl.toString(), max: 4 });
     await seedReferenceDeliveryDestinations(pool, 'live');
-    identity = new PasswordIdentityRepository(pool, randomBytes(32));
+    identity = new PasswordIdentityRepository(pool, (identityKey = randomBytes(32)));
     mediaDirectory = await mkdtemp(join(tmpdir(), 'atlas-media-it-'));
     config = loadRuntimeConfig({
       NODE_ENV: 'test',
@@ -2095,10 +2096,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // Pilot (the online test copy): with the same accounts and shop, a second API in pilot mode
     // takes orders from any registered customer, but only as TEST orders (no payment, no
     // delivery), which live checkout never mixes with real ones.
+    // Authenticator codes switched off there (ATLAS_MFA_REQUIRED=false on the test copy).
+    const passwordOnly = new PasswordIdentityRepository(pool, identityKey, Date.now, false);
     const pilotApp = await createApiApplication({
       config,
       logger: createLogger({ service: config.serviceName, environment: 'test', level: 'silent' }),
-      passwordIdentity: identity,
+      passwordIdentity: passwordOnly,
       mediaDirectory,
       mailer,
       sms,
@@ -2209,6 +2212,31 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         [simpleId],
       );
       assert.equal(badge.rowCount, 0);
+      // Without authenticator codes, the approved seller signs in with the password alone and
+      // reaches pages that need the full sign-in level.
+      const passwordLogin = await pilot()
+        .post('/api/v1/auth/login')
+        .send({
+          email: 'simple@example.dz',
+          password: ['Constantine', 'Pont', 'Suspendu', '9'].join('-'),
+          space: 'seller_user',
+        })
+        .expect(200);
+      assert.equal(passwordLogin.body.status, 'AUTHENTICATED');
+      await pilot()
+        .get('/api/v1/seller/couriers')
+        .set(bearer(passwordLogin.body.accessToken))
+        .expect(200);
+      // With codes required (the default), the same password asks for the authenticator.
+      const withCodes = await http()
+        .post('/api/v1/auth/login')
+        .send({
+          email: 'simple@example.dz',
+          password: ['Constantine', 'Pont', 'Suspendu', '9'].join('-'),
+          space: 'seller_user',
+        })
+        .expect(200);
+      assert.equal(withCodes.body.status, 'MFA_ENROLLMENT_REQUIRED');
       const simpleStore = await pilot().get('/api/v1/catalog/sellers/boutique-simple').expect(200);
       assert.equal(simpleStore.body.legal ?? null, null);
       // The journey's verified shop shows no legal block or badge while the tools are off.
@@ -2385,9 +2413,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         (item: { actorType: string; actorEmail: string | null }) =>
           item.actorType === 'seller_user' &&
           // A removed team member's account is erased: its actions keep a placeholder address.
-          // (tout@example.dz signed in to its own shop space in the multi-space check.)
+          // (tout@example.dz signed in to its own shop space in the multi-space check;
+          // simple@example.dz signed in with its password alone in the pilot check.)
           (item.actorEmail === 'boutique@example.dz' ||
             item.actorEmail === 'tout@example.dz' ||
+            item.actorEmail === 'simple@example.dz' ||
             /^deleted-[0-9a-f-]{36}@deleted\.invalid$/.test(item.actorEmail ?? '')),
       ),
     );

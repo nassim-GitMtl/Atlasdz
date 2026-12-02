@@ -41,6 +41,12 @@ answer. A banner on every shop page asks testers to use made-up details. Real ca
 (`ATLAS_LIVE_CHECKOUT`) stays for the server in Algeria (hosting law); the API refuses to run
 both. To stop the pilot: remove the variable from both projects and redeploy them.
 
+**Switches on the test copy (2026-12-02):** `ATLAS_MFA_REQUIRED=false` on the API (sellers and
+staff sign in with their password only; the default everywhere else is on) and no
+`ATLAS_SELLER_LEGAL_REQUIRED` (simple seller sign-up). The built-in demo shops are suspended
+there so every listed product can be ordered (`UPDATE sellers.sellers SET status='APPROVED'`
+for `is_synthetic` sellers brings them back).
+
 ## Not working yet
 
 - **Email**: no mail provider is set (`SMTP_URL`), so confirmation and password emails are not sent.
