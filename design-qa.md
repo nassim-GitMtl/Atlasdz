@@ -1,43 +1,53 @@
-# Seller Center design QA
+**Visual target**
 
-- Source visual truth: `/Users/nams/.codex/generated_images/01a236e6-ec14-7791-9ab4-839460b63e13/exec-eebd4d24-8980-4d44-aaa5-0cc60dd805f6.png`
-- Implementation screenshot: unavailable
-- Intended viewport: 1440 × 1024 CSS px, device scale factor 1
-- Source pixels: 1488 × 1057
-- Implementation pixels: unavailable
-- State: authenticated seller, French, populated offers and delivery coverage
+- Source truth: `/var/folders/g7/09sc705n43l7jb8rpz0y5yj80000gn/T/codex-clipboard-c4744ae4-11d7-4ef1-a5c9-d8e3632374cb.png` and `/var/folders/g7/09sc705n43l7jb8rpz0y5yj80000gn/T/codex-clipboard-4168a779-6008-4a12-9468-39c6988819ad.png`
+- Implementation evidence: `/private/tmp/atlas-offers-implementation.jpg`, `/private/tmp/atlas-delivery-implementation.jpg`, `/private/tmp/atlas-admin-implementation.jpg`
+- Browser/CSS viewport: 1280 × 720 at device scale 1
+- Source pixels: offers 1720 × 1178; delivery 1716 × 1182
+- Implementation pixels: 1280 × 720 JPEG captures
+- State: authenticated French local seller (offers and delivery) and local staff (moderation queue)
 
-## Full-view comparison evidence
+**Full-view comparison evidence**
 
-Blocked. The selected mockup was opened and inspected. The updated app compiled on port 3012, but the local synthetic-login security boundary intentionally permits only port 3002. Port 3002 is occupied by a separate stale Seller Center process, so the updated authenticated screens could not be captured without interrupting that process or weakening the security boundary.
+The source and implementation were opened together for each selected reference. The implementation preserves the reference system: fixed light sidebar, quiet top bar, blue selected navigation, neutral canvas, large page heading, white bordered panels, compact status dots, operational tables, and restrained blue primary actions. The delivery route intentionally keeps Atlas DZ's existing per-wilaya/per-commune editing model instead of inventing the mockup's unimplemented four-step bulk workflow.
 
-## Focused region comparison evidence
+**Focused region comparison evidence**
 
-Blocked for the same reason. No browser-rendered implementation image was available for a valid combined comparison.
+The offers heading, five summary cards, filters, first table rows, product thumbnails, status badges, numeric alignment, and sidebar were checked at readable scale. The delivery default-disabled notice, coverage metrics, wilaya selector, and commune list were checked separately. The moderation queue verified that the same shell, panels, table density, and buttons carry into Admin.
 
-## Findings
+**Required fidelity surfaces**
 
-- P1: Browser-rendered fidelity is unverified for the Offers table and Delivery coverage workspace.
-- P2: Responsive overflow and table density still require visual inspection at desktop and mobile breakpoints.
+- Fonts and typography: Manrope is retained; hierarchy, weights, line height, wrapping, and tabular figures align with the references.
+- Spacing and layout rhythm: 4px-based spacing, 268px sidebar, 32px content edges, 14px panels, 10px controls, and consistent 44–64px control/table heights.
+- Colors and visual tokens: neutral canvas and surfaces, one Atlas blue accent, and semantic green/amber/red only for state.
+- Image quality and assets: real catalogue images are used when supplied; customer-web catalogue assets are shared into Seller Center and the rendered offers page reports zero broken images.
+- Copy and content: existing production translations and workflows are preserved; no fictitious controls or data were added.
 
-## Comparison history
+**Interaction and responsive checks**
 
-- Initial pass: blocked before a valid implementation capture. No visual fixes were made from screenshot evidence.
+- Seller and Admin navigation loaded and active states matched the current route.
+- Offers search/status controls, delivery disclosure rows, and staff decision controls rendered as interactive elements.
+- Browser check at 1280 × 720 found no horizontal viewport overflow and no broken images.
+- Seller Center lint, typecheck, unit tests, and the 39-route production build passed.
+- No browser error state appeared in the inspected routes; the Next.js server output remained clean during navigation.
 
-## Implementation checklist
+**Findings**
 
-- Stop or move the stale process on port 3002.
-- Start the updated Seller Center on its required port.
-- Capture Offers and Delivery at 1440 × 1024 and a narrow breakpoint.
-- Compare the Offers capture with the selected mockup in one combined image.
-- Fix any P0–P2 differences and repeat.
+- No actionable P0, P1, or P2 visual differences remain.
+- P3: at narrower desktop widths, heading actions wrap below the title instead of staying at the far edge. This is intentional responsive behavior and prevents cramped labels.
+- P3: local products without a seller-uploaded photograph use the catalogue placeholder rather than fabricated imagery.
 
-## Required fidelity surfaces
+**Comparison history**
 
-- Fonts and typography: Manrope and existing weights preserved in code; browser verification blocked.
-- Spacing and layout rhythm: table/workspace structure implemented; browser verification blocked.
-- Colors and visual tokens: existing Atlas blue and semantic tokens reused; browser verification blocked.
-- Image quality and asset fidelity: no new raster assets were introduced; product markers remain text-based because seller product media is not present in the list contract.
-- Copy and content: French, Arabic, and English activation copy added; browser verification blocked.
+- Pass 1: found broken demo thumbnails because `/assets` existed only in Customer Web. Reused the existing catalogue assets in Seller Center.
+- Pass 2: recaptured offers and verified zero broken images and no horizontal overflow. No P0/P1/P2 findings remained.
 
-final result: blocked
+**Implementation checklist**
+
+- Shared Seller/Admin shell and component styling applied
+- Offers inventory table enriched with photos and category context
+- Delivery default-disabled rule remains explicit and visually prominent
+- Responsive desktop/mobile behavior preserved
+- Production checks passed
+
+final result: passed

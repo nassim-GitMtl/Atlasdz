@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import Image from 'next/image';
+import { Package, Plus } from '@phosphor-icons/react/dist/ssr';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -83,7 +85,7 @@ export default async function Offers({
                 </a>
               )}
               <Link className="button" href={href('/offers/new', locale)}>
-                <span aria-hidden="true">＋</span>
+                <Plus aria-hidden="true" size={18} weight="bold" />
                 {t.newOffer}
               </Link>
             </div>
@@ -116,19 +118,46 @@ export default async function Offers({
               {t.updatedOffer}
             </p>
           )}
-          <div className="stats">
-            <div className="stat">
+          <div className="stats offer-stats">
+            <div className="stat stat--primary">
               <span>{t.total}</span>
               <strong>{result.offers.length}</strong>
             </div>
-            <div className="stat">
-              <span>{t.live}</span>
+            <div className="stat stat--good">
+              <span>
+                <i className="stat-dot" aria-hidden="true" />
+                {t.live}
+              </span>
               <strong>{result.offers.filter((offer) => offer.status === 'APPROVED').length}</strong>
             </div>
-            <div className="stat">
-              <span>{t.pending}</span>
+            <div className="stat stat--wait">
+              <span>
+                <i className="stat-dot" aria-hidden="true" />
+                {t.pending}
+              </span>
               <strong>
                 {result.offers.filter((offer) => offer.status === 'PENDING_REVIEW').length}
+              </strong>
+            </div>
+            <div className="stat stat--bad">
+              <span>
+                <i className="stat-dot" aria-hidden="true" />
+                {lang(locale, 'Stock faible', 'مخزون منخفض', 'Low stock')}
+              </span>
+              <strong>
+                {result.offers.filter((offer) => offer.availableQuantity <= 5).length}
+              </strong>
+            </div>
+            <div className="stat stat--plain">
+              <span>
+                <i className="stat-dot" aria-hidden="true" />
+                {lang(locale, 'Terminées', 'منتهية', 'Ended')}
+              </span>
+              <strong>
+                {
+                  result.offers.filter((offer) => ['REJECTED', 'SUSPENDED'].includes(offer.status))
+                    .length
+                }
               </strong>
             </div>
           </div>
@@ -174,9 +203,7 @@ export default async function Offers({
             </form>
             {result.offers.length === 0 ? (
               <div className="empty-state">
-                <span className="empty-icon" aria-hidden="true">
-                  ＋
-                </span>
+                <Package className="empty-icon" aria-hidden="true" size={34} />
                 <h2>{t.empty}</h2>
                 <p>{t.emptyBody}</p>
                 <Link className="button" href={href('/offers/new', locale)}>
@@ -211,10 +238,25 @@ export default async function Offers({
                         <tr key={offer.id}>
                           <td>
                             <div className="offer-product">
-                              <span className="product-marker" aria-hidden="true">
-                                {title.slice(0, 1)}
+                              {product?.imageUrl ? (
+                                <Image
+                                  className="product-thumbnail"
+                                  src={product.imageUrl}
+                                  alt=""
+                                  width={48}
+                                  height={48}
+                                />
+                              ) : (
+                                <span className="product-marker" aria-hidden="true">
+                                  <Package size={20} />
+                                </span>
+                              )}
+                              <span className="offer-product__copy">
+                                <strong>{title}</strong>
+                                {product?.category && (
+                                  <small>{localized(product.category.title, locale)}</small>
+                                )}
                               </span>
-                              <strong>{title}</strong>
                             </div>
                           </td>
                           <td>
