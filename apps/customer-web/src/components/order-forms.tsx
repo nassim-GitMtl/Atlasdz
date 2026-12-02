@@ -75,6 +75,7 @@ export function OrderForm({
   sellers = [],
   place = null,
   initial = null,
+  summary = null,
 }: {
   readonly kind: 'quote' | 'place' | 'cancel' | 'receipt';
   readonly id?: string;
@@ -88,6 +89,21 @@ export function OrderForm({
   readonly preorder?: { readonly min: number; readonly max: number } | null;
   /** Sellers in the cart: their delivery fee to the chosen commune is shown before review. */
   readonly sellers?: readonly { readonly id: string; readonly name: string }[];
+  /**
+   * One-page checkout: the cart beside the fields, the total with delivery and the button that
+   * places the order at once (no separate review step).
+   */
+  readonly summary?: {
+    readonly lines: readonly {
+      readonly key: string;
+      readonly name: string;
+      readonly sellerName: string;
+      readonly quantity: number;
+      readonly lineMinor: number;
+      readonly imageUrl: string | null;
+    }[];
+    readonly subtotalMinor: number;
+  } | null;
   /** The commune the shopper chose earlier on the site (cookie), when there is no last order. */
   readonly place?: { readonly destinationId: string; readonly wilayaId: string } | null;
   /** Details of the customer's last order, offered again (always editable). */
@@ -161,6 +177,10 @@ export function OrderForm({
   const blocked = chosenMode === 'HOME' && homeBlocked;
   const total = (pick: (fee: Fee | undefined) => number | null | undefined) =>
     sellers.reduce((sum, seller) => sum + (pick(feeOf(seller.id)) ?? 0), 0);
+  // Delivery for the chosen way (home or the courier's office), shown with the total.
+  const chosenDelivery = total((fee) =>
+    chosenMode === 'STOP_DESK' ? fee?.stopDeskFeeMinor : fee?.shippingFeeMinor,
+  );
   const wilayas = [
     ...new Map(
       destinations.flatMap((d) => (d.wilaya ? [[d.wilaya.id, d.wilaya] as const] : [])),
@@ -170,8 +190,10 @@ export function OrderForm({
     (d) => wilayas.length === 0 || (wilayaId === 'test' ? !d.wilaya : d.wilaya?.id === wilayaId),
   );
   return (
-    <form action={action} className="order-form">
+    <form action={action} className={summary ? 'order-form checkout-layout' : 'order-form'}>
       <input type="hidden" name="lang" value={locale} />
+      {summary && <input type="hidden" name="direct" value="1" />}
+      {summary && live && <input type="hidden" name="acceptTerms" value="yes" />}
       <input type="hidden" name="version" value={version} />
       <input type="hidden" name={kind === 'place' ? 'quoteId' : 'sellerOrderId'} value={id} />
       {kind === 'quote' && initial && (
@@ -375,46 +397,56 @@ export function OrderForm({
                   value={contact[field] ?? ''}
                   onChange={(event) => setContact({ ...contact, [field]: event.target.value })}
                 />
+                {field === 'phone' && (
+                  <span id="contact-phone-hint" className="auth-hint">
+                    {t.phoneHint}
+                  </span>
+                )}
               </label>
             ))}
-            <label htmlFor="checkout-note">
-              {t.note}
+            <details className="checkout-more" open={Boolean(contact.note)}>
+              <summary>+ {t.note}</summary>
+              <label htmlFor="checkout-note">
+                {t.note}
+                <input
+                  id="checkout-note"
+                  name="note"
+                  type="text"
+                  dir="auto"
+                  autoComplete="off"
+                  maxLength={200}
+                  aria-describedby="checkout-note-hint"
+                  value={contact.note ?? ''}
+                  onChange={(event) => setContact({ ...contact, note: event.target.value })}
+                />
+                <span id="checkout-note-hint" className="auth-hint">
+                  {t.noteHint}
+                </span>
+              </label>
+            </details>
+          </fieldset>
+          <details className="checkout-more" open={Boolean(coupon)}>
+            <summary>+ {t.couponLabel}</summary>
+            <label htmlFor="checkout-coupon" className="checkout-coupon">
+              {t.couponLabel}
               <input
-                id="checkout-note"
-                name="note"
+                id="checkout-coupon"
+                name="coupon"
                 type="text"
-                dir="auto"
+                dir="ltr"
                 autoComplete="off"
-                maxLength={200}
-                aria-describedby="checkout-note-hint"
-                value={contact.note ?? ''}
-                onChange={(event) => setContact({ ...contact, note: event.target.value })}
+                autoCapitalize="characters"
+                maxLength={20}
+                pattern="[A-Za-z0-9]{4,20}"
+                aria-describedby="checkout-coupon-hint"
+                value={coupon}
+                onChange={(event) => setCoupon(event.target.value)}
               />
-              <span id="checkout-note-hint" className="auth-hint">
-                {t.noteHint}
+              <span id="checkout-coupon-hint" className="auth-hint">
+                {t.couponHint}
               </span>
             </label>
-            <p id="contact-phone-hint">{t.phoneHint}</p>
-          </fieldset>
-          <label htmlFor="checkout-coupon" className="checkout-coupon">
-            {t.couponLabel}
-            <input
-              id="checkout-coupon"
-              name="coupon"
-              type="text"
-              dir="ltr"
-              autoComplete="off"
-              autoCapitalize="characters"
-              maxLength={20}
-              pattern="[A-Za-z0-9]{4,20}"
-              aria-describedby="checkout-coupon-hint"
-              value={coupon}
-              onChange={(event) => setCoupon(event.target.value)}
-            />
-            <span id="checkout-coupon-hint" className="auth-hint">
-              {t.couponHint}
-            </span>
-          </label>
+          </details>
           {destinations.length === 0 && <p role="status">{t.noDestinations}</p>}
           {preorder && (
             <label className="terms-check preorder-accept">
@@ -441,39 +473,138 @@ export function OrderForm({
           .
         </p>
       )}
-      <button
-        className={`button ${kind === 'cancel' ? 'button--secondary' : 'button--primary'}`}
-        disabled={
-          pending ||
-          state.cancelled ||
-          state.confirmed ||
-          (kind === 'quote' && (destinations.length === 0 || blocked))
-        }
-        type="submit"
-      >
-        {pending
-          ? t.busy
-          : kind === 'quote'
-            ? t.checkout
-            : kind === 'place'
-              ? t.confirm
-              : kind === 'receipt'
-                ? t.receipt
-                : t.cancel}
-      </button>
-      {state.error && (
-        <div role="alert" className="cart-feedback">
-          <p>{t[state.error]}</p>
-          {state.error === 'unverified' ? (
-            <a href={localizedHref('/verify-email', locale)}>{t.resendVerification}</a>
-          ) : state.error === 'phoneRequired' ? (
-            <a href={localizedHref('/account', locale)}>{t.accountLink}</a>
-          ) : (
-            <a href={localizedHref(state.error === 'auth' ? '/login' : '/cart', locale)}>
-              {state.error === 'auth' ? t.login : t.cart}
-            </a>
+      {summary ? (
+        <aside className="checkout-summary">
+          <h2>{t.yourOrder}</h2>
+          <ul>
+            {summary.lines.map((line) => (
+              <li key={line.key}>
+                {line.imageUrl ? (
+                  <img src={line.imageUrl} alt="" width={52} height={52} />
+                ) : (
+                  <span className="checkout-summary__thumb" aria-hidden="true" />
+                )}
+                <span>
+                  <strong>{line.name}</strong>
+                  <small>
+                    {line.sellerName} · ×{line.quantity}
+                  </small>
+                </span>
+                <bdi>{formatMoney(line.lineMinor, locale)}</bdi>
+              </li>
+            ))}
+          </ul>
+          <dl>
+            <dt>{t.itemsTotal}</dt>
+            <dd>
+              <bdi>{formatMoney(summary.subtotalMinor, locale)}</bdi>
+            </dd>
+            <dt>{t.deliveryTotal}</dt>
+            <dd>
+              {Array.isArray(fees) && !blocked ? (
+                <bdi>{formatMoney(chosenDelivery, locale)}</bdi>
+              ) : (
+                <small>{t.deliveryPending}</small>
+              )}
+            </dd>
+            <dt className="checkout-summary__total">{t.payOnDelivery}</dt>
+            <dd className="checkout-summary__total">
+              <bdi>
+                {formatMoney(
+                  summary.subtotalMinor + (Array.isArray(fees) && !blocked ? chosenDelivery : 0),
+                  locale,
+                )}
+              </bdi>
+            </dd>
+          </dl>
+          <button
+            className={`button ${kind === 'cancel' ? 'button--secondary' : 'button--primary'}`}
+            disabled={
+              pending ||
+              state.cancelled ||
+              state.confirmed ||
+              (kind === 'quote' && (destinations.length === 0 || blocked))
+            }
+            type="submit"
+          >
+            {pending
+              ? t.busy
+              : kind === 'quote'
+                ? summary
+                  ? t.confirmNow
+                  : t.checkout
+                : kind === 'place'
+                  ? t.confirm
+                  : kind === 'receipt'
+                    ? t.receipt
+                    : t.cancel}
+          </button>
+          {state.error && (
+            <div role="alert" className="cart-feedback">
+              <p>{t[state.error]}</p>
+              {state.error === 'unverified' ? (
+                <a href={localizedHref('/verify-email', locale)}>{t.resendVerification}</a>
+              ) : state.error === 'phoneRequired' ? (
+                <a href={localizedHref('/account', locale)}>{t.accountLink}</a>
+              ) : (
+                <a href={localizedHref(state.error === 'auth' ? '/login' : '/cart', locale)}>
+                  {state.error === 'auth' ? t.login : t.cart}
+                </a>
+              )}
+            </div>
           )}
-        </div>
+          {live && (
+            <p className="checkout-summary__terms">
+              {t.acceptTerms}{' '}
+              <a href={localizedHref('/legal/conditions', locale)} target="_blank" rel="noreferrer">
+                {t.termsLink}
+              </a>
+              .
+            </p>
+          )}
+          <ul className="checkout-summary__promises">
+            <li>{t.promiseCash}</li>
+            <li>{t.promiseSellers}</li>
+            <li>{t.promiseCancel}</li>
+          </ul>
+        </aside>
+      ) : (
+        <>
+          <button
+            className={`button ${kind === 'cancel' ? 'button--secondary' : 'button--primary'}`}
+            disabled={
+              pending ||
+              state.cancelled ||
+              state.confirmed ||
+              (kind === 'quote' && (destinations.length === 0 || blocked))
+            }
+            type="submit"
+          >
+            {pending
+              ? t.busy
+              : kind === 'quote'
+                ? t.checkout
+                : kind === 'place'
+                  ? t.confirm
+                  : kind === 'receipt'
+                    ? t.receipt
+                    : t.cancel}
+          </button>
+          {state.error && (
+            <div role="alert" className="cart-feedback">
+              <p>{t[state.error]}</p>
+              {state.error === 'unverified' ? (
+                <a href={localizedHref('/verify-email', locale)}>{t.resendVerification}</a>
+              ) : state.error === 'phoneRequired' ? (
+                <a href={localizedHref('/account', locale)}>{t.accountLink}</a>
+              ) : (
+                <a href={localizedHref(state.error === 'auth' ? '/login' : '/cart', locale)}>
+                  {state.error === 'auth' ? t.login : t.cart}
+                </a>
+              )}
+            </div>
+          )}
+        </>
       )}
       {state.cancelled && <p role="status">{t.cancelled}</p>}
     </form>

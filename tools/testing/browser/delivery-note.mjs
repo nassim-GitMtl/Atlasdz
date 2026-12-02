@@ -59,7 +59,9 @@ await check('shop: the checkout form carries the courier note to the order', asy
   await page.goto(`${SHOP}/login`);
   await page.click('.auth-local form button[type=submit]');
   await page.waitForURL((url) => url.pathname === '/cart', { timeout: 20000 });
-  await page.selectOption('#checkout-wilaya', 'test');
+  await page.goto(`${SHOP}/checkout?lang=fr`);
+  if (await page.locator('#checkout-wilaya').count())
+    await page.selectOption('#checkout-wilaya', 'test');
   const value = await page
     .locator('#checkout-destination option:not([disabled])')
     .first()
@@ -67,9 +69,10 @@ await check('shop: the checkout form carries the courier note to the order', asy
   await page.selectOption('#checkout-destination', value);
   await page.fill('#checkout-recipientName', 'Nadia K.');
   await page.fill('#checkout-phone', '0555112233');
+  // The note sits behind « + Indications pour le livreur » unless one is already saved.
+  if (!(await page.locator('#checkout-note').isVisible()))
+    await page.locator('.checkout-more summary', { hasText: 'Indications' }).click();
   await page.fill('#checkout-note', NOTE);
-  await page.click('.order-form button[type=submit]');
-  await page.waitForURL(/\/checkout\/[0-9a-f-]{36}/, { timeout: 20000 });
   await page.click('.order-form button[type=submit]');
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20000 });
   orderUrl = page.url();

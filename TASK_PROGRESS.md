@@ -38,6 +38,15 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] P2 Deployed with ATLAS_PILOT_CHECKOUT=true (API + shop), 7aca3cc
 - [ ] **[owner]** P3 A test shop with approved products, offers and delivery prices
 
+## Shop checkout + seller pages (approved canvas A1g2GQbpfaTNDd4M1LYtke, 2026-12-02)
+
+- [x] C1 Panel after "Ajouter au panier": item, qty, total with commune delivery, Commander
+- [x] C2 One-page checkout: commune preselected, home/desk, name + phone, total + button visible
+- [ ] C3 Guest e-mail optional (order followed by private link)
+- [ ] S1 Offers: inline price/stock, multi-select actions, filters, phone cards
+- [ ] S2 Products: cards with status + next action; 5-step guided form with preview
+- [ ] S3 Delivery: phone-friendly; deploy test copy
+
 ## Open
 
 - [ ] Before App Review: report a review/question, block a user (guideline 1.2)

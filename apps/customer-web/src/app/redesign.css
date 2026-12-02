@@ -27,8 +27,8 @@ body {
   margin-inline: auto;
   padding: 14px 40px 10px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'brand search actions';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'brand search deliver actions';
   align-items: center;
   gap: 28px;
 }
@@ -47,6 +47,7 @@ body {
   font-size: 26px;
   font-weight: 850;
   letter-spacing: -1.3px;
+  white-space: nowrap;
 }
 .header-search {
   grid-area: search;
@@ -203,7 +204,7 @@ body {
 @media (max-width: 760px) {
   .header-inner {
     grid-template-columns: auto 1fr;
-    grid-template-areas: 'brand actions' 'search search';
+    grid-template-areas: 'brand actions' 'search search' 'deliver deliver';
     padding: 10px 16px 8px;
     gap: 10px 8px;
   }
@@ -595,7 +596,7 @@ body {
 .selected-offer > div {
   display: none;
 }
-.selected-offer .button {
+.selected-offer__store {
   padding-inline: 0;
   background: none;
   color: var(--blue);
@@ -1887,6 +1888,10 @@ button.button[disabled] {
 }
 
 /* Header: "Livrer à <commune>", chosen once for prices everywhere. */
+.header-deliver {
+  grid-area: deliver;
+  min-width: 0;
+}
 .deliver-to {
   position: relative;
 }
@@ -1964,4 +1969,365 @@ button.button[disabled] {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* Product page: add to cart is the main action beside the price; the shop is a link. */
+.selected-offer .cart-add-form .button {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+}
+.selected-offer .cart-add-form {
+  width: 100%;
+}
+.selected-offer__store {
+  justify-self: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* "Added to cart": a side panel on a computer, a sheet from the bottom on a phone. */
+.added-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.added-panel__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(23, 28, 36, 0.45);
+  cursor: pointer;
+}
+.added-panel__sheet {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #171c24;
+  box-shadow: -12px 0 40px rgba(23, 28, 36, 0.2);
+  animation: added-in 180ms ease-out;
+}
+/* A slide only: no fade, so the text always has its full contrast. */
+@keyframes added-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+[dir='rtl'] .added-panel__sheet {
+  animation-name: added-in-rtl;
+  box-shadow: 12px 0 40px rgba(23, 28, 36, 0.2);
+}
+@keyframes added-in-rtl {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.added-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e3e7ef;
+}
+.added-panel__head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+}
+.added-panel__ok {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e7f4ea;
+  color: #146c2e;
+}
+.added-panel__close {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: #f5f7fa;
+  color: inherit;
+  cursor: pointer;
+}
+.added-panel__item {
+  display: flex;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid #eef1f6;
+}
+.added-panel__item img,
+.added-panel__thumb {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #eef1f6;
+}
+.added-panel__item div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: 14px;
+}
+.added-panel__item small {
+  color: #5b6779;
+  font-size: 13px;
+}
+.added-panel__sums {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 0;
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 14px;
+}
+.added-panel__sums dt {
+  color: #5b6779;
+}
+.added-panel__sums dd {
+  margin: 0;
+  padding-inline-start: 12px;
+  font-weight: 700;
+  text-align: end;
+}
+.added-panel__sums dd small {
+  font-weight: 500;
+  color: #5b6779;
+}
+.added-panel__sums .added-panel__total {
+  padding-top: 8px;
+  border-top: 1px solid #eef1f6;
+  color: #171c24;
+  font-weight: 800;
+}
+dd.added-panel__total {
+  font-size: 18px;
+}
+.added-panel__cash {
+  margin: 0 20px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eef2ff;
+  font-size: 13px;
+}
+.added-panel__actions {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding: 18px 20px;
+  border-top: 1px solid #e3e7ef;
+}
+.added-panel__actions .button {
+  min-height: 50px;
+  justify-content: center;
+  font-size: 15px;
+}
+.added-panel__keep {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #5b6779;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .added-panel__sheet {
+    top: auto;
+    inset-inline: 0;
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 40px rgba(23, 28, 36, 0.2);
+    animation-name: added-up;
+  }
+  [dir='rtl'] .added-panel__sheet {
+    box-shadow: 0 -12px 40px rgba(23, 28, 36, 0.2);
+    animation-name: added-up;
+  }
+  @keyframes added-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .added-panel__sheet {
+    animation: none;
+  }
+}
+
+/* Cart: one clear way to the checkout. */
+.cart-summary__order {
+  width: 100%;
+  min-height: 52px;
+  justify-content: center;
+  font-size: 16px;
+}
+
+/* One-page checkout: fields on the left, the order and its button on the right. */
+.checkout-page h1 {
+  margin: 8px 0 20px;
+}
+.order-form.checkout-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  column-gap: 28px;
+  align-items: start;
+}
+.order-form.checkout-layout > * {
+  grid-column: 1;
+}
+.order-form.checkout-layout > .checkout-summary {
+  grid-column: 2;
+  grid-row: 1 / span 40;
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #e3e7ef;
+  border-radius: 14px;
+  background: #fff;
+}
+.checkout-summary h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.checkout-summary > ul:first-of-type {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkout-summary > ul:first-of-type li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.checkout-summary li img,
+.checkout-summary__thumb {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #eef1f6;
+}
+.checkout-summary li span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.checkout-summary li small {
+  color: #5b6779;
+  font-size: 12px;
+}
+.checkout-summary dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid #eef1f6;
+  font-size: 14px;
+}
+.checkout-summary dt {
+  color: #5b6779;
+}
+.checkout-summary dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+.checkout-summary dd small {
+  font-weight: 500;
+  color: #5b6779;
+}
+.checkout-summary .checkout-summary__total {
+  color: #171c24;
+  font-weight: 800;
+}
+dd.checkout-summary__total {
+  font-size: 20px;
+}
+.checkout-summary > .button {
+  width: 100%;
+  min-height: 56px;
+  justify-content: center;
+  font-size: 17px;
+}
+.checkout-summary__terms {
+  margin: 0;
+  font-size: 12px;
+  color: #5b6779;
+  text-align: center;
+}
+.checkout-summary__promises {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 0 0 18px;
+  border-top: 1px solid #eef1f6;
+  font-size: 13px;
+  color: #465163;
+}
+.checkout-more summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #2957f5;
+  min-height: 32px;
+}
+@media (max-width: 860px) {
+  .order-form.checkout-layout {
+    grid-template-columns: 1fr;
+  }
+  .order-form.checkout-layout > .checkout-summary {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+  }
+}
+
+.added-panel__actions .button--secondary {
+  border: 1px solid #d5dbe5;
+}
+/* The hint wraps under the price column instead of squeezing the labels. */
+.added-panel__sums dd small {
+  display: block;
+  max-width: 22ch;
+  margin-inline-start: auto;
+}
+@media (max-width: 760px) {
+  /* Phone header: « Livrer à <commune> » on its own line under the search. */
+  .header-deliver {
+    margin-block: -4px -2px;
+  }
+  .deliver-to__button {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 4px;
+  }
+  .deliver-to__button small {
+    display: inline;
+    font-size: 13px;
+  }
+  .deliver-to__button strong {
+    display: inline;
+    max-width: none;
+  }
 }

@@ -1,0 +1,112 @@
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { OrderForm } from '@/components/order-forms';
+import { OrderError } from '@/components/order-summary';
+import { SiteChrome } from '@/components/site-chrome';
+import { customerToken, getCart } from '@/lib/cart-api';
+import { getCoverage, getDestinations } from '@/lib/catalog-api';
+import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
+import { customerCheckoutEnabled } from '@/lib/customer-security';
+import { guestCart, readGuestCart } from '@/lib/guest-cart';
+import { localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+import { listOrders } from '@/lib/orders-api';
+import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
+import { preorderSpan } from '@/lib/preorder';
+
+/** The buyer's last order details, offered again (always editable). */
+async function lastDelivery(token: string) {
+  const recent = (await listOrders(token, 1)).items[0];
+  const contact = recent?.quote.deliveryContact;
+  const destination = recent?.quote.destination;
+  if (!contact || !destination) return null;
+  return { contact, destinationId: destination.id, wilayaId: destination.wilaya?.id ?? 'test' };
+}
+
+/**
+ * One-page checkout: the delivery place (already chosen on the site), name and phone, and the
+ * order with its total and the button that places it, side by side. No separate review step.
+ */
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  const locale = resolveLocale(params.lang);
+  const t = orderText(locale, liveCheckoutEnabled());
+  if (!customerCheckoutEnabled(process.env, (await headers()).get('host')))
+    redirect(localizedHref('/cart', locale));
+  const token = await customerToken();
+  const cart = await (token ? getCart(token) : readGuestCart().then(guestCart)).catch(() => null);
+  const lines = (cart?.items ?? []).filter((line) => line.state === 'AVAILABLE' && line.offer);
+  // Nothing to order (or something changed): the cart explains it.
+  if (!cart || lines.length === 0 || lines.length !== cart.items.length)
+    redirect(localizedHref('/cart', locale));
+  const sellers = [
+    ...new Map(
+      lines.flatMap((line) =>
+        line.offer
+          ? [
+              [
+                line.offer.seller.id,
+                { id: line.offer.seller.id, name: line.offer.seller.name },
+              ] as const,
+            ]
+          : [],
+      ),
+    ).values(),
+  ];
+  const destinations = await Promise.all([
+    getDestinations(),
+    getCoverage(sellers.slice(0, 20).map((seller) => seller.id)),
+  ])
+    .then(([items, coverage]) => ({
+      // Only communes where every seller of the cart delivers.
+      items: items.filter((item) =>
+        coverage.every((seller) => seller.destinationIds.includes(item.id)),
+      ),
+      error: undefined,
+    }))
+    .catch((error: unknown) => ({ items: undefined, error }));
+  const previous = token ? await lastDelivery(token).catch(() => null) : null;
+  const saved = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
+  const chosen = destinations.items?.find((item) => item.id === saved?.id);
+  return (
+    <SiteChrome locale={locale} pathname="/checkout" searchParams={params}>
+      <section className="page-container checkout-page">
+        <h1>{t.checkoutTitle}</h1>
+        {destinations.items ? (
+          <OrderForm
+            live={liveCheckoutEnabled()}
+            kind="quote"
+            version={cart.version}
+            locale={locale}
+            destinations={destinations.items}
+            guest={!token}
+            initial={
+              previous && destinations.items.some((item) => item.id === previous.destinationId)
+                ? previous
+                : null
+            }
+            place={chosen?.wilaya ? { destinationId: chosen.id, wilayaId: chosen.wilaya.id } : null}
+            sellers={sellers}
+            preorder={preorderSpan(lines.map((line) => ({ preorder: line.offer?.preorder })))}
+            summary={{
+              lines: lines.map((line) => ({
+                key: line.offerId,
+                name: line.product ? text(line.product.title, locale) : '',
+                sellerName: line.offer?.seller.name ?? '',
+                quantity: line.quantity,
+                lineMinor: line.lineSubtotalMinor ?? 0,
+                imageUrl: line.product?.imageUrl ?? null,
+              })),
+              subtotalMinor: lines.reduce((sum, line) => sum + (line.lineSubtotalMinor ?? 0), 0),
+            }}
+          />
+        ) : (
+          <OrderError error={destinations.error} locale={locale} path="/checkout" />
+        )}
+      </section>
+    </SiteChrome>
+  );
+}

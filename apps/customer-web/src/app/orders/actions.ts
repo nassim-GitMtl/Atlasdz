@@ -119,6 +119,18 @@ export async function quoteAction(
   } catch (error) {
     return failure(error);
   }
+  // One-page checkout: the order is placed at once. Anything that still needs the buyer (a
+  // phone check, a changed price) is handled by the review page of this quote.
+  if (form.get('direct') === '1') {
+    const orderId = await placeOrder(token, id)
+      .then((order) => order.id)
+      .catch(() => null);
+    if (orderId !== null) {
+      revalidatePath('/cart');
+      revalidatePath('/orders');
+      redirect(`${localizedHref(`/orders/${orderId}`, lang)}&placed=1`);
+    }
+  }
   redirect(localizedHref(`/checkout/${id}`, lang));
 }
 export async function placeAction(

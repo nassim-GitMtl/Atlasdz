@@ -401,8 +401,10 @@ await step('guest finds the product and adds it to the cart', bp, async () => {
     .getByText(/600/)
     .waitFor({ timeout: 15000 });
   await bp.locator('.cart-add-form button:not([type=button])').click();
-  await bp.getByText('Ajouté au panier').waitFor({ timeout: 15000 });
-  await bp.goto(`${SHOP}/cart`);
+  // The "added" panel leads straight to the one-page checkout.
+  await bp.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
+  await bp.click('.added-panel__actions a.button--primary');
+  await bp.waitForURL((url) => url.pathname === '/checkout', { timeout: 20000 });
   await bp.getByText(product.fr).first().waitFor({ timeout: 15000 });
 });
 await step('guest checks out with delivery to Alger', bp, async () => {
@@ -412,7 +414,7 @@ await step('guest checks out with delivery to Alger', bp, async () => {
     .getAttribute('value');
   await bp.selectOption('#checkout-wilaya', wilaya);
   await bp.selectOption('#checkout-destination', { index: 1 });
-  // The seller's fee for this commune shows before the review step.
+  // The seller's fee for this commune shows before the order is confirmed.
   await bp
     .locator('.fee-preview li', { hasText: store })
     .getByText(/600/)
@@ -420,20 +422,26 @@ await step('guest checks out with delivery to Alger', bp, async () => {
   await bp.fill('#checkout-email', buyerEmail);
   await bp.fill('#checkout-recipientName', 'Samira B.');
   await bp.fill('#checkout-phone', '0555123456');
+  // The note and the code sit behind « + … » links on the one-page checkout.
+  await bp.locator('.checkout-more summary', { hasText: 'Indications' }).click();
   await bp.fill('#checkout-note', 'Sonner deux fois, 3e étage');
+  await bp.locator('.checkout-more summary', { hasText: 'Code promo' }).click();
   await bp.fill('#checkout-coupon', coupon);
   for (const box of await bp.locator('.order-form input[type=checkbox]').all()) await box.check();
   await bp.click('.order-form button:not([type=button])');
-  await bp.waitForURL(/\/checkout\//, { timeout: 20000 });
+  await bp.waitForURL(/\/(checkout|orders)\/[0-9a-f-]{36}/, { timeout: 20000 });
+  // The order is placed at once; a review page appears only when something still needs the buyer.
+  if (bp.url().includes('/checkout/')) {
+    for (const box of await bp.locator('main form input[type=checkbox]').all()) await box.check();
+    await bp.locator('main form button:not([type=button])').first().click();
+    await bp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20000 });
+  }
   await bp.getByText('600').first().waitFor();
-  // The seller's code takes 10 % off its items on the review.
+  // The seller's code takes 10 % off its items.
   await bp
     .locator('.order-totals__discount', { hasText: coupon })
     .first()
     .waitFor({ timeout: 15000 });
-  for (const box of await bp.locator('main form input[type=checkbox]').all()) await box.check();
-  await bp.locator('main form button:not([type=button])').first().click();
-  await bp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20000 });
   orderUrl = bp.url();
 });
 await step(

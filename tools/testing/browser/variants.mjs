@@ -171,7 +171,7 @@ await check('shop: the buyer picks L, sees its price and adds it to the cart', a
   if (await shopper.locator('.offer-price', { hasText: /2\s?500/ }).count())
     throw new Error('M offer still listed under L');
   await shopper.getByRole('button', { name: 'Ajouter au panier' }).click();
-  await shopper.getByText('Ajouté au panier.', { exact: false }).waitFor({ timeout: 15000 });
+  await shopper.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
   await shopper.goto(`${SHOP}/cart?lang=fr`);
   await shopper.getByText(`${title} — L`).first().waitFor({ timeout: 15000 });
 });

@@ -42,6 +42,7 @@ try {
   await p.goto(`${SHOP}/login`);
   await p.click('.auth-local form button[type=submit]');
   await p.waitForURL((u) => u.pathname === '/cart', { timeout: 15000 });
+  await p.goto(`${SHOP}/checkout`);
   await p.getByText('Coordonnées de votre dernière commande').waitFor({ timeout: 15000 });
   const name = await p.locator('input[name=recipientName]').inputValue();
   if (name !== last.quote.deliveryContact.recipientName) throw new Error(`name ${name}`);

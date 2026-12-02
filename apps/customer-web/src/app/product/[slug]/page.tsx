@@ -192,6 +192,8 @@ export default async function ProductPage({
             <OfferSelector
               offers={product.offers}
               productSlug={product.slug}
+              productName={text(product.title, locale)}
+              imageUrl={product.imageUrl ?? null}
               locale={locale}
               variants={product.variants ?? []}
               variantKind={product.variantKind ?? null}

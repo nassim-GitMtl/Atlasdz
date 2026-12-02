@@ -82,8 +82,9 @@ await check('shop: an unknown code is refused, a valid one discounts the order',
     { name: 'atlas_customer_session', value: customer, url: SHOP, httpOnly: true, sameSite: 'Lax' },
   ]);
   const page = await context.newPage();
-  await page.goto(`${SHOP}/cart?lang=fr`);
-  await page.selectOption('#checkout-wilaya', 'test');
+  await page.goto(`${SHOP}/checkout?lang=fr`);
+  if (await page.locator('#checkout-wilaya').count())
+    await page.selectOption('#checkout-wilaya', 'test');
   const value = await page
     .locator('#checkout-destination option:not([disabled])')
     .first()
@@ -91,6 +92,7 @@ await check('shop: an unknown code is refused, a valid one discounts the order',
   await page.selectOption('#checkout-destination', value);
   await page.fill('#checkout-recipientName', 'Nadia K.');
   await page.fill('#checkout-phone', '0555112233');
+  await page.locator('.checkout-more summary', { hasText: 'Code promo' }).click();
   await page.fill('#checkout-coupon', 'INCONNU99');
   await page.click('.order-form button[type=submit]');
   await page
@@ -99,9 +101,7 @@ await check('shop: an unknown code is refused, a valid one discounts the order',
   if ((await page.inputValue('#checkout-recipientName')) !== 'Nadia K.')
     throw new Error('form lost');
   await page.fill('#checkout-coupon', CODE);
-  await page.click('.order-form button[type=submit]');
-  await page.waitForURL(/\/checkout\/[0-9a-f-]{36}/, { timeout: 20000 });
-  await page.getByText(CODE).first().waitFor({ timeout: 15000 });
+  // One page: the button places the order with the discount, no separate review step.
   await page.click('.order-form button[type=submit]');
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20000 });
   orderId = /\/orders\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? null;

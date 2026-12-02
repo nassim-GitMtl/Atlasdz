@@ -269,7 +269,8 @@ const localToken = async (account) =>
   (await api('/api/v1/local/session', null, { method: 'POST', body: JSON.stringify({ account }) }))
     .accessToken;
 const fillCheckout = async (p) => {
-  await p.selectOption('#checkout-wilaya', 'test');
+  // The wilaya list appears only when the cart's sellers deliver to real communes.
+  if (await p.locator('#checkout-wilaya').count()) await p.selectOption('#checkout-wilaya', 'test');
   const value = await p
     .locator('#checkout-destination option:not([disabled])')
     .first()
@@ -293,16 +294,20 @@ await check('shop without an account: cart kept, email asked at checkout', async
   const gp = await ctx.newPage();
   await gp.goto(`${SHOP}/product/${product.slug}`);
   await gp.click('.cart-add-form button[type=submit]');
-  await gp.locator('.cart-add-form [role=status]').waitFor({ timeout: 15000 });
-  await gp.goto(`${SHOP}/cart`);
+  // The "added" panel: the cart with its total, and the way on to the one-page checkout.
+  await gp.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
+  await audit(gp, 'shop added-to-cart panel (guest)');
+  await gp.click('.added-panel__actions a.button--primary');
+  await gp.waitForURL((url) => url.pathname === '/checkout', { timeout: 15000 });
   await gp.getByText(product.title.fr).first().waitFor({ timeout: 15000 });
-  await audit(gp, 'shop /cart (guest)');
+  await audit(gp, 'shop /checkout (guest)');
   const guestEmail = `panier-${tag}@example.dz`;
   await fillCheckout(gp);
   await gp.fill('#checkout-email', guestEmail);
   await gp.click('.order-form button[type=submit]');
-  // Locally only the demo customer may place orders; the account and its cart exist anyway.
-  await gp.waitForLoadState('networkidle');
+  // Locally only the demo customer may place orders: the API refuses the order, but the account
+  // and its cart exist by then. Wait for that answer before leaving the page.
+  await gp.locator('.order-form .cart-feedback[role=alert]').waitFor({ timeout: 20000 });
   await gp.goto(`${SHOP}/account`);
   await gp.getByText(guestEmail).waitFor({ timeout: 15000 });
   await gp.goto(`${SHOP}/cart`);
@@ -357,14 +362,12 @@ await check('pre-order: badge, accepted delay, estimated dates on the order', as
     if (!(await radio.isChecked()))
       await pp.locator(`label:has(input[value="${offer.id}"])`).click();
     await pp.getByRole('button', { name: 'Précommander' }).click();
-    await pp.locator('.cart-add-form [role=status]').waitFor({ timeout: 15000 });
-    await pp.goto(`${SHOP}/cart`);
+    await pp.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
+    await pp.goto(`${SHOP}/checkout`);
     await fillCheckout(pp);
     await pp.check('input[name=acceptPreorder]');
-    await audit(pp, 'shop /cart (pre-order)');
-    await pp.click('.order-form button[type=submit]');
-    await pp.waitForURL(/\/checkout\/[0-9a-f-]{36}/, { timeout: 15000 });
-    await pp.getByText('Précommande').first().waitFor();
+    await audit(pp, 'shop /checkout (pre-order)');
+    // One page: the button places the order, no separate review step.
     await pp.click('.order-form button[type=submit]');
     await pp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 15000 });
     await pp

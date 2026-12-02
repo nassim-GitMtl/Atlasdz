@@ -18,6 +18,8 @@ type Offer = CatalogProduct['offers'][number];
 export function OfferSelector({
   offers,
   productSlug,
+  productName,
+  imageUrl = null,
   locale,
   variants = [],
   variantKind = null,
@@ -25,6 +27,9 @@ export function OfferSelector({
 }: {
   readonly offers: readonly Offer[];
   readonly productSlug: string;
+  /** For the panel that opens once the item is in the cart. */
+  readonly productName: string;
+  readonly imageUrl?: string | null;
   readonly locale: Locale;
   /** Options buyers choose first (sizes, colours, styles); empty for a plain product. */
   readonly variants?: CatalogProduct['variants'];
@@ -193,21 +198,28 @@ export function OfferSelector({
           <span>{t.offerTotal}</span>
           <strong dir="ltr">{formatMoney(offerTotal(selected), locale)}</strong>
         </div>
+        {/* The main action sits with the price; the shop is a secondary link. */}
+        <AddCartForm
+          key={selected.id}
+          offerId={selected.id}
+          productSlug={productSlug}
+          preorder={Boolean(selected.preorder)}
+          locale={locale}
+          disabled={selected.availableQuantity === 0}
+          item={{
+            name: productName,
+            imageUrl,
+            priceMinor: selected.priceMinor,
+            sellerName: selected.seller.name,
+          }}
+        />
         <Link
-          className="button button--primary"
+          className="selected-offer__store"
           href={localizedHref(`/store/${selected.seller.slug}`, locale)}
         >
           {t.viewStore}
         </Link>
       </aside>
-      <AddCartForm
-        key={selected.id}
-        offerId={selected.id}
-        productSlug={productSlug}
-        preorder={Boolean(selected.preorder)}
-        locale={locale}
-        disabled={selected.availableQuantity === 0}
-      />
     </section>
   );
 }

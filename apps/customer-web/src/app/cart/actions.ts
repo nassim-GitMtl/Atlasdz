@@ -1,6 +1,6 @@
 'use server';
 
-import { UuidSchema } from '@atlas/contracts';
+import { UuidSchema, type CustomerCart } from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -14,7 +14,7 @@ import {
   setCartItem,
 } from '@/lib/cart-api';
 import { customerLocalEnabled, customerTrustedOrigin } from '@/lib/customer-security';
-import { readGuestCart, withLine, writeGuestCart } from '@/lib/guest-cart';
+import { guestCart, readGuestCart, withLine, writeGuestCart } from '@/lib/guest-cart';
 import { CatalogSlugSchema } from '@atlas/contracts';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
 import { getOrder } from '@/lib/orders-api';
@@ -23,6 +23,26 @@ export interface CartActionState {
   readonly error?:
     'auth' | 'conflict' | 'stock' | 'limit' | 'unavailable' | 'invalid' | 'csrf' | 'logoutFailure';
   readonly added?: boolean;
+  /** After an add: what the cart holds now, for the "added to cart" panel. */
+  readonly cart?: CartSummary;
+}
+export interface CartSummary {
+  readonly count: number;
+  readonly subtotalMinor: number;
+  readonly sellerIds: readonly string[];
+  /** This offer's quantity in the cart now. */
+  readonly quantity: number;
+}
+function summarize(cart: CustomerCart, offerId: string): CartSummary {
+  const available = cart.items.filter((line) => line.state === 'AVAILABLE');
+  return {
+    count: available.reduce((sum, line) => sum + line.quantity, 0),
+    subtotalMinor: available.reduce((sum, line) => sum + (line.lineSubtotalMinor ?? 0), 0),
+    sellerIds: [
+      ...new Set(available.flatMap((line) => (line.offer ? [line.offer.seller.id] : []))),
+    ],
+    quantity: cart.items.find((line) => line.offerId === offerId)?.quantity ?? 0,
+  };
 }
 const locale = (form: FormData) => resolveLocale(form.get('lang'));
 async function trusted() {
@@ -51,7 +71,10 @@ export async function addCartAction(
     if (next === null) return { error: 'limit' };
     await writeGuestCart(next);
     revalidatePath('/cart');
-    return { added: true };
+    const summary = await guestCart(next)
+      .then((cart) => summarize(cart, id.data))
+      .catch(() => undefined);
+    return { added: true, ...(summary ? { cart: summary } : {}) };
   }
   try {
     const cart = await getCart(token);
@@ -59,7 +82,10 @@ export async function addCartAction(
     if (quantity > 99) return { error: 'invalid' };
     await setCartItem(token, id.data, quantity, cart.version);
     revalidatePath('/cart');
-    return { added: true };
+    const summary = await getCart(token)
+      .then((next) => summarize(next, id.data))
+      .catch(() => undefined);
+    return { added: true, ...(summary ? { cart: summary } : {}) };
   } catch (error) {
     return failure(error);
   }

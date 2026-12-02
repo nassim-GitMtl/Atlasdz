@@ -213,10 +213,13 @@ export function SiteChrome({
             <input name="lang" type="hidden" value={locale} />
             <button type="submit">{t.searchAction}</button>
           </form>
-          <nav className="header-actions" aria-label={nav.actions}>
+          {/* Its own slot: beside the icons on a computer, a full line under the search on a phone. */}
+          <div className="header-deliver">
             <Suspense fallback={null}>
               <DeliverToSlot locale={locale} />
             </Suspense>
+          </div>
+          <nav className="header-actions" aria-label={nav.actions}>
             <details className="language-menu">
               <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
                 <GlobeHemisphereWest aria-hidden="true" size={20} />

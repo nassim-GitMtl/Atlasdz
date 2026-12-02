@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
+import { AddedPanel } from './added-panel';
 import Link from 'next/link';
 import type { CartLine } from '@atlas/contracts';
 import {
@@ -35,15 +36,28 @@ export function AddCartForm({
   preorder = false,
   locale,
   disabled,
+  item,
 }: {
   readonly offerId: string;
   readonly productSlug: string;
   readonly preorder?: boolean;
   readonly locale: Locale;
   readonly disabled: boolean;
+  /** Shown in the panel that opens once the item is in the cart. */
+  readonly item?: {
+    readonly name: string;
+    readonly imageUrl: string | null;
+    readonly priceMinor: number;
+    readonly sellerName: string;
+  };
 }) {
   const [state, action, pending] = useActionState(addCartAction, {});
+  const [open, setOpen] = useState(false);
   const t = cartCopy[locale];
+  // Each successful add opens the panel (a new state object every time).
+  useEffect(() => {
+    if (state.added && state.cart && item) setOpen(true);
+  }, [state, item]);
   return (
     <form action={action} className="cart-add-form">
       <input type="hidden" name="offerId" value={offerId} />
@@ -52,7 +66,10 @@ export function AddCartForm({
       <button className="button button--primary" type="submit" disabled={disabled || pending}>
         {pending ? t.busy : preorder ? preorderCopy[locale].add : t.add}
       </button>
-      <Feedback state={state} locale={locale} />
+      {state.added && state.cart && item ? null : <Feedback state={state} locale={locale} />}
+      {open && state.cart && item && (
+        <AddedPanel locale={locale} item={item} cart={state.cart} onClose={() => setOpen(false)} />
+      )}
     </form>
   );
 }

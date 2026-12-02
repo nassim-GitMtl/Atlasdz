@@ -101,8 +101,9 @@ try {
   });
   await check('the checkout starts with that commune and asks only name and phone', async () => {
     await page.locator('form.cart-add-form button[type=submit]').first().click();
-    await page.waitForTimeout(1500);
-    await page.goto(`${SHOP}/cart?lang=fr`);
+    // The "added" panel already prices the delivery to the remembered commune.
+    await page.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
+    await page.goto(`${SHOP}/checkout?lang=fr`);
     const destination = page.locator('select[name=destinationId]');
     await destination.waitFor({ timeout: 15000 });
     const id = await destination.inputValue();
@@ -118,7 +119,7 @@ try {
       (await page.locator('#checkout-recipientName').getAttribute('autocomplete')) === 'name',
       'name autofill',
     );
-    await page.screenshot({ path: '/tmp/commune-memory-cart.png', fullPage: true });
+    await page.screenshot({ path: '/tmp/commune-memory-checkout.png', fullPage: true });
   });
 } finally {
   const current = await rateOf();

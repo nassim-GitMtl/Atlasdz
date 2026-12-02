@@ -2,17 +2,12 @@ import { PromoPrice } from '@/components/promo-price';
 import { CheckoutSteps } from '@/components/checkout-steps';
 import { ProductPhoto } from '@/components/product-photo';
 import Link from 'next/link';
-import { cookies, headers } from 'next/headers';
-import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
-import { OrderForm } from '@/components/order-forms';
-import { OrderError } from '@/components/order-summary';
-import { getCoverage, getDestinations } from '@/lib/catalog-api';
+import { headers } from 'next/headers';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
-import { preorderCopy, preorderSpan, preorderText } from '@/lib/preorder';
+import { preorderCopy, preorderText } from '@/lib/preorder';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
 import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
 import { SiteChrome } from '@/components/site-chrome';
-import { listOrders } from '@/lib/orders-api';
 import { CartQuantityForm, CustomerSessionForm } from '@/components/cart-forms';
 import { CartApiError, customerToken, getCart } from '@/lib/cart-api';
 import { cartCopy } from '@/lib/cart-copy';
@@ -69,28 +64,6 @@ export default async function CartPage({
     : await guestCart(await readGuestCart())
         .then((cart) => ({ cart, error: undefined }))
         .catch((error: unknown) => ({ cart: undefined, error }));
-  const saved = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
-  // Signed-in repeat buyers: the last order's delivery details are offered again.
-  const previous =
-    token && checkout && result.cart?.items.length
-      ? await lastDelivery(token).catch(() => null)
-      : null;
-  // Only communes where every seller of the cart delivers (each delivers its own part), so the
-  // lists never offer a place that would be refused; wilayas without one disappear with them.
-  const cartSellers = result.cart
-    ? sellerGroups(result.cart.items).flatMap((group) => (group.seller ? [group.seller.id] : []))
-    : [];
-  const destinations =
-    checkout && result.cart?.items.length
-      ? await Promise.all([getDestinations(), getCoverage(cartSellers.slice(0, 20))])
-          .then(([items, coverage]) => ({
-            items: items.filter((item) =>
-              coverage.every((seller) => seller.destinationIds.includes(item.id)),
-            ),
-            error: undefined,
-          }))
-          .catch((error: unknown) => ({ items: undefined, error }))
-      : { items: [], error: undefined };
   return (
     <SiteChrome locale={locale} pathname="/cart" searchParams={params}>
       <section className="page-container cart-page">
@@ -225,39 +198,15 @@ export default async function CartPage({
                   <p className="cart-notice">
                     {checkout ? orderText(locale, liveCheckoutEnabled()).notice : t.boundary}
                   </p>
-                  {checkout &&
-                    result.cart.items.every((line) => line.state === 'AVAILABLE') &&
-                    (destinations.items ? (
-                      <OrderForm
-                        live={liveCheckoutEnabled()}
-                        kind="quote"
-                        version={result.cart.version}
-                        locale={locale}
-                        destinations={destinations.items}
-                        guest={!token}
-                        initial={
-                          previous &&
-                          destinations.items.some((item) => item.id === previous.destinationId)
-                            ? previous
-                            : null
-                        }
-                        place={(() => {
-                          // The commune chosen earlier on the site, preselected with its prices.
-                          const chosen = destinations.items.find((item) => item.id === saved?.id);
-                          return chosen?.wilaya
-                            ? { destinationId: chosen.id, wilayaId: chosen.wilaya.id }
-                            : null;
-                        })()}
-                        sellers={sellerGroups(result.cart.items).flatMap((group) =>
-                          group.seller ? [{ id: group.seller.id, name: group.seller.name }] : [],
-                        )}
-                        preorder={preorderSpan(
-                          result.cart.items.map((line) => ({ preorder: line.offer?.preorder })),
-                        )}
-                      />
-                    ) : (
-                      <OrderError error={destinations.error} locale={locale} path="/cart" />
-                    ))}
+                  {checkout && result.cart.items.every((line) => line.state === 'AVAILABLE') && (
+                    // Checkout is one page: delivery place, name and phone, then the order.
+                    <Link
+                      className="button button--primary cart-summary__order"
+                      href={localizedHref('/checkout', locale)}
+                    >
+                      {orderText(locale, liveCheckoutEnabled()).checkoutTitle}
+                    </Link>
+                  )}
                 </aside>
               </div>
             )}
@@ -286,12 +235,3 @@ export default async function CartPage({
 }
 
 /** Contact and commune of the customer's most recent order that has them. */
-async function lastDelivery(token: string) {
-  // Orders come newest first.
-  const recent = (await listOrders(token, 1)).items[0];
-  if (!recent) return null;
-  const contact = recent.quote.deliveryContact;
-  const destination = recent.quote.destination;
-  if (!contact || !destination) return null;
-  return { contact, destinationId: destination.id, wilayaId: destination.wilaya?.id ?? 'test' };
-}
