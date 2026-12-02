@@ -99,6 +99,7 @@ import { createMailer, MAILER, type Mailer } from './notifications/mailer.js';
 import type { Pool } from 'pg';
 import { COURIER_SERVICE, CourierService } from './couriers/courier-service.js';
 import {
+  SellerCourierRatesController,
   SellerCouriersController,
   SellerOrderParcelController,
 } from './couriers/couriers.controller.js';
@@ -344,7 +345,11 @@ export class AppModule {
               // Couriers seal credentials with a key derived from the identity key.
               ...(options.config.identitySecretKey === null && options.couriers === undefined
                 ? []
-                : [SellerCouriersController, SellerOrderParcelController]),
+                : [
+                    SellerCouriersController,
+                    SellerCourierRatesController,
+                    SellerOrderParcelController,
+                  ]),
               // Buyer confirmation links are signed with a key derived from the identity key.
               ...(options.config.identitySecretKey === null ? [] : [OrderConfirmationController]),
             ]),

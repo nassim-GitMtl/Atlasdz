@@ -26,6 +26,8 @@ import { readCartSnapshot } from './cart-repository.js';
 import {
   DeliveryWriteError,
   PostgresDeliveryRepository,
+  type RatePlanSource,
+  type SellerRatePlan,
   resolveSellerDeliveryRate,
   resolveSellerStopDesk,
 } from './delivery-repository.js';
@@ -403,6 +405,15 @@ export class PostgresOrderRepository {
     correlationId: string,
   ) {
     return this.delivery.setSellerRate(sellerId, actorId, destinationId, input, correlationId);
+  }
+  applySellerRatePlan(
+    sellerId: string,
+    actorId: string,
+    plan: SellerRatePlan,
+    source: RatePlanSource,
+    correlationId: string,
+  ) {
+    return this.delivery.applySellerRatePlan(sellerId, actorId, plan, source, correlationId);
   }
   private enabled(customerId: string): CheckoutPolicy {
     UuidSchema.parse(customerId);

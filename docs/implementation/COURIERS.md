@@ -50,3 +50,27 @@ ZR Express (two APIs, `procolis.com/api_v1` and `api.zrexpress.app`) and Maystro
   The buyer can choose it only when every seller of the cart offers it in the buyer's wilaya;
   the API prices it (never the browser), and placing the order checks the fee again. The seller
   sees the choice and picks the office when creating the parcel.
+
+## Courier price import (2026-12-02)
+
+Couriers do not publish their prices; each account has its own. A seller who connected a
+courier can **read its prices** on the Delivery page, from the wilaya its parcels leave:
+
+- **Yalidine:** `GET wilayas/` (`is_deliverable`), then `GET fees/?from_wilaya_id=&to_wilaya_id=`
+  per wilaya: `per_commune` → `commune_name`, `express_home`, `express_desk` (also read as
+  `express_stopdesk` / `express_stop_desk`). Field names from open-source clients
+  ([Laravel-Yalidine](https://github.com/TerminalDZ/Laravel-Yalidine) DTOs,
+  [dz-delivery](https://github.com/developing-off/dz-delivery) fixtures); _unconfirmed_ until
+  checked with a real account. Read in steps of 6 s (the courier's rate limits: a 429 ends the
+  step, the page continues by itself).
+- **EcoTrack:** `GET get/fees` → `livraison[]`: `wilaya_id`, `tarif`, `tarif_stopdesk` (0 = no
+  office). One price per wilaya; a wilaya missing from the answer is not delivered.
+- **Matching:** couriers number 58 wilayas; each commune keeps its 2021 code (`ons2021-WWCC`, WW =
+  its wilaya before the 2026 law), so a commune of a new wilaya is looked up under its former
+  one (or its new number, if the courier adopted the 69). Names compared without accents, case,
+  spaces or punctuation; a commune the courier's list does not name is **switched off and listed**
+  for the seller to check, never guessed.
+- **Result:** each wilaya takes the most common home price of its served communes (and stop desk
+  price); communes with another price keep their own; communes not served are off. The seller
+  sees the summary and the price per wilaya, then applies: one transaction, one audit entry
+  (`seller_delivery.imported`). Delivery days and existing cash collectors are kept.

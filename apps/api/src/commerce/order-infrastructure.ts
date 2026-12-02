@@ -34,6 +34,7 @@ export type OrderRepositoryPort = Pick<
   | 'sellerFees'
   | 'listSellerRates'
   | 'setSellerRate'
+  | 'applySellerRatePlan'
 >;
 @Injectable()
 export class OrderInfrastructure {

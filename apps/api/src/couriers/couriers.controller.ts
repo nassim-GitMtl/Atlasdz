@@ -1,7 +1,9 @@
+import { DeliveryWriteError } from '@atlas/commerce';
 import {
   ConnectCourierInputSchema,
   CourierProviderSchema,
   CreateCourierParcelInputSchema,
+  StartCourierRateImportInputSchema,
   SafeApplicationError,
   UuidSchema,
 } from '@atlas/contracts';
@@ -16,6 +18,7 @@ import { ORDER_REPOSITORY, type OrderRepositoryPort } from '../commerce/order-in
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
 import { COURIER_SERVICE, CourierService, ParcelError } from './courier-service.js';
+import { planRates } from './courier-rates.js';
 import { CourierError } from './couriers.js';
 
 type Request = AuthenticatedRequest & CorrelatedRequest;
@@ -45,6 +48,7 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
       if (error.code === 'NOT_CONNECTED') throw refused('provider', 'COURIER_NOT_CONNECTED');
       if (error.code === 'STOP_DESK_UNAVAILABLE')
         throw refused('stopDeskId', 'STOP_DESK_UNAVAILABLE');
+      if (error.code === 'NOT_FOUND') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
       throw refused('destination', 'DESTINATION_MISSING');
     }
     throw error;
@@ -90,6 +94,111 @@ export class SellerCouriersController {
     );
     if (!removed) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     return { removed: true };
+  }
+}
+
+/**
+ * Imports the seller's own courier prices into its delivery settings: start (from the shop's
+ * origin wilaya), continue until read, preview, apply. Prices come only from the courier.
+ */
+@Controller('api/v1/seller/courier-rates')
+export class SellerCourierRatesController {
+  public constructor(
+    @Inject(COURIER_SERVICE) private readonly couriers: CourierService,
+    @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort,
+  ) {}
+
+  /** The import with, once read, what applying it would change. */
+  private async view(sellerId: string, id: string) {
+    const current = await this.couriers.rateImport(sellerId, id);
+    const { fetched, ...rest } = current;
+    if (current.status !== 'READY') return { ...rest, preview: null };
+    const plan = planRates(await this.orders.listDestinations(), fetched);
+    return {
+      ...rest,
+      preview: {
+        summary: plan.summary,
+        unmatched: plan.unmatched.slice(0, 100).map((commune) => commune.name),
+        wilayas: plan.wilayas.map((w) => ({
+          code: w.code,
+          enabled: w.enabled,
+          feeMinor: w.feeMinor,
+          deskMinor: w.deskMinor,
+        })),
+      },
+    };
+  }
+
+  @Get()
+  @RequirePermission('delivery.read', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'sellers.courier_rates.read')
+  public async latest(@Req() request: Request) {
+    const { sellerId } = seller(request);
+    const latest = await this.couriers.latestRateImport(sellerId);
+    return { item: latest ? await this.view(sellerId, latest.id) : null };
+  }
+
+  @Post()
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'sellers.courier_rates.start')
+  public async start(@Req() request: Request, @Body() body: unknown) {
+    const { sellerId } = seller(request);
+    const input = StartCourierRateImportInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    const started = await mapped(() =>
+      this.couriers.startRateImport(sellerId, input.data.provider, input.data.fromWilaya),
+    );
+    return { item: await this.view(sellerId, started.id) };
+  }
+
+  @Post(':id/continue')
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'sellers.courier_rates.continue')
+  public async next(@Req() request: Request, @Param('id') id: string) {
+    const { sellerId } = seller(request);
+    if (!UuidSchema.safeParse(id).success) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    await mapped(() => this.couriers.stepRateImport(sellerId, id));
+    return { item: await mapped(() => this.view(sellerId, id)) };
+  }
+
+  @Post(':id/apply')
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'sellers.courier_rates.apply')
+  public async apply(@Req() request: Request, @Param('id') id: string) {
+    const { sellerId, userId } = seller(request);
+    if (!UuidSchema.safeParse(id).success) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const current = await mapped(() => this.couriers.rateImport(sellerId, id));
+    if (current.status !== 'READY') throw new SafeApplicationError('ORDER_STATE_CONFLICT');
+    const plan = planRates(await this.orders.listDestinations(), current.fetched);
+    const saved = await applied(() =>
+      this.orders.applySellerRatePlan(
+        sellerId,
+        userId,
+        plan,
+        {
+          provider: current.provider,
+          fromWilaya: current.fromWilaya,
+          importId: id,
+          summary: plan.summary,
+        },
+        request.correlationId,
+      ),
+    );
+    await this.couriers.markRateImportApplied(sellerId, id);
+    return { item: await this.view(sellerId, id), changed: saved.changed };
+  }
+}
+
+/** Delivery write failures as safe API errors. */
+async function applied<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof DeliveryWriteError) throw new SafeApplicationError(error.code);
+    throw error;
   }
 }
 

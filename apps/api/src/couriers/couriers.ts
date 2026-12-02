@@ -67,6 +67,29 @@ export interface ParcelStatus {
   readonly final: boolean;
 }
 
+/** A courier's price to one commune, in dinars (null: no such delivery). */
+export interface CourierCommuneRate {
+  readonly name: string;
+  readonly home: number | null;
+  readonly desk: number | null;
+}
+
+/**
+ * What a courier charges to one of its wilayas, in dinars: per commune when it says (Yalidine),
+ * else one price for the wilaya (EcoTrack, `communes` null). Null prices: not delivered there.
+ */
+export interface CourierWilayaRate {
+  readonly home: number | null;
+  readonly desk: number | null;
+  readonly communes: readonly CourierCommuneRate[] | null;
+}
+
+/** One step of reading a courier's prices: what was read, and the wilayas still to read. */
+export interface CourierRateStep {
+  readonly fetched: Readonly<Record<string, CourierWilayaRate>>;
+  readonly pending: readonly number[];
+}
+
 export class CourierError extends Error {
   public constructor(
     public readonly code: 'CREDENTIALS_REFUSED' | 'REJECTED' | 'UNAVAILABLE' | 'NOT_FOUND',
@@ -116,6 +139,23 @@ async function call(
   if (response.status >= 500) throw new CourierError('UNAVAILABLE');
   return { status: response.status, body };
 }
+
+/** A price in whole dinars (numbers or numeric strings); anything else or zero: none. */
+function dinars(value: unknown): number | null {
+  const amount = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 && amount <= 100_000
+    ? Math.round(amount)
+    : null;
+}
+const wilayaNumber = (value: unknown): number | null => {
+  const id = Number(value);
+  return Number.isInteger(id) && id >= 1 && id <= 99 ? id : null;
+};
+const listOf = (body: unknown): Record<string, unknown>[] => {
+  const list = (body as { data?: unknown } | null)?.data ?? body;
+  return Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
+};
+const truthy = (value: unknown) => value === true || value === 1 || value === '1';
 
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const FINAL_STAGES: ReadonlySet<CourierStage> = new Set(['DELIVERED', 'RETURNED', 'CANCELLED']);
@@ -240,6 +280,68 @@ export function yalidine(fetcher: HttpFetch = fetch) {
       const last = message(parcel?.['last_status']);
       return last === null ? null : readStatus('yalidine', last);
     },
+    /**
+     * Prices from the seller's origin wilaya: the courier's wilayas first (those it does not
+     * deliver are recorded as such), then `fees/` per destination wilaya, one at a time until
+     * `deadline` or the courier's rate limit (429); the rest is read at the next step.
+     */
+    async rates(
+      account: CourierAccount,
+      fromWilaya: number,
+      pending: readonly number[] | null,
+      deadline: number,
+    ): Promise<CourierRateStep> {
+      const fetched: Record<string, CourierWilayaRate> = {};
+      let left: number[];
+      if (pending === null) {
+        const { status, body } = await call(fetcher, `${base}/wilayas/`, {
+          method: 'GET',
+          headers: headers(account.credentials),
+        });
+        if (status !== 200) throw new CourierError('UNAVAILABLE');
+        left = [];
+        for (const wilaya of listOf(body)) {
+          const id = wilayaNumber(wilaya['id']);
+          if (id === null) continue;
+          if (truthy(wilaya['is_deliverable'])) left.push(id);
+          else fetched[id] = { home: null, desk: null, communes: [] };
+        }
+        if (left.length === 0 && Object.keys(fetched).length === 0)
+          throw new CourierError('UNAVAILABLE');
+      } else left = [...pending];
+      while (left.length > 0 && Date.now() < deadline) {
+        const id = left[0] as number;
+        const { status, body } = await call(
+          fetcher,
+          `${base}/fees/?from_wilaya_id=${fromWilaya}&to_wilaya_id=${id}`,
+          { method: 'GET', headers: headers(account.credentials) },
+        );
+        if (status === 429) break;
+        if (status !== 200) throw new CourierError('UNAVAILABLE');
+        const perCommune = (body as { per_commune?: unknown } | null)?.per_commune;
+        const items =
+          perCommune && typeof perCommune === 'object'
+            ? (Object.values(perCommune) as Record<string, unknown>[])
+            : [];
+        fetched[id] = {
+          home: null,
+          desk: null,
+          communes: items
+            .flatMap((commune) => {
+              const name = message(commune['commune_name'])?.slice(0, 80) ?? null;
+              if (name === null) return [];
+              const desk =
+                commune['express_desk'] ??
+                commune['express_stopdesk'] ??
+                commune['express_stop_desk'];
+              return [{ name, home: dinars(commune['express_home']), desk: dinars(desk) }];
+            })
+            .slice(0, 300),
+        };
+        left.shift();
+      }
+      return { fetched, pending: left };
+    },
     /** Offices in a wilaya (`centers/?wilaya_id=`, the wilaya number). */
     async stopDesks(account: CourierAccount, wilayaCode: string): Promise<StopDesk[]> {
       const { status, body } = await call(
@@ -322,6 +424,30 @@ export function ecotrack(fetcher: HttpFetch = fetch) {
       const activity = (body as { activity?: Record<string, unknown>[] } | null)?.activity;
       const last = message(activity?.at(-1)?.['status']);
       return last === null ? null : readStatus('ecotrack', last);
+    },
+    /**
+     * One price per wilaya (`get/fees`, `livraison`: `tarif`, `tarif_stopdesk`; 0 = none). A
+     * wilaya missing from the answer is not delivered.
+     */
+    async rates(account: CourierAccount): Promise<CourierRateStep> {
+      const { status, body } = await call(fetcher, `${base(account)}/get/fees`, {
+        method: 'GET',
+        headers: headers(account.credentials),
+      });
+      const list = (body as { livraison?: unknown } | null)?.livraison;
+      if (status !== 200 || !Array.isArray(list)) throw new CourierError('UNAVAILABLE');
+      const fetched: Record<string, CourierWilayaRate> = {};
+      for (let id = 1; id <= 58; id += 1) fetched[id] = { home: null, desk: null, communes: null };
+      for (const wilaya of list as Record<string, unknown>[]) {
+        const id = wilayaNumber(wilaya['wilaya_id']);
+        if (id !== null)
+          fetched[id] = {
+            home: dinars(wilaya['tarif']),
+            desk: dinars(wilaya['tarif_stopdesk']),
+            communes: null,
+          };
+      }
+      return { fetched, pending: [] };
     },
     /**
      * Not offered yet: the two open-source clients disagree on how EcoTrack creates a stop-desk

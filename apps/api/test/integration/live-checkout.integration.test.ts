@@ -70,6 +70,34 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       return { tracking: 'yal-TEST1', labelUrl: 'https://yalidine.app/label/yal-TEST1' };
     },
     status: async () => ({ status: 'Sorti en livraison', stage: 'OUT_FOR_DELIVERY', final: false }),
+    // Prices in two steps: Alger (three communes listed) and Adrar (not delivered), then Oran.
+    rates: async (_account, fromWilaya, pending) =>
+      pending === null
+        ? {
+            fetched: {
+              1: { home: null, desk: null, communes: [] },
+              16: {
+                home: null,
+                desk: null,
+                communes: [
+                  { name: 'Alger Centre', home: 400, desk: 300 },
+                  { name: 'Bab Ezzouar', home: 400, desk: 300 },
+                  { name: 'Bordj El-Kiffan', home: 500, desk: null },
+                ],
+              },
+            },
+            pending: [31],
+          }
+        : {
+            fetched: {
+              31: {
+                home: null,
+                desk: null,
+                communes: [{ name: 'Oran', home: 600 + fromWilaya, desk: 400 }],
+              },
+            },
+            pending: [],
+          },
     stopDesks: async () => [
       {
         id: '160101',
@@ -2229,6 +2257,81 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       const shown = new Set(first.body.items.map((item: { id: string }) => item.id));
       assert.ok(older.body.items.every((item: { id: string }) => !shown.has(item.id)));
     }
+
+    // Courier prices: read from the seller's own courier in steps, previewed, then applied.
+    const pricesPath = '/api/v1/seller/courier-rates';
+    await http()
+      .post(pricesPath)
+      .set(bearer(seller))
+      .send({ provider: 'yalidine', fromWilaya: '99' })
+      .expect(422);
+    await http()
+      .post(pricesPath)
+      .set(bearer(customer))
+      .send({ provider: 'yalidine', fromWilaya: '16' })
+      .expect(403);
+    const startedImport = await http()
+      .post(pricesPath)
+      .set(bearer(seller))
+      .send({ provider: 'yalidine', fromWilaya: '16' })
+      .expect(200);
+    const importId = startedImport.body.item.id as string;
+    assert.equal(startedImport.body.item.status, 'FETCHING');
+    assert.equal(startedImport.body.item.preview, null);
+    await http().post(`${pricesPath}/${importId}/apply`).set(bearer(seller)).expect(409);
+    const readyImport = await http()
+      .post(`${pricesPath}/${importId}/continue`)
+      .set(bearer(seller))
+      .expect(200);
+    assert.equal(readyImport.body.item.status, 'READY');
+    const preview = readyImport.body.item.preview;
+    const plannedWilaya = (code: string) =>
+      preview.wilayas.find((w: { code: string }) => w.code === code);
+    // Alger: the most common price (400 DA home, 300 DA desk); Oran read from Alger (fake: +16).
+    assert.deepEqual(plannedWilaya('16'), {
+      code: '16',
+      enabled: true,
+      feeMinor: 40000,
+      deskMinor: 30000,
+    });
+    assert.deepEqual(plannedWilaya('31'), {
+      code: '31',
+      enabled: true,
+      feeMinor: 61600,
+      deskMinor: 40000,
+    });
+    assert.equal(plannedWilaya('01').enabled, false);
+    assert.equal(preview.summary.ownPrice, 1);
+    assert.ok(preview.unmatched.includes("SIDI M'HAMED"));
+    await http().post(`${pricesPath}/${importId}/apply`).set(bearer(customer)).expect(403);
+    const appliedImport = await http()
+      .post(`${pricesPath}/${importId}/apply`)
+      .set(bearer(seller))
+      .expect(200);
+    assert.equal(appliedImport.body.item.status, 'APPLIED');
+    assert.ok(appliedImport.body.changed > 0);
+    await http().post(`${pricesPath}/${importId}/apply`).set(bearer(seller)).expect(409);
+    const importDestinations = await http().get('/api/v1/delivery/destinations').expect(200);
+    const shopperFee = async (code: string) => {
+      const target = importDestinations.body.items.find((d: { code: string }) => d.code === code);
+      const reply = await http()
+        .get(`/api/v1/delivery/fees?destinationId=${target.id}&sellerIds=${sellerId}`)
+        .expect(200);
+      return reply.body.items[0];
+    };
+    assert.equal((await shopperFee('ons2021-1601')).shippingFeeMinor, 40000);
+    assert.equal((await shopperFee('ons2021-1601')).stopDeskFeeMinor, 30000);
+    assert.equal((await shopperFee('ons2021-1630')).shippingFeeMinor, 50000);
+    assert.equal((await shopperFee('ons2021-1602')).available, false, 'not named by the courier');
+    assert.equal((await shopperFee('ons2021-3101')).shippingFeeMinor, 61600);
+    assert.equal((await shopperFee('ons2021-0101')).available, false, 'not delivered');
+    const importAudit = await pool.query<{ after_data: { changed: number; provider: string } }>(
+      `SELECT after_data FROM platform.audit_events WHERE action = 'seller_delivery.imported'`,
+    );
+    assert.equal(importAudit.rows.length, 1);
+    assert.equal(importAudit.rows[0]?.after_data.provider, 'yalidine');
+    const latestImport = await http().get(pricesPath).set(bearer(seller)).expect(200);
+    assert.equal(latestImport.body.item.id, importId);
 
     // A reported listing removed by staff leaves the public catalogue.
     await http()

@@ -275,6 +275,7 @@ describe('Parcels', () => {
       check: async () => {
         courierCalls.push('check');
       },
+      rates: async () => ({ fetched: {}, pending: [] }),
       create: async () => {
         courierCalls.push('create');
         return { tracking: 'yal-1', labelUrl: null };

@@ -17,6 +17,7 @@ import {
   CourierError,
   type CourierAccount,
   type CourierAdapter,
+  type CourierWilayaRate,
   type CourierParcel,
   type StopDesk,
 } from './couriers.js';
@@ -27,7 +28,11 @@ export const COURIER_SERVICE = Symbol('atlas.couriers');
 export class ParcelError extends Error {
   public constructor(
     public readonly code:
-      'NOT_CONNECTED' | 'ORDER_STATE' | 'DESTINATION_MISSING' | 'STOP_DESK_UNAVAILABLE',
+      | 'NOT_CONNECTED'
+      | 'ORDER_STATE'
+      | 'DESTINATION_MISSING'
+      | 'STOP_DESK_UNAVAILABLE'
+      | 'NOT_FOUND',
   ) {
     super(code);
     this.name = 'ParcelError';
@@ -41,6 +46,50 @@ const PARCEL_JSON = `jsonb_build_object('sellerOrderId', seller_order_id, 'provi
   'stopDesk', CASE WHEN stop_desk_id IS NULL THEN NULL
     ELSE jsonb_build_object('name', stop_desk_name, 'address', stop_desk_address) END,
   'statusReadAt', ${iso('status_read_at')}, 'createdAt', ${iso('created_at')})`;
+
+/** Each step starts courier reads for this long at most (each read: 10 s at most). */
+export const RATE_STEP_MS = 6_000;
+
+export interface RateImportView {
+  readonly id: string;
+  readonly provider: CourierProvider;
+  readonly fromWilaya: string;
+  readonly status: 'FETCHING' | 'READY' | 'APPLIED' | 'FAILED';
+  /** Courier wilayas read and to read (known after the first step). */
+  readonly done: number;
+  readonly total: number | null;
+  readonly failure: string | null;
+  readonly createdAt: string;
+  readonly appliedAt: string | null;
+}
+
+interface RateImportRow {
+  id: string;
+  provider: CourierProvider;
+  from_wilaya: string;
+  status: RateImportView['status'];
+  pending: number[] | null;
+  fetched: Record<string, CourierWilayaRate>;
+  failure: string | null;
+  created_at: Date;
+  updated_at: Date;
+  applied_at: Date | null;
+}
+
+function rateImportView(row: RateImportRow): RateImportView {
+  const done = Object.keys(row.fetched).length;
+  return {
+    id: row.id,
+    provider: row.provider,
+    fromWilaya: row.from_wilaya,
+    status: row.status,
+    done,
+    total: row.pending === null ? null : done + row.pending.length,
+    failure: row.failure,
+    createdAt: row.created_at.toISOString(),
+    appliedAt: row.applied_at?.toISOString() ?? null,
+  };
+}
 
 /**
  * Sellers' courier accounts and the parcels created from their orders. Credentials are sealed
@@ -235,6 +284,117 @@ export class CourierService {
   }
 
   /** The seller's account for a courier, credentials opened (never leaves the API). */
+  /**
+   * Starts reading the seller's courier prices from its origin wilaya (a running import of the
+   * shop is replaced), then reads a first part (see `stepRateImport`).
+   */
+  public async startRateImport(
+    sellerId: string,
+    provider: CourierProvider,
+    fromWilaya: string,
+  ): Promise<RateImportView> {
+    const account = await this.account(sellerId, provider);
+    await this.pool.query(
+      `UPDATE sellers.courier_rate_imports SET status = 'FAILED', failure = 'REPLACED',
+         updated_at = date_trunc('milliseconds', clock_timestamp())
+       WHERE seller_id = $1 AND status IN ('FETCHING', 'READY')`,
+      [sellerId],
+    );
+    const created = await this.pool.query<{ id: string }>(
+      `INSERT INTO sellers.courier_rate_imports (seller_id, provider, from_wilaya, status)
+       VALUES ($1, $2, $3, 'FETCHING') RETURNING id`,
+      [sellerId, provider, fromWilaya],
+    );
+    return this.stepRateImport(sellerId, (created.rows[0] as { id: string }).id, account);
+  }
+
+  /**
+   * Reads the next part of a running import for at most `RATE_STEP_MS` (the courier's rate
+   * limits spread the reading over several steps). Two steps at once: one result is kept.
+   */
+  public async stepRateImport(
+    sellerId: string,
+    id: string,
+    known?: CourierAccount,
+  ): Promise<RateImportView> {
+    const row = await this.rateImportRow(sellerId, id);
+    if (row.status !== 'FETCHING') return rateImportView(row);
+    const account = known ?? (await this.account(sellerId, row.provider));
+    try {
+      const step = await this.adapters(row.provider).rates(
+        account,
+        Number(row.from_wilaya),
+        row.pending,
+        Date.now() + RATE_STEP_MS,
+      );
+      await this.pool.query(
+        `UPDATE sellers.courier_rate_imports
+         SET fetched = fetched || $3::jsonb, pending = $4::integer[],
+           status = CASE WHEN cardinality($4::integer[]) = 0 THEN 'READY' ELSE 'FETCHING' END,
+           updated_at = date_trunc('milliseconds', clock_timestamp())
+         WHERE id = $1 AND seller_id = $2 AND status = 'FETCHING' AND updated_at = $5`,
+        [id, sellerId, JSON.stringify(step.fetched), step.pending, row.updated_at],
+      );
+    } catch (error) {
+      if (!(error instanceof CourierError)) throw error;
+      await this.pool.query(
+        `UPDATE sellers.courier_rate_imports SET status = 'FAILED', failure = $3,
+           updated_at = date_trunc('milliseconds', clock_timestamp())
+         WHERE id = $1 AND seller_id = $2 AND status = 'FETCHING'`,
+        [
+          id,
+          sellerId,
+          error.code === 'CREDENTIALS_REFUSED' ? 'COURIER_REFUSED' : 'COURIER_UNAVAILABLE',
+        ],
+      );
+    }
+    return rateImportView(await this.rateImportRow(sellerId, id));
+  }
+
+  /** An import of this shop with the prices read so far. */
+  public async rateImport(
+    sellerId: string,
+    id: string,
+  ): Promise<RateImportView & { readonly fetched: Record<string, CourierWilayaRate> }> {
+    const row = await this.rateImportRow(sellerId, id);
+    return { ...rateImportView(row), fetched: row.fetched };
+  }
+
+  /** The shop's latest import, if any. */
+  public async latestRateImport(sellerId: string): Promise<RateImportView | null> {
+    const latest = await this.pool.query<{ id: string }>(
+      `SELECT id FROM sellers.courier_rate_imports WHERE seller_id = $1
+       ORDER BY created_at DESC LIMIT 1`,
+      [sellerId],
+    );
+    const id = latest.rows[0]?.id;
+    return id ? rateImportView(await this.rateImportRow(sellerId, id)) : null;
+  }
+
+  /** Marks a ready import applied (once): false when it was not ready any more. */
+  public async markRateImportApplied(sellerId: string, id: string): Promise<boolean> {
+    const updated = await this.pool.query(
+      `UPDATE sellers.courier_rate_imports SET status = 'APPLIED',
+         applied_at = date_trunc('milliseconds', clock_timestamp()),
+         updated_at = date_trunc('milliseconds', clock_timestamp())
+       WHERE id = $1 AND seller_id = $2 AND status = 'READY'`,
+      [id, sellerId],
+    );
+    return (updated.rowCount ?? 0) === 1;
+  }
+
+  private async rateImportRow(sellerId: string, id: string): Promise<RateImportRow> {
+    const result = await this.pool.query<RateImportRow>(
+      `SELECT id, provider, from_wilaya, status, pending, fetched, failure, created_at,
+         updated_at, applied_at
+       FROM sellers.courier_rate_imports WHERE id = $1 AND seller_id = $2`,
+      [id, sellerId],
+    );
+    const row = result.rows[0];
+    if (!row) throw new ParcelError('NOT_FOUND');
+    return row;
+  }
+
   private async account(sellerId: string, provider: CourierProvider): Promise<CourierAccount> {
     const stored = await this.pool.query<{
       host: string | null;

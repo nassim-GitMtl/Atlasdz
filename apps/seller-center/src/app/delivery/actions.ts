@@ -10,7 +10,11 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import {
   SellerApiError,
+  applyRateImport,
   connectCourier,
+  continueRateImport,
+  startRateImport,
+  type RateImport,
   createOrderParcel,
   removeCourier,
   setDeliveryRate,
@@ -144,4 +148,68 @@ export async function createParcelAction(
   }
   revalidatePath(`/orders/${id.data}`);
   return { done: Date.now() };
+}
+
+export interface RateImportState extends ActionState {
+  readonly item?: RateImport;
+  readonly changed?: number;
+}
+const importFailure = (error: unknown): RateImportState =>
+  error instanceof SellerApiError ? { error: error.code } : { error: 'unavailable' };
+async function guarded(): Promise<string | RateImportState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  return token ?? { error: 'unauthorized' };
+}
+
+/** Starts reading the seller's courier prices (from the wilaya its parcels leave). */
+export async function startRateImportAction(
+  _state: RateImportState,
+  form: FormData,
+): Promise<RateImportState> {
+  const token = await guarded();
+  if (typeof token !== 'string') return token;
+  const provider = CourierProviderSchema.safeParse(form.get('provider'));
+  const fromWilaya = String(form.get('fromWilaya') ?? '');
+  if (!provider.success || !/^[0-9]{2}$/.test(fromWilaya)) return { error: 'invalid' };
+  try {
+    return { item: (await startRateImport(token, { provider: provider.data, fromWilaya })).item };
+  } catch (error) {
+    return importFailure(error);
+  }
+}
+
+/** Reads the next part (the page calls it again until everything is read). */
+export async function continueRateImportAction(
+  _state: RateImportState,
+  form: FormData,
+): Promise<RateImportState> {
+  const token = await guarded();
+  if (typeof token !== 'string') return token;
+  const id = UuidSchema.safeParse(form.get('id'));
+  if (!id.success) return { error: 'invalid' };
+  try {
+    return { item: (await continueRateImport(token, id.data)).item };
+  } catch (error) {
+    return importFailure(error);
+  }
+}
+
+/** Applies the previewed prices to the shop's delivery settings. */
+export async function applyRateImportAction(
+  _state: RateImportState,
+  form: FormData,
+): Promise<RateImportState> {
+  const token = await guarded();
+  if (typeof token !== 'string') return token;
+  const id = UuidSchema.safeParse(form.get('id'));
+  if (!id.success) return { error: 'invalid' };
+  try {
+    const applied = await applyRateImport(token, id.data);
+    revalidatePath('/delivery');
+    return { item: applied.item, changed: applied.changed };
+  } catch (error) {
+    return importFailure(error);
+  }
 }

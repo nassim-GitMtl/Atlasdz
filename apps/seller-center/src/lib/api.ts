@@ -30,6 +30,7 @@ import {
   SellerQuestionListSchema,
   REPORT_REASONS,
   CourierAccountSchema,
+  CourierProviderSchema,
   CourierParcelSchema,
   CourierStopDeskSchema,
   type ConnectCourierInput,
@@ -76,13 +77,15 @@ async function request<T>(
   token?: string,
   body?: unknown,
   method?: 'DELETE',
+  /** Longer for courier price imports (the API reads the courier for a few seconds). */
+  timeoutMs = 8000,
 ): Promise<T> {
   try {
     const response = await fetch(new URL(path, apiOrigin(process.env)), {
       method: method ?? (body === undefined ? 'GET' : 'POST'),
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
       headers: {
         accept: 'application/json',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -176,6 +179,75 @@ export const listCouriers = (token: string) =>
     '/api/v1/seller/couriers',
     z.object({ items: CourierAccountSchema.array().max(10) }).strict(),
     token,
+  );
+const RateImportSchema = z.object({
+  id: z.uuid(),
+  provider: CourierProviderSchema,
+  fromWilaya: z.string(),
+  status: z.enum(['FETCHING', 'READY', 'APPLIED', 'FAILED']),
+  done: z.number().int(),
+  total: z.number().int().nullable(),
+  failure: z.string().nullable(),
+  createdAt: z.string(),
+  appliedAt: z.string().nullable(),
+  preview: z
+    .object({
+      summary: z.object({
+        wilayasServed: z.number().int(),
+        wilayasOff: z.number().int(),
+        communesServed: z.number().int(),
+        communesOff: z.number().int(),
+        ownPrice: z.number().int(),
+        unmatched: z.number().int(),
+        stopDesks: z.number().int(),
+      }),
+      unmatched: z.array(z.string()).max(100),
+      wilayas: z
+        .array(
+          z.object({
+            code: z.string(),
+            enabled: z.boolean(),
+            feeMinor: z.number().int(),
+            deskMinor: z.number().int().nullable(),
+          }),
+        )
+        .max(80),
+    })
+    .nullable(),
+});
+export type RateImport = z.infer<typeof RateImportSchema>;
+const RATE_IMPORT_TIMEOUT = 25_000;
+export const latestRateImport = (token: string) =>
+  request('/api/v1/seller/courier-rates', z.object({ item: RateImportSchema.nullable() }), token);
+export const startRateImport = (
+  token: string,
+  input: { provider: CourierProvider; fromWilaya: string },
+) =>
+  request(
+    '/api/v1/seller/courier-rates',
+    z.object({ item: RateImportSchema }),
+    token,
+    input,
+    undefined,
+    RATE_IMPORT_TIMEOUT,
+  );
+export const continueRateImport = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/courier-rates/${encodeURIComponent(id)}/continue`,
+    z.object({ item: RateImportSchema }),
+    token,
+    {},
+    undefined,
+    RATE_IMPORT_TIMEOUT,
+  );
+export const applyRateImport = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/courier-rates/${encodeURIComponent(id)}/apply`,
+    z.object({ item: RateImportSchema, changed: z.number().int() }),
+    token,
+    {},
+    undefined,
+    RATE_IMPORT_TIMEOUT,
   );
 export const connectCourier = (token: string, input: ConnectCourierInput) =>
   request('/api/v1/seller/couriers', CourierAccountSchema, token, input);

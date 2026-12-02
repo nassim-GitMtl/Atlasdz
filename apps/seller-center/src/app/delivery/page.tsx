@@ -6,16 +6,21 @@ import { ServiceState } from '@/components/states';
 import { DeliveryRateForm } from '@/components/delivery-rate-form';
 import {
   SellerApiError,
+  latestRateImport,
   listCouriers,
   listDeliveryDestinations,
   listDeliveryRates,
 } from '@/lib/api';
 import { CourierAccounts } from '@/components/courier-forms';
+import { CourierRates } from '@/components/courier-rates';
 import { href, lang, localeFrom, type SearchParams, localized, intlLocale } from '@/lib/i18n';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 import type { DeliveryDestination } from '@atlas/contracts';
+/** Courier price imports read the courier for a few seconds per step. */
+export const maxDuration = 30;
+
 export default async function Delivery({
   searchParams,
 }: {
@@ -52,6 +57,13 @@ export default async function Delivery({
       : (wilayas[0]?.id ?? 'test');
   const wilaya = wilayas.find((w) => w.id === selected);
   const couriers = await couriersPromise;
+  // Optional too: the last courier price import, shown with the courier card.
+  const rateImport =
+    couriers && couriers.length > 0
+      ? await latestRateImport(token)
+          .then((data) => data.item)
+          .catch(() => null)
+      : null;
   const destinations = (result.destinations ?? []).filter((d) =>
     wilaya ? d.wilaya?.id === wilaya.id : !d.wilaya,
   );
@@ -86,6 +98,16 @@ export default async function Delivery({
             .filter((w) => /^[0-9]{2}$/.test(w.code))
             .map((w) => ({ code: w.code, name: localized(w.name, locale) }))}
           locale={locale}
+        />
+      )}
+      {couriers && couriers.length > 0 && (
+        <CourierRates
+          locale={locale}
+          couriers={couriers.map((c) => ({ provider: c.provider, host: c.host ?? null }))}
+          wilayas={wilayas
+            .filter((w) => /^[0-9]{2}$/.test(w.code))
+            .map((w) => ({ code: w.code, name: localized(w.name, locale) }))}
+          initial={rateImport}
         />
       )}
       {result.destinations ? (

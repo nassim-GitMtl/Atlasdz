@@ -35,6 +35,14 @@ export const ConnectCourierInputSchema = z.discriminatedUnion('provider', [
 ]);
 export type ConnectCourierInput = z.infer<typeof ConnectCourierInputSchema>;
 
+/** Import the seller's courier prices, from the wilaya its parcels leave (2-digit number). */
+export const StartCourierRateImportInputSchema = z
+  .object({
+    provider: CourierProviderSchema,
+    fromWilaya: z.string().regex(/^(0[1-9]|[1-5][0-9]|6[0-9])$/),
+  })
+  .strict();
+
 export const CourierAccountSchema = z
   .object({
     provider: CourierProviderSchema,

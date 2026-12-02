@@ -267,6 +267,29 @@ export async function resolveSellerStopDesk(
 }
 const sameDays = (a: DeliveryDays | null, b: DeliveryDays | null) =>
   a === null || b === null ? a === b : a.min === b.min && a.max === b.max;
+/** Prices imported from a seller's courier, as planned by the API (minor units). */
+export interface SellerRatePlan {
+  readonly wilayas: readonly {
+    readonly destinationId: string;
+    readonly enabled: boolean;
+    readonly feeMinor: number;
+    readonly deskMinor: number | null;
+  }[];
+  readonly communes: readonly {
+    readonly destinationId: string;
+    readonly enabled: boolean;
+    readonly feeMinor: number;
+    readonly useWilayaRate: boolean;
+  }[];
+}
+export interface RatePlanSource {
+  readonly provider: string;
+  readonly fromWilaya: string;
+  readonly importId: string;
+  readonly summary: Readonly<Record<string, number>>;
+}
+const fee = (value: number) =>
+  Number.isInteger(value) && value >= 0 && value <= 2_000_000_000 ? value : null;
 export class PostgresDeliveryRepository {
   constructor(
     private readonly pool: Pool,
@@ -453,6 +476,116 @@ export class PostgresDeliveryRepository {
         ],
       );
       return saved;
+    });
+  }
+  /**
+   * Applies a courier price import in one transaction: wilaya rates (home and stop desk), and
+   * commune rows only where they differ from the wilaya (own price, switched off) or already
+   * exist. Delivery days and the cash collector of existing rows are kept; new rows say the
+   * seller's courier collects the cash. One audit entry for the import.
+   */
+  async applySellerRatePlan(
+    sellerId: string,
+    actorId: string,
+    plan: SellerRatePlan,
+    source: RatePlanSource,
+    correlationId: string,
+  ) {
+    enabled(this.environment);
+    [sellerId, actorId, source.importId].forEach((value) => UuidSchema.parse(value));
+    CorrelationIdSchema.parse(correlationId);
+    for (const row of [...plan.wilayas, ...plan.communes])
+      if (fee(row.feeMinor) === null) throw new DeliveryWriteError('DELIVERY_CONFLICT');
+    return tx(this.pool, async (db) => {
+      const seller = await db.query<{ status: string; is_synthetic: boolean }>(
+        'SELECT status,is_synthetic FROM sellers.sellers WHERE id=$1 FOR UPDATE',
+        [sellerId],
+      );
+      const status = seller.rows[0]?.status;
+      if (
+        (status !== 'APPROVED' && status !== 'PENDING_REVIEW') ||
+        (this.environment !== 'preview' &&
+          seller.rows[0]?.is_synthetic !== (this.environment !== 'live'))
+      )
+        throw new DeliveryWriteError('FORBIDDEN');
+      const kinds = new Map((await readReferenceDeliveryTargets(db)).map((d) => [d.id, d.kind]));
+      const previous = new Map(
+        (await readSellerDeliveryRates(db, sellerId)).map((r) => [r.destination.id, r]),
+      );
+      let changed = 0;
+      for (const row of plan.wilayas) {
+        if (kinds.get(row.destinationId) !== 'WILAYA')
+          throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
+        const before = previous.get(row.destinationId);
+        if (
+          before &&
+          before.enabled === row.enabled &&
+          before.shippingFeeMinor === row.feeMinor &&
+          (before.stopDeskFeeMinor ?? null) === row.deskMinor
+        )
+          continue;
+        changed += 1;
+        if (before)
+          await db.query(
+            `UPDATE sellers.wilaya_delivery_rates SET enabled=$2,shipping_fee_minor=$3,
+            stop_desk_fee_minor=$4,row_version=row_version+1,
+            updated_at=date_trunc('milliseconds',clock_timestamp()) WHERE id=$1`,
+            [before.id, row.enabled, row.feeMinor, row.deskMinor],
+          );
+        else
+          await db.query(
+            `INSERT INTO sellers.wilaya_delivery_rates(seller_id,wilaya_id,enabled,shipping_fee_minor,
+            cod_collector,stop_desk_fee_minor) VALUES($1,$2,$3,$4,'SELLER_COURIER',$5)`,
+            [sellerId, row.destinationId, row.enabled, row.feeMinor, row.deskMinor],
+          );
+      }
+      for (const row of plan.communes) {
+        if (kinds.get(row.destinationId) !== 'COMMUNE')
+          throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
+        const before = previous.get(row.destinationId);
+        // A commune that simply follows its wilaya needs no row of its own.
+        if (!before && row.useWilayaRate) continue;
+        if (
+          before &&
+          before.enabled === row.enabled &&
+          before.shippingFeeMinor === row.feeMinor &&
+          Boolean(before.useWilayaRate) === row.useWilayaRate
+        )
+          continue;
+        changed += 1;
+        if (before)
+          await db.query(
+            `UPDATE sellers.delivery_rates SET enabled=$2,shipping_fee_minor=$3,use_wilaya_rate=$4,
+            row_version=row_version+1,updated_at=date_trunc('milliseconds',clock_timestamp())
+            WHERE id=$1`,
+            [before.id, row.enabled, row.feeMinor, row.useWilayaRate],
+          );
+        else
+          await db.query(
+            `INSERT INTO sellers.delivery_rates(seller_id,commune_id,enabled,shipping_fee_minor,
+            cod_collector,use_wilaya_rate) VALUES($1,$2,$3,$4,'SELLER_COURIER',$5)`,
+            [sellerId, row.destinationId, row.enabled, row.feeMinor, row.useWilayaRate],
+          );
+      }
+      await db.query(
+        `INSERT INTO platform.audit_events(actor_type,actor_id,scope_snapshot,action,outcome,
+        entity_type,entity_id,correlation_id,after_data) VALUES('seller_user',$1,$2,
+        'seller_delivery.imported','SUCCEEDED','seller',$3,$4,$5)`,
+        [
+          actorId,
+          JSON.stringify({ type: 'SELLER', id: sellerId }),
+          sellerId,
+          correlationId,
+          JSON.stringify({
+            provider: source.provider,
+            fromWilaya: source.fromWilaya,
+            importId: source.importId,
+            changed,
+            ...source.summary,
+          }),
+        ],
+      );
+      return { changed };
     });
   }
 }

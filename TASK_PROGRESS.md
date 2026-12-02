@@ -29,7 +29,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] R3 Lists: sellers (search, filters, pages, performance), staff, customers, questions, reports
 - [x] R4 Queues: seller requests two-column; offers/products tables; support (no seller tab for staff)
 - [x] R5 Audit log readable, grouped by day
-- [ ] S1 Seller imports courier prices (Yalidine per commune, EcoTrack per wilaya): preview, apply, unserved communes off
+- [x] S1 Seller imports courier prices (Yalidine per commune, EcoTrack per wilaya): preview, apply, unserved communes off
 - [ ] Deploy test copy (authorized)
 
 ## Open
