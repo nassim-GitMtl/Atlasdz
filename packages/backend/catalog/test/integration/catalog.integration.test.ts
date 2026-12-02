@@ -454,7 +454,7 @@ describe('PostgreSQL seller catalog', () => {
 
   it('approves a new product only once its proposal has a photo', async () => {
     const sellerId = await newSeller();
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(sellerId))[0];
     assert.ok(category);
     const proposal = await repository.submitProduct(
       sellerId,
@@ -491,7 +491,7 @@ describe('PostgreSQL seller catalog', () => {
   it('submits products privately with concurrent retry safety and seller isolation', async () => {
     const sellerId = await newSeller();
     const other = await newSeller();
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(sellerId))[0];
     assert.ok(category);
     const data = {
       requestId: randomUUID(),
@@ -561,7 +561,7 @@ describe('PostgreSQL seller catalog', () => {
 
   it('sells product options: one offer per option, named explicitly, options only ever added', async () => {
     const sellerId = await newSeller();
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(sellerId))[0];
     assert.ok(category);
     const base = {
       categoryId: category.id,
@@ -697,7 +697,7 @@ describe('PostgreSQL seller catalog', () => {
   it('keeps revisions private, owner-scoped, reviewable and linear without changing offers or product identity', async () => {
     const sellerId = await newSeller();
     const otherSeller = await newSeller();
-    const categories = await repository.listProductCategories();
+    const categories = await repository.listProductCategories(sellerId);
     const category = categories[0];
     assert.ok(category);
     const originalInput = {
@@ -825,7 +825,7 @@ describe('PostgreSQL seller catalog', () => {
 
   it('rechecks revision eligibility at approval and rolls back published text when outbox persistence fails', async () => {
     const sellerId = await newSeller();
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(sellerId))[0];
     assert.ok(category);
     const data = {
       requestId: randomUUID(),
@@ -916,7 +916,7 @@ describe('PostgreSQL seller catalog', () => {
   });
 
   it('requires approved sellers and currently approved standard categories', async () => {
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(await newSeller()))[0];
     assert.ok(category);
     const data = {
       requestId: randomUUID(),
@@ -934,7 +934,9 @@ describe('PostgreSQL seller catalog', () => {
       category.id,
     ]);
     try {
-      assert.ok(!(await repository.listProductCategories()).some((c) => c.id === category.id));
+      assert.ok(
+        !(await repository.listProductCategories(sellerId)).some((c) => c.id === category.id),
+      );
       await assert.rejects(
         repository.submitProduct(sellerId, { ...data, requestId: randomUUID() }, context()),
       );
@@ -956,7 +958,7 @@ describe('PostgreSQL seller catalog', () => {
   });
 
   it('serializes competing review decisions and refuses stale or invalid rejection', async () => {
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(await newSeller()))[0];
     assert.ok(category);
     const draft = await repository.submitProduct(
       await newSeller(),
@@ -992,7 +994,7 @@ describe('PostgreSQL seller catalog', () => {
 
   it('rolls back product, variant and review state if audit/outbox persistence fails', async () => {
     const sellerId = await newSeller();
-    const category = (await repository.listProductCategories())[0];
+    const category = (await repository.listProductCategories(sellerId))[0];
     assert.ok(category);
     const draft = await repository.submitProduct(
       sellerId,

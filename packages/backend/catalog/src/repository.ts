@@ -528,10 +528,18 @@ async function recordMutation(
 export class PostgresCatalogRepository {
   public constructor(private readonly pool: Pool) {}
 
-  public async listProductCategories() {
-    const result = await this.pool
-      .query(`SELECT id, slug, jsonb_strip_nulls(jsonb_build_object('fr',title_fr,'ar',title_ar,'en',title_en)) AS title
-      FROM catalog.categories WHERE status='ACTIVE' AND moderation_status='APPROVED' AND restriction_class='STANDARD' ORDER BY slug LIMIT 100`);
+  /**
+   * Categories a seller can propose in: real shops see real categories only (an order never
+   * mixes demo data with real data), demo fixtures their demo ones.
+   */
+  public async listProductCategories(sellerId: string) {
+    const result = await this.pool.query(
+      `SELECT id, slug, jsonb_strip_nulls(jsonb_build_object('fr',title_fr,'ar',title_ar,'en',title_en)) AS title
+      FROM catalog.categories WHERE status='ACTIVE' AND moderation_status='APPROVED' AND restriction_class='STANDARD'
+        AND is_synthetic = (SELECT is_synthetic FROM sellers.sellers WHERE id=$1)
+      ORDER BY slug LIMIT 100`,
+      [sellerId],
+    );
     return CatalogCategorySchema.array().parse(result.rows);
   }
 
@@ -601,8 +609,9 @@ export class PostgresCatalogRepository {
         throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
       const category = await client.query(
         `SELECT id FROM catalog.categories WHERE id=$1
-        AND status='ACTIVE' AND moderation_status='APPROVED' AND restriction_class='STANDARD' FOR SHARE`,
-        [data.categoryId],
+        AND status='ACTIVE' AND moderation_status='APPROVED' AND restriction_class='STANDARD'
+        AND is_synthetic = (SELECT is_synthetic FROM sellers.sellers WHERE id=$2) FOR SHARE`,
+        [data.categoryId, sellerId],
       );
       if (!category.rows[0]) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
       if (data.revisionOfSubmissionId) {

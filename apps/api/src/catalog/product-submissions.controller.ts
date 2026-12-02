@@ -39,9 +39,9 @@ export class SellerProductsController {
   @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.categories')
   async categories(@Req() request: ProductRequest) {
-    seller(request);
+    const { id } = seller(request);
     return {
-      items: CatalogCategorySchema.array().parse(await this.catalog.listProductCategories()),
+      items: CatalogCategorySchema.array().parse(await this.catalog.listProductCategories(id)),
     };
   }
   @Get('catalog')
