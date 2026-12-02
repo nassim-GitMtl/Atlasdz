@@ -26,6 +26,7 @@ import {
 import type { AuthError } from '@/lib/auth-copy';
 import { href, localeFrom } from '@/lib/i18n';
 import { legalDraft, legalFromForm, type LegalDraft } from '@/lib/legal';
+import { sellerLegalRequired } from '@/lib/seller-legal';
 import { trustedMutationOrigin } from '@/lib/security';
 import { staffIsAdministrator } from '@/lib/admin';
 import {
@@ -170,11 +171,12 @@ export async function sellerRegisterAction(
     legal: legalDraft(form),
   };
   if (Object.values(input).some((value) => value === '')) return { error: 'format', values };
-  const legal = legalFromForm(form);
-  if (!legal) return { error: 'legal', values };
+  // The legal identity is asked only when switched on (see lib/seller-legal.ts).
+  const legal = sellerLegalRequired() ? legalFromForm(form) : undefined;
+  if (legal === null) return { error: 'legal', values };
   try {
     await registerSeller(
-      { ...input, legal },
+      { ...input, ...(legal ? { legal } : {}) },
       forwardedClientIp((await headers()).get('x-forwarded-for')),
     );
   } catch (error) {
@@ -203,6 +205,7 @@ export async function reviewSellerAction(
   // Approval: staff confirm they saw the register extract and the NIF document.
   if (
     decision === 'APPROVE' &&
+    sellerLegalRequired() &&
     (form.get('checkRegister') !== 'yes' || form.get('checkTaxId') !== 'yes')
   )
     return { error: 'checks' };

@@ -119,14 +119,16 @@ await step('seller registers', sp, async () => {
   await sp.fill('#reg-password', password);
   await sp.fill('#reg-fr', 'Tapis tissés à la main dans les Aurès.');
   await sp.fill('#reg-ar', 'زرابي منسوجة يدويا في الأوراس.');
-  // Law 18-05 legal identity (required).
-  await sp.fill('#reg-legal-name', `Atelier ${tag}`);
-  await sp.selectOption('#reg-register-kind', 'ARTISAN');
-  await sp.fill('#reg-register-number', '05/AR-0042');
-  await sp.fill('#reg-tax-id', '197805010012345');
-  await sp.fill('#reg-address', '12 rue des Aurès, Batna');
-  await sp.fill('#reg-phone', '+213 550 12 34 56');
-  await sp.fill('#reg-contact-email', `atelier-${tag}@example.dz`);
+  // Law 18-05 legal identity: asked only when the switch is on (ATLAS_SELLER_LEGAL_REQUIRED).
+  if ((await sp.locator('#reg-legal-name').count()) > 0) {
+    await sp.fill('#reg-legal-name', `Atelier ${tag}`);
+    await sp.selectOption('#reg-register-kind', 'ARTISAN');
+    await sp.fill('#reg-register-number', '05/AR-0042');
+    await sp.fill('#reg-tax-id', '197805010012345');
+    await sp.fill('#reg-address', '12 rue des Aurès, Batna');
+    await sp.fill('#reg-phone', '+213 550 12 34 56');
+    await sp.fill('#reg-contact-email', `atelier-${tag}@example.dz`);
+  }
   await submit(sp, 'form.auth-form');
   await sp.waitForURL(/registered=1/, { timeout: 20000 });
 });
@@ -181,9 +183,11 @@ await step('staff approves the seller', st, async () => {
   await st.locator('.queue-list a', { hasText: store }).click();
   await st.waitForURL(/[?&]id=/, { timeout: 15000 });
   const request = st.locator('article', { hasText: store });
-  // Staff confirm they saw the register extract and the NIF document.
-  await request.locator('input[name=checkRegister]').check();
-  await request.locator('input[name=checkTaxId]').check();
+  // Staff confirm they saw the register extract and the NIF document (switch on only).
+  if ((await request.locator('input[name=checkRegister]').count()) > 0) {
+    await request.locator('input[name=checkRegister]').check();
+    await request.locator('input[name=checkTaxId]').check();
+  }
   await request.locator('button[value=APPROVE]').click();
   await st.waitForURL(/reviewed=1/, { timeout: 15000 });
 });

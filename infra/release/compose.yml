@@ -50,6 +50,7 @@ services:
       CUSTOMER_WEB_ORIGIN: ${CUSTOMER_WEB_ORIGIN:?Set HTTPS origin}
       MEDIA_DIR: /data/media
       ATLAS_LIVE_CHECKOUT: ${ATLAS_LIVE_CHECKOUT:-false}
+      ATLAS_SELLER_LEGAL_REQUIRED: ${ATLAS_SELLER_LEGAL_REQUIRED:-false}
       # Web servers forward the browser IP from the TLS proxy; trust only private container ranges.
       TRUST_PROXY: uniquelocal
     secrets: [database_url, database_ca, identity_key, smtp_url, sms_token]
@@ -109,6 +110,7 @@ services:
       SELLER_WEB_ORIGIN: ${SELLER_WEB_ORIGIN:?Set HTTPS origin}
       SELLER_API_BASE_URL: http://api:3000
       ATLAS_LIVE_CHECKOUT: ${ATLAS_LIVE_CHECKOUT:-false}
+      ATLAS_SELLER_LEGAL_REQUIRED: ${ATLAS_SELLER_LEGAL_REQUIRED:-false}
       NEXT_SERVER_ACTIONS_ENCRYPTION_KEY_FILE: /run/secrets/action_key
       ATLAS_LOCAL_ACCOUNTS: 'false'
       ATLAS_LOCAL_CHECKOUT: 'false'

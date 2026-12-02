@@ -415,14 +415,16 @@ await check('seller registers through the form', async () => {
   await sp.fill('#reg-password', password);
   await sp.fill('#reg-fr', 'Artisanat local');
   await sp.fill('#reg-ar', 'صناعة تقليدية');
-  // Law 18-05 legal identity (required).
-  await sp.fill('#reg-legal-name', `Boutique ${tag} SARL`);
-  await sp.selectOption('#reg-register-kind', 'COMMERCE');
-  await sp.fill('#reg-register-number', '16/00-1234567B21');
-  await sp.fill('#reg-tax-id', '000216001234567');
-  await sp.fill('#reg-address', '3 rue Larbi Ben Mhidi, Alger');
-  await sp.fill('#reg-phone', '+213 550 12 34 56');
-  await sp.fill('#reg-contact-email', `contact-${tag}@example.dz`);
+  // Law 18-05 legal identity: asked only when the switch is on (ATLAS_SELLER_LEGAL_REQUIRED).
+  if ((await sp.locator('#reg-legal-name').count()) > 0) {
+    await sp.fill('#reg-legal-name', `Boutique ${tag} SARL`);
+    await sp.selectOption('#reg-register-kind', 'COMMERCE');
+    await sp.fill('#reg-register-number', '16/00-1234567B21');
+    await sp.fill('#reg-tax-id', '000216001234567');
+    await sp.fill('#reg-address', '3 rue Larbi Ben Mhidi, Alger');
+    await sp.fill('#reg-phone', '+213 550 12 34 56');
+    await sp.fill('#reg-contact-email', `contact-${tag}@example.dz`);
+  }
   await sp.click('form.auth-form button[type=submit]');
   await sp.waitForURL(/\/login.*registered=1/, { timeout: 15000 });
   await audit(sp, 'seller /login');
@@ -463,13 +465,16 @@ await check('staff approves the seller and opens the admin page', async () => {
   await st.locator('.queue-list a', { hasText: `Boutique ${tag}` }).click();
   await st.waitForURL(/[?&]id=/, { timeout: 15000 });
   const card = st.locator('article', { hasText: `Boutique ${tag}` });
-  // Without the two document checks the approval is refused.
-  await card.locator('button[value=APPROVE]').click();
-  await card
-    .getByText('Cochez les deux vérifications avant de valider.')
-    .waitFor({ timeout: 15000 });
-  await card.locator('input[name=checkRegister]').check();
-  await card.locator('input[name=checkTaxId]').check();
+  // Document checks exist only with the legal identity switched on.
+  if ((await card.locator('input[name=checkRegister]').count()) > 0) {
+    // Without the two document checks the approval is refused.
+    await card.locator('button[value=APPROVE]').click();
+    await card
+      .getByText('Cochez les deux vérifications avant de valider.')
+      .waitFor({ timeout: 15000 });
+    await card.locator('input[name=checkRegister]').check();
+    await card.locator('input[name=checkTaxId]').check();
+  }
   await card.locator('button[value=APPROVE]').click();
   await st.waitForURL(/reviewed=1/, { timeout: 15000 });
   await st.goto(SELLER + '/admin');

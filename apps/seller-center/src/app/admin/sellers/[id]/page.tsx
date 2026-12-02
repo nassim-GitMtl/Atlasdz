@@ -6,6 +6,7 @@ import {
   SellerVerificationPanel,
 } from '@/components/admin-forms';
 import { verificationCopy } from '@/lib/verification-copy';
+import { sellerLegalRequired } from '@/lib/seller-legal';
 import { Shell } from '@/components/shell';
 import { statusLabel } from '@/lib/status-labels';
 import { ServiceState } from '@/components/states';
@@ -98,21 +99,26 @@ export default async function AdminSeller({
                 />
               )}
             </section>
-            <section className="panel panel--pad" aria-labelledby="verification">
-              <h2 id="verification" className="panel-title">
-                {verificationCopy[locale].title}
-              </h2>
-              <SellerVerificationPanel
-                locale={locale}
-                sellerId={d.seller.sellerId}
-                approved={d.seller.status === 'APPROVED' && !closed}
-                legal={d.seller.legal}
-                verification={d.seller.verification}
-                formatDate={
-                  d.seller.verification ? orderDate(d.seller.verification.verifiedAt, locale) : null
-                }
-              />
-            </section>
+            {/* Register and NIF check: only when the legal identity is switched on. */}
+            {sellerLegalRequired() && (
+              <section className="panel panel--pad" aria-labelledby="verification">
+                <h2 id="verification" className="panel-title">
+                  {verificationCopy[locale].title}
+                </h2>
+                <SellerVerificationPanel
+                  locale={locale}
+                  sellerId={d.seller.sellerId}
+                  approved={d.seller.status === 'APPROVED' && !closed}
+                  legal={d.seller.legal}
+                  verification={d.seller.verification}
+                  formatDate={
+                    d.seller.verification
+                      ? orderDate(d.seller.verification.verifiedAt, locale)
+                      : null
+                  }
+                />
+              </section>
+            )}
             <section className="panel panel--pad" aria-labelledby="logins">
               <h2 id="logins" className="panel-title">
                 {t.users}

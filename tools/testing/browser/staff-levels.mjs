@@ -130,7 +130,7 @@ try {
       'categories shown',
     );
     await memberPage.goto(`${SC}/admin/sellers/${sellerId}?lang=fr`);
-    await memberPage.locator('#verification').waitFor();
+    await memberPage.locator('#profile').waitFor();
     expect((await memberPage.locator('#danger').count()) === 0, 'close-account zone shown');
     await memberPage.screenshot({ path: join(OUT, 'staff-member-seller.png'), fullPage: true });
   });

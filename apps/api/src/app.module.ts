@@ -102,6 +102,7 @@ import {
 import { createMailer, MAILER, type Mailer } from './notifications/mailer.js';
 import type { Pool } from 'pg';
 import { COURIER_SERVICE, CourierService } from './couriers/courier-service.js';
+import { SELLER_LEGAL_REQUIRED, sellerLegalRequiredFromEnv } from './seller-legal.js';
 import {
   SellerCourierRatesController,
   SellerCouriersController,
@@ -212,6 +213,8 @@ export interface AppModuleOptions {
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
   /** Test orders from real accounts on the online test copy (never with the other two). */
   readonly pilotCheckoutPolicy?: PilotCheckoutPolicy;
+  /** Seller legal identity and its checks (default: ATLAS_SELLER_LEGAL_REQUIRED). */
+  readonly sellerLegalRequired?: boolean;
   /** Test copy: sellers set delivery rates while checkout stays off (ignored with a policy). */
   readonly deliverySettingsWithoutCheckout?: boolean;
   readonly localSessionIssuer?: LocalSessionIssuer;
@@ -387,6 +390,10 @@ export class AppModule {
             options.liveCheckoutPolicy ??
             options.pilotCheckoutPolicy ??
             null,
+        },
+        {
+          provide: SELLER_LEGAL_REQUIRED,
+          useValue: options.sellerLegalRequired ?? sellerLegalRequiredFromEnv(),
         },
         {
           provide: DELIVERY_WITHOUT_CHECKOUT,

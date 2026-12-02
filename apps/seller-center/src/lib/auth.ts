@@ -129,7 +129,8 @@ export const registerSeller = (
     storeName: string;
     descriptionFr: string;
     descriptionAr: string;
-    legal: SellerLegal;
+    /** Only when the legal identity is switched on. */
+    legal?: SellerLegal;
   },
   clientIp?: string,
 ) =>

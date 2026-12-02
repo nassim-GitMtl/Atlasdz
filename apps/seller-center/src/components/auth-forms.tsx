@@ -159,7 +159,14 @@ export function SellerLoginForm({
   );
 }
 
-export function SellerRegisterForm({ locale }: { readonly locale: Locale }) {
+export function SellerRegisterForm({
+  locale,
+  legal = false,
+}: {
+  readonly locale: Locale;
+  /** Ask the legal identity (register, NIF, address…): only when switched on. */
+  readonly legal?: boolean;
+}) {
   const [state, action, pending] = useActionState(sellerRegisterAction, {});
   const t = authCopy[locale];
   return (
@@ -221,7 +228,7 @@ export function SellerRegisterForm({ locale }: { readonly locale: Locale }) {
           defaultValue={state.values?.descriptionAr}
         />
       </Field>
-      <LegalFields locale={locale} prefix="reg" values={state.values?.legal} />
+      {legal && <LegalFields locale={locale} prefix="reg" values={state.values?.legal} />}
       {state.error && (
         <p className="notice error" role="alert">
           {t[state.error]}
@@ -237,9 +244,12 @@ export function SellerRegisterForm({ locale }: { readonly locale: Locale }) {
 export function SellerReviewForm({
   locale,
   sellerId,
+  checks = true,
 }: {
   readonly locale: Locale;
   readonly sellerId: string;
+  /** The register and NIF confirmations (only when the legal identity is switched on). */
+  readonly checks?: boolean;
 }) {
   const [state, action, pending] = useActionState(reviewSellerAction, {});
   const t = authCopy[locale];
@@ -248,27 +258,29 @@ export function SellerReviewForm({
     <form action={action} className="auth-form">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="sellerId" value={sellerId} />
-      <fieldset className="review-checks">
-        <legend>{lang(locale, 'Avant de valider', 'قبل الموافقة', 'Before approving')}</legend>
-        <label>
-          <input type="checkbox" name="checkRegister" value="yes" />{' '}
-          {lang(
-            locale,
-            'J’ai vu l’extrait du registre (RC, carte d’artisan ou d’auto-entrepreneur) et il correspond au numéro et au nom déclarés.',
-            'اطلعت على مستخرج السجل (السجل التجاري أو بطاقة الحرفي أو المقاول الذاتي) وهو مطابق للرقم والاسم المصرّح بهما.',
-            'I saw the register extract (commerce register, craftsman or auto-entrepreneur card) and it matches the declared number and name.',
-          )}
-        </label>
-        <label>
-          <input type="checkbox" name="checkTaxId" value="yes" />{' '}
-          {lang(
-            locale,
-            'J’ai vu le document du NIF et il correspond au numéro déclaré.',
-            'اطلعت على وثيقة رقم التعريف الجبائي وهي مطابقة للرقم المصرّح به.',
-            'I saw the tax ID (NIF) document and it matches the declared number.',
-          )}
-        </label>
-      </fieldset>
+      {checks && (
+        <fieldset className="review-checks">
+          <legend>{lang(locale, 'Avant de valider', 'قبل الموافقة', 'Before approving')}</legend>
+          <label>
+            <input type="checkbox" name="checkRegister" value="yes" />{' '}
+            {lang(
+              locale,
+              'J’ai vu l’extrait du registre (RC, carte d’artisan ou d’auto-entrepreneur) et il correspond au numéro et au nom déclarés.',
+              'اطلعت على مستخرج السجل (السجل التجاري أو بطاقة الحرفي أو المقاول الذاتي) وهو مطابق للرقم والاسم المصرّح بهما.',
+              'I saw the register extract (commerce register, craftsman or auto-entrepreneur card) and it matches the declared number and name.',
+            )}
+          </label>
+          <label>
+            <input type="checkbox" name="checkTaxId" value="yes" />{' '}
+            {lang(
+              locale,
+              'J’ai vu le document du NIF et il correspond au numéro déclaré.',
+              'اطلعت على وثيقة رقم التعريف الجبائي وهي مطابقة للرقم المصرّح به.',
+              'I saw the tax ID (NIF) document and it matches the declared number.',
+            )}
+          </label>
+        </fieldset>
+      )}
       <Field id={`reason-${sellerId}`} label={t.reason}>
         <input id={`reason-${sellerId}`} name="reason" maxLength={1000} />
       </Field>

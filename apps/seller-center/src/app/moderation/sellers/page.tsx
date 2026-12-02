@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { EmptyState } from '@/components/status-badge';
 import { SellerReviewForm } from '@/components/auth-forms';
 import { legalCopy } from '@/lib/legal';
+import { sellerLegalRequired } from '@/lib/seller-legal';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { listSellerApplications } from '@/lib/auth';
@@ -26,6 +27,8 @@ export default async function SellerApplications({
   // The file being read: the one asked for, else the first waiting.
   const selected = items.find((seller) => seller.sellerId === params.id) ?? items[0];
   const day = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium' });
+  // Legal identity and document checks: only when switched on (lib/seller-legal.ts).
+  const legalOn = sellerLegalRequired();
   const complete = lang(locale, 'Dossier complet', 'ملف كامل', 'Complete file');
   const missing = lang(
     locale,
@@ -79,9 +82,11 @@ export default async function SellerApplications({
                         <small>{day.format(new Date(seller.createdAt))}</small>
                       </span>
                       <small dir="ltr">{seller.email}</small>
-                      <span className={`badge badge--${seller.legal ? 'good' : 'bad'}`}>
-                        {seller.legal ? complete : missing}
-                      </span>
+                      {legalOn && (
+                        <span className={`badge badge--${seller.legal ? 'good' : 'bad'}`}>
+                          {seller.legal ? complete : missing}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}
@@ -112,40 +117,43 @@ export default async function SellerApplications({
                       {selected.descriptionAr}
                     </p>
                   </section>
-                  <section aria-labelledby="seller-legal">
-                    <h3 id="seller-legal">{legalTitle}</h3>
-                    {selected.legal ? (
-                      <dl className="kv-list">
-                        <dt>{legalCopy[locale].legalName}</dt>
-                        <dd>{selected.legal.legalName}</dd>
-                        <dt>{legalCopy[locale][selected.legal.registerKind]}</dt>
-                        <dd dir="ltr">{selected.legal.registerNumber}</dd>
-                        <dt>NIF</dt>
-                        <dd dir="ltr">{selected.legal.taxId}</dd>
-                        <dt>{legalCopy[locale].address}</dt>
-                        <dd>{selected.legal.address}</dd>
-                        <dt>{legalCopy[locale].phone}</dt>
-                        <dd dir="ltr">{selected.legal.phone}</dd>
-                        <dt>{legalCopy[locale].email}</dt>
-                        <dd dir="ltr">{selected.legal.email}</dd>
-                      </dl>
-                    ) : (
-                      <p className="notice error">
-                        {lang(
-                          locale,
-                          'Identité légale non renseignée (loi 18-05) : la validation est impossible tant que le vendeur ne l’a pas complétée dans « Statut de la boutique ». Vous pouvez refuser avec un motif.',
-                          'الهوية القانونية غير مكتملة (القانون 18-05): لا يمكن القبول حتى يكملها البائع في «حالة المتجر». يمكنك الرفض مع ذكر السبب.',
-                          'Legal identity missing (law 18-05): approval is impossible until the seller completes it under “Shop status”. You can refuse with a reason.',
-                        )}
-                      </p>
-                    )}
-                  </section>
+                  {legalOn && (
+                    <section aria-labelledby="seller-legal">
+                      <h3 id="seller-legal">{legalTitle}</h3>
+                      {selected.legal ? (
+                        <dl className="kv-list">
+                          <dt>{legalCopy[locale].legalName}</dt>
+                          <dd>{selected.legal.legalName}</dd>
+                          <dt>{legalCopy[locale][selected.legal.registerKind]}</dt>
+                          <dd dir="ltr">{selected.legal.registerNumber}</dd>
+                          <dt>NIF</dt>
+                          <dd dir="ltr">{selected.legal.taxId}</dd>
+                          <dt>{legalCopy[locale].address}</dt>
+                          <dd>{selected.legal.address}</dd>
+                          <dt>{legalCopy[locale].phone}</dt>
+                          <dd dir="ltr">{selected.legal.phone}</dd>
+                          <dt>{legalCopy[locale].email}</dt>
+                          <dd dir="ltr">{selected.legal.email}</dd>
+                        </dl>
+                      ) : (
+                        <p className="notice error">
+                          {lang(
+                            locale,
+                            'Identité légale non renseignée (loi 18-05) : la validation est impossible tant que le vendeur ne l’a pas complétée dans « Statut de la boutique ». Vous pouvez refuser avec un motif.',
+                            'الهوية القانونية غير مكتملة (القانون 18-05): لا يمكن القبول حتى يكملها البائع في «حالة المتجر». يمكنك الرفض مع ذكر السبب.',
+                            'Legal identity missing (law 18-05): approval is impossible until the seller completes it under “Shop status”. You can refuse with a reason.',
+                          )}
+                        </p>
+                      )}
+                    </section>
+                  )}
                 </div>
                 <div className="file-body">
                   <SellerReviewForm
                     key={selected.sellerId}
                     locale={locale}
                     sellerId={selected.sellerId}
+                    checks={legalOn}
                   />
                 </div>
               </article>

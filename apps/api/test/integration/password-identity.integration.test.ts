@@ -66,6 +66,8 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       logger: createLogger({ service: config.serviceName, environment: 'test', level: 'silent' }),
       passwordIdentity: identity,
       mailer,
+      // These tests cover the seller legal identity tools (switched on).
+      sellerLegalRequired: true,
       rateLimiter: {
         consume: async () => ({
           allowed: true,

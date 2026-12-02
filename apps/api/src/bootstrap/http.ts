@@ -41,6 +41,7 @@ export interface CreateApiApplicationOptions {
   readonly localCheckoutPolicy?: SyntheticCheckoutPolicy;
   readonly liveCheckoutPolicy?: LiveCheckoutPolicy;
   readonly pilotCheckoutPolicy?: PilotCheckoutPolicy;
+  readonly sellerLegalRequired?: boolean;
   readonly localSessionIssuer?: LocalSessionIssuer;
   readonly passwordIdentity?: PasswordIdentityRepository | true;
   readonly mailer?: Mailer;

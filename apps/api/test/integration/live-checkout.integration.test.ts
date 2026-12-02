@@ -174,6 +174,9 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         quoteLifetimeSeconds: 900,
         acceptanceWindowSeconds: 48 * 3600,
       },
+      // This journey checks the seller legal identity tools (switched on); the pilot API below
+      // runs with the default (off).
+      sellerLegalRequired: true,
       rateLimiter: {
         consume: async () => ({
           allowed: true,
@@ -2178,6 +2181,49 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .set(bearer(seller))
         .send({ reasonCode: 'OUT_OF_STOCK', expectedVersion: sellerView.body.version })
         .expect(200);
+      // Seller legal identity off (the default): sign-up asks for no register, NIF or address,
+      // staff approve without document checks, and no verified badge is recorded.
+      await pilot()
+        .post('/api/v1/auth/register/seller')
+        .send({
+          email: 'simple@example.dz',
+          password: 'Constantine-Pont-Suspendu-9',
+          locale: 'fr',
+          storeName: 'Boutique Simple',
+          descriptionFr: 'Une boutique simple.',
+          descriptionAr: 'متجر بسيط.',
+        })
+        .expect(201);
+      const simple = await pool.query<{ id: string }>(
+        `SELECT id FROM sellers.sellers WHERE name = 'Boutique Simple'`,
+      );
+      const simpleId = simple.rows[0]?.id as string;
+      await pilot()
+        .post(`/api/v1/admin/sellers/${simpleId}/review`)
+        .set(bearer(staff))
+        .send({ decision: 'APPROVE' })
+        .expect(200);
+      const badge = await pool.query(
+        'SELECT 1 FROM sellers.legal_verifications WHERE seller_id = $1',
+        [simpleId],
+      );
+      assert.equal(badge.rowCount, 0);
+      const simpleStore = await pilot().get('/api/v1/catalog/sellers/boutique-simple').expect(200);
+      assert.equal(simpleStore.body.legal ?? null, null);
+      // The journey's verified shop shows no legal block or badge while the tools are off.
+      const shopSlug = await pool.query<{ slug: string }>(
+        'SELECT slug FROM sellers.sellers WHERE id = $1',
+        [sellerId],
+      );
+      const shown = await http()
+        .get(`/api/v1/catalog/sellers/${shopSlug.rows[0]?.slug}`)
+        .expect(200);
+      assert.ok(shown.body.legal, 'legal block shown while the tools are on');
+      const hiddenStore = await pilot()
+        .get(`/api/v1/catalog/sellers/${shopSlug.rows[0]?.slug}`)
+        .expect(200);
+      assert.equal(hiddenStore.body.verifiedAt, undefined);
+      assert.equal(hiddenStore.body.legal, undefined);
       // Refusing the test order puts the item back in stock.
       const restocked = await pool.query<{ available_quantity: number }>(
         'SELECT available_quantity FROM offers.offers WHERE id = $1',

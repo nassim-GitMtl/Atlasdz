@@ -334,7 +334,8 @@ export class PasswordIdentityRepository {
       storeName: string;
       descriptionFr: string;
       descriptionAr: string;
-      legal: SellerLegal;
+      /** Null when the legal identity is switched off (see seller-legal.ts). */
+      legal: SellerLegal | null;
     },
     context: AuditContext,
   ): Promise<RegistrationResult> {
@@ -386,7 +387,8 @@ export class PasswordIdentityRepository {
       storeName: string;
       descriptionFr: string;
       descriptionAr: string;
-      legal: SellerLegal;
+      /** Null when the legal identity is switched off (see seller-legal.ts). */
+      legal: SellerLegal | null;
     },
     context: AuditContext,
   ): Promise<void> {
@@ -407,13 +409,13 @@ export class PasswordIdentityRepository {
         input.storeName.trim(),
         input.descriptionFr.trim(),
         input.descriptionAr.trim(),
-        input.legal.legalName,
-        input.legal.registerKind,
-        input.legal.registerNumber,
-        input.legal.taxId,
-        input.legal.address,
-        input.legal.phone,
-        input.legal.email,
+        input.legal?.legalName ?? null,
+        input.legal?.registerKind ?? null,
+        input.legal?.registerNumber ?? null,
+        input.legal?.taxId ?? null,
+        input.legal?.address ?? null,
+        input.legal?.phone ?? null,
+        input.legal?.email ?? null,
       ],
     );
     const sellerId = seller.rows[0]?.id;
@@ -840,12 +842,14 @@ export class PasswordIdentityRepository {
       staffUserId: string;
       /** Approval only: staff saw the register extract and the tax (NIF) document. */
       checks?: { register: true; taxId: true };
+      /** Whether approval needs the complete legal identity (the switch; default yes). */
+      legalRequired?: boolean;
     },
     context: AuditContext,
   ): Promise<'UPDATED' | 'CONFLICT' | 'LEGAL_MISSING'> {
     return inTransaction(this.pool, async (client) => {
       const status = input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-      if (input.decision === 'APPROVE') {
+      if (input.decision === 'APPROVE' && input.legalRequired !== false) {
         // Law 18-05: a seller goes live only with its complete legal identity on file.
         const legal = await client.query<{ complete: boolean }>(
           `SELECT (legal_name IS NOT NULL AND register_kind IS NOT NULL AND register_number IS NOT NULL

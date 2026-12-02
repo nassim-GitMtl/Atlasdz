@@ -24,6 +24,7 @@ import {
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
 import { CATALOG_REPOSITORY, type CatalogRepositoryPort } from './catalog-infrastructure.js';
+import { SELLER_LEGAL_REQUIRED, withoutSellerLegal } from '../seller-legal.js';
 
 type CatalogRequest = AuthenticatedRequest & CorrelatedRequest;
 
@@ -65,7 +66,10 @@ export const translateWriteError = (error: unknown): never => {
 @Controller('api/v1/catalog')
 @Public()
 export class CatalogController {
-  public constructor(@Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort) {}
+  public constructor(
+    @Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort,
+    @Inject(SELLER_LEGAL_REQUIRED) private readonly legalRequired: boolean,
+  ) {}
 
   @Get('products')
   public async list(@Query() query: Record<string, unknown>) {
@@ -83,7 +87,8 @@ export class CatalogController {
       ...(query['available'] === undefined ? {} : { available: query['available'] === 'true' }),
     });
     if (!parsed.success) throw new SafeApplicationError('VALIDATION_FAILED');
-    return CatalogProductListSchema.parse(await this.catalog.listProducts(parsed.data));
+    const list = CatalogProductListSchema.parse(await this.catalog.listProducts(parsed.data));
+    return this.legalRequired ? list : withoutSellerLegal(list);
   }
 
   @Get('categories')
@@ -95,14 +100,16 @@ export class CatalogController {
   public async product(@Param('slug') slug: string) {
     const product = await this.catalog.getProduct(validSlug(slug));
     if (product === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
-    return CatalogProductSchema.parse(product);
+    const parsed = CatalogProductSchema.parse(product);
+    return this.legalRequired ? parsed : withoutSellerLegal(parsed);
   }
 
   @Get('sellers/:slug')
   public async seller(@Param('slug') slug: string) {
     const seller = await this.catalog.getSeller(validSlug(slug));
     if (seller === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
-    return CatalogSellerSchema.parse(seller);
+    const parsed = CatalogSellerSchema.parse(seller);
+    return this.legalRequired ? parsed : withoutSellerLegal(parsed);
   }
 }
 

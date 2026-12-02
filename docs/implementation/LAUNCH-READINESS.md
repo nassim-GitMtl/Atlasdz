@@ -99,16 +99,17 @@ Prerequisites: the server is deployed (`infra/release/vps/README.md` §1–3) wi
 
 ## Required configuration and external blockers
 
-| Item                                                                                   | Where                                  | Status                                                         |
-| -------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| Server in Algeria (hosting law), domains (`.dz`), DNS A/AAAA                           | owner                                  | **external — not provided**                                    |
-| SMTP provider with SPF/DKIM for the sender domain                                      | `secrets/smtp-url`                     | **external — not provided** (API refuses live mode without it) |
-| Company legal facts (name, address, RC, NIF, contact, host)                            | `atlas.env` `ATLAS_LEGAL_*`            | **external — not provided**                                    |
-| Counsel review of legal pages, seller agreement, returns policy                        | `ATLAS_LEGAL_REVIEWED=true`            | **external — not provided**                                    |
-| Off-site backup target (e.g. rclone remote) and uptime monitor                         | ops                                    | **external — not provided**                                    |
-| SMS gateway for phone verification                                                     | `SMS_GATEWAY_URL`, `secrets/sms-token` | optional (sellers call to confirm without it)                  |
-| App store release: real shop domain in `mobile/eas.json`, signing keys, store accounts | owner                                  | **external — not provided**; web shop works without it         |
-| Secrets (DB passwords, identity key, action keys), PostgreSQL TLS chain                | `setup.sh`                             | generated on the server; back up `secrets/` off the machine    |
+| Item                                                                                             | Where                                                    | Status                                                                                                           |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Server in Algeria (hosting law), domains (`.dz`), DNS A/AAAA                                     | owner                                                    | **external — not provided**                                                                                      |
+| SMTP provider with SPF/DKIM for the sender domain                                                | `secrets/smtp-url`                                       | **external — not provided** (API refuses live mode without it)                                                   |
+| Company legal facts (name, address, RC, NIF, contact, host)                                      | `atlas.env` `ATLAS_LEGAL_*`                              | **external — not provided**                                                                                      |
+| Counsel review of legal pages, seller agreement, returns policy                                  | `ATLAS_LEGAL_REVIEWED=true`                              | **external — not provided**                                                                                      |
+| Off-site backup target (e.g. rclone remote) and uptime monitor                                   | ops                                                      | **external — not provided**                                                                                      |
+| Seller legal identity (register, NIF, address) at sign-up, staff document checks, verified badge | `ATLAS_SELLER_LEGAL_REQUIRED=true` (API + Seller Center) | **off by owner decision (2026-12-02)**: simple sign-up; law 18-05 expects it for the launch, decide with counsel |
+| SMS gateway for phone verification                                                               | `SMS_GATEWAY_URL`, `secrets/sms-token`                   | optional (sellers call to confirm without it)                                                                    |
+| App store release: real shop domain in `mobile/eas.json`, signing keys, store accounts           | owner                                                    | **external — not provided**; web shop works without it                                                           |
+| Secrets (DB passwords, identity key, action keys), PostgreSQL TLS chain                          | `setup.sh`                                               | generated on the server; back up `secrets/` off the machine                                                      |
 
 ## Deployment and rollback
 

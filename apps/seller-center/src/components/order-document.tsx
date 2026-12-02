@@ -94,17 +94,11 @@ export function OrderDocument({
               </dd>
             </dl>
           ) : (
+            // No legal identity on file (the legal identity tools may be switched off).
             <p>
               <strong>
                 <bdi>{snapshot.sellerName}</bdi>
               </strong>
-              <br />
-              {lang(
-                locale,
-                'Identité légale non renseignée par le vendeur au moment de la commande.',
-                'لم يُكمل البائع معلوماته القانونية وقت الطلب.',
-                'The seller had not completed its legal identity when the order was placed.',
-              )}
             </p>
           )}
           <p className="order-document__shop">

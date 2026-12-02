@@ -30,6 +30,7 @@ import {
   type LoginSpace,
   type PasswordIdentityRepository,
 } from './password-identity.js';
+import { SELLER_LEGAL_REQUIRED } from '../../seller-legal.js';
 
 export const PASSWORD_IDENTITY = Symbol('atlas.password-identity');
 
@@ -103,6 +104,7 @@ export class AuthController {
     @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
     @Inject(MARKETPLACE_NOTIFIER) private readonly notifier: MarketplaceNotifier,
     @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
+    @Inject(SELLER_LEGAL_REQUIRED) private readonly sellerLegalRequired: boolean,
   ) {}
 
   /** Optional link origin; must be one of this deployment's own web apps. */
@@ -180,8 +182,12 @@ export class AuthController {
       'legal',
     ]);
     const origin = this.allowedOrigin(raw['origin']);
-    // Law 18-05: the seller's register number, NIF, address and contacts are shown to buyers.
-    const legal = SellerLegalSchema.safeParse(raw['legal']);
+    // Law 18-05 tools (when switched on): the seller's register number, NIF, address and
+    // contacts are shown to buyers. Off: nothing is asked; a legal block sent anyway is kept.
+    const legal =
+      this.sellerLegalRequired || raw['legal'] !== undefined
+        ? SellerLegalSchema.safeParse(raw['legal'])
+        : { success: true as const, data: null };
     if (!legal.success) invalid('legal', 'INVALID');
     const input = {
       email: email(raw),
@@ -504,6 +510,7 @@ export class AdminSellersController {
   public constructor(
     @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
     @Inject(MARKETPLACE_NOTIFIER) private readonly notifier: MarketplaceNotifier,
+    @Inject(SELLER_LEGAL_REQUIRED) private readonly sellerLegalRequired: boolean,
   ) {}
 
   @Get()
@@ -543,7 +550,8 @@ export class AdminSellersController {
       checks !== null &&
       (checks as Record<string, unknown>)['register'] === true &&
       (checks as Record<string, unknown>)['taxId'] === true;
-    if (decision === 'APPROVE' && !verified) invalid('checks', 'VERIFICATION_REQUIRED');
+    if (decision === 'APPROVE' && !verified && this.sellerLegalRequired)
+      invalid('checks', 'VERIFICATION_REQUIRED');
     const reason = raw['reason'] === undefined ? undefined : text(raw, 'reason', 1000, true);
     if (decision === 'REJECT' && reason === undefined) invalid('reason');
     const input = { decision, reason };
@@ -553,7 +561,9 @@ export class AdminSellersController {
         decision: input.decision,
         reason: input.reason ?? null,
         staffUserId: principal.userId,
-        ...(decision === 'APPROVE'
+        // Off: approval needs no legal identity and records no register/NIF check.
+        legalRequired: this.sellerLegalRequired,
+        ...(decision === 'APPROVE' && this.sellerLegalRequired
           ? { checks: { register: true as const, taxId: true as const } }
           : {}),
       },
