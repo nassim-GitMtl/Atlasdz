@@ -30,7 +30,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] R4 Queues: seller requests two-column; offers/products tables; support (no seller tab for staff)
 - [x] R5 Audit log readable, grouped by day
 - [x] S1 Seller imports courier prices (Yalidine per commune, EcoTrack per wilaya): preview, apply, unserved communes off
-- [ ] Deploy test copy (authorized)
+- [x] Deploy test copy (authorized): f708366, Supabase 000059
 
 ## Open
 
@@ -43,5 +43,5 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 ## Notes
 
 - Couriers: docs/implementation/COURIERS.md; launch status: LAUNCH-READINESS.md.
-- Test copy: shop auto-deploys; API + Seller Center (af81ecd) by hand; Supabase at 000058.
+- Test copy: shop auto-deploys; API + Seller Center (f708366) by hand; Supabase at 000059.
 - `eas.json` preview/testflight builds point at the test copy.
