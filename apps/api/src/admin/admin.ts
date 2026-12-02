@@ -267,6 +267,14 @@ export class AdminService {
     return removed !== null;
   }
 
+  public queues() {
+    return staffQueues(this.pool);
+  }
+
+  public trends(days: 7 | 30) {
+    return dailyTrends(this.pool, days);
+  }
+
   public async dashboard() {
     const result = await this.pool.query<Record<string, string | null>>(
       `SELECT
@@ -293,6 +301,10 @@ export class AdminService {
         (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
           WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'EXPIRED'
             AND so.closed_at > clock_timestamp() - interval '30 days') AS expired_orders_30d,
+        (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
+          WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'AWAITING_SELLER'
+            AND so.created_at < clock_timestamp() - interval '6 hours') AS late_orders,
+        (SELECT count(*) FROM commerce.support_cases WHERE status = 'ESCALATED') AS open_escalations,
         (SELECT count(*) FROM sellers.sellers WHERE holiday_until > now()) AS sellers_on_holiday,
         (SELECT count(*) FROM commerce.stock_alerts WHERE notified_at IS NULL) AS waiting_stock_alerts,
         (SELECT count(DISTINCT product_id) FROM catalog.product_reports WHERE status = 'OPEN') AS open_reports,
@@ -328,6 +340,91 @@ export class AdminService {
       ]),
     );
   }
+}
+
+export interface DayTrend {
+  readonly day: string;
+  readonly orders: number;
+  readonly deliveredMinor: number;
+  readonly failed: number;
+}
+
+/**
+ * What waits for staff (menu counts and the dashboard's to-do list): approvals, reports,
+ * escalated support and real orders waiting for their seller for 6 hours or more.
+ */
+export async function staffQueues(pool: Pool): Promise<Record<string, number>> {
+  const result = await pool.query<Record<string, string>>(
+    `SELECT
+      (SELECT count(*) FROM sellers.sellers WHERE status = 'PENDING_REVIEW' AND NOT is_synthetic) AS sellers,
+      (SELECT count(*) FROM catalog.product_submissions WHERE status = 'PENDING_REVIEW') AS products,
+      (SELECT count(*) FROM offers.offers WHERE status = 'PENDING_REVIEW') AS offers,
+      (SELECT count(DISTINCT product_id) FROM catalog.product_reports WHERE status = 'OPEN') AS reports,
+      (SELECT count(*) FROM commerce.support_cases WHERE status = 'ESCALATED') AS escalations,
+      (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
+        WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'AWAITING_SELLER'
+          AND so.created_at < clock_timestamp() - interval '6 hours') AS late_orders`,
+  );
+  const row = result.rows[0] ?? {};
+  return {
+    sellers: Number(row['sellers'] ?? 0),
+    products: Number(row['products'] ?? 0),
+    offers: Number(row['offers'] ?? 0),
+    reports: Number(row['reports'] ?? 0),
+    escalations: Number(row['escalations'] ?? 0),
+    lateOrders: Number(row['late_orders'] ?? 0),
+  };
+}
+
+/**
+ * Real (cash-on-delivery) orders per Algiers day over the last `days` days: orders placed (one
+ * per shop), value delivered (on the day the delivery was confirmed) and failed deliveries.
+ */
+export async function dailyTrends(pool: Pool, days: 7 | 30): Promise<DayTrend[]> {
+  const result = await pool.query<{
+    day: string;
+    orders: string;
+    delivered_minor: string;
+    failed: string;
+  }>(
+    `WITH today AS (SELECT (clock_timestamp() AT TIME ZONE 'Africa/Algiers')::date AS d),
+     days AS (
+       SELECT generate_series(today.d - ($1::int - 1), today.d, interval '1 day')::date AS day
+       FROM today
+     ),
+     live AS (
+       SELECT so.id, so.created_at, so.snapshot FROM commerce.seller_orders so
+       JOIN commerce.orders o ON o.id = so.order_id AND o.payment_state = 'CASH_ON_DELIVERY'
+       WHERE so.created_at > clock_timestamp() - make_interval(days => $1::int + 2)
+     ),
+     placed AS (
+       SELECT (created_at AT TIME ZONE 'Africa/Algiers')::date AS day, count(*) AS n FROM live GROUP BY 1
+     ),
+     outcomes AS (
+       SELECT (h.occurred_at AT TIME ZONE 'Africa/Algiers')::date AS day,
+         sum((so.snapshot->>'totalMinor')::bigint) FILTER (WHERE h.status = 'DELIVERED') AS delivered,
+         count(*) FILTER (WHERE h.status = 'DELIVERY_FAILED') AS failed
+       FROM commerce.seller_order_history h
+       JOIN commerce.seller_orders so ON so.id = h.seller_order_id
+       JOIN commerce.orders o ON o.id = so.order_id AND o.payment_state = 'CASH_ON_DELIVERY'
+       WHERE h.status IN ('DELIVERED', 'DELIVERY_FAILED')
+         AND h.occurred_at > clock_timestamp() - make_interval(days => $1::int + 2)
+       GROUP BY 1
+     )
+     SELECT to_char(days.day, 'YYYY-MM-DD') AS day, COALESCE(placed.n, 0) AS orders,
+       COALESCE(outcomes.delivered, 0) AS delivered_minor, COALESCE(outcomes.failed, 0) AS failed
+     FROM days
+     LEFT JOIN placed ON placed.day = days.day
+     LEFT JOIN outcomes ON outcomes.day = days.day
+     ORDER BY days.day`,
+    [days],
+  );
+  return result.rows.map((row) => ({
+    day: row.day,
+    orders: Number(row.orders),
+    deliveredMinor: Number(row.delivered_minor),
+    failed: Number(row.failed),
+  }));
 }
 
 /** Seller orders that still need the seller or the customer: an account cannot close then. */

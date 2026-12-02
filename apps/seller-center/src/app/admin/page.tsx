@@ -9,7 +9,16 @@ import {
 } from '@/components/admin-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { getCategories, getDashboard, getReviews, getSellers } from '@/lib/admin';
+import {
+  getCategories,
+  getDashboard,
+  getQueues,
+  getReviews,
+  getSellers,
+  getTrends,
+} from '@/lib/admin';
+import { TrendBars } from '@/components/trend-bars';
+import { adminTodoCopy, QUEUE_LINKS } from '@/lib/admin-todo-copy';
 import { adminCopy } from '@/lib/admin-copy';
 import { href, localeFrom, money, type SearchParams, localized, intlLocale } from '@/lib/i18n';
 import { accessToken, accountKind, isAdministrator } from '@/lib/session';
@@ -39,6 +48,20 @@ export default async function Admin({
     }));
   // Loaded on its own: moderation stays reachable even if one list is unavailable.
   const reviews = result.error ? null : await getReviews(token).catch(() => null);
+  const query = await searchParams;
+  const days = query.days === '7' ? 7 : 30;
+  const [queues, trends] = await Promise.all([
+    getQueues(token).catch(() => null),
+    getTrends(token, days).catch(() => null),
+  ]);
+  const todo = adminTodoCopy[locale];
+  const dayLabel = (value: string) =>
+    new Intl.DateTimeFormat(intlLocale(locale), {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(`${value}T00:00:00Z`));
+  const realOrders = trends?.days.some((d) => d.orders + d.failed + d.deliveredMinor > 0);
   const day = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium' });
   return (
     <Shell locale={locale} currentPath="/admin" signedIn>
@@ -49,6 +72,70 @@ export default async function Admin({
           <div className="page-heading">
             <h1>{t.title}</h1>
           </div>
+          {queues && (
+            <section aria-labelledby="admin-todo">
+              <h2 id="admin-todo">{todo.todo}</h2>
+              <ul className="todo-grid">
+                {(Object.keys(QUEUE_LINKS) as (keyof typeof QUEUE_LINKS)[]).map((key) => (
+                  <li key={key} className={queues[key] > 0 ? 'is-waiting' : ''}>
+                    <a href={href(QUEUE_LINKS[key], locale)}>
+                      <strong>{queues[key]}</strong>
+                      <span>{todo.queues[key]}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {trends && (
+            <section aria-labelledby="admin-trends">
+              <div className="panel-head">
+                <h2 id="admin-trends">{todo.trends}</h2>
+                <nav className="trend-range" aria-label={todo.trends}>
+                  {([7, 30] as const).map((span) => (
+                    <a
+                      key={span}
+                      href={`${href('/admin', locale)}&days=${span}`}
+                      className={span === days ? 'button small' : 'button secondary small'}
+                      aria-current={span === days ? 'page' : undefined}
+                    >
+                      {span === 7 ? todo.days7 : todo.days30}
+                    </a>
+                  ))}
+                </nav>
+              </div>
+              {!realOrders && <p className="muted">{todo.noRealOrders}</p>}
+              <div className="trend-grid">
+                <TrendBars
+                  id="trend-orders"
+                  title={todo.orders}
+                  days={trends.days.map((d) => d.day)}
+                  values={trends.days.map((d) => d.orders)}
+                  format={(value) => String(value)}
+                  dayLabel={dayLabel}
+                  showTable={todo.showTable}
+                />
+                <TrendBars
+                  id="trend-delivered"
+                  title={todo.delivered}
+                  days={trends.days.map((d) => d.day)}
+                  values={trends.days.map((d) => d.deliveredMinor)}
+                  format={(value) => money(value, locale)}
+                  dayLabel={dayLabel}
+                  showTable={todo.showTable}
+                />
+                <TrendBars
+                  id="trend-failed"
+                  title={todo.failed}
+                  days={trends.days.map((d) => d.day)}
+                  values={trends.days.map((d) => d.failed)}
+                  format={(value) => String(value)}
+                  dayLabel={dayLabel}
+                  showTable={todo.showTable}
+                />
+              </div>
+            </section>
+          )}
           <section aria-labelledby="admin-metrics">
             <h2 id="admin-metrics">{t.dashboard}</h2>
             <dl className="admin-metrics">

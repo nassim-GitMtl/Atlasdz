@@ -1508,6 +1508,33 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       ).rows[0]?.n,
       1,
     );
+    // To-do dashboard: queue counts for the menu (any staff), daily trends of real orders.
+    await http().get('/api/v1/admin/dashboard/queues').set(bearer(seller)).expect(403);
+    const queues = (
+      await http().get('/api/v1/admin/dashboard/queues').set(bearer(staff)).expect(200)
+    ).body;
+    assert.deepEqual(Object.keys(queues).sort(), [
+      'escalations',
+      'lateOrders',
+      'offers',
+      'products',
+      'reports',
+      'sellers',
+    ]);
+    const week = (
+      await http().get('/api/v1/admin/dashboard/trends?days=7').set(bearer(staff)).expect(200)
+    ).body.days as { day: string; orders: number }[];
+    assert.equal(week.length, 7);
+    assert.ok(week.reduce((sum, day) => sum + day.orders, 0) >= 1, 'today counts the new order');
+    assert.equal(
+      (await http().get('/api/v1/admin/dashboard/trends').set(bearer(staff)).expect(200)).body.days
+        .length,
+      30,
+    );
+    await http().get('/api/v1/admin/dashboard/trends?days=5').set(bearer(staff)).expect(422);
+    const todo = (await http().get('/api/v1/admin/dashboard').set(bearer(staff)).expect(200)).body;
+    assert.equal(typeof todo.lateOrders, 'number');
+    assert.equal(typeof todo.openEscalations, 'number');
     assert.equal(
       mailer.sent.filter(
         (mail) =>

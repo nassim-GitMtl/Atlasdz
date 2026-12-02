@@ -19,7 +19,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 ## Admin (owner: these three, each deployed to the test copy)
 
 - [x] A1 Orders desk: all orders, search (ref, phone, email), filters, order detail
-- [ ] A2 To-do dashboard: queues with links, menu counts, 7/30-day trends
+- [x] A2 To-do dashboard: queues with links, menu counts, 7/30-day trends
 - [ ] A3 Seller performance: acceptance, time to accept, cancellations, failures, rating; flags
 
 ## Open

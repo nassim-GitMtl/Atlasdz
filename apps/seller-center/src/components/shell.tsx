@@ -37,7 +37,8 @@ import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { adminCopy } from '@/lib/admin-copy';
-import { accountKind, isAdministrator, otherSpace } from '@/lib/session';
+import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
+import { getQueues } from '@/lib/admin';
 
 const groups = {
   fr: {
@@ -98,6 +99,8 @@ interface NavItem {
   readonly label: string;
   readonly Icon: Icon;
   readonly prefix?: boolean;
+  /** Items waiting there (staff queues). */
+  readonly count?: number;
 }
 
 function NavGroup({
@@ -114,7 +117,7 @@ function NavGroup({
   return (
     <div className="nav-group">
       <span className="nav-group__title">{title}</span>
-      {items.map(({ path, label, Icon, prefix }) => {
+      {items.map(({ path, label, Icon, prefix, count }) => {
         const active = prefix ? currentPath.startsWith(path) : currentPath === path;
         return (
           <Link
@@ -125,6 +128,7 @@ function NavGroup({
           >
             <Icon aria-hidden="true" size={20} weight={active ? 'fill' : 'regular'} />
             {label}
+            {count !== undefined && count > 0 && <span className="nav-count">{count}</span>}
           </Link>
         );
       })}
@@ -150,6 +154,7 @@ export async function Shell({
   // Older sessions have no hint: show both menus; the API still decides what each can do.
   const kind = signedIn ? await accountKind() : undefined;
   const switchTo = signedIn ? await otherSpace() : undefined;
+  let supportCount = 0;
   const shop: NavItem[] = [
     { path: '/', label: g.dashboard, Icon: SquaresFour },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
@@ -181,9 +186,33 @@ export async function Shell({
       { path: '/admin/audit', label: g.audit, Icon: ClockCounterClockwise },
       { path: '/admin/staff', label: staffCopy[locale].title, Icon: UserGear },
     );
+  // What waits for staff, shown on the menu (left out if the counts cannot be read).
+  if (kind === 'staff') {
+    const token = await accessToken();
+    const queues = token ? await getQueues(token).catch(() => null) : null;
+    if (queues) {
+      const counts: Record<string, number> = {
+        '/moderation': queues.offers,
+        '/moderation/products': queues.products,
+        '/moderation/sellers': queues.sellers,
+        '/admin/reports': queues.reports,
+        '/admin/orders': queues.lateOrders,
+      };
+      staff.forEach((item, index) => {
+        const count = counts[item.path];
+        if (count !== undefined) staff[index] = { ...item, count };
+      });
+      supportCount = queues.escalations;
+    }
+  }
   // Sellers already reach support from their own menu.
   if (kind === 'staff')
-    staff.splice(3, 0, { path: '/support', label: g.escalations, Icon: Lifebuoy });
+    staff.splice(3, 0, {
+      path: '/support',
+      label: g.escalations,
+      Icon: Lifebuoy,
+      ...(supportCount > 0 ? { count: supportCount } : {}),
+    });
   const common: NavItem[] = [
     { path: '/notifications', label: g.notifications, Icon: Bell },
     {

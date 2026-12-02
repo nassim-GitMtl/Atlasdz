@@ -364,3 +364,28 @@ export const getAdminOrder = (token: string, sellerOrderId: string) =>
     }),
     token,
   );
+
+// To-do dashboard: what waits for staff, and daily trends of real orders.
+const Queues = z.object({
+  sellers: z.number(),
+  products: z.number(),
+  offers: z.number(),
+  reports: z.number(),
+  escalations: z.number(),
+  lateOrders: z.number(),
+});
+export type StaffQueues = z.infer<typeof Queues>;
+export const getQueues = (token: string) => call('/api/v1/admin/dashboard/queues', Queues, token);
+const DayTrend = z.object({
+  day: z.string(),
+  orders: z.number(),
+  deliveredMinor: z.number(),
+  failed: z.number(),
+});
+export type DayTrend = z.infer<typeof DayTrend>;
+export const getTrends = (token: string, days: 7 | 30) =>
+  call(
+    `/api/v1/admin/dashboard/trends?days=${days}`,
+    z.object({ days: DayTrend.array().max(31) }),
+    token,
+  );

@@ -62,6 +62,25 @@ export class AdminController {
     return this.admin.dashboard();
   }
 
+  /** What waits for staff (menu counts): any staff member, not only dashboard readers. */
+  @Get('dashboard/queues')
+  @RequirePermission('offer.approve', GLOBAL)
+  @RateLimited('authenticated', 'admin.dashboard.queues')
+  public async queues(@Req() request: StaffRequest) {
+    staff(request);
+    return this.admin.queues();
+  }
+
+  @Get('dashboard/trends')
+  @RequirePermission('marketplace.dashboard', GLOBAL)
+  @RateLimited('authenticated', 'admin.dashboard')
+  public async trends(@Req() request: StaffRequest, @Query('days') days?: string) {
+    staff(request);
+    if (days !== undefined && days !== '7' && days !== '30')
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    return { days: await this.admin.trends(days === '7' ? 7 : 30) };
+  }
+
   @Get('categories')
   @RequirePermission('catalog.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.categories.read')

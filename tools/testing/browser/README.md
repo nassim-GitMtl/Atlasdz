@@ -121,6 +121,11 @@ between administration and the shop with a new code, and signs in to the shop as
 from every shop, filters (closed) and searches by reference (a too-short search is explained),
 opens an order with its items, buyer details and history; a seller cannot open it.
 
+`admin-dashboard.mjs` (Seller Center, API, local database; run with
+`node --env-file=.env.local admin-dashboard.mjs <repo> <output dir>`): an administrator signs in
+with an authenticator code; the dashboard's to-do cards match the database and link to each
+queue, the menu shows the same counts, and the trends switch between 30 and 7 days with tables.
+
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,
 lines, totals, no site chrome) and the seller opens its parcel copy. Cancels the order at the end.
