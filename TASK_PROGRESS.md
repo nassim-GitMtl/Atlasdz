@@ -35,7 +35,8 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 ## Pilot (owner: test orders with friends on the test copy)
 
 - [x] P1 Pilot checkout mode: real accounts, test orders only; banner; 24 h expiry
-- [ ] P2 Deploy with ATLAS_PILOT_CHECKOUT=true (API + shop); owner sets up a test shop
+- [x] P2 Deployed with ATLAS_PILOT_CHECKOUT=true (API + shop), 7aca3cc
+- [ ] **[owner]** P3 A test shop with approved products, offers and delivery prices
 
 ## Open
 
