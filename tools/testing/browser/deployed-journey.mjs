@@ -202,6 +202,15 @@ await step('seller proposes a product', sp, async () => {
   // Two sizes: buyers choose one, each size is an offer of its own.
   await sp.selectOption('#variantKind', 'size');
   await sp.fill('#variantLabels', `${size}, 160 × 230 cm`);
+  // One or two photos are required with a proposal (staff see them before approving).
+  const shot = await (await context(400)).newPage();
+  await shot.setContent(
+    '<div style="width:400px;height:400px;background:linear-gradient(135deg,#c8f03c,#2957f5)"></div>',
+  );
+  const png = await shot.screenshot({ clip: { x: 0, y: 0, width: 400, height: 400 } });
+  await sp
+    .locator('#photo1')
+    .setInputFiles({ name: 'tapis-proposition.png', mimeType: 'image/png', buffer: png });
   await submit(sp, 'form:has(#titleFr)');
   await sp.getByText(product.fr).first().waitFor({ timeout: 15000 });
 });
@@ -305,7 +314,7 @@ await step(
     await sp.locator('form:has(#price) button:not([type=button])').last().click();
     await sp.waitForTimeout(2000);
     await st.goto(`${SELLER}/admin/sellers`);
-    await st.locator('tr', { hasText: store }).getByRole('link').click();
+    await st.locator('tr', { hasText: store }).locator('a.row-open').click();
     const row = st.locator('tr', { hasText: product.fr });
     await row.getByText('Promo').waitFor({ timeout: 15000 });
     await row.locator('form:has(input[value=suspend-offer]) button').click();

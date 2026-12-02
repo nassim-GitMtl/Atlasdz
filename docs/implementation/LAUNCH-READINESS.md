@@ -126,6 +126,12 @@ migrate, start; §5 operations, restore, rollback). Summary:
 
 ## Journey results (production images, local staging, 2026-11-28)
 
+**Re-run 2026-12-02 on `f2a0d8c`** (in-place upgrade of the same staging data, migrations
+000056–000059 applied by the release image): `deployed-journey.mjs` 28/28 with `KEEP_DATA=1`
+(account deletion skipped by design), `deployed-shop.mjs` 5/5, monitor clean after a manual
+backup (the laptop's sleep had delayed the 24-hour loop; a dump lists the new tables). The
+journey now attaches the proposal photo and opens a shop from the redesigned sellers list.
+
 Stack: images built from commit `9af77b2`, fresh PostgreSQL 17 with TLS, **47/47 migrations
 applied from zero** by the release migration image, Caddy HTTPS, Mailpit over STARTTLS, live COD.
 `tools/testing/browser/deployed-journey.mjs` — **28/28 steps passed**, then **27/27** on a second
