@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import {
+  GUEST_PLACEHOLDER_EMAIL_DOMAIN,
   SafeApplicationError,
   SellerHolidayInputSchema,
   SellerLegalSchema,
   UuidSchema,
+  isPlaceholderEmail,
 } from '@atlas/contracts';
 import type { SessionSelfService } from '@atlas/identity';
 import type { RuntimeConfig } from '@atlas/platform';
@@ -68,7 +71,8 @@ function text(body: Body, key: string, max: number, multiline = false): string {
 
 function email(body: Body): string {
   const value = normalizeEmail(text(body, 'email', 254));
-  if (!EMAIL.test(value)) invalid('email');
+  // `.invalid` addresses are reserved for guests who order without an email.
+  if (!EMAIL.test(value) || isPlaceholderEmail(value)) invalid('email');
   return value;
 }
 
@@ -154,16 +158,20 @@ export class AuthController {
   public async registerGuest(@Req() request: Request, @Body() body: unknown) {
     this.throttle('register', request.ip ?? 'unknown');
     const raw = object(body, ['email', 'locale', 'origin']);
-    const address = email(raw);
+    // The email is optional: without one, the account gets a reserved address that never
+    // receives mail, and the buyer follows the order through its private link.
+    const withEmail = raw['email'] !== undefined && raw['email'] !== '';
+    const address = withEmail ? email(raw) : `${randomUUID()}@${GUEST_PLACEHOLDER_EMAIL_DOMAIN}`;
     const requestedLocale = locale(raw);
     const origin = this.allowedOrigin(raw['origin']);
-    this.throttle('register', address);
+    if (withEmail) this.throttle('register', address);
     const result = await this.identity.registerGuest(
       { email: address, locale: requestedLocale },
       { correlationId: request.correlationId },
     );
     if (result.status === 'CONFLICT') throw new SafeApplicationError('ACCOUNT_CONFLICT');
-    this.notifier.guestAccount(address, requestedLocale, result.setPasswordToken, origin);
+    if (withEmail)
+      this.notifier.guestAccount(address, requestedLocale, result.setPasswordToken, origin);
     return { status: 'AUTHENTICATED', ...result.session };
   }
 

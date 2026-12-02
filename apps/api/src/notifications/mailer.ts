@@ -1,3 +1,4 @@
+import { isPlaceholderEmail } from '@atlas/contracts';
 import type { RuntimeConfig } from '@atlas/platform';
 import nodemailer, { type Transporter } from 'nodemailer';
 import type { Logger } from 'pino';
@@ -65,6 +66,15 @@ export function createMailer(config: RuntimeConfig, logger: Logger): Mailer {
   return ['local', 'test'].includes(config.nodeEnv)
     ? new LogMailer(logger)
     : new UnconfiguredMailer(logger);
+}
+
+/** Drops messages to the reserved addresses of guests who ordered without an email. */
+export class PlaceholderGuardMailer implements Mailer {
+  public constructor(private readonly inner: Mailer) {}
+  public async send(message: MailMessage): Promise<void> {
+    if (isPlaceholderEmail(message.to)) return;
+    await this.inner.send(message);
+  }
 }
 
 /** Fire-and-forget delivery that never fails the request that triggered it. */

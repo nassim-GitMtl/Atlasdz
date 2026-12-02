@@ -105,12 +105,19 @@ export async function registerCustomer(
   );
 }
 
-/** Guest checkout: the API creates the account, signs it in and emails a set-password link. */
-export async function registerGuest(email: string, locale: 'fr' | 'ar' | 'en', clientIp?: string) {
+/**
+ * Guest checkout: the API creates the account, signs it in and emails a set-password link.
+ * Without an email (null), the buyer follows the order through its private link instead.
+ */
+export async function registerGuest(
+  email: string | null,
+  locale: 'fr' | 'ar' | 'en',
+  clientIp?: string,
+) {
   const result = LoginResponse.safeParse(
     await post(
       '/api/v1/auth/register/guest',
-      { email, locale, origin: process.env['CUSTOMER_WEB_ORIGIN'] },
+      { ...(email ? { email } : {}), locale, origin: process.env['CUSTOMER_WEB_ORIGIN'] },
       clientIp,
     ),
   );

@@ -4,6 +4,7 @@ import {
   CloseSellerOrderInputSchema,
   CreateCheckoutQuoteInputSchema,
   CustomerOrderSchema,
+  OrderFollowLinkSchema,
   SafeApplicationError,
   SellerOrderSchema,
   SellerOrderStatusSchema,
@@ -38,6 +39,7 @@ import {
   type OrderRepositoryPort,
 } from './order-infrastructure.js';
 import type { CheckoutPolicy } from '@atlas/commerce';
+import { ORDER_CONFIRMATION, type OrderConfirmationService } from './order-confirmation.js';
 import { COD_RISK, type CodRiskService } from './cod-risk.js';
 type OrderRequest = AuthenticatedRequest & CorrelatedRequest;
 const id = (value: string) => {
@@ -151,7 +153,12 @@ export class CheckoutController {
 }
 @Controller('api/v1/orders')
 export class CustomerOrdersController {
-  constructor(@Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort) {}
+  constructor(
+    @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort,
+    @Optional()
+    @Inject(ORDER_CONFIRMATION)
+    private readonly confirmations: OrderConfirmationService | null = null,
+  ) {}
   @Post('seller-orders/:sellerOrderId/confirm-delivery')
   @HttpCode(200)
   @RequirePermission('order.confirm_delivery')
@@ -195,6 +202,22 @@ export class CustomerOrdersController {
     const order = await this.orders.getCustomerOrder(customer(req), id(orderId));
     if (!order) throw new SafeApplicationError('ORDER_NOT_FOUND');
     return CustomerOrderSchema.parse(order);
+  }
+  /** The buyer's private link to follow the order without signing in (guests without email). */
+  @Get(':orderId/follow-link')
+  @RequirePermission('order.read')
+  @RateLimited('authenticated', 'commerce.order.read')
+  async followLink(
+    @Req() req: OrderRequest,
+    @Param('orderId') orderId: string,
+    @Query('lang') lang?: string,
+  ) {
+    const order = await this.orders.getCustomerOrder(customer(req), id(orderId));
+    if (!order) throw new SafeApplicationError('ORDER_NOT_FOUND');
+    const locale = lang === 'ar' || lang === 'en' ? lang : 'fr';
+    const url =
+      this.confirmations === null ? null : await this.confirmations.followLink(order.id, locale);
+    return OrderFollowLinkSchema.parse({ url });
   }
   @Post('seller-orders/:sellerOrderId/cancel')
   @HttpCode(200)

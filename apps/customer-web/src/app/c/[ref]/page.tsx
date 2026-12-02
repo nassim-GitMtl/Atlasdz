@@ -4,7 +4,7 @@ import { SiteChrome } from '@/components/site-chrome';
 import { formatMoney } from '@/lib/catalog-view';
 import { getConfirmation } from '@/lib/confirmation-api';
 import { lang, localizedHref, type SearchParams, resolveLocale } from '@/lib/i18n';
-import { orderDate } from '@/lib/orders-copy';
+import { liveCheckoutEnabled, orderDate, orderText } from '@/lib/orders-copy';
 import { answerConfirmationAction } from './actions';
 
 // The link is a credential: never indexed, never sent on as a referrer.
@@ -57,10 +57,22 @@ export default async function ConfirmOrder({
                   '(cash on delivery)',
                 )}
               </p>
-              <p>
-                {lang(locale, 'Vendeurs', 'البائعون', 'Sellers')} :{' '}
-                <bdi>{view.sellerNames.join(', ')}</bdi>
-              </p>
+              {view.sellerOrders?.length ? (
+                // Where each seller's part stands: the link is also the order's follow-up page.
+                <ul className="follow-status">
+                  {view.sellerOrders.map((part) => (
+                    <li key={part.sellerName}>
+                      <bdi>{part.sellerName}</bdi>
+                      <strong>{orderText(locale, liveCheckoutEnabled())[part.status]}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  {lang(locale, 'Vendeurs', 'البائعون', 'Sellers')} :{' '}
+                  <bdi>{view.sellerNames.join(', ')}</bdi>
+                </p>
+              )}
               {view.answer === null ? (
                 <form action={answerConfirmationAction} className="order-form">
                   <input type="hidden" name="ref" value={decodeURIComponent(ref)} />

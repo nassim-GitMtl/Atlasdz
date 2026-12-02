@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { COURIER_STAGE_LABELS, UuidSchema } from '@atlas/contracts';
+import { COURIER_STAGE_LABELS, UuidSchema, isPlaceholderEmail } from '@atlas/contracts';
 import { SiteChrome } from '@/components/site-chrome';
 import { ReorderForm } from '@/components/reorder-form';
 import { OrderForm } from '@/components/order-forms';
@@ -7,7 +7,9 @@ import { ReviewForm } from '@/components/review-form';
 import { reviewCopy } from '@/lib/review-copy';
 import { SellerSummary, OrderError, DeliveryContactSummary } from '@/components/order-summary';
 import { customerToken } from '@/lib/cart-api';
-import { getOrder, OrderApiError } from '@/lib/orders-api';
+import { getFollowLink, getOrder, OrderApiError } from '@/lib/orders-api';
+import { getAccount } from '@/lib/account-api';
+import { FollowLink } from '@/components/follow-link';
 import { getOrderReviews } from '@/lib/reviews-api';
 import { liveCheckoutEnabled, orderText, orderDate } from '@/lib/orders-copy';
 import { orderProgress } from '@/lib/order-progress';
@@ -47,6 +49,16 @@ export default async function OrderDetail({
         ),
     ),
   );
+  // Ordered without an email: the private link is the way back to this order.
+  const follow =
+    token && result.order
+      ? await getAccount(token)
+          .then((account) =>
+            isPlaceholderEmail(account.email) ? getFollowLink(token, orderId, locale) : null,
+          )
+          .then((link) => link?.url ?? null)
+          .catch(() => null)
+      : null;
   const rate = reviewCopy[locale];
   return (
     <SiteChrome locale={locale} pathname={path} searchParams={query}>
@@ -54,6 +66,7 @@ export default async function OrderDetail({
         <Link href={localizedHref('/orders', locale)}>{t.title}</Link>
         <h1>{query.placed === '1' && result.order ? t.received : t.detail}</h1>
         <p className="cart-notice">{t.notice}</p>
+        {follow && <FollowLink url={follow} locale={locale} />}
         {result.order ? (
           <>
             <p className="order-id">

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { isPlaceholderEmail } from '@atlas/contracts';
 import { ChangePasswordForm, DeleteAccountForm, PhoneForm } from '@/components/account-forms';
 import { CustomerSessionForm } from '@/components/cart-forms';
 import { SiteChrome } from '@/components/site-chrome';
@@ -25,6 +26,7 @@ export default async function Account({
   const data = await Promise.all([getAccount(token), getPhone(token)]).catch(() => null);
   if (data === null) redirect(localizedHref('/login', locale));
   const [account, phone] = data;
+  const noEmail = isPlaceholderEmail(account.email);
   // Products the customer waits for (optional: an outage hides the list, not the page).
   const alerts = await listStockAlerts(token).catch(() => []);
   return (
@@ -34,21 +36,37 @@ export default async function Account({
         <div className="auth-grid">
           <div className="cart-empty">
             <h2>{t.email}</h2>
-            <p dir="ltr">{account.email}</p>
-            <p>{account.emailVerified ? t.verified : t.unverified}</p>
-            {!account.emailVerified && (
-              <Link href={localizedHref('/verify-email', locale)}>{t.resend}</Link>
+            {noEmail ? (
+              // Ordered with a name and a phone only: the order's private link follows it.
+              <p>
+                {lang(
+                  locale,
+                  'Aucun e-mail : suivez vos commandes avec leur lien privé, ou ci-dessous sur cet appareil.',
+                  'لا يوجد بريد: تابع طلباتك عبر رابطها الخاص، أو أدناه على هذا الجهاز.',
+                  'No email: follow your orders with their private link, or below on this device.',
+                )}
+              </p>
+            ) : (
+              <>
+                <p dir="ltr">{account.email}</p>
+                <p>{account.emailVerified ? t.verified : t.unverified}</p>
+                {!account.emailVerified && (
+                  <Link href={localizedHref('/verify-email', locale)}>{t.resend}</Link>
+                )}
+              </>
             )}
             <p>
               <Link href={localizedHref('/orders', locale)}>{t.orders}</Link>
             </p>
             <CustomerSessionForm locale={locale} logout />
           </div>
-          <div className="cart-empty">
-            <h2>{t.passwordTitle}</h2>
-            <p>{t.passwordBody}</p>
-            <ChangePasswordForm locale={locale} />
-          </div>
+          {!noEmail && (
+            <div className="cart-empty">
+              <h2>{t.passwordTitle}</h2>
+              <p>{t.passwordBody}</p>
+              <ChangePasswordForm locale={locale} />
+            </div>
+          )}
           {phone.required && (
             <div className="cart-empty">
               <h2>{t.phoneTitle}</h2>
@@ -99,7 +117,21 @@ export default async function Account({
             </a>
             <h3>{t.deleteTitle}</h3>
             <p>{t.deleteBody}</p>
-            <DeleteAccountForm locale={locale} />
+            {noEmail ? (
+              // No password to confirm with: support closes the account.
+              <p>
+                <Link href={localizedHref('/support', locale)}>
+                  {lang(
+                    locale,
+                    'Demander la suppression au support',
+                    'اطلب الحذف من الدعم',
+                    'Ask support to delete it',
+                  )}
+                </Link>
+              </p>
+            ) : (
+              <DeleteAccountForm locale={locale} />
+            )}
           </div>
         </div>
       </section>

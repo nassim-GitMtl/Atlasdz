@@ -2331,3 +2331,57 @@ dd.checkout-summary__total {
     max-width: none;
   }
 }
+
+/* Orders placed without an email: the private follow-up link, and the statuses it shows. */
+.follow-link {
+  display: grid;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid #c9d4fb;
+  border-radius: 14px;
+  background: #f7f9ff;
+}
+.follow-link h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.follow-link p {
+  margin: 0;
+  font-size: 14px;
+}
+.follow-link__row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.follow-link__row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d5dbe5;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.follow-link__row .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.follow-status {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.follow-status li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e3e7ef;
+  border-radius: 10px;
+}

@@ -24,9 +24,9 @@ export const orderCopy = {
     couponLabel: 'Code promo (facultatif)',
     couponHint: 'Code donné par un vendeur ; la réduction porte sur ses articles.',
     discount: 'Réduction',
-    guestEmail: 'Adresse e-mail (pour suivre la commande)',
+    guestEmail: 'Adresse e-mail (facultatif)',
     guestEmailHint:
-      'Pas besoin de compte : nous le créons avec cet e-mail et vous envoyons un lien pour choisir un mot de passe. Déjà client ?',
+      'Pour recevoir le suivi par e-mail et choisir un mot de passe plus tard. Sans e-mail, gardez le lien de suivi affiché après la commande. Déjà client ?',
     guestSignIn: 'Se connecter',
     exists:
       'Un compte existe déjà avec cet e-mail : connectez-vous pour terminer la commande (votre panier est conservé).',
@@ -159,9 +159,9 @@ export const orderCopy = {
     couponLabel: 'Discount code (optional)',
     couponHint: 'A code given by a seller; the discount applies to that seller’s items.',
     discount: 'Discount',
-    guestEmail: 'Email address (to follow the order)',
+    guestEmail: 'Email address (optional)',
     guestEmailHint:
-      'No account needed: we create it with this email and send you a link to choose a password. Already a customer?',
+      'To get updates by email and choose a password later. Without an email, keep the follow-up link shown after the order. Already a customer?',
     guestSignIn: 'Sign in',
     exists:
       'An account already exists with this email: sign in to finish the order (your cart is kept).',
@@ -289,9 +289,9 @@ export const orderCopy = {
     couponLabel: 'رمز التخفيض (اختياري)',
     couponHint: 'رمز يمنحه بائع؛ يُطبَّق التخفيض على منتجاته.',
     discount: 'تخفيض',
-    guestEmail: 'البريد الإلكتروني (لمتابعة الطلب)',
+    guestEmail: 'البريد الإلكتروني (اختياري)',
     guestEmailHint:
-      'لا حاجة إلى حساب: ننشئه بهذا البريد ونرسل لك رابطًا لاختيار كلمة المرور. لديك حساب؟',
+      'لتلقي المتابعة بالبريد واختيار كلمة مرور لاحقًا. بدون بريد، احتفظ برابط المتابعة الذي يظهر بعد الطلب. لديك حساب؟',
     guestSignIn: 'تسجيل الدخول',
     exists: 'يوجد حساب بهذا البريد: سجّل الدخول لإتمام الطلب (سلتك محفوظة).',
     limited: 'محاولات كثيرة. أعد المحاولة بعد دقائق.',

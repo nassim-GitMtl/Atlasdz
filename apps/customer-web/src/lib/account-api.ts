@@ -68,7 +68,11 @@ async function call<T>(
 export const getAccount = (token: string) =>
   call(
     '/api/v1/account',
-    z.object({ email: z.string(), locale: z.enum(['fr', 'ar']), emailVerified: z.boolean() }),
+    z.object({
+      email: z.string(),
+      locale: z.enum(['fr', 'ar', 'en']),
+      emailVerified: z.boolean(),
+    }),
     token,
   );
 export const getPhone = (token: string) =>

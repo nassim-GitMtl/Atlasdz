@@ -5,6 +5,7 @@ import {
   DeliveryDestinationSchema,
   NotificationPageSchema,
   NotificationReadResultSchema,
+  OrderFollowLinkSchema,
   type NotificationReadInput,
   type DeliveryContact,
   SupportDetailSchema,
@@ -150,6 +151,13 @@ export const readNotification = (token: string, input: NotificationReadInput) =>
   request('/api/v1/notifications/read', NotificationReadResultSchema, token, input);
 export const getOrder = (token: string, id: string) =>
   request(`/api/v1/orders/${encodeURIComponent(id)}`, CustomerOrderSchema, token);
+/** The buyer's private link to follow the order without signing in. */
+export const getFollowLink = (token: string, id: string, locale: 'fr' | 'ar' | 'en') =>
+  request(
+    `/api/v1/orders/${encodeURIComponent(id)}/follow-link?lang=${locale}`,
+    OrderFollowLinkSchema,
+    token,
+  );
 export const listSupport = (token: string, cursor?: string) =>
   request(
     `/api/v1/support${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,

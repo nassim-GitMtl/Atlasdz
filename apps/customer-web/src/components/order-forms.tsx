@@ -364,7 +364,6 @@ export function OrderForm({
                   dir="ltr"
                   autoComplete="email"
                   inputMode="email"
-                  required
                   maxLength={254}
                   aria-describedby="checkout-email-hint"
                 />

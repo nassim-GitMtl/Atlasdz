@@ -87,12 +87,12 @@ export async function quoteAction(
   if (coupon && !/^[A-Z0-9]{4,20}$/.test(coupon)) return { error: 'coupon' };
   let expectedCartVersion = input.data.expectedCartVersion;
   if (!token) {
-    // Checkout without an account: the email comes with the delivery details. The account is
-    // created now (a set-password link is emailed) and the cookie cart moves into it.
+    // Checkout without an account: the account is created now and the cookie cart moves into
+    // it. With an email, a set-password link is sent; without one (optional), the buyer
+    // follows the order through the private link shown on the order page.
     const email = String(form.get('email') ?? '').trim();
-    if (!email) return { error: 'invalid' };
     try {
-      token = await keepCustomerSession(await registerGuest(email, lang, await clientIp()));
+      token = await keepCustomerSession(await registerGuest(email || null, lang, await clientIp()));
       await mergeGuestCart(token);
       expectedCartVersion = (await getCart(token)).version;
     } catch (error) {

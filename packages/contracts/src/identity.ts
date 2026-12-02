@@ -51,3 +51,12 @@ export type RevocationResult = z.infer<typeof RevocationResultSchema>;
 export type SessionRevokedV1Payload = z.infer<typeof SessionRevokedV1PayloadSchema>;
 export type SuspiciousLoginReasonCode = z.infer<typeof SuspiciousLoginReasonCodeSchema>;
 export type SuspiciousLoginV1Payload = z.infer<typeof SuspiciousLoginV1PayloadSchema>;
+
+/**
+ * Guests may order with a name and a phone only. Their account then carries a reserved address
+ * under the `.invalid` top-level domain (RFC 2606): it can never receive mail, so no message is
+ * ever sent to it, and screens show "no email" instead.
+ */
+export const GUEST_PLACEHOLDER_EMAIL_DOMAIN = 'guest.atlas-dz.invalid';
+export const isPlaceholderEmail = (email: string): boolean =>
+  email.toLowerCase().endsWith('.invalid');

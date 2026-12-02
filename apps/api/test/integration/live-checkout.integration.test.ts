@@ -2342,6 +2342,82 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     );
     assert.equal(guestVerified.rows[0]?.ok, true);
 
+    // A guest may also order with a name and a phone only: the account gets a reserved address
+    // that never receives mail, and the buyer follows the order through its private link.
+    await http()
+      .post('/api/v1/auth/register/guest')
+      .send({ email: 'quelquun@guest.atlas-dz.invalid' })
+      .expect(422);
+    const mailsBeforePhoneOnly = mailer.sent.length;
+    const phoneOnly = await http()
+      .post('/api/v1/auth/register/guest')
+      .send({ locale: 'fr', origin: 'http://localhost:3001' })
+      .expect(201);
+    const phoneOnlyToken = phoneOnly.body.accessToken as string;
+    const phoneOnlyAccount = await http()
+      .get('/api/v1/account')
+      .set(bearer(phoneOnlyToken))
+      .expect(200);
+    assert.match(phoneOnlyAccount.body.email, /@guest\.atlas-dz\.invalid$/);
+    await restock(2);
+    const phoneOnlyCart = await http().get('/api/v1/cart').set(bearer(phoneOnlyToken)).expect(200);
+    const phoneOnlyFilled = await http()
+      .put(`/api/v1/cart/items/${offer.body.id}`)
+      .set(bearer(phoneOnlyToken))
+      .send({ quantity: 1, expectedVersion: phoneOnlyCart.body.version })
+      .expect(200);
+    await http()
+      .post('/api/v1/account/phone/start')
+      .set(bearer(phoneOnlyToken))
+      .send({ phone: '0555 22 33 44' })
+      .expect(202);
+    const phoneOnlyCode = /([0-9]{6})/.exec(texts.at(-1)?.message ?? '')?.[1] ?? '';
+    await http()
+      .post('/api/v1/account/phone/confirm')
+      .set(bearer(phoneOnlyToken))
+      .send({ phone: '+213555223344', code: phoneOnlyCode })
+      .expect(200);
+    const phoneOnlyQuote = await http()
+      .post('/api/v1/checkout/quotes')
+      .set(bearer(phoneOnlyToken))
+      .send({
+        expectedCartVersion: phoneOnlyFilled.body.version,
+        destinationId: destination.id,
+        deliveryContact: { recipientName: 'Karim B.', phone: '+213555223344' },
+      })
+      .expect(201);
+    const phoneOnlyOrder = await http()
+      .post(`/api/v1/checkout/quotes/${phoneOnlyQuote.body.id}/place`)
+      .set(bearer(phoneOnlyToken))
+      .set('Idempotency-Key', phoneOnlyQuote.body.id)
+      .send({})
+      .expect(200);
+    const follow = await http()
+      .get(`/api/v1/orders/${phoneOnlyOrder.body.id}/follow-link?lang=ar`)
+      .set(bearer(phoneOnlyToken))
+      .expect(200);
+    const followRef = /localhost:3001\/c\/([0-9a-f-]{36}\.[A-Za-z0-9_-]{22})\?lang=ar$/.exec(
+      follow.body.url ?? '',
+    )?.[1];
+    assert.ok(followRef?.startsWith(`${phoneOnlyOrder.body.id}.`), follow.body.url);
+    // Someone else's order: no link.
+    await http()
+      .get(`/api/v1/orders/${phoneOnlyOrder.body.id}/follow-link`)
+      .set(bearer(customer))
+      .expect(404);
+    const followed = await http().get(`/api/v1/order-confirmations/${followRef}`).expect(200);
+    assert.deepEqual(followed.body.sellerOrders, [
+      {
+        sellerName: phoneOnlyOrder.body.sellerOrders[0].snapshot.sellerName,
+        status: 'AWAITING_SELLER',
+      },
+    ]);
+    await flush();
+    assert.ok(
+      !mailer.sent.slice(mailsBeforePhoneOnly).some((mail) => mail.to.endsWith('.invalid')),
+      'mail sent to a reserved address',
+    );
+
     // Staff see any seller account in full and can remove content or close accounts.
     await http().get(`/api/v1/admin/sellers/${sellerId}/detail`).set(bearer(seller)).expect(403);
     const detail = await http()

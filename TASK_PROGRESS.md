@@ -42,7 +42,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 
 - [x] C1 Panel after "Ajouter au panier": item, qty, total with commune delivery, Commander
 - [x] C2 One-page checkout: commune preselected, home/desk, name + phone, total + button visible
-- [ ] C3 Guest e-mail optional (order followed by private link)
+- [x] C3 Guest e-mail optional (order followed by private link)
 - [ ] S1 Offers: inline price/stock, multi-select actions, filters, phone cards
 - [ ] S2 Products: cards with status + next action; 5-step guided form with preview
 - [ ] S3 Delivery: phone-friendly; deploy test copy

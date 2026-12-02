@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { SellerOrderStatusSchema } from './orders.js';
 import { IsoTimestampSchema } from './primitives.js';
 
 /** `<order id>.<signature>`: the buyer's confirmation link reference. */
@@ -19,9 +20,22 @@ export const OrderConfirmationViewSchema = z
     /** The first answer is final. */
     answer: OrderConfirmationAnswerSchema.nullable(),
     answeredAt: IsoTimestampSchema.nullable(),
+    /** Where each seller's part stands: the link doubles as the private follow-up page. */
+    sellerOrders: z
+      .array(
+        z
+          .object({ sellerName: z.string().min(1).max(160), status: SellerOrderStatusSchema })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
   })
   .strict();
 export type OrderConfirmationView = z.infer<typeof OrderConfirmationViewSchema>;
+
+/** The buyer's own private link to an order (null when the shop address is not configured). */
+export const OrderFollowLinkSchema = z.object({ url: z.string().url().nullable() }).strict();
+export type OrderFollowLink = z.infer<typeof OrderFollowLinkSchema>;
 
 export const AnswerOrderConfirmationInputSchema = z
   .object({ answer: OrderConfirmationAnswerSchema })

@@ -99,7 +99,12 @@ import {
   StockAlertsController,
   type StockAlertsPort,
 } from './commerce/stock-alerts.controller.js';
-import { createMailer, MAILER, type Mailer } from './notifications/mailer.js';
+import {
+  createMailer,
+  MAILER,
+  PlaceholderGuardMailer,
+  type Mailer,
+} from './notifications/mailer.js';
 import type { Pool } from 'pg';
 import { COURIER_SERVICE, CourierService } from './couriers/courier-service.js';
 import { SELLER_LEGAL_REQUIRED, sellerLegalRequiredFromEnv } from './seller-legal.js';
@@ -578,7 +583,9 @@ export class AppModule {
                   ]),
               {
                 provide: MAILER,
-                useValue: options.mailer ?? createMailer(options.config, options.logger),
+                useValue: new PlaceholderGuardMailer(
+                  options.mailer ?? createMailer(options.config, options.logger),
+                ),
               },
               {
                 provide: MARKETPLACE_NOTIFIER,

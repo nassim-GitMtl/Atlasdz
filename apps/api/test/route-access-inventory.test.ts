@@ -125,6 +125,7 @@ describe('route access inventory', () => {
       'CheckoutController.place:permission-protected',
       'CustomerOrdersController.cancel:permission-protected',
       'CustomerOrdersController.confirmDelivery:permission-protected',
+      'CustomerOrdersController.followLink:permission-protected',
       'CustomerOrdersController.get:permission-protected',
       'CustomerOrdersController.list:permission-protected',
       'CustomerReviewsController.forOrder:permission-protected',

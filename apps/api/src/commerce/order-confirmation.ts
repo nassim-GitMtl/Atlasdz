@@ -70,6 +70,13 @@ export class OrderConfirmationService {
     return `${this.shopOrigin}/c/${orderId}.${this.signature(orderId)}?lang=${locale}`;
   }
 
+  /** The buyer's private follow-up link, or null where its page would show nothing. */
+  public async followLink(orderId: string, locale: Locale): Promise<string | null> {
+    const link = this.link(orderId, locale);
+    if (link === null) return null;
+    return (await this.view(`${orderId}.${this.signature(orderId)}`)) === null ? null : link;
+  }
+
   /**
    * Sends the link by SMS to the delivery phone, once per order (best effort: the order email
    * carries the same link). Returns the link for the email, or null without a shop address.
@@ -112,7 +119,11 @@ export class OrderConfirmationService {
          'sellerNames', (SELECT jsonb_agg(s->>'sellerName' ORDER BY s->>'sellerId')
                          FROM jsonb_array_elements(q.snapshot->'sellers') s),
          'answer', c.answer,
-         'answeredAt', to_char(c.answered_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+         'answeredAt', to_char(c.answered_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+         'sellerOrders', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+                             'sellerName', so.snapshot->>'sellerName', 'status', so.status)
+                           ORDER BY so.snapshot->>'sellerName'), '[]'::jsonb)
+                          FROM commerce.seller_orders so WHERE so.order_id = o.id)
        ) AS view
        FROM commerce.orders o
        JOIN commerce.checkout_quotes q ON q.id = o.quote_id
