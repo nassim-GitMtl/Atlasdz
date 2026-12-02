@@ -1,7 +1,8 @@
 // Staff to-do dashboard (local stack: API 3003, Seller Center 3002, local database): an
 // administrator made with the operator command signs in with an authenticator code; the
 // dashboard shows what waits (with links to each queue), the menu shows the same counts, and
-// the daily trends switch between 7 and 30 days, each with a table of the numbers.
+// the daily trends switch between 7 and 30 days, each with a table of the numbers; seller
+// performance shows on the sellers list and on a seller's page.
 //
 // Run from a folder where `playwright` is installed:
 //   node --env-file=/path/to/Amazon/.env.local admin-dashboard.mjs /path/to/Amazon <output dir>
@@ -101,6 +102,17 @@ try {
     await page.locator('.trend-range a', { hasText: '7 jours' }).click();
     await page.waitForURL(/days=7/);
     expect((await page.locator('.trend:first-child tbody tr').count()) === 7, '7 rows');
+  });
+  await check('seller performance shows on the sellers list and on a seller page', async () => {
+    await page.goto(`${SC}/admin/sellers?lang=fr`);
+    await page.locator('#performance').waitFor({ timeout: 15000 });
+    const rows = page.locator('section:has(#performance) tbody tr');
+    expect((await rows.count()) > 0, 'no performance rows');
+    await page.screenshot({ path: join(OUT, 'admin-performance.png'), fullPage: true });
+    await rows.first().locator('a').click();
+    await page.waitForURL(/\/admin\/sellers\/[0-9a-f-]{36}/, { timeout: 15000 });
+    await page.locator('#performance').waitFor({ timeout: 15000 });
+    expect((await page.locator('section:has(#performance) tbody tr').count()) === 1, 'seller row');
   });
 } finally {
   await browser.close();

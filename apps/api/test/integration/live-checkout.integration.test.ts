@@ -1535,6 +1535,23 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const todo = (await http().get('/api/v1/admin/dashboard').set(bearer(staff)).expect(200)).body;
     assert.equal(typeof todo.lateOrders, 'number');
     assert.equal(typeof todo.openEscalations, 'number');
+    // Seller performance: 90 days of real orders per shop; no flag without enough data.
+    await http().get('/api/v1/admin/sellers/performance').set(bearer(seller)).expect(403);
+    const performance = (
+      await http()
+        .get(`/api/v1/admin/sellers/performance?sellerId=${account.body.sellerId}`)
+        .set(bearer(staff))
+        .expect(200)
+    ).body;
+    assert.equal(performance.days, 90);
+    assert.equal(performance.items.length, 1);
+    assert.equal(performance.items[0].received >= 1, true);
+    assert.equal(performance.items[0].acceptanceRate, null, 'too few decided orders to judge');
+    assert.deepEqual(performance.items[0].flags, []);
+    await http()
+      .get('/api/v1/admin/sellers/performance?sellerId=nope')
+      .set(bearer(staff))
+      .expect(422);
     assert.equal(
       mailer.sent.filter(
         (mail) =>

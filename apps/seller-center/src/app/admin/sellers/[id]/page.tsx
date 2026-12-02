@@ -8,7 +8,9 @@ import {
 import { verificationCopy } from '@/lib/verification-copy';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { AdminApiError, getSellerDetail } from '@/lib/admin';
+import { AdminApiError, getSellerDetail, getSellerPerformance } from '@/lib/admin';
+import { PerformanceTable } from '@/components/performance-table';
+import { performanceCopy } from '@/lib/performance-copy';
 import { accountsCopy } from '@/lib/accounts-copy';
 import { href, localeFrom, money, type SearchParams, localized } from '@/lib/i18n';
 import { orderDate, orderText } from '@/lib/orders-copy';
@@ -37,6 +39,7 @@ export default async function AdminSeller({
   if (!token) redirect(href('/login', locale));
   // Suspending, deleting and closing are the administrator's (team members only approve).
   const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
+  const performance = await getSellerPerformance(token, id).catch(() => null);
   const result = await getSellerDetail(token, id)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
@@ -134,6 +137,14 @@ export default async function AdminSeller({
             </section>
           </div>
 
+          {performance && performance.items[0] && (
+            <section className="panel" aria-labelledby="performance">
+              <div className="panel-head">
+                <h2 id="performance">{performanceCopy[locale].title}</h2>
+              </div>
+              <PerformanceTable items={performance.items} locale={locale} single />
+            </section>
+          )}
           <section className="panel" aria-labelledby="offers">
             <div className="panel-head">
               <h2 id="offers">{t.offers}</h2>

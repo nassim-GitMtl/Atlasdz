@@ -389,3 +389,30 @@ export const getTrends = (token: string, days: 7 | 30) =>
     z.object({ days: DayTrend.array().max(31) }),
     token,
   );
+
+// Seller performance (staff): 90 days of real orders per shop, with flags.
+const Performance = z.object({
+  sellerId: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  status: z.string(),
+  received: z.number(),
+  accepted: z.number(),
+  rejected: z.number(),
+  expired: z.number(),
+  delivered: z.number(),
+  failed: z.number(),
+  acceptanceRate: z.number().nullable(),
+  medianAcceptHours: z.number().nullable(),
+  failureRate: z.number().nullable(),
+  rating: z.number().nullable(),
+  reviews: z.number(),
+  flags: z.array(z.enum(['LOW_ACCEPTANCE', 'SLOW_ACCEPTANCE', 'FAILED_DELIVERIES', 'LOW_RATING'])),
+});
+export type SellerPerformance = z.infer<typeof Performance>;
+export const getSellerPerformance = (token: string, sellerId?: string) =>
+  call(
+    `/api/v1/admin/sellers/performance${sellerId ? `?sellerId=${encodeURIComponent(sellerId)}` : ''}`,
+    z.object({ days: z.number(), items: Performance.array() }),
+    token,
+  );

@@ -124,7 +124,8 @@ opens an order with its items, buyer details and history; a seller cannot open i
 `admin-dashboard.mjs` (Seller Center, API, local database; run with
 `node --env-file=.env.local admin-dashboard.mjs <repo> <output dir>`): an administrator signs in
 with an authenticator code; the dashboard's to-do cards match the database and link to each
-queue, the menu shows the same counts, and the trends switch between 30 and 7 days with tables.
+queue, the menu shows the same counts, the trends switch between 30 and 7 days with tables, and
+seller performance shows on the sellers list and on a seller's page.
 
 `print-order.mjs` (shop, Seller Center): the demo customer places a test order through the API;
 the shop order page opens the printable summary (seller legal identity recorded at order time,

@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { getSellers } from '@/lib/admin';
+import { getSellers, getSellerPerformance } from '@/lib/admin';
+import { PerformanceTable } from '@/components/performance-table';
+import { performanceCopy } from '@/lib/performance-copy';
 import { accountsCopy } from '@/lib/accounts-copy';
 import { href, localeFrom, type SearchParams } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
@@ -19,6 +21,7 @@ export default async function AdminSellers({
   const result = await getSellers(token)
     .then((data) => ({ items: data.items, error: undefined }))
     .catch((error: unknown) => ({ items: undefined, error }));
+  const performance = await getSellerPerformance(token).catch(() => null);
   return (
     <Shell locale={locale} currentPath="/admin/sellers" signedIn>
       <div className="page-heading">
@@ -78,6 +81,15 @@ export default async function AdminSellers({
         </section>
       ) : (
         <ServiceState error={result.error} locale={locale} retryPath="/admin/sellers" />
+      )}
+      {performance && performance.items.length > 0 && (
+        <section className="panel" aria-labelledby="performance">
+          <div className="panel-head">
+            <h2 id="performance">{performanceCopy[locale].title}</h2>
+          </div>
+          <p className="muted">{performanceCopy[locale].body}</p>
+          <PerformanceTable items={performance.items} locale={locale} />
+        </section>
       )}
     </Shell>
   );

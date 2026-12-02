@@ -7,6 +7,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
+import { PERFORMANCE_DAYS } from './seller-performance.js';
 import { RateLimited } from '../rate-limit/index.js';
 import {
   ACCOUNT_ADMIN,
@@ -145,6 +146,17 @@ export class AdminController {
     );
     if (!ok) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     return { status: 'UPDATED' };
+  }
+
+  /** 90 days of real orders per shop, with flags (see seller-performance.ts for the limits). */
+  @Get('sellers/performance')
+  @RequirePermission('seller.approve', GLOBAL)
+  @RateLimited('authenticated', 'admin.sellers.read')
+  public async performance(@Req() request: StaffRequest, @Query('sellerId') sellerId?: string) {
+    staff(request);
+    if (sellerId !== undefined && !UuidSchema.safeParse(sellerId).success)
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    return { days: PERFORMANCE_DAYS, items: await this.admin.performance(sellerId) };
   }
 
   @Get('sellers/all')

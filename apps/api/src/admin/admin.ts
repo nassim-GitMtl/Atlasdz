@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
 import { deleteMediaFiles, removeGalleryPhoto, type MediaStore } from '../media/media.js';
+import { sellerPerformance } from './seller-performance.js';
 
 export const ADMIN_SERVICE = Symbol('atlas.admin');
 export const ACCOUNT_ADMIN = Symbol('atlas.admin.accounts');
@@ -265,6 +266,10 @@ export class AdminService {
       correlationId,
     });
     return removed !== null;
+  }
+
+  public performance(sellerId?: string) {
+    return sellerPerformance(this.pool, sellerId);
   }
 
   public queues() {
