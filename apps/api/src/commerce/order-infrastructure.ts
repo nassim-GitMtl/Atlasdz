@@ -32,6 +32,7 @@ export type OrderRepositoryPort = Pick<
   | 'confirmDelivery'
   | 'listDestinations'
   | 'sellerFees'
+  | 'deliveryCoverage'
   | 'listSellerRates'
   | 'setSellerRate'
   | 'applySellerRatePlan'

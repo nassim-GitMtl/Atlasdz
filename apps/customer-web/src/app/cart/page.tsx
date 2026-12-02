@@ -6,7 +6,7 @@ import { cookies, headers } from 'next/headers';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { OrderForm } from '@/components/order-forms';
 import { OrderError } from '@/components/order-summary';
-import { getDestinations } from '@/lib/catalog-api';
+import { getCoverage, getDestinations } from '@/lib/catalog-api';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
 import { preorderCopy, preorderSpan, preorderText } from '@/lib/preorder';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
@@ -75,10 +75,20 @@ export default async function CartPage({
     token && checkout && result.cart?.items.length
       ? await lastDelivery(token).catch(() => null)
       : null;
+  // Only communes where every seller of the cart delivers (each delivers its own part), so the
+  // lists never offer a place that would be refused; wilayas without one disappear with them.
+  const cartSellers = result.cart
+    ? sellerGroups(result.cart.items).flatMap((group) => (group.seller ? [group.seller.id] : []))
+    : [];
   const destinations =
     checkout && result.cart?.items.length
-      ? await getDestinations()
-          .then((items) => ({ items, error: undefined }))
+      ? await Promise.all([getDestinations(), getCoverage(cartSellers.slice(0, 20))])
+          .then(([items, coverage]) => ({
+            items: items.filter((item) =>
+              coverage.every((seller) => seller.destinationIds.includes(item.id)),
+            ),
+            error: undefined,
+          }))
           .catch((error: unknown) => ({ items: undefined, error }))
       : { items: [], error: undefined };
   return (

@@ -2498,6 +2498,20 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal((await shopperFee('ons2021-1602')).available, false, 'not named by the courier');
     assert.equal((await shopperFee('ons2021-3101')).shippingFeeMinor, 61600);
     assert.equal((await shopperFee('ons2021-0101')).available, false, 'not delivered');
+    // Pickers offer only communes where the shop delivers now (same rule as the checkout).
+    const covered = await http().get(`/api/v1/delivery/coverage?sellerIds=${sellerId}`).expect(200);
+    const servedIds: string[] = covered.body.items[0].destinationIds;
+    const idOf = (code: string) =>
+      importDestinations.body.items.find((d: { code: string }) => d.code === code).id;
+    assert.ok(servedIds.includes(idOf('ons2021-1601')), 'Alger Centre offered');
+    assert.ok(servedIds.includes(idOf('ons2021-3101')), 'Oran offered');
+    assert.ok(!servedIds.includes(idOf('ons2021-1602')), 'unnamed commune hidden');
+    assert.ok(!servedIds.includes(idOf('ons2021-0101')), 'unserved wilaya hidden');
+    const everyShop = await http().get('/api/v1/delivery/coverage').expect(200);
+    assert.ok(
+      everyShop.body.items.some((item: { sellerId: string }) => item.sellerId === sellerId),
+    );
+    await http().get('/api/v1/delivery/coverage?sellerIds=not-a-uuid').expect(422);
     const importAudit = await pool.query<{ after_data: { changed: number; provider: string } }>(
       `SELECT after_data FROM platform.audit_events WHERE action = 'seller_delivery.imported'`,
     );

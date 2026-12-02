@@ -144,6 +144,23 @@ export async function getDestinations() {
   ).items;
 }
 
+/** The communes each seller delivers to now (every open shop without sellers). */
+export async function getCoverage(sellerIds?: readonly string[]) {
+  const query = sellerIds ? `?sellerIds=${sellerIds.map(encodeURIComponent).join(',')}` : '';
+  return (
+    await requestJson(
+      `/api/v1/delivery/coverage${query}`,
+      z.object({
+        items: z
+          .object({ sellerId: z.uuid(), destinationIds: z.array(z.uuid()).max(2000) })
+          .array()
+          .max(500),
+      }),
+      'coverage',
+    )
+  ).items;
+}
+
 export interface ProductPage {
   readonly items: CatalogProduct[];
   /** Matches in the whole catalogue. */

@@ -130,6 +130,7 @@ describe('route access inventory', () => {
       'CustomerReviewsController.forOrder:permission-protected',
       'CustomerReviewsController.remove:permission-protected',
       'CustomerReviewsController.write:permission-protected',
+      'DeliveryDestinationsController.coverage:public',
       'DeliveryDestinationsController.fees:public',
       'DeliveryDestinationsController.list:public',
       'HealthController.live:public',

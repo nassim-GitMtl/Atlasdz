@@ -18,6 +18,41 @@ const expect = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
+const API = 'http://127.0.0.1:3003';
+const token = (
+  await (
+    await fetch(`${API}/api/v1/local/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ account: 'seller' }),
+    })
+  ).json()
+).accessToken;
+const api = async (path, body) => {
+  const response = await fetch(`${API}${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return response.json();
+};
+// The local demo shop delivers to Alger Centre for this test (switched off again after).
+const alger = (await api('/api/v1/delivery/destinations')).items.find(
+  (d) => d.code === 'ons2021-1601',
+);
+const rateOf = async () =>
+  (await api('/api/v1/seller/delivery')).items.find((r) => r.destination.id === alger.id);
+const before = await rateOf();
+await api(`/api/v1/seller/delivery/${alger.id}`, {
+  expectedVersion: before?.version ?? 0,
+  enabled: true,
+  shippingFeeMinor: 30000,
+  codCollector: 'SELLER',
+});
+
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
@@ -31,9 +66,14 @@ try {
     const panel = page.locator('#deliver-to-panel');
     const wilaya = panel.locator('select').first();
     await wilaya.locator('option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
-    await wilaya.selectOption({ index: 16 }); // 16 — Alger
+    // Only wilayas and communes with a shop delivering there are offered.
+    const wilayas = await wilaya.locator('option').allInnerTexts();
+    expect(wilayas.length === 2 && wilayas[1].startsWith('16'), `wilayas ${wilayas}`);
+    await wilaya.selectOption({ index: 1 });
     const commune = panel.locator('select').nth(1);
-    chosen = (await commune.locator('option').nth(1).innerText()).trim();
+    const communes = await commune.locator('option').allInnerTexts();
+    expect(communes.length === 2, `communes ${communes}`);
+    chosen = communes[1].trim();
     await commune.selectOption({ index: 1 });
     await page.waitForFunction(
       () =>
@@ -51,9 +91,8 @@ try {
   });
   let productPath = '';
   await check('a product page shows delivery to that commune without a click', async () => {
-    await page.goto(`${SHOP}/search?lang=fr`);
-    const link = page.locator('a[href*="/product/"]').first();
-    productPath = new URL(await link.evaluate((a) => a.href)).pathname;
+    // A product of the demo shop (Maison Plus).
+    productPath = '/product/air-fryer-5l';
     await page.goto(`${SHOP}${productPath}?lang=fr`);
     const selects = page.locator('.delivery-estimate select');
     await selects.nth(1).waitFor({ timeout: 15000 });
@@ -82,6 +121,14 @@ try {
     await page.screenshot({ path: '/tmp/commune-memory-cart.png', fullPage: true });
   });
 } finally {
+  const current = await rateOf();
+  if (current)
+    await api(`/api/v1/seller/delivery/${alger.id}`, {
+      expectedVersion: current.version,
+      enabled: before?.enabled ?? false,
+      shippingFeeMinor: before?.shippingFeeMinor ?? current.shippingFeeMinor,
+      codCollector: before?.codCollector ?? current.codCollector,
+    });
   // Empty the cookie cart again.
   await page.goto(`${SHOP}/cart?lang=fr`).catch(() => {});
   for (const button of await page

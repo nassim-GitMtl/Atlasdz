@@ -402,6 +402,9 @@ export class PostgresOrderRepository {
   listSellerRates(sellerId: string) {
     return this.delivery.listSellerRates(sellerId);
   }
+  deliveryCoverage(sellerIds?: readonly string[]) {
+    return this.delivery.coverage(sellerIds);
+  }
   setSellerRate(
     sellerId: string,
     actorId: string,

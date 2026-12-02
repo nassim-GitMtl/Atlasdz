@@ -232,14 +232,8 @@ export async function readDeliveryDestinations(db: Pool | PoolClient) {
       ),
   ];
 }
-export async function resolveSellerDeliveryRate(
-  db: Pool | PoolClient,
-  sellerId: string,
-  destinationId: string,
-) {
-  const destination = (await readDeliveryDestinations(db)).find((d) => d.id === destinationId);
-  if (!destination) return undefined;
-  const rates = await readSellerDeliveryRates(db, sellerId);
+/** A seller's rate to one destination, from its saved rates: the checkout rule, in one place. */
+function rateFor(destination: DeliveryDestination, rates: readonly SellerDeliveryRate[]) {
   const own = rates.find((r) => r.destination.id === destination.id);
   if (own && !own.useWilayaRate) return own;
   // A wilaya rate is never inherited implicitly. Every commune starts disabled and only follows
@@ -249,6 +243,46 @@ export async function resolveSellerDeliveryRate(
     (r) => r.destination.kind === 'WILAYA' && r.destination.id === destination.wilaya?.id,
   );
   return inherited ? { ...inherited, destination } : undefined;
+}
+export async function resolveSellerDeliveryRate(
+  db: Pool | PoolClient,
+  sellerId: string,
+  destinationId: string,
+) {
+  const destination = (await readDeliveryDestinations(db)).find((d) => d.id === destinationId);
+  if (!destination) return undefined;
+  return rateFor(destination, await readSellerDeliveryRates(db, sellerId));
+}
+/**
+ * The communes each seller delivers to now (same rule as checkout), so shoppers are only
+ * offered places where an order can be placed. Without sellers: every open approved shop.
+ */
+export async function readDeliveryCoverage(
+  db: Pool | PoolClient,
+  sellerIds?: readonly string[],
+): Promise<{ sellerId: string; destinationIds: string[] }[]> {
+  const ids =
+    sellerIds ??
+    (
+      await db.query<{ id: string }>(
+        `SELECT s.id FROM sellers.sellers s WHERE s.status = 'APPROVED' AND s.closed_at IS NULL
+           AND (EXISTS (SELECT 1 FROM sellers.delivery_rates r WHERE r.seller_id = s.id AND r.enabled)
+             OR EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates w
+                        WHERE w.seller_id = s.id AND w.enabled))
+         ORDER BY s.id LIMIT 500`,
+      )
+    ).rows.map((row) => row.id);
+  // Communes (synthetic test destinations carry no kind).
+  const communes = (await readDeliveryDestinations(db)).filter((d) => d.kind !== 'WILAYA');
+  return Promise.all(
+    ids.map(async (sellerId) => {
+      const rates = await readSellerDeliveryRates(db, sellerId);
+      return {
+        sellerId,
+        destinationIds: communes.filter((d) => rateFor(d, rates)?.enabled).map((d) => d.id),
+      };
+    }),
+  );
 }
 /**
  * Stop desk to a destination: the seller's wilaya rate, enabled and offering it, priced at its
@@ -330,6 +364,11 @@ export class PostgresDeliveryRepository {
     enabled(this.environment);
     UuidSchema.parse(sellerId);
     return readSellerDeliveryRates(this.pool, sellerId);
+  }
+  async coverage(sellerIds?: readonly string[]) {
+    enabled(this.environment);
+    sellerIds?.forEach((id) => UuidSchema.parse(id));
+    return readDeliveryCoverage(this.pool, sellerIds);
   }
   async setSellerRate(
     sellerId: string,

@@ -56,6 +56,21 @@ export class DeliveryDestinationsController {
       }),
     );
   }
+  /**
+   * Public: the communes each seller delivers to now (all open shops without sellerIds), so
+   * pickers only offer places where an order can be placed.
+   */
+  @Get('coverage')
+  @Public()
+  async coverage(@Query('sellerIds') raw?: string) {
+    const ids = raw === undefined ? undefined : raw.split(',').filter(Boolean);
+    if (
+      ids &&
+      (ids.length === 0 || ids.length > 20 || !ids.every((id) => UuidSchema.safeParse(id).success))
+    )
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () => ({ items: await this.orders.deliveryCoverage(ids) }));
+  }
 }
 @Controller('api/v1/seller/delivery')
 export class SellerDeliveryController {

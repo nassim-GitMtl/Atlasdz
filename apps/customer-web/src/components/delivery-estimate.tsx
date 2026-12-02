@@ -84,7 +84,12 @@ export function DeliveryEstimate({
   };
   const open = () => {
     setPlaces('loading');
-    fetch('/delivery-destinations')
+    // Only communes where one of this product's sellers delivers.
+    const sellerIds = sellers
+      .slice(0, 20)
+      .map((s) => s.id)
+      .join(',');
+    fetch(`/delivery-destinations?sellerIds=${sellerIds}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('places'))))
       .then((data: { items: Place[] }) => {
         setPlaces(data.items);
