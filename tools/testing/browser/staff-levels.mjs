@@ -125,7 +125,10 @@ try {
     await memberPage.getByText('Cette page est réservée à l’administrateur.').waitFor();
     await memberPage.goto(`${SC}/admin?lang=fr`);
     await memberPage.locator('#admin-metrics').waitFor();
-    expect((await memberPage.locator('#admin-categories').count()) === 0, 'categories shown');
+    expect(
+      (await memberPage.locator('aside nav a[href^="/admin/categories"]').count()) === 0,
+      'categories shown',
+    );
     await memberPage.goto(`${SC}/admin/sellers/${sellerId}?lang=fr`);
     await memberPage.locator('#verification').waitFor();
     expect((await memberPage.locator('#danger').count()) === 0, 'close-account zone shown');
@@ -133,11 +136,11 @@ try {
   });
   await check('the administrator removes the member, whose access ends', async () => {
     await adminPage.goto(`${SC}/admin/staff?lang=fr`);
-    const row = adminPage.locator('li', { hasText: memberEmail });
+    const row = adminPage.locator('tr', { hasText: memberEmail });
     await row.getByText('Actif').waitFor();
     await row.locator('button.danger').click();
     // The member leaves the list (the page reloads without them).
-    await adminPage.locator('li', { hasText: memberEmail }).waitFor({ state: 'detached' });
+    await adminPage.locator('tr', { hasText: memberEmail }).waitFor({ state: 'detached' });
     await memberPage.goto(`${SC}/moderation/sellers?lang=fr`);
     await memberPage.waitForLoadState('networkidle');
     const signedOut =

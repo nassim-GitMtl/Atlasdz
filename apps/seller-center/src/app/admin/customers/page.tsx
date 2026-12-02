@@ -1,4 +1,6 @@
+import { MagnifyingGlass, Users } from '@phosphor-icons/react/dist/ssr';
 import { redirect } from 'next/navigation';
+import { EmptyState, StatusBadge } from '@/components/status-badge';
 import { AccountActionForm } from '@/components/admin-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -34,55 +36,83 @@ export default async function AdminCustomers({
           <p>{t.customersBody}</p>
         </div>
       </div>
-      <form className="panel panel--pad" action="/admin/customers" method="get" role="search">
-        <input type="hidden" name="lang" value={locale} />
-        <label htmlFor="customer-email">{t.email}</label>
-        <input
-          id="customer-email"
-          name="email"
-          type="search"
-          minLength={3}
-          maxLength={254}
-          defaultValue={email}
-          required
-        />
-        <button className="button small" type="submit">
-          {t.search}
-        </button>
-      </form>
-      {result &&
-        (result.items ? (
-          <section className="panel" aria-live="polite">
-            {result.items.length === 0 ? (
-              <p className="panel-empty">{t.none}</p>
-            ) : (
-              <ul className="plain-list panel-list">
-                {result.items.map((customer) => (
-                  <li key={customer.userId}>
-                    <span>
-                      {customer.email}
-                      <small>
-                        {orderDate(customer.createdAt, locale)} · {customer.status} ·{' '}
-                        {customer.orders} {t.orders.toLowerCase()}
-                        {customer.openOrders > 0 ? ` (${customer.openOrders} ${t.openOrders})` : ''}
-                      </small>
-                    </span>
-                    <AccountActionForm
-                      action="close-customer"
-                      id={customer.userId}
-                      label={t.closeCustomer}
-                      locale={locale}
-                      danger
-                      warning={t.closeCustomerWarn}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ) : (
+      <section className="panel">
+        <form className="toolbar" action="/admin/customers" method="get" role="search">
+          <input type="hidden" name="lang" value={locale} />
+          <label className="search-field" htmlFor="customer-email">
+            <MagnifyingGlass aria-hidden="true" size={16} />
+            <span className="sr-only">{t.email}</span>
+            <input
+              id="customer-email"
+              name="email"
+              type="search"
+              minLength={3}
+              maxLength={254}
+              defaultValue={email}
+              placeholder={t.email}
+              required
+            />
+            <button type="submit">{t.search}</button>
+          </label>
+        </form>
+        {!result ? (
+          <EmptyState icon={Users} title={t.customersBody} />
+        ) : !result.items ? (
           <ServiceState error={result.error} locale={locale} retryPath="/admin/customers" />
-        ))}
+        ) : result.items.length === 0 ? (
+          <div aria-live="polite">
+            <EmptyState icon={Users} title={t.none} />
+          </div>
+        ) : (
+          <div className="table-scroll" aria-live="polite">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t.email}</th>
+                  <th scope="col">{t.status}</th>
+                  <th scope="col" className="num">
+                    {t.orders}
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">{t.closeCustomer}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.items.map((customer) => (
+                  <tr key={customer.userId}>
+                    <td>
+                      <strong>{customer.email}</strong>
+                      <small className="row-ref">{orderDate(customer.createdAt, locale)}</small>
+                    </td>
+                    <td>
+                      <StatusBadge code={customer.status} locale={locale} />
+                    </td>
+                    <td className="num">
+                      {customer.orders}
+                      {customer.openOrders > 0 && (
+                        <small className="row-ref">
+                          {customer.openOrders} {t.openOrders}
+                        </small>
+                      )}
+                    </td>
+                    <td className="end">
+                      <AccountActionForm
+                        action="close-customer"
+                        id={customer.userId}
+                        label={t.closeCustomer}
+                        locale={locale}
+                        danger
+                        warning={t.closeCustomerWarn}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </Shell>
   );
 }

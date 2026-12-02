@@ -11,6 +11,10 @@ export const staffCopy: Record<
     invited: string;
     active: string;
     since: string;
+    member: string;
+    role: string;
+    state: string;
+    sinceCol: string;
     inviteTitle: string;
     email: string;
     language: string;
@@ -37,6 +41,10 @@ export const staffCopy: Record<
     invited: 'Invitation envoyée',
     active: 'Actif',
     since: 'Depuis le',
+    member: 'Membre',
+    role: 'Rôle',
+    state: 'Statut',
+    sinceCol: 'Depuis',
     inviteTitle: 'Inviter un membre',
     email: 'Adresse e-mail du membre',
     language: 'Langue',
@@ -63,6 +71,10 @@ export const staffCopy: Record<
     invited: 'Invitation sent',
     active: 'Active',
     since: 'Since',
+    member: 'Member',
+    role: 'Role',
+    state: 'Status',
+    sinceCol: 'Since',
     inviteTitle: 'Invite a member',
     email: 'Member’s email address',
     language: 'Language',
@@ -89,6 +101,10 @@ export const staffCopy: Record<
     invited: 'تم إرسال الدعوة',
     active: 'نشط',
     since: 'منذ',
+    member: 'العضو',
+    role: 'الدور',
+    state: 'الحالة',
+    sinceCol: 'منذ',
     inviteTitle: 'دعوة عضو',
     email: 'البريد الإلكتروني للعضو',
     language: 'اللغة',

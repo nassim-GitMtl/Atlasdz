@@ -3,6 +3,7 @@ import {
   ChatCircleText,
   ClockCounterClockwise,
   Flag,
+  FolderSimple,
   Gauge,
   IdentificationCard,
   Lifebuoy,
@@ -27,7 +28,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { copy, href, lang, languageNames, locales, type Locale } from '@/lib/i18n';
 import { staffCopy } from '@/lib/staff-copy';
-import { adminOrdersCopy } from '@/lib/admin-orders-copy';
 import { DocumentLocale } from './document-locale';
 import { orderCopy } from '@/lib/orders-copy';
 import { deliveryCopy } from '@/lib/delivery-copy';
@@ -36,12 +36,20 @@ import { supportCopy } from '@/lib/support-copy';
 import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
-import { adminCopy } from '@/lib/admin-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getQueues } from '@/lib/admin';
 
 const groups = {
   fr: {
+    toApprove: 'À valider',
+    support: 'Support',
+    accounts: 'Comptes',
+    platform: 'Plateforme',
+    sellersQueue: 'Vendeurs',
+    productsQueue: 'Produits',
+    offersQueue: 'Offres',
+    orders: 'Commandes',
+    categories: 'Catégories',
     shop: 'Ma boutique',
     staff: 'Équipe Atlas DZ',
     dashboard: 'Tableau de bord',
@@ -59,6 +67,15 @@ const groups = {
     coupons: 'Codes promo',
   },
   en: {
+    toApprove: 'To approve',
+    support: 'Support',
+    accounts: 'Accounts',
+    platform: 'Platform',
+    sellersQueue: 'Sellers',
+    productsQueue: 'Products',
+    offersQueue: 'Offers',
+    orders: 'Orders',
+    categories: 'Categories',
     shop: 'My shop',
     staff: 'Atlas DZ team',
     dashboard: 'Dashboard',
@@ -76,6 +93,15 @@ const groups = {
     coupons: 'Discount codes',
   },
   ar: {
+    toApprove: 'للمراجعة',
+    support: 'الدعم',
+    accounts: 'الحسابات',
+    platform: 'المنصة',
+    sellersQueue: 'البائعون',
+    productsQueue: 'المنتجات',
+    offersQueue: 'العروض',
+    orders: 'الطلبات',
+    categories: 'الفئات',
     shop: 'متجري',
     staff: 'فريق Atlas DZ',
     dashboard: 'لوحة التحكم',
@@ -154,7 +180,6 @@ export async function Shell({
   // Older sessions have no hint: show both menus; the API still decides what each can do.
   const kind = signedIn ? await accountKind() : undefined;
   const switchTo = signedIn ? await otherSpace() : undefined;
-  let supportCount = 0;
   const shop: NavItem[] = [
     { path: '/', label: g.dashboard, Icon: SquaresFour },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
@@ -167,25 +192,54 @@ export async function Shell({
     { path: '/support', label: supportCopy[locale].title, Icon: Lifebuoy },
     { path: '/team', label: g.team, Icon: UsersThree },
   ];
-  const staff: NavItem[] = [
-    { path: '/moderation', label: g.offers, Icon: ShieldCheck },
-    { path: '/moderation/products', label: productsCopy[locale].review, Icon: Package },
-    { path: '/moderation/sellers', label: authCopy[locale].sellerRequests, Icon: Storefront },
-    { path: '/admin/sellers', label: g.vendors, Icon: IdentificationCard, prefix: true },
-    { path: '/admin/orders', label: adminOrdersCopy[locale].nav, Icon: Receipt, prefix: true },
-    { path: '/admin/questions', label: g.questions, Icon: ChatCircleText },
-    { path: '/admin/reports', label: g.reports, Icon: Flag },
-    { path: '/admin', label: adminCopy[locale].nav, Icon: Gauge },
+  // Categories, customers, the team and the audit log are the administrator's (the API refuses
+  // them to team members anyway).
+  const admin = kind !== 'staff' || (await isAdministrator());
+  const staffGroups: { title: string; items: NavItem[] }[] = [
+    { title: '', items: [{ path: '/admin', label: g.dashboard, Icon: Gauge }] },
+    {
+      title: g.toApprove,
+      items: [
+        { path: '/moderation/sellers', label: g.sellersQueue, Icon: Storefront },
+        { path: '/moderation/products', label: g.productsQueue, Icon: Package },
+        { path: '/moderation', label: g.offersQueue, Icon: ShieldCheck },
+      ],
+    },
+    {
+      title: g.support,
+      items: [
+        { path: '/admin/orders', label: g.orders, Icon: Receipt, prefix: true },
+        // Sellers already reach support from their own menu.
+        ...(kind === 'staff' ? [{ path: '/support', label: g.escalations, Icon: Lifebuoy }] : []),
+        { path: '/admin/reports', label: g.reports, Icon: Flag },
+        { path: '/admin/questions', label: g.questions, Icon: ChatCircleText },
+        { path: '/admin/reviews', label: g.reviews, Icon: Star },
+      ],
+    },
+    {
+      title: g.accounts,
+      items: [
+        { path: '/admin/sellers', label: g.vendors, Icon: IdentificationCard, prefix: true },
+        ...(admin
+          ? [
+              { path: '/admin/customers', label: g.customers, Icon: Users },
+              { path: '/admin/staff', label: staffCopy[locale].title, Icon: UserGear },
+            ]
+          : []),
+      ],
+    },
+    ...(admin
+      ? [
+          {
+            title: g.platform,
+            items: [
+              { path: '/admin/categories', label: g.categories, Icon: FolderSimple },
+              { path: '/admin/audit', label: g.audit, Icon: ClockCounterClockwise },
+            ],
+          },
+        ]
+      : []),
   ];
-  // The administrator's pages (team members are refused them by the API anyway).
-  if (kind !== 'staff' || (await isAdministrator()))
-    staff.splice(
-      4,
-      0,
-      { path: '/admin/customers', label: g.customers, Icon: Users },
-      { path: '/admin/audit', label: g.audit, Icon: ClockCounterClockwise },
-      { path: '/admin/staff', label: staffCopy[locale].title, Icon: UserGear },
-    );
   // What waits for staff, shown on the menu (left out if the counts cannot be read).
   if (kind === 'staff') {
     const token = await accessToken();
@@ -197,22 +251,15 @@ export async function Shell({
         '/moderation/sellers': queues.sellers,
         '/admin/reports': queues.reports,
         '/admin/orders': queues.lateOrders,
+        '/support': queues.escalations,
       };
-      staff.forEach((item, index) => {
-        const count = counts[item.path];
-        if (count !== undefined) staff[index] = { ...item, count };
-      });
-      supportCount = queues.escalations;
+      for (const group of staffGroups)
+        group.items = group.items.map((item) => {
+          const count = counts[item.path];
+          return count === undefined ? item : { ...item, count };
+        });
     }
   }
-  // Sellers already reach support from their own menu.
-  if (kind === 'staff')
-    staff.splice(3, 0, {
-      path: '/support',
-      label: g.escalations,
-      Icon: Lifebuoy,
-      ...(supportCount > 0 ? { count: supportCount } : {}),
-    });
   const common: NavItem[] = [
     { path: '/notifications', label: g.notifications, Icon: Bell },
     {
@@ -222,6 +269,10 @@ export async function Shell({
     },
   ];
   const isStaff = kind === 'staff';
+  const current = (item: NavItem) =>
+    item.prefix ? currentPath.startsWith(item.path) : currentPath === item.path;
+  const crumbGroup = isStaff ? staffGroups.find((group) => group.items.some(current)) : undefined;
+  const crumb = crumbGroup?.items.find(current);
   return (
     <div className={isStaff ? 'workspace workspace--staff' : 'workspace'}>
       <DocumentLocale locale={locale} />
@@ -239,9 +290,16 @@ export async function Shell({
             {kind !== 'staff' && (
               <NavGroup title={g.shop} items={shop} currentPath={currentPath} locale={locale} />
             )}
-            {kind !== 'seller' && (
-              <NavGroup title={g.staff} items={staff} currentPath={currentPath} locale={locale} />
-            )}
+            {kind !== 'seller' &&
+              staffGroups.map((group) => (
+                <NavGroup
+                  key={group.title || 'home'}
+                  title={group.title}
+                  items={group.items}
+                  currentPath={currentPath}
+                  locale={locale}
+                />
+              ))}
             <NavGroup title="" items={common} currentPath={currentPath} locale={locale} />
           </nav>
         )}
@@ -255,7 +313,17 @@ export async function Shell({
       </aside>
       <div className="main-column">
         <header className="topbar">
-          <span className="section-label">{isStaff ? g.staff : t.workspace}</span>
+          {crumbGroup && crumb ? (
+            <ol
+              className="crumbs"
+              aria-label={lang(locale, 'Fil d’Ariane', 'مسار التنقل', 'Breadcrumb')}
+            >
+              <li>{crumbGroup.title || g.staff}</li>
+              <li aria-current="page">{crumb.label}</li>
+            </ol>
+          ) : (
+            <span className="section-label">{isStaff ? g.staff : t.workspace}</span>
+          )}
           <div className="top-actions">
             <details className="language-menu">
               <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>

@@ -3,6 +3,7 @@ import '@fontsource-variable/manrope/index.css';
 import '@fontsource-variable/noto-sans-arabic/index.css';
 import './globals.css';
 import './theme.css';
+import './admin.css';
 
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';

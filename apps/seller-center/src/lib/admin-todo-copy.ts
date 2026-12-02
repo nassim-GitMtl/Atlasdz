@@ -4,6 +4,14 @@ import type { Locale } from './i18n';
 export const adminTodoCopy = {
   fr: {
     todo: 'À traiter',
+    title: 'Tableau de bord',
+    lead: 'Ce qui attend l’équipe, puis l’activité réelle (paiement à la livraison).',
+    waiting: 'éléments en attente',
+    open: 'Ouvrir la file',
+    activity: 'Activité',
+    activityNote: 'commandes réelles · les commandes de test ne comptent pas',
+    platform: 'Plateforme',
+    allMetrics: 'Tous les indicateurs',
     nothing: 'Rien en attente.',
     queues: {
       sellers: 'Vendeurs à valider',
@@ -24,6 +32,14 @@ export const adminTodoCopy = {
   },
   en: {
     todo: 'To do',
+    title: 'Dashboard',
+    lead: 'What waits for the team, then real activity (cash on delivery).',
+    waiting: 'items waiting',
+    open: 'Open the queue',
+    activity: 'Activity',
+    activityNote: 'real orders · test orders do not count',
+    platform: 'Platform',
+    allMetrics: 'All indicators',
     nothing: 'Nothing waiting.',
     queues: {
       sellers: 'Sellers to approve',
@@ -44,6 +60,14 @@ export const adminTodoCopy = {
   },
   ar: {
     todo: 'للمعالجة',
+    title: 'لوحة التحكم',
+    lead: 'ما ينتظر الفريق، ثم النشاط الحقيقي (الدفع عند الاستلام).',
+    waiting: 'عناصر في الانتظار',
+    open: 'فتح القائمة',
+    activity: 'النشاط',
+    activityNote: 'طلبات حقيقية · طلبات الاختبار لا تُحتسب',
+    platform: 'المنصة',
+    allMetrics: 'كل المؤشرات',
     nothing: 'لا شيء في الانتظار.',
     queues: {
       sellers: 'بائعون للموافقة',

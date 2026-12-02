@@ -42,26 +42,58 @@ export default async function AdminStaff({
             <h2 id="staff-list" className="sr-only">
               {t.title}
             </h2>
-            <ul className="plain-list panel-list">
-              {result.items.map((member) => (
-                <li key={member.userId}>
-                  <p>
-                    <strong>{member.email}</strong>{' '}
-                    <span className="badge">{member.role === 'ADMIN' ? t.admin : t.staff}</span>{' '}
-                    <span className="badge">{member.active ? t.active : t.invited}</span>
-                  </p>
-                  <p className="muted">
-                    {t.since} {orderDate(member.since, locale)}
-                  </p>
-                  {member.role === 'STAFF' && (
-                    <RemoveStaffForm locale={locale} userId={member.userId} />
-                  )}
-                </li>
-              ))}
-            </ul>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t.member}</th>
+                    <th scope="col">{t.role}</th>
+                    <th scope="col">{t.state}</th>
+                    <th scope="col">{t.sinceCol}</th>
+                    <th scope="col">
+                      <span className="sr-only">{t.remove}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.items.map((member) => (
+                    <tr key={member.userId}>
+                      <td>
+                        <span className="entity">
+                          <span className="entity-mark" aria-hidden="true">
+                            {member.email.slice(0, 1).toUpperCase()}
+                          </span>
+                          <strong>{member.email}</strong>
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`badge badge--plain ${member.role === 'ADMIN' ? 'badge--action' : ''}`}
+                        >
+                          {member.role === 'ADMIN' ? t.admin : t.staff}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`badge badge--${member.active ? 'good' : 'wait'}`}>
+                          {member.active ? t.active : t.invited}
+                        </span>
+                      </td>
+                      <td className="muted">{orderDate(member.since, locale)}</td>
+                      <td className="end">
+                        {member.role === 'STAFF' && (
+                          <RemoveStaffForm locale={locale} userId={member.userId} />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
           <section className="panel panel--pad" aria-labelledby="staff-invite">
-            <h2 id="staff-invite">{t.inviteTitle}</h2>
+            <h2 id="staff-invite" className="panel-title">
+              {t.inviteTitle}
+            </h2>
             <InviteStaffForm locale={locale} />
           </section>
         </>

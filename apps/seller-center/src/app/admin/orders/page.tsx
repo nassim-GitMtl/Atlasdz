@@ -1,3 +1,5 @@
+import { MagnifyingGlass, Receipt } from '@phosphor-icons/react/dist/ssr';
+import { EmptyState } from '@/components/status-badge';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -39,42 +41,43 @@ export default async function AdminOrders({
           <p>{t.body}</p>
         </div>
       </div>
-      <div className="order-filters">
-        <nav className="category-chips" aria-label={t.status}>
-          {ADMIN_ORDER_VIEWS.map((which) => (
-            <Link
-              key={which}
-              href={link({ view: which, ...(q ? { q } : {}) })}
-              className={which === view ? 'is-selected' : ''}
-              aria-current={which === view ? 'page' : undefined}
-            >
-              {t.views[which]}
-            </Link>
-          ))}
-        </nav>
-        <form action="/admin/orders" className="order-search" role="search">
-          <input type="hidden" name="lang" value={locale} />
-          <input type="hidden" name="view" value={view} />
-          <label htmlFor="admin-order-q" className="sr-only">
-            {t.search}
-          </label>
-          <input
-            id="admin-order-q"
-            name="q"
-            type="search"
-            maxLength={254}
-            defaultValue={q}
-            placeholder={t.search}
-            aria-describedby="admin-order-q-hint"
-          />
-          <button className="button small" type="submit">
-            {t.searchButton}
-          </button>
-        </form>
-      </div>
-      <p id="admin-order-q-hint" className="muted">
-        {t.searchHint}
-      </p>
+      <section className="panel">
+        <div className="toolbar">
+          <form action="/admin/orders" className="search-field" role="search">
+            <input type="hidden" name="lang" value={locale} />
+            <input type="hidden" name="view" value={view} />
+            <MagnifyingGlass aria-hidden="true" size={16} />
+            <label htmlFor="admin-order-q" className="sr-only">
+              {t.search}
+            </label>
+            <input
+              id="admin-order-q"
+              name="q"
+              type="search"
+              maxLength={254}
+              defaultValue={q}
+              placeholder={t.search}
+              aria-describedby="admin-order-q-hint"
+            />
+            <button type="submit">{t.searchButton}</button>
+          </form>
+          <ul className="filter-chips" aria-label={t.status}>
+            {ADMIN_ORDER_VIEWS.map((which) => (
+              <li key={which}>
+                <Link
+                  href={link({ view: which, ...(q ? { q } : {}) })}
+                  aria-current={which === view ? 'page' : undefined}
+                >
+                  {t.views[which]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p id="admin-order-q-hint" className="panel-note">
+          {t.searchHint}
+        </p>
+      </section>
       {invalidSearch ? (
         <p className="notice error" role="alert">
           {t.invalid}
@@ -82,7 +85,9 @@ export default async function AdminOrders({
       ) : result.data === undefined ? (
         <ServiceState error={result.error} locale={locale} retryPath="/admin/orders" />
       ) : result.data.items.length === 0 ? (
-        <p className="panel panel-empty">{t.empty}</p>
+        <section className="panel">
+          <EmptyState icon={Receipt} title={t.empty} />
+        </section>
       ) : (
         <section className="panel" aria-live="polite">
           <div className="table-scroll">

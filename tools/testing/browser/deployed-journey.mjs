@@ -178,7 +178,9 @@ await step('staff account created on the server and signs in with MFA', st, asyn
 });
 await step('staff approves the seller', st, async () => {
   await st.goto(`${SELLER}/moderation/sellers`);
-  const request = st.locator('li', { hasText: store });
+  await st.locator('.queue-list a', { hasText: store }).click();
+  await st.waitForURL(/[?&]id=/, { timeout: 15000 });
+  const request = st.locator('article', { hasText: store });
   // Staff confirm they saw the register extract and the NIF document.
   await request.locator('input[name=checkRegister]').check();
   await request.locator('input[name=checkTaxId]').check();
@@ -602,9 +604,9 @@ await step('holiday mode: the store closes until a date, then reopens', sp, asyn
   await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
   await bp.getByRole('link', { name: product.fr }).first().waitFor({ timeout: 15000 });
 });
-await step('staff sees the indicators page', st, async () => {
+await step('staff sees the dashboard', st, async () => {
   await st.goto(`${SELLER}/admin`);
-  await st.getByRole('heading', { name: 'Indicateurs' }).waitFor({ timeout: 15000 });
+  await st.getByRole('heading', { name: 'Tableau de bord' }).waitFor({ timeout: 15000 });
 });
 
 // KEEP_DATA=1 leaves the vendor, product and buyer in place (e.g. for deployed-shop.mjs).

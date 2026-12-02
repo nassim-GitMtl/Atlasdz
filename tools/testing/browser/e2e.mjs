@@ -459,7 +459,10 @@ await check('staff approves the seller and opens the admin page', async () => {
   await st.click('form.auth-form button[type=submit]');
   await st.waitForURL(/moderation\/sellers/, { timeout: 15000 });
   await audit(st, 'seller /moderation/sellers');
-  const card = st.locator('li', { hasText: `Boutique ${tag}` });
+  // The waiting list sits beside the open file: open this shop's file first.
+  await st.locator('.queue-list a', { hasText: `Boutique ${tag}` }).click();
+  await st.waitForURL(/[?&]id=/, { timeout: 15000 });
+  const card = st.locator('article', { hasText: `Boutique ${tag}` });
   // Without the two document checks the approval is refused.
   await card.locator('button[value=APPROVE]').click();
   await card
@@ -470,7 +473,7 @@ await check('staff approves the seller and opens the admin page', async () => {
   await card.locator('button[value=APPROVE]').click();
   await st.waitForURL(/reviewed=1/, { timeout: 15000 });
   await st.goto(SELLER + '/admin');
-  await st.getByRole('heading', { name: 'Indicateurs' }).waitFor();
+  await st.getByRole('heading', { name: 'Tableau de bord' }).waitFor();
   await audit(st, 'seller /admin');
 });
 await check('approved seller sees approval status', async () => {

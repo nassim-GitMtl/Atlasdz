@@ -203,7 +203,8 @@ await check('Staff: take down an extra photo by its address', async () => {
   await sc.fill('#login-code', totp(base32Decode(await key.innerText()), 1));
   await sc.click('form.auth-form button[type=submit]');
   await sc.waitForURL(/moderation/, { timeout: 15000 });
-  await sc.goto(`${SC}/admin`);
+  // Photo removal sits with the reported products (administrator).
+  await sc.goto(`${SC}/admin/reports`);
   await sc.fill('#photo-product', `${SHOP}/product/${product.slug}`);
   await sc.fill('#photo-address', `${SHOP}${left}`);
   await sc.locator('form:has(#photo-address) button[type=submit]').click();

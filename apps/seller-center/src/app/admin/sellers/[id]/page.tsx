@@ -7,6 +7,7 @@ import {
 } from '@/components/admin-forms';
 import { verificationCopy } from '@/lib/verification-copy';
 import { Shell } from '@/components/shell';
+import { statusLabel } from '@/lib/status-labels';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getSellerDetail, getSellerPerformance } from '@/lib/admin';
 import { PerformanceTable } from '@/components/performance-table';
@@ -59,7 +60,7 @@ export default async function AdminSeller({
               <h1>{d.seller.name}</h1>
             </div>
             <span className={`badge badge--${closed ? 'bad' : tone(d.seller.status)}`}>
-              {closed ? t.closed : d.seller.status}
+              {closed ? t.closed : statusLabel(d.seller.status, locale).label}
             </span>
           </header>
 
@@ -121,7 +122,11 @@ export default async function AdminSeller({
                   <li key={user.userId}>
                     <span>
                       {user.email}
-                      <small>{[user.phone, user.status].filter(Boolean).join(' · ')}</small>
+                      <small>
+                        {[user.phone, user.status && statusLabel(user.status, locale).label]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
                     </span>
                   </li>
                 ))}
@@ -185,7 +190,7 @@ export default async function AdminSeller({
                         <td className="num">{offer.availableQuantity}</td>
                         <td>
                           <span className={`badge badge--${tone(offer.status)}`}>
-                            {offer.status}
+                            {statusLabel(offer.status, locale).label}
                           </span>
                         </td>
                         {admin && (

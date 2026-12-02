@@ -54,7 +54,10 @@ try {
   await p.waitForURL(/area=offer/);
   await p.waitForLoadState('networkidle');
   await p.locator('.audit-list li').first().waitFor({ timeout: 15000 });
-  const actions = await p.locator('.audit-list .audit-action').allInnerTexts();
+  // Shown as words; the code stays in the title.
+  const actions = await p
+    .locator('.audit-list .audit-action')
+    .evaluateAll((nodes) => nodes.map((node) => node.title));
   if (!actions.length || !actions.every((a) => a.startsWith('offer.')))
     throw new Error(`actions ${actions.slice(0, 3)}`);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

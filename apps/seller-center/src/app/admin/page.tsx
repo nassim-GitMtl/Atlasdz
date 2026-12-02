@@ -1,60 +1,72 @@
-import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import {
-  CategoryCreateForm,
-  CategoryEditForm,
-  RemovePhotoForm,
-  ReviewModerationForm,
-  SellerStatusForm,
-} from '@/components/admin-forms';
+  Flag,
+  Lifebuoy,
+  Package,
+  Receipt,
+  ShieldCheck,
+  Storefront,
+} from '@phosphor-icons/react/dist/ssr';
+import type { Icon } from '@phosphor-icons/react';
+import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import {
-  getCategories,
-  getDashboard,
-  getQueues,
-  getReviews,
-  getSellers,
-  getTrends,
-} from '@/lib/admin';
+import { getDashboard, getQueues, getTrends } from '@/lib/admin';
 import { TrendBars } from '@/components/trend-bars';
 import { adminTodoCopy, QUEUE_LINKS } from '@/lib/admin-todo-copy';
 import { adminCopy } from '@/lib/admin-copy';
-import { href, localeFrom, money, type SearchParams, localized, intlLocale } from '@/lib/i18n';
-import { accessToken, accountKind, isAdministrator } from '@/lib/session';
+import { href, localeFrom, money, type SearchParams, intlLocale } from '@/lib/i18n';
+import { accessToken } from '@/lib/session';
+
+const QUEUE_ICONS: Record<keyof typeof QUEUE_LINKS, Icon> = {
+  sellers: Storefront,
+  offers: ShieldCheck,
+  lateOrders: Receipt,
+  products: Package,
+  reports: Flag,
+  escalations: Lifebuoy,
+};
+/** The figures shown first; every other indicator stays one click away. */
+const KEY_METRICS = [
+  'activeSellers',
+  'customers',
+  'openOrders',
+  'medianAcceptanceMinutes30d',
+  'expiredOrders30d',
+  'waitingStockAlerts',
+  'stuckNotifications',
+  'sellersOnHoliday',
+];
+/** Already counted in « À traiter ». */
+const QUEUE_METRICS = new Set([
+  'pendingSellers',
+  'pendingProducts',
+  'pendingOffers',
+  'openReports',
+  'lateOrders',
+  'openEscalations',
+]);
+/** Worth a look when above zero. */
+const WARN_METRICS = new Set(['stuckNotifications', 'expiredOrders30d', 'failedDeliveries30d']);
 
 export default async function Admin({
   searchParams,
 }: {
   readonly searchParams: Promise<SearchParams>;
 }) {
-  const locale = localeFrom((await searchParams).lang);
+  const query = await searchParams;
+  const locale = localeFrom(query.lang);
   const t = adminCopy[locale];
+  const todo = adminTodoCopy[locale];
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
-  // Categories, suspensions and photo removal are the administrator's.
-  const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
-  const result = await Promise.all([
-    getDashboard(token),
-    getSellers(token),
-    admin ? getCategories(token) : Promise.resolve({ items: [] }),
-  ])
-    .then(([metrics, sellers, categories]) => ({ metrics, sellers, categories, error: undefined }))
-    .catch((error: unknown) => ({
-      metrics: {},
-      sellers: { items: [] },
-      categories: { items: [] },
-      error,
-    }));
-  // Loaded on its own: moderation stays reachable even if one list is unavailable.
-  const reviews = result.error ? null : await getReviews(token).catch(() => null);
-  const query = await searchParams;
   const days = query.days === '7' ? 7 : 30;
-  const [queues, trends] = await Promise.all([
+  const [metrics, queues, trends] = await Promise.all([
+    getDashboard(token)
+      .then((data) => ({ data, error: undefined }))
+      .catch((error: unknown) => ({ data: undefined, error })),
     getQueues(token).catch(() => null),
     getTrends(token, days).catch(() => null),
   ]);
-  const todo = adminTodoCopy[locale];
   const dayLabel = (value: string) =>
     new Intl.DateTimeFormat(intlLocale(locale), {
       day: 'numeric',
@@ -62,169 +74,141 @@ export default async function Admin({
       timeZone: 'UTC',
     }).format(new Date(`${value}T00:00:00Z`));
   const realOrders = trends?.days.some((d) => d.orders + d.failed + d.deliveredMinor > 0);
-  const day = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium' });
+  const today = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'full' }).format(
+    new Date(),
+  );
+  const queueKeys = Object.keys(QUEUE_LINKS) as (keyof typeof QUEUE_LINKS)[];
+  // Waiting queues first, the late orders among them.
+  const ordered = queues
+    ? [...queueKeys].sort((a, b) => Number(queues[b] > 0) - Number(queues[a] > 0))
+    : [];
+  const waiting = queues ? queueKeys.reduce((sum, key) => sum + queues[key], 0) : 0;
+  const metric = (key: string, value: number) => (
+    <div key={key} className={WARN_METRICS.has(key) && value > 0 ? 'is-warn' : undefined}>
+      <dt>{t.metrics[key] ?? key}</dt>
+      <dd>{key.endsWith('Minor') ? money(value, locale) : value}</dd>
+    </div>
+  );
+  const entries = Object.entries(metrics.data ?? {});
   return (
     <Shell locale={locale} currentPath="/admin" signedIn>
-      {result.error ? (
-        <ServiceState error={result.error} locale={locale} retryPath="/admin" />
-      ) : (
-        <>
-          <div className="page-heading">
-            <h1>{t.title}</h1>
-          </div>
-          {queues && (
-            <section aria-labelledby="admin-todo">
+      <div className="page-heading">
+        <div>
+          <span className="dashboard-date">{today}</span>
+          <h1>{todo.title}</h1>
+          <p>{todo.lead}</p>
+        </div>
+      </div>
+      {queues && (
+        <section aria-labelledby="admin-todo">
+          <div className="section-head" style={{ marginTop: 0 }}>
+            <div>
               <h2 id="admin-todo">{todo.todo}</h2>
-              <ul className="todo-grid">
-                {(Object.keys(QUEUE_LINKS) as (keyof typeof QUEUE_LINKS)[]).map((key) => (
-                  <li key={key} className={queues[key] > 0 ? 'is-waiting' : ''}>
-                    <a href={href(QUEUE_LINKS[key], locale)}>
-                      <strong>{queues[key]}</strong>
-                      <span>{todo.queues[key]}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {trends && (
-            <section aria-labelledby="admin-trends">
-              <div className="panel-head">
-                <h2 id="admin-trends">{todo.trends}</h2>
-                <nav className="trend-range" aria-label={todo.trends}>
-                  {([7, 30] as const).map((span) => (
-                    <a
-                      key={span}
-                      href={`${href('/admin', locale)}&days=${span}`}
-                      className={span === days ? 'button small' : 'button secondary small'}
-                      aria-current={span === days ? 'page' : undefined}
-                    >
-                      {span === 7 ? todo.days7 : todo.days30}
-                    </a>
-                  ))}
-                </nav>
-              </div>
-              {!realOrders && <p className="muted">{todo.noRealOrders}</p>}
-              <div className="trend-grid">
-                <TrendBars
-                  id="trend-orders"
-                  title={todo.orders}
-                  days={trends.days.map((d) => d.day)}
-                  values={trends.days.map((d) => d.orders)}
-                  format={(value) => String(value)}
-                  dayLabel={dayLabel}
-                  showTable={todo.showTable}
-                />
-                <TrendBars
-                  id="trend-delivered"
-                  title={todo.delivered}
-                  days={trends.days.map((d) => d.day)}
-                  values={trends.days.map((d) => d.deliveredMinor)}
-                  format={(value) => money(value, locale)}
-                  dayLabel={dayLabel}
-                  showTable={todo.showTable}
-                />
-                <TrendBars
-                  id="trend-failed"
-                  title={todo.failed}
-                  days={trends.days.map((d) => d.day)}
-                  values={trends.days.map((d) => d.failed)}
-                  format={(value) => String(value)}
-                  dayLabel={dayLabel}
-                  showTable={todo.showTable}
-                />
-              </div>
-            </section>
-          )}
-          <section aria-labelledby="admin-metrics">
-            <h2 id="admin-metrics">{t.dashboard}</h2>
-            <dl className="admin-metrics">
-              {Object.entries(result.metrics).map(([key, value]) => (
-                <div key={key}>
-                  <dt>{t.metrics[key] ?? key}</dt>
-                  <dd>{key.endsWith('Minor') ? money(value, locale) : value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-          <section aria-labelledby="admin-sellers">
-            <h2 id="admin-sellers">{t.sellers}</h2>
-            <ul className="seller-applications">
-              {result.sellers.items.map((seller) => (
-                <li key={seller.sellerId} className="offers-panel">
-                  <h3>
-                    <Link href={href(`/admin/sellers/${seller.sellerId}`, locale)}>
-                      {seller.name}
-                    </Link>{' '}
-                    <span className="badge">{seller.status}</span>
-                  </h3>
-                  <p>
-                    /{seller.slug} · {seller.approvedOffers} {t.offers} · {seller.orders} {t.orders}
-                  </p>
-                  {seller.suspendedReason && <p>{seller.suspendedReason}</p>}
-                  {admin && <SellerStatusForm seller={seller} locale={locale} />}
-                </li>
-              ))}
-            </ul>
-          </section>
-          {admin && (
-            <section aria-labelledby="admin-categories">
-              <h2 id="admin-categories">{t.categories}</h2>
-              <div className="admin-table">
-                {result.categories.items.map((category) => (
-                  <CategoryEditForm key={category.id} category={category} locale={locale} />
-                ))}
-              </div>
-              <CategoryCreateForm locale={locale} />
-            </section>
-          )}
-          <section aria-labelledby="admin-reviews">
-            <h2 id="admin-reviews">{t.reviews}</h2>
-            {reviews === null ? (
-              <p className="notice error">{t.reviewsUnavailable}</p>
-            ) : reviews.items.length === 0 ? (
-              <p>{t.reviewsEmpty}</p>
-            ) : (
-              <ul className="seller-applications">
-                {reviews.items.map((review) => (
-                  <li key={review.id} className="offers-panel">
-                    <h3>
-                      <span role="img" aria-label={`${review.rating}/5`}>
-                        {'★'.repeat(review.rating) + '☆'.repeat(5 - review.rating)}
-                      </span>{' '}
-                      <span className="badge">
-                        {review.status === 'HIDDEN' ? t.reviewHidden : t.reviewPublished}
+              <p>{waiting > 0 ? `${waiting} ${todo.waiting}` : todo.nothing}</p>
+            </div>
+          </div>
+          <ul className="todo-grid">
+            {ordered.map((key) => {
+              const QueueIcon = QUEUE_ICONS[key];
+              const classes = [
+                queues[key] > 0 ? 'is-waiting' : '',
+                key === 'lateOrders' && queues[key] > 0 ? 'is-late' : '',
+              ].join(' ');
+              return (
+                <li key={key} className={classes.trim()}>
+                  <a href={href(QUEUE_LINKS[key], locale)}>
+                    <span className="todo-top">
+                      <span className="todo-icon">
+                        <QueueIcon aria-hidden="true" size={20} />
                       </span>
-                    </h3>
-                    <p>
-                      {localized(review.productTitle, locale)} · {review.sellerName} ·{' '}
-                      {day.format(new Date(review.createdAt))}
-                    </p>
-                    {review.body && <blockquote>{review.body}</blockquote>}
-                    {review.reply && (
-                      <p>
-                        <strong>{t.reviewReply} :</strong> {review.reply}
-                      </p>
-                    )}
-                    {review.moderationReason && (
-                      <p>
-                        <strong>{t.reviewHiddenBecause} :</strong> {review.moderationReason}
-                      </p>
-                    )}
-                    <ReviewModerationForm review={review} locale={locale} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          {admin && (
-            <section aria-labelledby="admin-photos" className="offers-panel">
-              <h2 id="admin-photos">{t.photos}</h2>
-              <RemovePhotoForm locale={locale} />
-            </section>
-          )}
-        </>
+                      <strong>{queues[key]}</strong>
+                    </span>
+                    <span className="todo-label">{todo.queues[key]}</span>
+                    <small>{queues[key] > 0 ? todo.open : todo.nothing}</small>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
+      {trends && (
+        <section aria-labelledby="admin-trends">
+          <div className="section-head">
+            <div>
+              <h2 id="admin-trends">{todo.activity}</h2>
+              <p>{realOrders ? todo.activityNote : todo.noRealOrders}</p>
+            </div>
+            <nav className="segmented trend-range" aria-label={todo.activity}>
+              {([7, 30] as const).map((span) => (
+                <a
+                  key={span}
+                  href={`${href('/admin', locale)}&days=${span}`}
+                  aria-current={span === days ? 'page' : undefined}
+                >
+                  {span === 7 ? todo.days7 : todo.days30}
+                </a>
+              ))}
+            </nav>
+          </div>
+          <div className="trend-grid">
+            <TrendBars
+              id="trend-orders"
+              title={todo.orders}
+              days={trends.days.map((d) => d.day)}
+              values={trends.days.map((d) => d.orders)}
+              format={(value) => String(value)}
+              dayLabel={dayLabel}
+              showTable={todo.showTable}
+            />
+            <TrendBars
+              id="trend-delivered"
+              title={todo.delivered}
+              days={trends.days.map((d) => d.day)}
+              values={trends.days.map((d) => d.deliveredMinor)}
+              format={(value) => money(value, locale)}
+              dayLabel={dayLabel}
+              showTable={todo.showTable}
+            />
+            <TrendBars
+              id="trend-failed"
+              title={todo.failed}
+              days={trends.days.map((d) => d.day)}
+              values={trends.days.map((d) => d.failed)}
+              format={(value) => String(value)}
+              dayLabel={dayLabel}
+              showTable={todo.showTable}
+            />
+          </div>
+        </section>
+      )}
+      <section aria-labelledby="admin-metrics">
+        <div className="section-head">
+          <div>
+            <h2 id="admin-metrics">{todo.platform}</h2>
+          </div>
+        </div>
+        {metrics.error ? (
+          <ServiceState error={metrics.error} locale={locale} retryPath="/admin" />
+        ) : (
+          <>
+            <dl className="kpi-grid admin-metrics">
+              {entries
+                .filter(([key]) => KEY_METRICS.includes(key))
+                .sort(([a], [b]) => KEY_METRICS.indexOf(a) - KEY_METRICS.indexOf(b))
+                .map(([key, value]) => metric(key, value))}
+            </dl>
+            <details className="kpi-more">
+              <summary>{todo.allMetrics}</summary>
+              <dl className="kpi-grid">
+                {entries
+                  .filter(([key]) => !KEY_METRICS.includes(key) && !QUEUE_METRICS.has(key))
+                  .map(([key, value]) => metric(key, value))}
+              </dl>
+            </details>
+          </>
+        )}
+      </section>
     </Shell>
   );
 }

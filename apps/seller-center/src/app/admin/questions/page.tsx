@@ -1,4 +1,6 @@
+import { ChatCircleText } from '@phosphor-icons/react/dist/ssr';
 import { redirect } from 'next/navigation';
+import { EmptyState, StatusBadge } from '@/components/status-badge';
 import { HideQuestionForm } from '@/components/question-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -34,23 +36,37 @@ export default async function AdminQuestions({
           </p>
         </div>
       </div>
-      {result.items ? (
-        <ul className="plain-list panel-list">
-          {result.items.map((question) => (
-            <li key={question.id}>
-              <span>
-                {question.body}
-                <small>
-                  {orderDate(question.createdAt, locale)} · {question.productSlug} ·{' '}
-                  {question.status}
-                </small>
-              </span>
-              {question.status === 'PUBLISHED' && (
-                <HideQuestionForm questionId={question.id} locale={locale} />
-              )}
-            </li>
-          ))}
-        </ul>
+      {result.items && result.items.length === 0 ? (
+        <section className="panel">
+          <EmptyState
+            icon={ChatCircleText}
+            title={lang(locale, 'Aucune question.', 'لا توجد أسئلة.', 'No questions.')}
+          />
+        </section>
+      ) : result.items ? (
+        <section className="panel">
+          <ul className="event-list">
+            {result.items.map((question) => (
+              <li key={question.id}>
+                <span
+                  className={`event-icon ${question.status === 'PUBLISHED' ? 'tone-info' : ''}`}
+                >
+                  <ChatCircleText aria-hidden="true" size={18} />
+                </span>
+                <span className="event-body">
+                  <span>{question.body}</span>
+                  <small>
+                    {orderDate(question.createdAt, locale)} · {question.productSlug}
+                  </small>
+                </span>
+                <StatusBadge code={question.status} locale={locale} />
+                {question.status === 'PUBLISHED' && (
+                  <HideQuestionForm questionId={question.id} locale={locale} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : (
         <ServiceState error={result.error} locale={locale} retryPath="/admin/questions" />
       )}

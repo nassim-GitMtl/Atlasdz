@@ -204,76 +204,81 @@ export function CategoryCreateForm({ locale }: { readonly locale: Locale }) {
 export function CategoryEditForm({
   category,
   locale,
+  cancelHref,
 }: {
   readonly category: AdminCategory;
   readonly locale: Locale;
+  /** Closes the editor (back to the list). */
+  readonly cancelHref: string;
 }) {
   const [state, action, pending] = useActionState(updateCategoryAction, {});
   const t = adminCopy[locale];
   const id = (name: string) => `${name}-${category.id}`;
   return (
-    <form action={action} className="admin-row-form">
+    <form action={action} className="edit-card">
       <input type="hidden" name="id" value={category.id} />
-      <span className="mono">{category.slug}</span>
-      <label htmlFor={id('fr')} className="sr-only">
-        {t.titleFr}
-      </label>
-      <input
-        id={id('fr')}
-        name="titleFr"
-        defaultValue={category.title.fr}
-        lang="fr"
-        dir="ltr"
-        required
-        maxLength={160}
-      />
-      <label htmlFor={id('ar')} className="sr-only">
-        {t.titleAr}
-      </label>
-      <input
-        id={id('ar')}
-        name="titleAr"
-        defaultValue={category.title.ar}
-        lang="ar"
-        dir="rtl"
-        required
-        maxLength={160}
-      />
-      <label htmlFor={id('en')} className="sr-only">
-        {t.titleEn}
-      </label>
-      <input
-        id={id('en')}
-        name="titleEn"
-        defaultValue={category.title.en ?? ''}
-        lang="en"
-        dir="ltr"
-        placeholder={t.titleEn}
-        maxLength={160}
-      />
-      <label htmlFor={id('status')} className="sr-only">
-        {t.status}
-      </label>
-      <select id={id('status')} name="status" defaultValue={category.status}>
-        <option value="ACTIVE">{t.active}</option>
-        <option value="INACTIVE">{t.inactive}</option>
-      </select>
-      <label htmlFor={id('restriction')} className="sr-only">
-        {t.restriction}
-      </label>
-      <select
-        id={id('restriction')}
-        name="restrictionClass"
-        defaultValue={category.restrictionClass}
-      >
-        <option value="STANDARD">{t.standard}</option>
-        <option value="REVIEW_REQUIRED">{t.reviewRequired}</option>
-        <option value="PROHIBITED">{t.prohibited}</option>
-      </select>
-      <span>{category.products}</span>
-      <button className="button secondary" type="submit" disabled={pending}>
-        {t.save}
-      </button>
+      <div className="field">
+        <label htmlFor={id('fr')}>{t.titleFr}</label>
+        <input
+          id={id('fr')}
+          name="titleFr"
+          defaultValue={category.title.fr}
+          lang="fr"
+          dir="ltr"
+          required
+          maxLength={160}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={id('ar')}>{t.titleAr}</label>
+        <input
+          id={id('ar')}
+          name="titleAr"
+          defaultValue={category.title.ar}
+          lang="ar"
+          dir="rtl"
+          required
+          maxLength={160}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={id('en')}>{t.titleEn}</label>
+        <input
+          id={id('en')}
+          name="titleEn"
+          defaultValue={category.title.en ?? ''}
+          lang="en"
+          dir="ltr"
+          maxLength={160}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={id('status')}>{t.status}</label>
+        <select id={id('status')} name="status" defaultValue={category.status}>
+          <option value="ACTIVE">{t.active}</option>
+          <option value="INACTIVE">{t.inactive}</option>
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor={id('restriction')}>{t.restriction}</label>
+        <select
+          id={id('restriction')}
+          name="restrictionClass"
+          defaultValue={category.restrictionClass}
+        >
+          <option value="STANDARD">{t.standard}</option>
+          <option value="REVIEW_REQUIRED">{t.reviewRequired}</option>
+          <option value="PROHIBITED">{t.prohibited}</option>
+        </select>
+      </div>
+      <div className="actions">
+        <a className="button secondary" href={cancelHref}>
+          {t.cancel}
+        </a>
+        <button className="button" type="submit" disabled={pending}>
+          {t.save}
+        </button>
+      </div>
       <Feedback state={state} locale={locale} />
     </form>
   );

@@ -1,3 +1,5 @@
+import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { EmptyState } from '@/components/status-badge';
 import { fill } from '@/lib/dashboard-copy';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -88,11 +90,12 @@ export default async function Moderation({
         <>
           <div className="page-heading">
             <div>
-              <span className="eyebrow">ATLAS DZ · {t.moderation}</span>
-              <h1>{t.review}</h1>
+              <h1>
+                {t.review}
+                <span className="page-count">{result.offers.length}</span>
+              </h1>
               <p>{t.reviewBody}</p>
             </div>
-            <span className="large-count">{result.offers.length}</span>
           </div>
           {params.rejected === '1' && (
             <p role="status" className="notice">
@@ -105,11 +108,8 @@ export default async function Moderation({
             </p>
           )}
           {result.offers.length === 0 ? (
-            <section className="empty-state offers-panel">
-              <span className="empty-icon" aria-hidden="true">
-                ✓
-              </span>
-              <h2>{t.noReview}</h2>
+            <section className="panel">
+              <EmptyState icon={ShieldCheck} title={t.noReview} />
             </section>
           ) : (
             <section className="panel" aria-labelledby="queue-title">

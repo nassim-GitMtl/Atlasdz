@@ -1,4 +1,7 @@
+import { Flag } from '@phosphor-icons/react/dist/ssr';
 import { redirect } from 'next/navigation';
+import { RemovePhotoForm } from '@/components/admin-forms';
+import { EmptyState, StatusBadge } from '@/components/status-badge';
 import { ResolveReportsForm } from '@/components/report-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -47,39 +50,63 @@ export default async function AdminReports({
       {!result.items ? (
         <ServiceState error={result.error} locale={locale} retryPath="/admin/reports" />
       ) : result.items.length === 0 ? (
-        <p className="notice">
-          {lang(
-            locale,
-            'Aucun signalement en attente.',
-            'لا توجد بلاغات معلّقة.',
-            'No reports waiting.',
-          )}
-        </p>
+        <section className="panel">
+          <EmptyState
+            icon={Flag}
+            title={lang(
+              locale,
+              'Aucun signalement en attente.',
+              'لا توجد بلاغات معلّقة.',
+              'No reports waiting.',
+            )}
+          />
+        </section>
       ) : (
-        <ul className="plain-list panel-list">
-          {result.items.map((item) => (
-            <li key={item.productId}>
-              <span>
-                <strong>{item.title}</strong>
-                <small>
-                  {item.count} ·{' '}
-                  {Object.entries(item.reasons)
-                    .map(([reason, n]) => `${reasonLabel(reason, locale)} (${n})`)
-                    .join(', ')}{' '}
-                  · {orderDate(item.latestAt, locale)} · {item.slug} · {item.productStatus}
-                </small>
-                {item.details.length > 0 && (
-                  <ul className="report-details">
-                    {item.details.slice(0, 5).map((text, index) => (
-                      <li key={index}>« {text} »</li>
-                    ))}
-                  </ul>
-                )}
-              </span>
-              <ResolveReportsForm productId={item.productId} locale={locale} canRemove={admin} />
-            </li>
-          ))}
-        </ul>
+        <section className="panel">
+          <ul className="event-list">
+            {result.items.map((item) => (
+              <li key={item.productId}>
+                <span className="event-icon tone-bad">
+                  <Flag aria-hidden="true" size={18} />
+                </span>
+                <span className="event-body">
+                  <strong>
+                    {item.title} <span className="alert-chip">{item.count}</span>{' '}
+                    <StatusBadge code={item.productStatus} locale={locale} />
+                  </strong>
+                  <small>
+                    {item.count} ·{' '}
+                    {Object.entries(item.reasons)
+                      .map(([reason, n]) => `${reasonLabel(reason, locale)} (${n})`)
+                      .join(', ')}{' '}
+                    · {orderDate(item.latestAt, locale)} · {item.slug}
+                  </small>
+                  {item.details.length > 0 && (
+                    <ul className="report-details">
+                      {item.details.slice(0, 5).map((text, index) => (
+                        <li key={index}>« {text} »</li>
+                      ))}
+                    </ul>
+                  )}
+                </span>
+                <ResolveReportsForm productId={item.productId} locale={locale} canRemove={admin} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {admin && (
+        <section className="panel panel--pad" aria-labelledby="remove-photo">
+          <h2 id="remove-photo" className="panel-title">
+            {lang(
+              locale,
+              'Retirer une photo de produit',
+              'سحب صورة منتج',
+              'Remove a product photo',
+            )}
+          </h2>
+          <RemovePhotoForm locale={locale} />
+        </section>
       )}
     </Shell>
   );

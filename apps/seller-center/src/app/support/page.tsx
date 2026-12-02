@@ -31,9 +31,10 @@ export default async function Support({
   const token = await accessToken();
   if (!token) redirect(href('/', locale));
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
-  // Staff open on escalations; anyone can switch with the tabs (the API decides access).
-  const staff =
-    query.staff === '1' || (query.staff === undefined && (await accountKind()) === 'staff');
+  // A staff session sees escalations only, a shop session its own requests; older sessions
+  // without a hint keep both tabs (the API decides access).
+  const kind = await accountKind();
+  const staff = kind === 'staff' || (kind === undefined && query.staff === '1');
   const base = `${href('/support', locale)}&staff=${staff ? '1' : '0'}`;
   const caseId = typeof query.caseId === 'string' ? query.caseId : undefined;
   const orderId = typeof query.sellerOrderId === 'string' ? query.sellerOrderId : undefined;
@@ -64,22 +65,28 @@ export default async function Support({
   const item = result.detail?.case;
   return (
     <Shell locale={locale} currentPath="/support" signedIn local={local}>
-      <h1>{staff ? t.staff : t.title}</h1>
-      <p className="notice">{liveCheckoutEnabled() ? t.liveNotice : t.notice}</p>
-      <nav className="tabs" aria-label={t.title}>
-        <Link
-          href={`${href('/support', locale)}&staff=0`}
-          aria-current={staff ? undefined : 'page'}
-        >
-          {t.seller}
-        </Link>
-        <Link
-          href={`${href('/support', locale)}&staff=1`}
-          aria-current={staff ? 'page' : undefined}
-        >
-          {t.staff}
-        </Link>
-      </nav>
+      <div className="page-heading">
+        <div>
+          <h1>{staff ? t.staff : t.title}</h1>
+          <p>{liveCheckoutEnabled() ? t.liveNotice : t.notice}</p>
+        </div>
+      </div>
+      {kind === undefined && (
+        <nav className="tabs" aria-label={t.title}>
+          <Link
+            href={`${href('/support', locale)}&staff=0`}
+            aria-current={staff ? undefined : 'page'}
+          >
+            {t.seller}
+          </Link>
+          <Link
+            href={`${href('/support', locale)}&staff=1`}
+            aria-current={staff ? 'page' : undefined}
+          >
+            {t.staff}
+          </Link>
+        </nav>
+      )}
       {result.error ? (
         <div role="alert" className="alert-box">
           <p>{t.loadError}</p>

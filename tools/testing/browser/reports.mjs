@@ -116,8 +116,8 @@ await check('staff see both reports and dismiss them', async () => {
   await page.click('form.auth-form button[type=submit]');
   await page.waitForURL(/moderation/, { timeout: 15000 });
   await page.goto(`${SC}/admin?lang=fr`);
-  await page.getByText('Produits signalés à examiner').waitFor({ timeout: 15000 });
-  await page.getByRole('link', { name: 'Produits signalés' }).click();
+  await page.locator('#admin-todo').waitFor({ timeout: 15000 });
+  await page.locator('.todo-grid a[href^="/admin/reports"]').click();
   await page.waitForURL(/admin\/reports/, { timeout: 15000 });
   const row = page.locator('li', { hasText: details });
   await row.getByText(/Description trompeuse \(\d+\)/).waitFor({ timeout: 15000 });
