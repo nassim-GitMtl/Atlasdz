@@ -219,7 +219,6 @@ const SUBMISSION_SELECT = `SELECT jsonb_build_object(
   'title', jsonb_strip_nulls(jsonb_build_object('fr', s.title_fr, 'ar', s.title_ar, 'en', s.title_en)),
   'description', jsonb_strip_nulls(jsonb_build_object('fr', s.description_fr, 'ar', s.description_ar, 'en', s.description_en)),
   'status', s.status, 'rowVersion', s.row_version, 'productId', s.product_id,
-  'initialOffer', s.initial_offer,
   'reviewReason', s.review_reason, 'revisionOfSubmissionId', s.revision_of_submission_id,
   'canRevise', s.status='APPROVED' AND NOT EXISTS (
     SELECT 1 FROM catalog.product_submissions next WHERE next.revision_of_submission_id=s.id
@@ -611,8 +610,6 @@ export class PostgresCatalogRepository {
     UuidSchema.parse(context.actorUserId);
     CorrelationIdSchema.parse(context.correlationId);
     const data = SubmitProductInputSchema.parse(input);
-    if (data.revisionOfSubmissionId && data.initialOffer)
-      throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
     const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
     return transaction(this.pool, async (client) => {
       await lockSeller(client, sellerId);
@@ -661,8 +658,8 @@ export class PostgresCatalogRepository {
       }
       const result = await client.query<{ id: string }>(
         `INSERT INTO catalog.product_submissions
-        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels,initial_offer)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15::jsonb) RETURNING id`,
+        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING id`,
         [
           sellerId,
           data.requestId,
@@ -678,7 +675,6 @@ export class PostgresCatalogRepository {
           data.description.en ?? null,
           data.variants?.kind ?? null,
           data.variants?.labels ?? [],
-          data.initialOffer ? JSON.stringify(data.initialOffer) : null,
         ],
       );
       const submission = await submissionById(client, UuidSchema.parse(result.rows[0]?.id));
@@ -807,21 +803,6 @@ export class PostgresCatalogRepository {
            WHERE p.id = $2`,
           [id, productId],
         );
-      }
-      if (productId && !prior.revisionOfSubmissionId && prior.initialOffer) {
-        const variants = await client.query<{ id: string }>(
-          `SELECT id FROM catalog.product_variants WHERE product_id=$1
-           AND (label IS NOT NULL OR is_default) ORDER BY position, id`,
-          [productId],
-        );
-        for (const variant of variants.rows) {
-          await this.createOfferWithClient(client, located.sellerId, {
-            ...prior.initialOffer,
-            productId,
-            variantId: variant.id,
-            deliveryFeeMinor: 0,
-          }, context);
-        }
       }
       await client.query(
         `UPDATE catalog.product_submissions SET status=$2,product_id=$3,review_reason=$4,
@@ -1188,15 +1169,7 @@ export class PostgresCatalogRepository {
     const data = CreateOfferInputSchema.parse(input);
     UuidSchema.parse(context.actorUserId);
     CorrelationIdSchema.parse(context.correlationId);
-    return transaction(this.pool, (client) => this.createOfferWithClient(client, sellerId, data, context));
-  }
-
-  private async createOfferWithClient(
-    client: PoolClient,
-    sellerId: string,
-    data: CreateOfferInput,
-    context: CatalogWriteContext,
-  ): Promise<SellerOffer> {
+    return transaction(this.pool, async (client) => {
       await lockSeller(client, sellerId);
       // Free plan: a limited number of live or pending offers; Pro has no limit.
       const plan = await client.query<{ plan: string; limit: number; count: string }>(
@@ -1248,6 +1221,7 @@ export class PostgresCatalogRepository {
       const live = SellerOfferSchema.parse(approved.rows[0]);
       await recordMutation(client, live, variantId, context, 'offer.activated', true);
       return live;
+    });
   }
 
   public async approveOffer(
