@@ -19,6 +19,7 @@ const copy = {
     deliveryLater: 'Livraison',
     deliveryHint: 'au tarif de votre commune, à l’étape suivante',
     unavailable: 'ne livre pas encore cette commune',
+    loading: 'Calcul…',
     total: 'Total',
     cash: 'Paiement à la livraison, en espèces.',
     order: 'Commander',
@@ -35,6 +36,7 @@ const copy = {
     deliveryLater: 'Delivery',
     deliveryHint: 'at your commune’s rate, next step',
     unavailable: 'does not deliver to this commune yet',
+    loading: 'Calculating…',
     total: 'Total',
     cash: 'Cash on delivery.',
     order: 'Order',
@@ -51,6 +53,7 @@ const copy = {
     deliveryLater: 'التوصيل',
     deliveryHint: 'بسعر بلديتك، في الخطوة التالية',
     unavailable: 'لا يوصل إلى هذه البلدية بعد',
+    loading: 'جارٍ الحساب…',
     total: 'المجموع',
     cash: 'الدفع نقدًا عند الاستلام.',
     order: 'اطلب الآن',
@@ -95,7 +98,10 @@ export function AddedPanel({
   const t = copy[locale];
   const heading = useRef<HTMLHeadingElement>(null);
   const [place] = useState(() => savedCommune());
-  const [fees, setFees] = useState<Fee[] | null>(null);
+  // The delivery to the remembered commune is asked at once; "loading" until it answers.
+  const [fees, setFees] = useState<Fee[] | 'loading' | null>(() =>
+    savedCommune() && cart.sellerIds.length > 0 ? 'loading' : null,
+  );
   useEffect(() => {
     heading.current?.focus();
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
@@ -113,10 +119,12 @@ export function AddedPanel({
       .then((data: { items: Fee[] }) => setFees(data.items))
       .catch(() => setFees(null));
   }, [place, cart.sellerIds]);
-  const allKnown = fees !== null && fees.every((fee) => fee.available);
-  const delivery = allKnown
-    ? fees.reduce((sum, fee) => sum + (fee.shippingFeeMinor ?? 0), 0)
-    : null;
+  const known = Array.isArray(fees) ? fees : null;
+  const allKnown = known !== null && known.every((fee) => fee.available);
+  const delivery =
+    known !== null && allKnown
+      ? known.reduce((sum, fee) => sum + (fee.shippingFeeMinor ?? 0), 0)
+      : null;
   const total = cart.subtotalMinor + (delivery ?? 0);
   // Rendered at the end of the page, so the product page's own styles never reach it.
   return createPortal(
@@ -175,7 +183,9 @@ export function AddedPanel({
           <dd>
             {delivery !== null ? (
               <bdi>{formatMoney(delivery, locale)}</bdi>
-            ) : fees && !allKnown ? (
+            ) : fees === 'loading' ? (
+              <small aria-live="polite">{t.loading}</small>
+            ) : known && !allKnown ? (
               <small>{t.unavailable}</small>
             ) : (
               <small>{t.deliveryHint}</small>
