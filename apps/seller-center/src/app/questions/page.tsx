@@ -6,6 +6,9 @@ import { listSellerQuestions } from '@/lib/api';
 import { href, lang, localeFrom, localized, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
+import { WorkspaceSummary } from '@/components/workspace-summary';
+import { EmptyState } from '@/components/status-badge';
+import { ChatCircleText } from '@phosphor-icons/react/dist/ssr';
 
 /** Customers' questions on the seller's products; answers are public on the product page. */
 export default async function Questions({
@@ -34,20 +37,48 @@ export default async function Questions({
           </p>
         </div>
       </div>
+      {result.items && (
+        <WorkspaceSummary
+          items={[
+            {
+              label: lang(locale, 'Questions reçues', 'الأسئلة المستلمة', 'Questions received'),
+              value: result.items.length,
+            },
+            {
+              label: lang(locale, 'À répondre', 'بانتظار الرد', 'Awaiting reply'),
+              value: result.items.filter((q) => q.answer === null).length,
+              tone: 'wait',
+            },
+            {
+              label: lang(locale, 'Répondues', 'تم الرد', 'Answered'),
+              value: result.items.filter((q) => q.answer !== null).length,
+              tone: 'good',
+            },
+          ]}
+        />
+      )}
       {result.items ? (
         result.items.length === 0 ? (
-          <p className="notice">
-            {lang(
-              locale,
-              'Aucune question pour l’instant.',
-              'لا توجد أسئلة حتى الآن.',
-              'No questions yet.',
-            )}
-          </p>
+          <section className="panel">
+            <EmptyState
+              icon={ChatCircleText}
+              title={lang(
+                locale,
+                'Aucune question pour l’instant',
+                'لا توجد أسئلة حتى الآن',
+                'No questions yet',
+              )}
+            />
+          </section>
         ) : (
           <div className="question-list">
             {result.items.map((question) => (
               <article className="question-card" key={question.id}>
+                <span className={`badge badge--${question.answer === null ? 'wait' : 'good'}`}>
+                  {question.answer === null
+                    ? lang(locale, 'À répondre', 'بانتظار الرد', 'Awaiting reply')
+                    : lang(locale, 'Répondu', 'تم الرد', 'Answered')}
+                </span>
                 <h2>{localized(question.product.title, locale)}</h2>
                 <p className="question-body">{question.body}</p>
                 <small>

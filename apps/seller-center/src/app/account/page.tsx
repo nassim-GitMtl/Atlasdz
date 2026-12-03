@@ -26,9 +26,23 @@ export default async function Account({
   if ((await accountKind()) === 'staff')
     return (
       <Shell locale={locale} currentPath="/account" signedIn>
-        <section className="login-panel">
-          <h1>{lang(locale, 'Mon compte', 'حسابي', 'My account')}</h1>
-          <PasswordForm locale={locale} />
+        <section className="account-workspace">
+          <div className="page-heading">
+            <div>
+              <h1>{lang(locale, 'Mon compte', 'حسابي', 'My account')}</h1>
+              <p>
+                {lang(
+                  locale,
+                  'Gérez la sécurité de votre accès',
+                  'إدارة أمان حسابك',
+                  'Manage your account security',
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="panel panel--pad">
+            <PasswordForm locale={locale} />
+          </div>
         </section>
       </Shell>
     );
@@ -38,47 +52,74 @@ export default async function Account({
       {'error' in account ? (
         <ServiceState error={account.error} locale={locale} retryPath="/account" />
       ) : (
-        <section className="login-panel">
-          <h1>{t.accountTitle}</h1>
-          <p role="status" className={account.status === 'APPROVED' ? 'notice success' : 'notice'}>
-            {t[account.status]}
-          </p>
-          {account.status === 'APPROVED' && (
-            <Link className="button" href={href('/offers', locale)}>
-              {t.goOffers}
-            </Link>
-          )}
-          {account.role === 'STAFF' && (
-            <p className="notice">
-              {lang(
-                locale,
-                'Vous êtes membre de l’équipe : vous traitez les commandes, la livraison et l’aide. Les réglages de la boutique sont réservés au propriétaire.',
-                'أنت عضو في الفريق: تعالج الطلبات والتوصيل والمساعدة. إعدادات المتجر خاصة بالمالك.',
-                'You are a team member: you handle orders, delivery and help. Shop settings are for the owner.',
-              )}
+        <section className="account-workspace">
+          <div className="page-heading">
+            <div>
+              <h1>{t.accountTitle}</h1>
+              <p>
+                {lang(
+                  locale,
+                  'Identité, disponibilité et sécurité de votre boutique',
+                  'هوية متجرك وتوفره وأمانه',
+                  'Your shop identity, availability and security',
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="account-overview panel panel--pad">
+            <p
+              role="status"
+              className={account.status === 'APPROVED' ? 'notice success' : 'notice'}
+            >
+              {t[account.status]}
             </p>
-          )}
-          {account.status === 'APPROVED' && account.role !== 'STAFF' && (
-            <HolidayForm locale={locale} holidayUntil={account.holidayUntil} />
-          )}
-          {account.status === 'APPROVED' && account.role !== 'STAFF' && (
-            <LogoForm locale={locale} logoUrl={account.logoUrl} />
-          )}
-          {account.role !== 'STAFF' && sellerLegalRequired() && (
-            <LegalForm
-              locale={locale}
-              legal={account.legal}
-              verification={
-                account.verification
-                  ? {
-                      date: orderDate(account.verification.verifiedAt, locale),
-                      current: account.verification.current,
-                    }
-                  : null
-              }
-            />
-          )}
-          <PasswordForm locale={locale} />
+            {account.status === 'APPROVED' && (
+              <Link className="button" href={href('/offers', locale)}>
+                {t.goOffers}
+              </Link>
+            )}
+            {account.role === 'STAFF' && (
+              <p className="notice">
+                {lang(
+                  locale,
+                  'Vous êtes membre de l’équipe : vous traitez les commandes, la livraison et l’aide. Les réglages de la boutique sont réservés au propriétaire.',
+                  'أنت عضو في الفريق: تعالج الطلبات والتوصيل والمساعدة. إعدادات المتجر خاصة بالمالك.',
+                  'You are a team member: you handle orders, delivery and help. Shop settings are for the owner.',
+                )}
+              </p>
+            )}
+          </div>
+          <div className="account-sections">
+            {account.status === 'APPROVED' && account.role !== 'STAFF' && (
+              <section className="panel panel--pad">
+                <HolidayForm locale={locale} holidayUntil={account.holidayUntil} />
+              </section>
+            )}
+            {account.status === 'APPROVED' && account.role !== 'STAFF' && (
+              <section className="panel panel--pad">
+                <LogoForm locale={locale} logoUrl={account.logoUrl} />
+              </section>
+            )}
+            {account.role !== 'STAFF' && sellerLegalRequired() && (
+              <section className="panel panel--pad">
+                <LegalForm
+                  locale={locale}
+                  legal={account.legal}
+                  verification={
+                    account.verification
+                      ? {
+                          date: orderDate(account.verification.verifiedAt, locale),
+                          current: account.verification.current,
+                        }
+                      : null
+                  }
+                />
+              </section>
+            )}
+            <section className="panel panel--pad">
+              <PasswordForm locale={locale} />
+            </section>
+          </div>
         </section>
       )}
     </Shell>

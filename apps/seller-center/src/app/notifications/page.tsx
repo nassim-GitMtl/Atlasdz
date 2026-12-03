@@ -9,6 +9,9 @@ import { href, localeFrom, type SearchParams, lang } from '@/lib/i18n';
 import { orderCopy, orderDate } from '@/lib/orders-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
+import { Bell, Receipt } from '@phosphor-icons/react/dist/ssr';
+import { EmptyState } from '@/components/status-badge';
+import { WorkspaceSummary } from '@/components/workspace-summary';
 
 export default async function Notifications({
   searchParams,
@@ -47,42 +50,66 @@ export default async function Notifications({
           'New orders, reminders and decisions on your offers are also sent to you by email.',
         )}
       </p>
-      <Link href={href('/notifications', locale)}>
+      <Link
+        className="button secondary small notification-refresh"
+        href={href('/notifications', locale)}
+      >
         {lang(locale, 'Actualiser la liste', 'تحديث القائمة', 'Refresh the list')}
       </Link>
       {result.data ? (
         <>
-          <p role="status">
-            {lang(locale, 'Non lues', 'غير مقروءة', 'Unread')} : {result.data.unreadCount}
-          </p>
-          <section className="seller-order-list">
+          <WorkspaceSummary
+            items={[
+              {
+                label: lang(locale, 'Non lues', 'غير مقروءة', 'Unread'),
+                value: result.data.unreadCount,
+                tone: 'wait',
+              },
+              {
+                label: lang(locale, 'Sur cette page', 'في هذه الصفحة', 'On this page'),
+                value: result.data.items.length,
+              },
+            ]}
+          />
+          <section className="panel notification-feed">
             {result.data.items.length === 0 && (
-              <p>
-                {lang(
+              <EmptyState
+                icon={Bell}
+                title={lang(
                   locale,
                   'Aucune notification à afficher.',
                   'لا توجد إشعارات لعرضها.',
                   'No notifications to show.',
                 )}
-              </p>
+              />
             )}
             {result.data.items.map((item) => (
-              <article className="seller-order-card" key={`${item.sellerOrderId}:${item.version}`}>
-                <span className="badge">
-                  {item.readAt
-                    ? lang(locale, 'Lue', 'مقروءة', 'Read')
-                    : lang(locale, 'Nouvelle', 'جديدة', 'New')}
+              <article
+                className={`notification-entry ${item.readAt ? '' : 'is-unread'}`}
+                key={`${item.sellerOrderId}:${item.version}`}
+              >
+                <span className="notification-entry__icon">
+                  <Receipt size={22} aria-hidden="true" />
                 </span>
-                <h2>{orderCopy[locale][item.status]}</h2>
-                <p className="mono">{item.sellerOrderId}</p>
-                <p>
-                  <time dateTime={item.occurredAt}>{orderDate(item.occurredAt, locale)}</time>
-                </p>
-                <p>
-                  <Link href={href(`/orders/${item.sellerOrderId}`, locale)}>
-                    {lang(locale, 'Voir la commande', 'عرض الطلب', 'View the order')}
-                  </Link>
-                </p>
+                <div className="notification-entry__body">
+                  <span className="badge">
+                    {item.readAt
+                      ? lang(locale, 'Lue', 'مقروءة', 'Read')
+                      : lang(locale, 'Nouvelle', 'جديدة', 'New')}
+                  </span>
+                  <h2>{orderCopy[locale][item.status]}</h2>
+                  <p className="notification-reference" title={item.sellerOrderId}>
+                    #{item.sellerOrderId.slice(0, 8)}
+                  </p>
+                  <p>
+                    <time dateTime={item.occurredAt}>{orderDate(item.occurredAt, locale)}</time>
+                  </p>
+                  <p>
+                    <Link href={href(`/orders/${item.sellerOrderId}`, locale)}>
+                      {lang(locale, 'Voir la commande', 'عرض الطلب', 'View the order')}
+                    </Link>
+                  </p>
+                </div>
                 {!item.readAt && (
                   <NotificationReadForm
                     locale={locale}

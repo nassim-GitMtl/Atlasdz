@@ -38,6 +38,8 @@ import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getQueues } from '@/lib/admin';
+import { listNotifications } from '@/lib/api';
+import { NotificationRefresh } from './notification-refresh';
 
 const groups = {
   fr: {
@@ -269,6 +271,21 @@ export async function Shell({
     },
   ];
   const isStaff = kind === 'staff';
+  const notificationCount = signedIn
+    ? await accessToken().then(async (token) => {
+        if (!token) return undefined;
+        if (isStaff) {
+          const queues = await getQueues(token).catch(() => null);
+          return queues ? Object.values(queues).reduce((sum, count) => sum + count, 0) : undefined;
+        }
+        return listNotifications(token)
+          .then((page) => page.unreadCount)
+          .catch(() => undefined);
+      })
+    : undefined;
+  const notificationItem = common[0];
+  if (notificationCount !== undefined && notificationItem)
+    common[0] = { ...notificationItem, count: notificationCount };
   const current = (item: NavItem) =>
     item.prefix ? currentPath.startsWith(item.path) : currentPath === item.path;
   const crumbGroup = isStaff ? staffGroups.find((group) => group.items.some(current)) : undefined;
@@ -276,6 +293,7 @@ export async function Shell({
   return (
     <div className={isStaff ? 'workspace workspace--staff' : 'workspace'}>
       <DocumentLocale locale={locale} />
+      {signedIn && <NotificationRefresh />}
       <a className="skip-link" href="#content">
         {t.skip}
       </a>
@@ -325,6 +343,21 @@ export async function Shell({
             <span className="section-label">{isStaff ? g.staff : t.workspace}</span>
           )}
           <div className="top-actions">
+            {signedIn && (
+              <Link
+                className="notification-bell"
+                href={href(isStaff ? '/admin' : '/notifications', locale)}
+                aria-label={`${g.notifications}${notificationCount === undefined ? '' : ` (${notificationCount})`}`}
+                title={g.notifications}
+              >
+                <Bell size={22} aria-hidden="true" />
+                {notificationCount !== undefined && notificationCount > 0 && (
+                  <span className="notification-bell__count">
+                    {notificationCount > 99 ? '99+' : notificationCount}
+                  </span>
+                )}
+              </Link>
+            )}
             <details className="language-menu">
               <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
                 <span lang={locale}>{languageNames[locale]}</span>

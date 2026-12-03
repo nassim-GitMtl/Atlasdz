@@ -5,7 +5,10 @@ import { ReviewReplyForm } from '@/components/forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { listSellerReviews } from '@/lib/api';
-import { href, localeFrom, type SearchParams, localized } from '@/lib/i18n';
+import { href, localeFrom, type SearchParams, localized, lang } from '@/lib/i18n';
+import { WorkspaceSummary } from '@/components/workspace-summary';
+import { EmptyState } from '@/components/status-badge';
+import { Star } from '@phosphor-icons/react/dist/ssr';
 import { orderDate } from '@/lib/orders-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -72,10 +75,27 @@ export default async function Reviews({
           </span>
         )}
       </div>
+      {page && (
+        <WorkspaceSummary
+          items={[
+            {
+              label: t.average,
+              value: page.summary.average === null ? '—' : `${page.summary.average.toFixed(1)} / 5`,
+            },
+            {
+              label: lang(locale, 'Avis reçus', 'التقييمات المستلمة', 'Reviews received'),
+              value: page.summary.count,
+            },
+            { label: t.waiting, value: page.items.filter((r) => !r.reply).length, tone: 'wait' },
+          ]}
+        />
+      )}
       {!page ? (
         <ServiceState error={result.error} locale={locale} retryPath="/reviews" />
       ) : page.items.length === 0 ? (
-        <p className="panel-empty">{t.none}</p>
+        <section className="panel">
+          <EmptyState icon={Star} title={t.none} />
+        </section>
       ) : (
         <section className="seller-order-list">
           {page.items.map((review) => (

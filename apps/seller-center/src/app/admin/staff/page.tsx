@@ -7,6 +7,7 @@ import { href, localeFrom, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 import { staffCopy } from '@/lib/staff-copy';
+import { WorkspaceSummary } from '@/components/workspace-summary';
 
 /** The administrator's team page: who can approve, invitation links, removal. */
 export default async function AdminStaff({
@@ -38,6 +39,17 @@ export default async function AdminStaff({
         <ServiceState error={result.error} locale={locale} retryPath="/admin/staff" />
       ) : (
         <>
+          <WorkspaceSummary
+            items={[
+              { label: t.member, value: result.items.length },
+              { label: t.active, value: result.items.filter((m) => m.active).length, tone: 'good' },
+              {
+                label: t.invited,
+                value: result.items.filter((m) => !m.active).length,
+                tone: 'wait',
+              },
+            ]}
+          />
           <section className="panel" aria-labelledby="staff-list">
             <h2 id="staff-list" className="sr-only">
               {t.title}

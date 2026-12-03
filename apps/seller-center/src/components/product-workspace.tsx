@@ -7,6 +7,10 @@ import {
   type ProductSubmission,
 } from '@atlas/contracts';
 import Link from 'next/link';
+import Image from 'next/image';
+import { Package } from '@phosphor-icons/react/dist/ssr';
+import { WorkspaceSummary } from './workspace-summary';
+import { EmptyState } from './status-badge';
 import { Fragment } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -15,7 +19,7 @@ import { ServiceState } from './states';
 import { ProductForm, ProductReviewForm } from './product-forms';
 import { ProductPhotoForm, ProductPhotos, ProposalPhotos, RemovePhotoButton } from './auth-forms';
 import { listProductCategories, listProductSubmissions } from '@/lib/api';
-import { href, localeFrom, type Locale, type SearchParams, localized } from '@/lib/i18n';
+import { href, lang, localeFrom, type Locale, type SearchParams, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -44,6 +48,18 @@ export async function ProductWorkspace({
       error: undefined,
     }))
     .catch((error: unknown) => ({ submissions: [], categories: [], error }));
+  const query = typeof params.q === 'string' ? params.q.slice(0, 100).trim() : '';
+  const status =
+    typeof params.status === 'string' &&
+    ['APPROVED', 'PENDING_REVIEW', 'REJECTED'].includes(params.status)
+      ? params.status
+      : '';
+  const shown = result.submissions.filter(
+    (s) =>
+      (!status || s.status === status) &&
+      (!query ||
+        localized(s.title, locale).toLocaleLowerCase().includes(query.toLocaleLowerCase())),
+  );
   return (
     <Shell locale={locale} currentPath={path} signedIn local={local}>
       {result.error ? (
@@ -56,29 +72,129 @@ export async function ProductWorkspace({
               <p>{review ? t.reviewBody : t.body}</p>
             </div>
           </div>
+          <WorkspaceSummary
+            items={[
+              {
+                label: lang(locale, 'Propositions', 'المقترحات', 'Submissions'),
+                value: result.submissions.length,
+              },
+              {
+                label: lang(locale, 'En attente', 'قيد الانتظار', 'Pending'),
+                value: result.submissions.filter((s) => s.status === 'PENDING_REVIEW').length,
+                tone: 'wait',
+              },
+              {
+                label: lang(locale, 'Approuvées', 'مقبولة', 'Approved'),
+                value: result.submissions.filter((s) => s.status === 'APPROVED').length,
+                tone: 'good',
+              },
+            ]}
+          />
           {(params.submitted === '1' || params.reviewed === '1') && (
             <p role="status" className="notice success">
               {review ? t.reviewed : t.submitted}
             </p>
           )}
           {!review && (
-            <section className="form-panel">
-              <h2>{t.newProduct}</h2>
-              <ProductForm
-                locale={locale}
-                requestId={randomUUID()}
-                categories={result.categories}
-              />
-            </section>
+            <details
+              className="product-create panel"
+              open={result.submissions.length === 0 || params.new === '1'}
+            >
+              <summary>
+                <span>{t.newProduct}</span>
+                <span className="muted">
+                  {lang(
+                    locale,
+                    'Photos, informations et variantes',
+                    'صور ومعلومات وخيارات',
+                    'Photos, details and variants',
+                  )}
+                </span>
+              </summary>
+              <div className="product-create__body">
+                <ProductForm
+                  locale={locale}
+                  requestId={randomUUID()}
+                  categories={result.categories}
+                />
+              </div>
+            </details>
           )}
           <p>{t.listingLimit}</p>
+          <form className="product-filters" method="get">
+            <input type="hidden" name="lang" value={locale} />
+            <label className="sr-only" htmlFor="product-q">
+              {lang(locale, 'Rechercher un produit', 'البحث عن منتج', 'Search products')}
+            </label>
+            <input
+              id="product-q"
+              name="q"
+              type="search"
+              maxLength={100}
+              defaultValue={query}
+              placeholder={lang(
+                locale,
+                'Rechercher un produit',
+                'البحث عن منتج',
+                'Search products',
+              )}
+            />
+            <label className="sr-only" htmlFor="product-status">
+              {lang(locale, 'Statut', 'الحالة', 'Status')}
+            </label>
+            <select id="product-status" name="status" defaultValue={status}>
+              <option value="">
+                {lang(locale, 'Tous les statuts', 'كل الحالات', 'All statuses')}
+              </option>
+              {(['PENDING_REVIEW', 'APPROVED', 'REJECTED'] as const).map((s) => (
+                <option key={s} value={s}>
+                  {t[s]}
+                </option>
+              ))}
+            </select>
+            <button className="button secondary" type="submit">
+              {lang(locale, 'Filtrer', 'تصفية', 'Filter')}
+            </button>
+            {(query || status) && (
+              <Link href={href(path, locale)}>
+                {lang(locale, 'Réinitialiser', 'إعادة ضبط', 'Reset')}
+              </Link>
+            )}
+          </form>
           {result.submissions.length === 0 ? (
-            <p className="empty-state">{t.empty}</p>
+            <section className="panel">
+              <EmptyState icon={Package} title={t.empty} />
+            </section>
           ) : (
             <div className="review-grid">
-              {result.submissions.map((s) => (
-                <article className="review-card" key={s.id}>
-                  <span className={`badge ${s.status === 'APPROVED' ? 'approved' : ''}`}>
+              {shown.length === 0 && (
+                <EmptyState
+                  icon={Package}
+                  title={lang(
+                    locale,
+                    'Aucun produit ne correspond',
+                    'لا توجد منتجات مطابقة',
+                    'No matching products',
+                  )}
+                />
+              )}
+              {shown.map((s) => (
+                <article className="review-card product-submission" key={s.id}>
+                  <div className="product-submission__image">
+                    {s.imageUrl || s.proposalPhotos?.[0]?.url ? (
+                      <Image
+                        src={s.imageUrl || s.proposalPhotos?.[0]?.url || ''}
+                        alt=""
+                        width={160}
+                        height={144}
+                      />
+                    ) : (
+                      <Package size={40} aria-hidden="true" />
+                    )}
+                  </div>
+                  <span
+                    className={`badge badge--${s.status === 'APPROVED' ? 'good' : s.status === 'REJECTED' ? 'bad' : 'wait'}`}
+                  >
                     {t[s.status]}
                   </span>
                   <h2 style={{ overflowWrap: 'anywhere' }}>{localized(s.title, locale)}</h2>
@@ -162,7 +278,10 @@ export async function ProductWorkspace({
                           {t.createOffer}
                         </Link>
                         {s.revisionOfSubmissionId === null && (
-                          <>
+                          <details className="product-photo-settings">
+                            <summary>
+                              {lang(locale, 'Gérer les photos', 'إدارة الصور', 'Manage photos')}
+                            </summary>
                             <ProductPhotos
                               locale={locale}
                               productId={s.productId}
@@ -174,7 +293,7 @@ export async function ProductWorkspace({
                             {(s.gallery?.length ?? 0) < MAX_GALLERY_PHOTOS && (
                               <ProductPhotoForm locale={locale} productId={s.productId} gallery />
                             )}
-                          </>
+                          </details>
                         )}
                       </>
                     )

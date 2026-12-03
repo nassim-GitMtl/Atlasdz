@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import Image from 'next/image';
+import { WorkspaceSummary } from '@/components/workspace-summary';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -144,6 +146,13 @@ function OrderList({
   const historyShown = tab === 'closed' || tab === 'all' || query !== '';
   return (
     <>
+      <WorkspaceSummary
+        items={[
+          { label: tabLabels.todo[index], value: counts.todo, tone: 'wait' },
+          { label: tabLabels.shipped[index], value: counts.shipped },
+          { label: tabLabels.closed[index], value: counts.closed, tone: 'good' },
+        ]}
+      />
       <div className="order-filters">
         <nav
           className="category-chips"
@@ -212,6 +221,13 @@ function OrderList({
         )}
         {items.map((order) => (
           <article className="seller-order-card" key={order.id} id={`order-${order.id}`}>
+            <div className="order-preview">
+              {order.snapshot.items.slice(0, 3).map((item) => (
+                <Image key={item.offerId} src={item.imageUrl} alt="" width={48} height={48} />
+              ))}
+              <span className="order-preview__reference">#{order.id.slice(0, 8)}</span>
+              <time dateTime={order.createdAt}>{orderDate(order.createdAt, locale)}</time>
+            </div>
             <div className="order-row__head">
               <h2>
                 <Link href={href(`/orders/${order.id}`, locale)}>

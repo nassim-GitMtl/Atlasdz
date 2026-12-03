@@ -9,6 +9,8 @@ import { getCategories } from '@/lib/admin';
 import { adminCopy } from '@/lib/admin-copy';
 import { href, localeFrom, type SearchParams } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
+import { WorkspaceSummary } from '@/components/workspace-summary';
+import { lang } from '@/lib/i18n';
 
 /** The shop's categories (administrator): a table, one row opened for editing at a time. */
 export default async function AdminCategories({
@@ -46,6 +48,22 @@ export default async function AdminCategories({
           </Link>
         )}
       </div>
+      {result.items && (
+        <WorkspaceSummary
+          items={[
+            { label: t.categories, value: result.items.length },
+            {
+              label: t.active,
+              value: result.items.filter((c) => c.status === 'ACTIVE').length,
+              tone: 'good',
+            },
+            {
+              label: lang(locale, 'Produits classés', 'المنتجات المصنفة', 'Categorized products'),
+              value: result.items.reduce((sum, c) => sum + c.products, 0),
+            },
+          ]}
+        />
+      )}
       {creating && (
         <section className="panel panel--pad" aria-labelledby="new-category">
           <div className="panel-head" style={{ padding: 0, border: 0 }}>

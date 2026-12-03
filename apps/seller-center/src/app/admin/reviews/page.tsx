@@ -5,7 +5,8 @@ import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { getReviews } from '@/lib/admin';
 import { adminCopy } from '@/lib/admin-copy';
-import { href, intlLocale, localeFrom, localized, type SearchParams } from '@/lib/i18n';
+import { href, intlLocale, localeFrom, localized, lang, type SearchParams } from '@/lib/i18n';
+import { WorkspaceSummary } from '@/components/workspace-summary';
 import { accessToken } from '@/lib/session';
 
 /** Customer reviews, newest first: staff hide or republish one, with a reason. */
@@ -30,6 +31,25 @@ export default async function AdminReviews({
           <p>{t.reviewsBody}</p>
         </div>
       </div>
+      {result.items && (
+        <WorkspaceSummary
+          items={[
+            {
+              label: lang(locale, 'Avis récents', 'التقييمات الأخيرة', 'Recent reviews'),
+              value: result.items.length,
+            },
+            {
+              label: t.reviewPublished,
+              value: result.items.filter((r) => r.status !== 'HIDDEN').length,
+              tone: 'good',
+            },
+            {
+              label: t.reviewHidden,
+              value: result.items.filter((r) => r.status === 'HIDDEN').length,
+            },
+          ]}
+        />
+      )}
       {!result.items ? (
         <ServiceState error={result.error} locale={locale} retryPath="/admin/reviews" />
       ) : result.items.length === 0 ? (

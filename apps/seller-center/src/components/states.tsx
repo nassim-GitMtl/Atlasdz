@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { copy, href, type Locale } from '@/lib/i18n';
+import { copy, href, lang, type Locale } from '@/lib/i18n';
+import { LockKey, WifiSlash } from '@phosphor-icons/react/dist/ssr';
 import { SellerApiError } from '@/lib/api';
 import { AdminApiError } from '@/lib/admin';
 import { AuthApiError } from '@/lib/auth';
@@ -20,14 +21,37 @@ export function ServiceState({
       error instanceof AdminApiError ||
       error instanceof AuthApiError) &&
     ['unauthorized', 'forbidden'].includes(error.code);
+  const forbidden =
+    (error instanceof SellerApiError ||
+      error instanceof AdminApiError ||
+      error instanceof AuthApiError) &&
+    error.code === 'forbidden';
+  const StateIcon = access ? LockKey : WifiSlash;
   return (
-    <section className="empty-state">
-      <span className="empty-icon" aria-hidden="true">
-        {access ? '⌁' : '↻'}
+    <section className="empty-state service-state" role="status">
+      <span className="service-state__icon">
+        <StateIcon size={24} aria-hidden="true" />
       </span>
-      <h1>{access ? t.accessTitle : t.errorTitle}</h1>
-      <p>{access ? t.accessBody : t.unavailable}</p>
-      <Link className="button" href={href(access ? '/' : retryPath, locale)}>
+      <h2>
+        {forbidden
+          ? lang(locale, 'Accès réservé', 'وصول مقيد', 'Restricted access')
+          : access
+            ? t.accessTitle
+            : t.errorTitle}
+      </h2>
+      <p>
+        {forbidden
+          ? lang(
+              locale,
+              'Votre rôle ne permet pas de consulter cette section.',
+              'دورك لا يسمح بعرض هذا القسم.',
+              'Your role does not have access to this section.',
+            )
+          : access
+            ? t.accessBody
+            : t.unavailable}
+      </p>
+      <Link className="button secondary" href={href(access ? '/' : retryPath, locale)}>
         {access ? t.reconnect : t.retry}
       </Link>
     </section>

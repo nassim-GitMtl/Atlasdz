@@ -6,6 +6,9 @@ import { listCoupons } from '@/lib/api';
 import { href, lang, localeFrom, money, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
+import { WorkspaceSummary } from '@/components/workspace-summary';
+import { EmptyState } from '@/components/status-badge';
+import { Ticket } from '@phosphor-icons/react/dist/ssr';
 
 /** The shop's discount codes: buyers type them at checkout; the shop pays the discount. */
 export default async function Coupons({
@@ -36,45 +39,78 @@ export default async function Coupons({
       </div>
       {result.items ? (
         <>
-          {result.items.length === 0 ? (
-            <p className="notice">
-              {lang(locale, 'Aucun code pour l’instant.', 'لا توجد رموز بعد.', 'No codes yet.')}
-            </p>
-          ) : (
-            <ul className="plain-list panel-list">
-              {result.items.map((coupon) => (
-                <li key={coupon.id}>
-                  <span>
-                    <strong dir="ltr">{coupon.code}</strong> — −{coupon.percentOff} %
-                    <small>
-                      {coupon.active
-                        ? lang(locale, 'Actif', 'مفعّل', 'Active')
-                        : lang(locale, 'Désactivé', 'معطّل', 'Disabled')}
-                      {' · '}
-                      {lang(locale, 'utilisé', 'استُعمل', 'used')} {coupon.usedCount}
-                      {coupon.maxUses ? ` / ${coupon.maxUses}` : ''}
-                      {coupon.minSubtotalMinor > 0
-                        ? ` · ${lang(locale, 'dès', 'ابتداءً من', 'from')} ${money(coupon.minSubtotalMinor, locale)}`
-                        : ''}
-                      {coupon.endsAt
-                        ? ` · ${lang(locale, 'jusqu’au', 'حتى', 'until')} ${orderDate(coupon.endsAt, locale)}`
-                        : ''}
-                    </small>
-                  </span>
-                  <ToggleCouponForm
-                    couponId={coupon.id}
-                    code={coupon.code}
-                    active={coupon.active}
-                    locale={locale}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-          <section className="holiday-panel" aria-labelledby="coupon-title">
-            <h2 id="coupon-title">{lang(locale, 'Nouveau code', 'رمز جديد', 'New code')}</h2>
-            <CreateCouponForm locale={locale} />
-          </section>
+          <WorkspaceSummary
+            items={[
+              {
+                label: lang(locale, 'Codes créés', 'الرموز المنشأة', 'Codes created'),
+                value: result.items.length,
+              },
+              {
+                label: lang(locale, 'Codes activés', 'الرموز المفعلة', 'Enabled codes'),
+                value: result.items.filter((c) => c.active).length,
+                tone: 'good',
+              },
+              {
+                label: lang(locale, 'Utilisations', 'الاستخدامات', 'Redemptions'),
+                value: result.items.reduce((sum, c) => sum + c.usedCount, 0),
+              },
+            ]}
+          />
+          <div className="workspace-split">
+            <section className="panel">
+              <div className="panel-head">
+                <h2>
+                  {lang(locale, 'Vos codes promo', 'رموز التخفيض الخاصة بك', 'Your discount codes')}
+                </h2>
+              </div>
+              {result.items.length === 0 ? (
+                <EmptyState
+                  icon={Ticket}
+                  title={lang(
+                    locale,
+                    'Aucun code pour l’instant',
+                    'لا توجد رموز بعد',
+                    'No codes yet',
+                  )}
+                />
+              ) : (
+                <ul className="plain-list panel-list">
+                  {result.items.map((coupon) => (
+                    <li key={coupon.id}>
+                      <span>
+                        <strong dir="ltr">{coupon.code}</strong>
+                        <span className="coupon-discount">−{coupon.percentOff} %</span>
+                        <small>
+                          {coupon.active
+                            ? lang(locale, 'Actif', 'مفعّل', 'Active')
+                            : lang(locale, 'Désactivé', 'معطّل', 'Disabled')}
+                          {' · '}
+                          {lang(locale, 'utilisé', 'استُعمل', 'used')} {coupon.usedCount}
+                          {coupon.maxUses ? ` / ${coupon.maxUses}` : ''}
+                          {coupon.minSubtotalMinor > 0
+                            ? ` · ${lang(locale, 'dès', 'ابتداءً من', 'from')} ${money(coupon.minSubtotalMinor, locale)}`
+                            : ''}
+                          {coupon.endsAt
+                            ? ` · ${lang(locale, 'jusqu’au', 'حتى', 'until')} ${orderDate(coupon.endsAt, locale)}`
+                            : ''}
+                        </small>
+                      </span>
+                      <ToggleCouponForm
+                        couponId={coupon.id}
+                        code={coupon.code}
+                        active={coupon.active}
+                        locale={locale}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="panel panel--pad workspace-composer" aria-labelledby="coupon-title">
+              <h2 id="coupon-title">{lang(locale, 'Nouveau code', 'رمز جديد', 'New code')}</h2>
+              <CreateCouponForm locale={locale} />
+            </section>
+          </div>
         </>
       ) : (
         <ServiceState error={result.error} locale={locale} retryPath="/coupons" />

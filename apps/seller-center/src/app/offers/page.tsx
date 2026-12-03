@@ -50,6 +50,10 @@ export default async function Offers({
       ? params.status
       : '';
   const normalizedQuery = query.toLocaleLowerCase();
+  const category = typeof params.category === 'string' ? params.category : '';
+  const categories = [
+    ...new Map(result.products.map((p) => [p.category.slug, p.category])).values(),
+  ];
   const shownOffers = result.offers.filter((offer) => {
     const product = result.products.find((item) => item.id === offer.productId);
     const title = withVariant(
@@ -58,6 +62,7 @@ export default async function Offers({
     );
     return (
       (!status || offer.status === status) &&
+      (!category || product?.category.slug === category) &&
       (!normalizedQuery || title.toLocaleLowerCase().includes(normalizedQuery))
     );
   });
@@ -70,8 +75,15 @@ export default async function Offers({
           <div className="page-heading">
             <div>
               <span className="eyebrow">{t.workspace}</span>
-              <h1>{t.offerTitle}</h1>
-              <p>{t.offerBody}</p>
+              <h1>{t.offers}</h1>
+              <p>
+                {lang(
+                  locale,
+                  'Gérez vos produits, vos prix et votre stock depuis un seul espace',
+                  'إدارة منتجاتك وأسعارك ومخزونك من مكان واحد',
+                  'Manage your products, prices and stock in one place',
+                )}
+              </p>
             </div>
             <div className="heading-actions">
               {result.offers.length > 0 && (
@@ -192,10 +204,23 @@ export default async function Offers({
                 <option value="REJECTED">{t.REJECTED}</option>
                 <option value="SUSPENDED">{t.SUSPENDED}</option>
               </select>
+              <label className="sr-only" htmlFor="offer-category">
+                {lang(locale, 'Catégorie', 'الفئة', 'Category')}
+              </label>
+              <select id="offer-category" name="category" defaultValue={category}>
+                <option value="">
+                  {lang(locale, 'Toutes les catégories', 'كل الفئات', 'All categories')}
+                </option>
+                {categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {localized(c.title, locale)}
+                  </option>
+                ))}
+              </select>
               <button className="button secondary" type="submit">
                 {lang(locale, 'Filtrer', 'تصفية', 'Filter')}
               </button>
-              {(query || status) && (
+              {(query || status || category) && (
                 <Link href={href('/offers', locale)}>
                   {lang(locale, 'Réinitialiser', 'إعادة ضبط', 'Reset')}
                 </Link>

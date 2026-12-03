@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -127,6 +128,13 @@ export default async function OrderDetail({
           <ul className="seller-order-items">
             {result.order.snapshot.items.map((item) => (
               <li key={item.offerId}>
+                <Image
+                  className="order-item-photo"
+                  src={item.imageUrl}
+                  alt=""
+                  width={64}
+                  height={64}
+                />
                 <h3>{withVariant(localized(item.title, locale), item.variantLabel)}</h3>
                 <p>
                   {t.quantity}: {item.quantity} · {t.unit}:{' '}

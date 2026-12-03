@@ -49,6 +49,13 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 
 ## Open
 
+### Seller/Admin page quality pass (2026-12-02)
+
+- Updated page layouts for offers/editing, product submissions/moderation, orders/details, coupons, team, questions, reviews, support, notifications and account settings; Admin categories/staff/questions/reviews use real summary totals.
+- Shared form, table, timeline, panel, empty and access-denied states polished across the workspace. Product status/search and offer category filters work.
+- Browser: 14 Seller and 15 Admin route checks at 1440px; 9 Seller and 7 Admin phone checks at 390px, no viewport overflow. Local staff fixture lacks some administrator-only permissions; those content states remain unverified.
+- Lint/typecheck, 42 unit tests and production build passed. Deployed Seller/Admin production `dpl_3HEoderqry7gKV1vo5hAFrPfVui4` (READY). Existing Customer Web checkout changes belong to another task and were preserved.
+
 - [ ] Before App Review: report a review/question, block a user (guideline 1.2)
 - [ ] **[owner]** Expo account (test APK, TestFlight, push projectId)
 - [ ] **[owner]** Apple Developer Program + App Store Connect API key

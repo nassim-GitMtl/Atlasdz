@@ -5,6 +5,9 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { UuidSchema } from '@atlas/contracts';
 import { Shell } from '@/components/shell';
+import { WorkspaceSummary } from '@/components/workspace-summary';
+import { EmptyState } from '@/components/status-badge';
+import { Lifebuoy } from '@phosphor-icons/react/dist/ssr';
 import { SupportForm } from '@/components/support-form';
 import { accessToken, accountKind } from '@/lib/session';
 import { localAccountsEnabled } from '@/lib/security';
@@ -71,6 +74,27 @@ export default async function Support({
           <p>{liveCheckoutEnabled() ? t.liveNotice : t.notice}</p>
         </div>
       </div>
+      {result.list && (
+        <WorkspaceSummary
+          items={[
+            {
+              label: lang(locale, 'Demandes récentes', 'الطلبات الأخيرة', 'Recent requests'),
+              value: result.list.items.length,
+            },
+            {
+              label: lang(locale, 'À traiter', 'بانتظار المعالجة', 'Needs attention'),
+              value: result.list.items.filter((c) => ['OPEN', 'ESCALATED'].includes(c.status))
+                .length,
+              tone: 'wait',
+            },
+            {
+              label: lang(locale, 'Résolues', 'تم حلها', 'Resolved'),
+              value: result.list.items.filter((c) => c.status === 'RESOLVED').length,
+              tone: 'good',
+            },
+          ]}
+        />
+      )}
       {kind === undefined && (
         <nav className="tabs" aria-label={t.title}>
           <Link
@@ -155,7 +179,9 @@ export default async function Support({
               </article>
             ))
           ) : (
-            <p className="panel-empty">{t.empty}</p>
+            <section className="panel">
+              <EmptyState icon={Lifebuoy} title={t.empty} />
+            </section>
           )}
           {result.list?.nextCursor && (
             <Link href={`${base}&cursor=${encodeURIComponent(result.list.nextCursor)}`}>

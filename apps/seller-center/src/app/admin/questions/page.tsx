@@ -8,6 +8,7 @@ import { listStaffQuestions } from '@/lib/api';
 import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
+import { WorkspaceSummary } from '@/components/workspace-summary';
 
 /** Staff moderation of customer questions (latest 50). */
 export default async function AdminQuestions({
@@ -36,6 +37,25 @@ export default async function AdminQuestions({
           </p>
         </div>
       </div>
+      {result.items && (
+        <WorkspaceSummary
+          items={[
+            {
+              label: lang(locale, 'Questions récentes', 'الأسئلة الأخيرة', 'Recent questions'),
+              value: result.items.length,
+            },
+            {
+              label: lang(locale, 'Publiées', 'منشورة', 'Published'),
+              value: result.items.filter((q) => q.status === 'PUBLISHED').length,
+              tone: 'good',
+            },
+            {
+              label: lang(locale, 'Masquées', 'مخفية', 'Hidden'),
+              value: result.items.filter((q) => q.status !== 'PUBLISHED').length,
+            },
+          ]}
+        />
+      )}
       {result.items && result.items.length === 0 ? (
         <section className="panel">
           <EmptyState

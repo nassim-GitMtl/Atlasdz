@@ -29,12 +29,31 @@ export default async function EditOffer({
     .catch((error: unknown) => ({ offer: undefined, error }));
   return (
     <Shell locale={locale} currentPath={`/offers/${offerId}`} signedIn local={local}>
-      <Link href={href('/offers', locale)}>{t.back}</Link>
-      <h1>{t.editOffer}</h1>
+      <Link className="back-link" href={href('/offers', locale)}>
+        {t.back}
+      </Link>
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">{t.offers}</span>
+          <h1>{t.editOffer}</h1>
+          <p>
+            {lang(
+              locale,
+              'Ajustez votre prix, votre disponibilité et votre délai de préparation',
+              'تعديل السعر والتوفر ومدة التحضير',
+              'Adjust your price, availability and preparation time',
+            )}
+          </p>
+        </div>
+      </div>
       {result.offer ? (
         <section className="form-panel">
-          <p className="mono">{result.offer.id}</p>
-          <p>{t[result.offer.status]}</p>
+          <div className="offer-edit-context">
+            <span className="badge">{t[result.offer.status]}</span>
+            <span className="muted" title={result.offer.id}>
+              #{result.offer.id.slice(0, 8)}
+            </span>
+          </div>
           {result.offer.status === 'REJECTED' && result.offer.rejectionReason && (
             <p className="alert-box" role="status">
               {lang(locale, 'Motif du refus : ', 'سبب الرفض: ', 'Refusal reason: ')}

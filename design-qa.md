@@ -1,5 +1,15 @@
 **Visual target**
 
+## Follow-up page quality pass — 2026-12-02
+
+Implemented page-specific layouts for Seller offers, product submissions, orders, coupons, team, questions, reviews, notifications, support and account settings. Admin categories, staff, questions and reviews gained actual summary totals; shared form, table, timeline and empty/error treatments apply throughout.
+
+Evidence: `/private/tmp/atlas-seller-offers-final.png` and `/private/tmp/atlas-seller-coupons-final.png`, browser-rendered at 1440 × 1000 CSS pixels (scale 1). Product cards, Team, Notifications, and Admin dashboard were inspected visually. At 390 × 844, main Seller and Admin routes had no viewport overflow. Product status filtering returned 47 approved cards, all with the correct status. Browser console reported no errors. Some administrator-only content cannot be viewed with the local staff fixture; those states and all unvisited detail records remain explicit verification gaps.
+
+Typography, blue/neutral tokens, panel spacing, product imagery and operational copy follow the supplied references; local fixture photographs/placeholders are intentionally retained. Fixed cramped mobile notification content and separated account settings from the narrow authentication layout. No known P0/P1/P2 visual findings remain on inspected states. This is not a claim that restricted content was visually verified.
+
+Follow-up pass result: passed for inspected states.
+
 - Source truth: `/var/folders/g7/09sc705n43l7jb8rpz0y5yj80000gn/T/codex-clipboard-c4744ae4-11d7-4ef1-a5c9-d8e3632374cb.png` and `/var/folders/g7/09sc705n43l7jb8rpz0y5yj80000gn/T/codex-clipboard-4168a779-6008-4a12-9468-39c6988819ad.png`
 - Implementation evidence: `/private/tmp/atlas-offers-implementation.jpg`, `/private/tmp/atlas-delivery-implementation.jpg`, `/private/tmp/atlas-admin-implementation.jpg`
 - Browser/CSS viewport: 1280 × 720 at device scale 1
