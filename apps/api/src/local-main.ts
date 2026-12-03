@@ -1,3 +1,4 @@
+import { BILLING, type BillingService } from './billing/billing.js';
 import 'reflect-metadata';
 import {
   seedSyntheticDeliveryDestinations,
@@ -110,11 +111,25 @@ const expiryTimer =
       }, 5000)
     : undefined;
 expiryTimer?.unref();
+// Billing: ends promotions, writes last month's statements, pauses shops with unpaid ones.
+let billingRun: Promise<unknown> | undefined;
+const billingTimer = setInterval(() => {
+  if (billingRun) return;
+  billingRun = app
+    .get<BillingService>(BILLING)
+    .tick()
+    .catch(() => logger.warn({ code: 'BILLING_TICK_FAILED' }, 'billing tick failed'))
+    .finally(() => {
+      billingRun = undefined;
+    });
+}, 60_000);
+billingTimer.unref();
 let closing = false;
 const shutdown = async () => {
   if (closing) return;
   closing = true;
   if (expiryTimer) clearInterval(expiryTimer);
+  clearInterval(billingTimer);
   app.get(ReadinessState).beginDrain();
   const deadline = setTimeout(() => process.exit(1), 15_000);
   deadline.unref();

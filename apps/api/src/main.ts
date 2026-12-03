@@ -1,3 +1,4 @@
+import { BILLING, type BillingService } from './billing/billing.js';
 import 'reflect-metadata';
 
 import { seedReferenceDeliveryDestinations, type LiveCheckoutPolicy } from '@atlas/commerce';
@@ -109,6 +110,19 @@ const parcelTimer = setInterval(() => {
     });
 }, 60_000);
 parcelTimer.unref();
+// Billing: ends promotions, writes last month's statements, pauses shops with unpaid ones.
+let billingRun: Promise<unknown> | undefined;
+const billingTimer = setInterval(() => {
+  if (billingRun) return;
+  billingRun = app
+    .get<BillingService>(BILLING)
+    .tick()
+    .catch(() => logger.warn({ code: 'BILLING_TICK_FAILED' }, 'billing tick failed'))
+    .finally(() => {
+      billingRun = undefined;
+    });
+}, 300_000);
+billingTimer.unref();
 const dispatcher = new OutboxDispatcher(
   app.get(SharedDatabasePool).pool,
   app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER),
@@ -128,6 +142,7 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true;
   if (expiryTimer) clearInterval(expiryTimer);
   clearInterval(parcelTimer);
+  clearInterval(billingTimer);
   await dispatcher.stop();
   app.get(ReadinessState).beginDrain();
   logger.info({ signal }, 'shutdown started');

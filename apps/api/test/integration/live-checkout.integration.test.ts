@@ -1,3 +1,4 @@
+import { BILLING, type BillingService } from '../../src/billing/billing.js';
 import 'reflect-metadata';
 
 import assert from 'node:assert/strict';
@@ -2417,6 +2418,116 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       !mailer.sent.slice(mailsBeforePhoneOnly).some((mail) => mail.to.endsWith('.invalid')),
       'mail sent to a reserved address',
     );
+
+    // Revenue: the seller's month, a commission rate set by staff, the Pro plan and its free
+    // promotion, a promotion started by staff and shown first in search, and the pause of a shop
+    // whose statement is overdue until staff record the payment.
+    const billing0 = await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200);
+    assert.equal(billing0.body.plan, 'FREE');
+    assert.equal(billing0.body.current.commissionMinor, 0);
+    assert.ok(billing0.body.current.deliveredOrders >= 1, 'delivered orders this month');
+    await http().get('/api/v1/admin/billing').set(bearer(seller)).expect(403);
+    const settings0 = (await http().get('/api/v1/admin/billing').set(bearer(staff)).expect(200))
+      .body.settings;
+    await http()
+      .post('/api/v1/admin/billing/settings')
+      .set(bearer(staff))
+      .send({ ...settings0, commissionBps: 500, paymentDetails: 'CCP 0000000000 clé 00' })
+      .expect(200);
+    const billing1 = await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200);
+    assert.equal(
+      billing1.body.current.commissionMinor,
+      Math.floor(billing1.body.current.salesMinor * 0.05),
+    );
+    assert.equal(billing1.body.settings.paymentDetails, 'CCP 0000000000 clé 00');
+    await http()
+      .post('/api/v1/seller/billing/plan')
+      .set(bearer(seller))
+      .send({ plan: 'PRO' })
+      .expect(200);
+    const sponsoredOffer = await http()
+      .post('/api/v1/seller/billing/promotions')
+      .set(bearer(seller))
+      .send({ kind: 'SEARCH', offerId: offer.body.id, days: 3 })
+      .expect(200);
+    assert.equal(
+      sponsoredOffer.body.priceMinor,
+      0,
+      'Pro: the month’s first short promotion is free',
+    );
+    await http()
+      .post('/api/v1/seller/billing/promotions')
+      .set(bearer(seller))
+      .send({ kind: 'SEARCH', offerId: offer.body.id, days: 3 })
+      .expect(422);
+    const waitingPromotions = (
+      await http().get('/api/v1/admin/billing').set(bearer(staff)).expect(200)
+    ).body.requests;
+    assert.ok(
+      waitingPromotions.some(
+        (p: { promotionId: string }) => p.promotionId === sponsoredOffer.body.promotionId,
+      ),
+    );
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${sponsoredOffer.body.promotionId}`)
+      .set(bearer(staff))
+      .send({ approve: true })
+      .expect(200);
+    const productWord = (
+      await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200)
+    ).body.title.fr.split(' ')[0] as string;
+    const shown = await http()
+      .get(`/api/v1/catalog/sponsored?placement=SEARCH&q=${encodeURIComponent(productWord)}`)
+      .expect(200);
+    assert.deepEqual(
+      shown.body.items.map((i: { promotionId: string }) => i.promotionId),
+      [sponsoredOffer.body.promotionId],
+    );
+    await http()
+      .post(`/api/v1/catalog/sponsored/${sponsoredOffer.body.promotionId}/click`)
+      .expect(204);
+    const counted = await pool.query<{ views: number; clicks: number }>(
+      'SELECT views, clicks FROM billing.promotions WHERE id = $1',
+      [sponsoredOffer.body.promotionId],
+    );
+    assert.deepEqual(counted.rows[0], { views: 1, clicks: 1 });
+    // An overdue statement pauses the shop (its offers leave the catalogue) until paid.
+    const statement = await pool.query<{ id: string }>(
+      `INSERT INTO billing.statements (seller_id, month, reference, delivered_orders, sales_minor,
+         commission_minor, promotions_minor, plan_minor, total_minor, status, due_at)
+       VALUES ($1, date_trunc('month', now() - interval '1 month')::date, 'ATL-2026-11-TEST01',
+         1, 100000, 5000, 0, 0, 5000, 'DUE', now() - interval '1 day') RETURNING id`,
+      [sellerId],
+    );
+    const ticked = await app.get<BillingService>(BILLING).tick();
+    assert.ok(ticked.paused >= 1);
+    // Its product disappears (no other shop sells it) or at least its offer does.
+    const hidden = await http().get(`/api/v1/catalog/products/${productSlug}`);
+    assert.ok(
+      hidden.status === 404 ||
+        !hidden.body.offers.some((o: { id: string }) => o.id === offer.body.id),
+      'paused shop hidden',
+    );
+    await http()
+      .post(`/api/v1/admin/billing/statements/${statement.rows[0]?.id}/paid`)
+      .set(bearer(staff))
+      .send({ method: 'CCP' })
+      .expect(200);
+    const back = await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200);
+    assert.ok(
+      back.body.offers.some((o: { id: string }) => o.id === offer.body.id),
+      'shop back',
+    );
+    await http()
+      .post('/api/v1/admin/billing/settings')
+      .set(bearer(staff))
+      .send(settings0)
+      .expect(200);
+    await http()
+      .post('/api/v1/seller/billing/plan')
+      .set(bearer(seller))
+      .send({ plan: 'FREE' })
+      .expect(200);
 
     // Staff see any seller account in full and can remove content or close accounts.
     await http().get(`/api/v1/admin/sellers/${sellerId}/detail`).set(bearer(seller)).expect(403);

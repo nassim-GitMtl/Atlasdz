@@ -48,7 +48,19 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] A1 Automatic approval of offers + products: admin switch for all vendors or per vendor (000060)
 - [ ] S3 Delivery: phone-friendly; deploy test copy
 
-## Open
+## Revenue (approved canvas EDjqPJg5qiN7FN6SWesqmN, 2026-12-03)
+
+Cash on delivery: sellers collect; Atlas DZ bills them monthly (CCP/BaridiMob/transfer),
+staff record payment; unpaid after grace days -> offers paused (billing_paused, like holiday).
+Commission 0 % at launch (owner), editable for all / category / seller.
+
+- [x] R1 Migration 000061 (billing schema) + API: seller billing, promotions, admin billing
+- [ ] R2 Seller Center: Abonnement et factures, Mettre en avant, Free-plan offer limit
+- [ ] R3 Admin: Revenus page (statements, mark paid, requests, prices), vendor plan/commission
+- [ ] R4 Shop: sponsored products (search/category/home, labeled), featured shops, Pro badge
+- [ ] R5 Tick: close months, end promotions, pause/unpause; tests; deploy test copy
+
+
 
 ### Seller/Admin page quality pass (2026-12-02)
 

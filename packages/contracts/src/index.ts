@@ -12,3 +12,4 @@ export * from './identity.js';
 export * from './primitives.js';
 export * from './couriers.js';
 export * from './order-confirmation.js';
+export * from './billing.js';

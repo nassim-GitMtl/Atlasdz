@@ -1,0 +1,174 @@
+import { z } from 'zod';
+
+import { IsoTimestampSchema, UuidSchema } from './primitives.js';
+
+/**
+ * Revenue (migration 000061). Cash on delivery: the seller collects the money and Atlas DZ bills
+ * the seller once a month (commission on delivered sales, Pro plan, paid promotions); payments
+ * are made offline and recorded by staff. Amounts are centimes, rates basis points (100 = 1 %).
+ */
+const Minor = z.number().int().min(0).max(100_000_000_000);
+const Bps = z.number().int().min(0).max(5000);
+
+export const SellerPlanSchema = z.enum(['FREE', 'PRO']);
+export type SellerPlan = z.infer<typeof SellerPlanSchema>;
+export const PromotionKindSchema = z.enum(['SEARCH', 'CATEGORY', 'HOME', 'SHOP']);
+export type PromotionKind = z.infer<typeof PromotionKindSchema>;
+export const PromotionStatusSchema = z.enum([
+  'REQUESTED',
+  'ACTIVE',
+  'REJECTED',
+  'ENDED',
+  'CANCELLED',
+]);
+export const PaymentMethodSchema = z.enum(['CCP', 'BARIDIMOB', 'TRANSFER', 'CASH', 'OTHER']);
+
+export const BillingSettingsSchema = z
+  .object({
+    commissionBps: Bps,
+    proCommissionBps: Bps,
+    proPriceMinor: Minor,
+    freeOfferLimit: z.number().int().min(1).max(100_000),
+    searchDayMinor: Minor,
+    categoryDayMinor: Minor,
+    homeDayMinor: Minor,
+    featuredWeekMinor: Minor,
+    graceDays: z.number().int().min(1).max(90),
+    paymentDetails: z.string().max(1000),
+  })
+  .strict();
+export type BillingSettings = z.infer<typeof BillingSettingsSchema>;
+
+/** One month's bill: closed (stored, with a reference) or the month in progress (estimate). */
+export const StatementSchema = z
+  .object({
+    statementId: UuidSchema.nullable(),
+    sellerId: UuidSchema,
+    sellerName: z.string().max(160),
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+    reference: z.string().max(40).nullable(),
+    deliveredOrders: z.number().int().min(0),
+    salesMinor: Minor,
+    commissionMinor: Minor,
+    promotionsMinor: Minor,
+    planMinor: Minor,
+    totalMinor: Minor,
+    status: z.enum(['IN_PROGRESS', 'DUE', 'OVERDUE', 'PAID', 'NOTHING_DUE']),
+    dueAt: IsoTimestampSchema.nullable(),
+    paidAt: IsoTimestampSchema.nullable(),
+    paidMethod: PaymentMethodSchema.nullable(),
+  })
+  .strict();
+export type Statement = z.infer<typeof StatementSchema>;
+
+export const PromotionSchema = z
+  .object({
+    promotionId: UuidSchema,
+    sellerId: UuidSchema,
+    sellerName: z.string().max(160),
+    kind: PromotionKindSchema,
+    offerId: UuidSchema.nullable(),
+    productTitle: z.string().max(500).nullable(),
+    days: z.number().int().min(1).max(90),
+    priceMinor: Minor,
+    status: PromotionStatusSchema,
+    startsAt: IsoTimestampSchema.nullable(),
+    endsAt: IsoTimestampSchema.nullable(),
+    views: z.number().int().min(0),
+    clicks: z.number().int().min(0),
+    reason: z.string().max(300).nullable(),
+    createdAt: IsoTimestampSchema,
+  })
+  .strict();
+export type Promotion = z.infer<typeof PromotionSchema>;
+
+/** What a seller sees on "Abonnement et factures" and "Mettre en avant". */
+export const SellerBillingSchema = z
+  .object({
+    plan: SellerPlanSchema,
+    /** Live or pending offers, and the free plan's limit. */
+    offerCount: z.number().int().min(0),
+    offerLimit: z.number().int().min(1),
+    commissionBps: Bps,
+    paused: z.boolean(),
+    settings: BillingSettingsSchema,
+    current: StatementSchema,
+    statements: z.array(StatementSchema).max(36),
+    promotions: z.array(PromotionSchema).max(100),
+    /** Pro: one promotion of up to 7 days free each month, while not used. */
+    freePromotionAvailable: z.boolean(),
+    /** Staff only: the seller's own rate (null: the category's or the plan's). */
+    sellerCommissionBps: Bps.nullable().optional(),
+  })
+  .strict();
+export type SellerBilling = z.infer<typeof SellerBillingSchema>;
+
+export const SetPlanInputSchema = z.object({ plan: SellerPlanSchema }).strict();
+export const RequestPromotionInputSchema = z
+  .object({
+    kind: PromotionKindSchema,
+    offerId: UuidSchema.optional(),
+    /** Days; a featured shop is sold by the week (7, 14, 21 or 28). */
+    days: z.number().int().min(1).max(90),
+  })
+  .strict()
+  .refine((value) => (value.kind === 'SHOP') === (value.offerId === undefined), 'offerId')
+  .refine((value) => value.kind !== 'SHOP' || value.days % 7 === 0, 'days');
+
+/** Staff: the month's statements and what is waiting. */
+export const AdminBillingSchema = z
+  .object({
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+    settings: BillingSettingsSchema,
+    totals: z
+      .object({
+        dueMinor: Minor,
+        paidMinor: Minor,
+        overdueSellers: z.number().int().min(0),
+        salesMinor: Minor,
+      })
+      .strict(),
+    statements: z.array(StatementSchema).max(5000),
+    requests: z.array(PromotionSchema).max(500),
+    active: z.array(PromotionSchema).max(500),
+  })
+  .strict();
+export type AdminBilling = z.infer<typeof AdminBillingSchema>;
+
+export const MarkPaidInputSchema = z.object({ method: PaymentMethodSchema }).strict();
+export const DecidePromotionInputSchema = z
+  .object({ approve: z.boolean(), reason: z.string().trim().min(1).max(300).optional() })
+  .strict();
+export const SetSellerBillingInputSchema = z
+  .object({ plan: SellerPlanSchema.optional(), commissionBps: Bps.nullable().optional() })
+  .strict();
+export const SetCategoryCommissionInputSchema = z
+  .object({ commissionBps: Bps.nullable() })
+  .strict();
+
+/** Shop: sponsored products to show first (slugs), and featured shops. */
+export const SponsoredListSchema = z
+  .object({
+    items: z
+      .array(z.object({ promotionId: UuidSchema, productSlug: z.string().max(200) }).strict())
+      .max(12),
+  })
+  .strict();
+export const FeaturedShopsSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            promotionId: UuidSchema,
+            slug: z.string().max(200),
+            name: z.string().max(160),
+            logoUrl: z.string().max(200).nullable(),
+            productCount: z.number().int().min(0),
+            pro: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(12),
+  })
+  .strict();

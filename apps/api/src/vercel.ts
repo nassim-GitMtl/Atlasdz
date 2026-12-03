@@ -1,3 +1,4 @@
+import { BILLING, type BillingService } from './billing/billing.js';
 import 'reflect-metadata';
 
 import { timingSafeEqual } from 'node:crypto';
@@ -97,6 +98,7 @@ async function build(): Promise<Ready> {
       reminders: await dispatcher.remind(),
       expired: live || pilot ? await orders.expireDue() : 0,
       parcels: (await couriers.syncStatuses()).read,
+      ...(await app.get<BillingService>(BILLING).tick()),
     }),
   };
 }

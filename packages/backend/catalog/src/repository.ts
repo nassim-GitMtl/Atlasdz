@@ -45,6 +45,8 @@ export type CatalogWriteErrorCode =
   | 'OFFER_INVALID'
   /** An offer on a product with options must name one of its options. */
   | 'VARIANT_REQUIRED'
+  /** Free plan: the shop already has as many offers as the plan allows. */
+  | 'PLAN_LIMIT'
   /** Options cannot be added to a product already sold without them (stock has no size). */
   | 'VARIANTS_LOCKED'
   /** A new product is approved only with at least one photo from its proposal. */
@@ -102,7 +104,7 @@ const MATCHES = (column: string) => `catalog.search_text(${column}) LIKE catalog
 const DELIVERS_TO = (product: string, commune: string) => `
   SELECT 1 FROM offers.offers dto JOIN sellers.sellers dts ON dts.id = dto.seller_id
   WHERE dto.product_id = ${product} AND dto.status = 'APPROVED' AND dts.status = 'APPROVED'
-    AND (dts.holiday_until IS NULL OR dts.holiday_until <= now())
+    AND (dts.holiday_until IS NULL OR dts.holiday_until <= now()) AND NOT dts.billing_paused
     AND (
       EXISTS (SELECT 1 FROM sellers.delivery_rates r
               WHERE r.seller_id = dto.seller_id AND r.commune_id = ${commune}
@@ -145,7 +147,7 @@ const publicProducts = (offerLimit = 50) => `
       JOIN catalog.product_variants pv ON pv.id = offer.variant_id
       WHERE offer.product_id = p.id AND offer.status = 'APPROVED' AND s.status = 'APPROVED'
         -- A seller on holiday (migration 000039) is hidden until it ends.
-        AND (s.holiday_until IS NULL OR s.holiday_until <= now())
+        AND (s.holiday_until IS NULL OR s.holiday_until <= now()) AND NOT s.billing_paused
         AND ($3::text IS NULL OR s.slug = $3)
       ORDER BY effective_price, offer.id LIMIT ${offerLimit}
     ) o
@@ -217,6 +219,7 @@ const SUBMISSION_SELECT = `SELECT jsonb_build_object(
   'title', jsonb_strip_nulls(jsonb_build_object('fr', s.title_fr, 'ar', s.title_ar, 'en', s.title_en)),
   'description', jsonb_strip_nulls(jsonb_build_object('fr', s.description_fr, 'ar', s.description_ar, 'en', s.description_en)),
   'status', s.status, 'rowVersion', s.row_version, 'productId', s.product_id,
+  'initialOffer', s.initial_offer,
   'reviewReason', s.review_reason, 'revisionOfSubmissionId', s.revision_of_submission_id,
   'canRevise', s.status='APPROVED' AND NOT EXISTS (
     SELECT 1 FROM catalog.product_submissions next WHERE next.revision_of_submission_id=s.id
@@ -608,6 +611,8 @@ export class PostgresCatalogRepository {
     UuidSchema.parse(context.actorUserId);
     CorrelationIdSchema.parse(context.correlationId);
     const data = SubmitProductInputSchema.parse(input);
+    if (data.revisionOfSubmissionId && data.initialOffer)
+      throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
     const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
     return transaction(this.pool, async (client) => {
       await lockSeller(client, sellerId);
@@ -656,8 +661,8 @@ export class PostgresCatalogRepository {
       }
       const result = await client.query<{ id: string }>(
         `INSERT INTO catalog.product_submissions
-        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING id`,
+        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels,initial_offer)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15::jsonb) RETURNING id`,
         [
           sellerId,
           data.requestId,
@@ -673,6 +678,7 @@ export class PostgresCatalogRepository {
           data.description.en ?? null,
           data.variants?.kind ?? null,
           data.variants?.labels ?? [],
+          data.initialOffer ? JSON.stringify(data.initialOffer) : null,
         ],
       );
       const submission = await submissionById(client, UuidSchema.parse(result.rows[0]?.id));
@@ -801,6 +807,21 @@ export class PostgresCatalogRepository {
            WHERE p.id = $2`,
           [id, productId],
         );
+      }
+      if (productId && !prior.revisionOfSubmissionId && prior.initialOffer) {
+        const variants = await client.query<{ id: string }>(
+          `SELECT id FROM catalog.product_variants WHERE product_id=$1
+           AND (label IS NOT NULL OR is_default) ORDER BY position, id`,
+          [productId],
+        );
+        for (const variant of variants.rows) {
+          await this.createOfferWithClient(client, located.sellerId, {
+            ...prior.initialOffer,
+            productId,
+            variantId: variant.id,
+            deliveryFeeMinor: 0,
+          }, context);
+        }
       }
       await client.query(
         `UPDATE catalog.product_submissions SET status=$2,product_id=$3,review_reason=$4,
@@ -1167,8 +1188,27 @@ export class PostgresCatalogRepository {
     const data = CreateOfferInputSchema.parse(input);
     UuidSchema.parse(context.actorUserId);
     CorrelationIdSchema.parse(context.correlationId);
-    return transaction(this.pool, async (client) => {
+    return transaction(this.pool, (client) => this.createOfferWithClient(client, sellerId, data, context));
+  }
+
+  private async createOfferWithClient(
+    client: PoolClient,
+    sellerId: string,
+    data: CreateOfferInput,
+    context: CatalogWriteContext,
+  ): Promise<SellerOffer> {
       await lockSeller(client, sellerId);
+      // Free plan: a limited number of live or pending offers; Pro has no limit.
+      const plan = await client.query<{ plan: string; limit: number; count: string }>(
+        `SELECT s.plan, b.free_offer_limit AS limit,
+           (SELECT count(*) FROM offers.offers o
+            WHERE o.seller_id = s.id AND o.status IN ('APPROVED', 'PENDING_REVIEW')) AS count
+         FROM sellers.sellers s CROSS JOIN billing.settings b WHERE s.id = $1`,
+        [sellerId],
+      );
+      const usage = plan.rows[0];
+      if (usage && usage.plan === 'FREE' && Number(usage.count) >= usage.limit)
+        throw new CatalogWriteError('PLAN_LIMIT');
       const variantId = await lockProduct(client, data.productId, data.variantId ?? null);
       const existing = await client.query(
         'SELECT id FROM offers.offers WHERE seller_id = $1 AND variant_id = $2',
@@ -1208,7 +1248,6 @@ export class PostgresCatalogRepository {
       const live = SellerOfferSchema.parse(approved.rows[0]);
       await recordMutation(client, live, variantId, context, 'offer.activated', true);
       return live;
-    });
   }
 
   public async approveOffer(

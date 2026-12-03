@@ -1,3 +1,9 @@
+import { BILLING, BillingService } from './billing/billing.js';
+import {
+  AdminBillingController,
+  PromotionsController,
+  SellerBillingController,
+} from './billing/billing.controller.js';
 import { Module, type DynamicModule, type Provider } from '@nestjs/common';
 import {
   ORDER_SUPPORT,
@@ -369,6 +375,9 @@ export class AppModule {
               AdminController,
               AccountAdminController,
               AdminOrdersController,
+              SellerBillingController,
+              AdminBillingController,
+              PromotionsController,
               // Couriers seal credentials with a key derived from the identity key.
               ...(options.config.identitySecretKey === null && options.couriers === undefined
                 ? []
@@ -563,6 +572,11 @@ export class AppModule {
                           ),
                       },
                     ]),
+              {
+                provide: BILLING,
+                inject: [SharedDatabasePool],
+                useFactory: (database: SharedDatabasePool) => new BillingService(database.pool),
+              },
               {
                 provide: COD_RISK,
                 inject: [SharedDatabasePool],
