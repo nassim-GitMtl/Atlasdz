@@ -57,7 +57,7 @@ Commission 0 % at launch (owner), editable for all / category / seller.
 - [x] R1 Migration 000061 (billing schema) + API: seller billing, promotions, admin billing
 - [x] R2 Seller Center: Abonnement et factures, Mettre en avant, Free-plan offer limit
 - [x] R3 Admin: Revenus page (statements, mark paid, requests, prices), vendor plan/commission
-- [ ] R4 Shop: sponsored products (search/category/home, labeled), featured shops, Pro badge
+- [x] R4 Shop: sponsored products (search/category/home, labeled), featured shops, Pro badge
 - [ ] R5 Tick: close months, end promotions, pause/unpause; tests; deploy test copy
 
 ### Seller/Admin page quality pass (2026-12-02)

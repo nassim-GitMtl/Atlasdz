@@ -1,4 +1,6 @@
 import {
+  FeaturedShopsSchema,
+  SponsoredListSchema,
   DeliveryFeesSchema,
   CatalogProductListSchema,
   CatalogProductSchema,
@@ -226,4 +228,48 @@ export async function getDeliveryFees(destinationId: string, sellerIds: readonly
       'delivery fees',
     )
   ).items;
+}
+
+/**
+ * Paid placements, shown first and always marked "Sponsorisé" (never an error for the page:
+ * without them the page simply shows its usual results).
+ */
+export async function getSponsoredProducts(
+  placement: 'SEARCH' | 'CATEGORY' | 'HOME',
+  filter: { readonly query?: string | undefined; readonly category?: string | undefined } = {},
+): Promise<{ readonly promotionId: string; readonly product: CatalogProduct }[]> {
+  const params = new URLSearchParams({ placement });
+  if (filter.query) params.set('q', filter.query);
+  if (filter.category) params.set('category', filter.category);
+  const list = await requestJson(
+    `/api/v1/catalog/sponsored?${params.toString()}`,
+    SponsoredListSchema,
+    'sponsored',
+  ).catch(() => ({ items: [] }));
+  const found = await Promise.all(
+    list.items.map((item) =>
+      getProduct(item.productSlug)
+        .then((product) => ({ promotionId: item.promotionId, product }))
+        .catch(() => null),
+    ),
+  );
+  return found.filter((item) => item !== null);
+}
+
+export async function getFeaturedShops() {
+  return requestJson('/api/v1/catalog/featured-shops', FeaturedShopsSchema, 'featured shops')
+    .then((list) => list.items)
+    .catch(() => []);
+}
+
+/** Counts a click on a sponsored product or shop (best effort). */
+export async function countSponsoredClick(promotionId: string): Promise<void> {
+  await fetch(
+    new URL(`/api/v1/catalog/sponsored/${encodeURIComponent(promotionId)}/click`, apiBaseUrl()),
+    {
+      method: 'POST',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    },
+  ).catch(() => undefined);
 }

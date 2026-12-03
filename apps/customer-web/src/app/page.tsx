@@ -7,8 +7,14 @@ import { jsonForScript, websiteJsonLd } from '@/lib/structured-data';
 import { SiteChrome } from '@/components/site-chrome';
 import { EmptyState } from '@/components/states';
 import { categoryImage } from '@/lib/catalog-view';
-import { getCategories, getProductPage } from '@/lib/catalog-api';
-import { copy, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+import {
+  getCategories,
+  getFeaturedShops,
+  getProductPage,
+  getSponsoredProducts,
+} from '@/lib/catalog-api';
+import { FeaturedShops, SponsoredProducts } from '@/components/sponsored';
+import { copy, lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 
 const editorial = {
   fr: {
@@ -70,7 +76,13 @@ export default async function HomePage({
   const locale = resolveLocale(params.lang);
   const t = copy[locale];
   const c = editorial[locale];
-  const [page, categories] = await Promise.all([getProductPage({ limit: 12 }), getCategories()]);
+  const [page, categories, sponsored, shops] = await Promise.all([
+    getProductPage({ limit: 12 }),
+    getCategories(),
+    // Paid placements (approved canvas EDjqPJg5qiN7FN6SWesqmN), always marked "Sponsorisé".
+    getSponsoredProducts('HOME'),
+    getFeaturedShops(),
+  ]);
   // Three departments in pictures: the busiest first, then the usual favourites (real
   // categories, or the demo ones when they are the ones selling).
   const featured = [...categories]
@@ -142,6 +154,12 @@ export default async function HomePage({
           }}
         />
         <RecentStrip locale={locale} />
+        <FeaturedShops shops={shops} locale={locale} />
+        <SponsoredProducts
+          items={sponsored}
+          locale={locale}
+          title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
+        />
         <section className="home-section home-section--products" aria-labelledby="catalog-title">
           <div className="section-heading">
             <h2 id="catalog-title">

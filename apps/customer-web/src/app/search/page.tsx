@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { CatalogResults } from '@/components/catalog-results';
 import { SiteChrome } from '@/components/site-chrome';
-import { getCategories, getProductPage } from '@/lib/catalog-api';
+import { getCategories, getProductPage, getSponsoredProducts } from '@/lib/catalog-api';
+import { SponsoredProducts } from '@/components/sponsored';
 import { parseCommune, parsePriceBound, parseSort } from '@/lib/catalog-view';
 import { copy, firstParam, resolveLocale, type SearchParams } from '@/lib/i18n';
 
@@ -25,7 +26,7 @@ export default async function SearchPage({
   const maxPrice = parsePriceBound(firstParam(params.max));
   const commune = parseCommune(firstParam(params.commune));
   const pageNumber = Math.min(1000, Math.max(1, Number(firstParam(params.page)) || 1));
-  const [results, categories] = await Promise.all([
+  const [results, categories, sponsored] = await Promise.all([
     getProductPage({
       query,
       category,
@@ -38,6 +39,8 @@ export default async function SearchPage({
       page: pageNumber,
     }),
     getCategories().catch(() => []),
+    // Paid placements (at most 2, marked "Sponsorisé") on the first page of a search.
+    query && pageNumber === 1 ? getSponsoredProducts('SEARCH', { query }) : Promise.resolve([]),
   ]);
   const t = copy[locale];
   const title = query ? `${t.resultsFor} « ${query} »` : t.allProducts;
@@ -46,6 +49,7 @@ export default async function SearchPage({
     <SiteChrome locale={locale} pathname="/search" searchParams={params} searchValue={query}>
       <div className="page-shell">
         <Breadcrumbs locale={locale} items={[{ label: title }]} />
+        <SponsoredProducts items={sponsored} locale={locale} />
         <CatalogResults
           results={results}
           categories={categories}

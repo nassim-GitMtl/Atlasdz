@@ -2424,3 +2424,97 @@ dd.checkout-summary__total {
     min-height: 48px;
   }
 }
+
+/* Paid placements: always marked, never mistaken for the usual results. */
+.sponsored {
+  display: grid;
+  gap: 12px;
+  margin-block: 8px 24px;
+}
+.sponsored h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.sponsored-card .product-card__visual {
+  position: relative;
+}
+.sponsored-tag {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: #171c24;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(23, 28, 36, 0.16);
+}
+.featured-shops {
+  display: grid;
+  gap: 12px;
+  margin-block: 32px 24px;
+}
+.featured-shops__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.featured-shops__head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.sponsored-note {
+  color: #5b6779;
+  font-size: 12px;
+  font-weight: 700;
+}
+.featured-shops__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.featured-shop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid #e3e7ef;
+  border-radius: 16px;
+  background: #fff;
+  color: #171c24;
+  text-decoration: none;
+}
+.featured-shop img,
+.featured-shop__mark {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.featured-shop__mark {
+  display: grid;
+  place-items: center;
+  background: #eef2ff;
+  color: #1e40c8;
+  font-size: 22px;
+  font-weight: 800;
+}
+.featured-shop span {
+  display: grid;
+  gap: 2px;
+}
+.featured-shop small {
+  color: #5b6779;
+}
+.pro-badge {
+  margin-inline-start: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #6b3a00;
+  font-size: 11px;
+  font-weight: 800;
+}

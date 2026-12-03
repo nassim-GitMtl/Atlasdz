@@ -1,7 +1,8 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { CatalogResults } from '@/components/catalog-results';
 import { SiteChrome } from '@/components/site-chrome';
-import { getCategories, getProductPage } from '@/lib/catalog-api';
+import { getCategories, getProductPage, getSponsoredProducts } from '@/lib/catalog-api';
+import { SponsoredProducts } from '@/components/sponsored';
 import { parseCommune, parsePriceBound, parseSort } from '@/lib/catalog-view';
 import { firstParam, lang, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 import type { Metadata } from 'next';
@@ -57,7 +58,7 @@ export default async function CategoryPage({
   const maxPrice = parsePriceBound(firstParam(queryParams.max));
   const commune = parseCommune(firstParam(queryParams.commune));
   const pageNumber = Math.min(1000, Math.max(1, Number(firstParam(queryParams.page)) || 1));
-  const [results, categories] = await Promise.all([
+  const [results, categories, sponsored] = await Promise.all([
     getProductPage({
       category: slug,
       query,
@@ -69,6 +70,8 @@ export default async function CategoryPage({
       page: pageNumber,
     }),
     getCategories().catch(() => []),
+    // Paid placements (at most 2, marked "Sponsorisé") on the category's first page.
+    pageNumber === 1 ? getSponsoredProducts('CATEGORY', { category: slug }) : Promise.resolve([]),
   ]);
   const category = categories.find((item) => item.slug === slug);
   const title = category ? text(category.title, locale) : slug.replaceAll('-', ' ');
@@ -82,6 +85,7 @@ export default async function CategoryPage({
     >
       <div className="page-shell">
         <Breadcrumbs locale={locale} items={[{ label: title }]} />
+        <SponsoredProducts items={sponsored} locale={locale} />
         <CatalogResults
           results={results}
           categories={categories}
