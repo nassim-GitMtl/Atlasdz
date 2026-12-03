@@ -3,7 +3,7 @@ import { UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { SellerApiError, submitProduct, reviewProduct } from '@/lib/api';
+import { SellerApiError, autoApproveProduct, submitProduct, reviewProduct } from '@/lib/api';
 import { uploadProductPhoto } from '@/lib/auth';
 import {
   parseProductValues,
@@ -61,9 +61,15 @@ export async function submitProductAction(
   // A photo that fails here leaves the proposal flagged "no photo" in the list, to add there.
   for (const file of photos)
     await uploadProductPhoto(token, submissionId, await file.arrayBuffer(), file.type, 'proposal');
+  // With automatic approval switched on by staff, the product is approved now (else it waits).
+  const approved = await autoApproveProduct(token, submissionId)
+    .then((submission) => submission.status === 'APPROVED')
+    .catch(() => false);
   revalidatePath('/products');
   revalidatePath('/moderation/products');
-  redirect(`${href('/products', localeFrom(String(form.get('lang'))))}&submitted=1`);
+  redirect(
+    `${href('/products', localeFrom(String(form.get('lang'))))}&${approved ? 'approved' : 'submitted'}=1`,
+  );
 }
 export async function reviewProductAction(
   _state: ProductActionState,

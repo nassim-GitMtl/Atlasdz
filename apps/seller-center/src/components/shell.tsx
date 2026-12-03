@@ -31,7 +31,6 @@ import { staffCopy } from '@/lib/staff-copy';
 import { DocumentLocale } from './document-locale';
 import { orderCopy } from '@/lib/orders-copy';
 import { deliveryCopy } from '@/lib/delivery-copy';
-import { productsCopy } from '@/lib/products-copy';
 import { supportCopy } from '@/lib/support-copy';
 import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
@@ -187,7 +186,13 @@ export async function Shell({
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
     { path: '/offers', label: t.offers, Icon: Tag, prefix: true },
     { path: '/coupons', label: g.coupons, Icon: Ticket },
-    { path: '/products', label: productsCopy[locale].newProduct, Icon: PlusSquare, prefix: true },
+    // The list; "Proposer un produit" (the guided form) is its first button.
+    {
+      path: '/products',
+      label: lang(locale, 'Mes produits', 'منتجاتي', 'My products'),
+      Icon: PlusSquare,
+      prefix: true,
+    },
     { path: '/delivery', label: deliveryCopy[locale].title, Icon: Truck },
     { path: '/reviews', label: g.reviews, Icon: Star },
     { path: '/questions', label: g.questions, Icon: ChatCircleText },

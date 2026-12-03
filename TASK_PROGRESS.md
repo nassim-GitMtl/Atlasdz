@@ -44,7 +44,8 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] C2 One-page checkout: commune preselected, home/desk, name + phone, total + button visible
 - [x] C3 Guest e-mail optional (order followed by private link)
 - [x] S1 Offers: inline price/stock, multi-select actions, filters, phone cards
-- [ ] S2 Products: cards with status + next action; 5-step guided form with preview
+- [x] S2 Products: cards with status + next action; 5-step guided form with preview
+- [x] A1 Automatic approval of offers + products: admin switch for all vendors or per vendor (000060)
 - [ ] S3 Delivery: phone-friendly; deploy test copy
 
 ## Open

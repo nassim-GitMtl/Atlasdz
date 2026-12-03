@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import {
   AccountActionForm,
+  AutoApproveForm,
   SellerStatusForm,
   SellerVerificationPanel,
 } from '@/components/admin-forms';
@@ -11,6 +12,7 @@ import { Shell } from '@/components/shell';
 import { statusLabel } from '@/lib/status-labels';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getSellerDetail, getSellerPerformance } from '@/lib/admin';
+import { getModerationSettings } from '@/lib/api';
 import { PerformanceTable } from '@/components/performance-table';
 import { performanceCopy } from '@/lib/performance-copy';
 import { accountsCopy } from '@/lib/accounts-copy';
@@ -42,6 +44,7 @@ export default async function AdminSeller({
   // Suspending, deleting and closing are the administrator's (team members only approve).
   const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
   const performance = await getSellerPerformance(token, id).catch(() => null);
+  const settings = await getModerationSettings(token).catch(() => null);
   const result = await getSellerDetail(token, id)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
@@ -65,6 +68,14 @@ export default async function AdminSeller({
             </span>
           </header>
 
+          {settings && (
+            <AutoApproveForm
+              locale={locale}
+              sellerId={id}
+              on={settings.sellerIds.includes(id)}
+              everyone={settings.autoApprove}
+            />
+          )}
           <div className="admin-grid">
             <section className="panel panel--pad" aria-labelledby="profile">
               <h2 id="profile" className="panel-title">

@@ -68,15 +68,26 @@ let submission;
 let product;
 const offers = {};
 await check('seller proposes a product in sizes S, M, L', async () => {
-  await sc.goto(`${SC}/products?lang=fr`);
+  // The guided form, step by step; a new product needs its main photo.
+  await sc.goto(`${SC}/products/new?lang=fr`, { waitUntil: 'networkidle' });
+  const shot = await (await browser.newContext()).newPage();
+  await shot.setContent('<div style="width:400px;height:400px;background:#2f6f5e"></div>');
+  const png = await shot.screenshot({ clip: { x: 0, y: 0, width: 400, height: 400 } });
+  await sc
+    .locator('#photo1')
+    .setInputFiles({ name: 'tshirt.png', mimeType: 'image/png', buffer: png });
+  await sc.getByRole('button', { name: /Continuer/ }).click();
   const category = await sc.locator('#categoryId option').nth(1).getAttribute('value');
   await sc.selectOption('#categoryId', category);
   await sc.fill('#titleFr', title);
   await sc.fill('#titleAr', `قميص قطني ${tag}`);
+  await sc.getByRole('button', { name: /Continuer/ }).click();
   await sc.fill('#descriptionFr', 'Coton peigné, coupe droite.');
   await sc.fill('#descriptionAr', 'قطن ممشط، قصة مستقيمة.');
+  await sc.getByRole('button', { name: /Continuer/ }).click();
   await sc.selectOption('#variantKind', 'size');
   await sc.fill('#variantLabels', 'S, M, L');
+  await sc.getByRole('button', { name: /Continuer/ }).click();
   await sc.getByRole('button', { name: 'Envoyer pour validation' }).click();
   await sc.waitForURL(/submitted=1/, { timeout: 15000 });
   submission = (await call('/api/v1/seller/products', seller)).items.find(

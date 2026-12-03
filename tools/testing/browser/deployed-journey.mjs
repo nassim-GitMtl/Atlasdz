@@ -194,28 +194,34 @@ await step('staff approves the seller', st, async () => {
 
 // --- Seller proposes a product; staff approves it; seller adds the photo ---
 await step('seller proposes a product', sp, async () => {
-  await sp.goto(`${SELLER}/products`);
-  await sp.selectOption('#categoryId', { index: 1 });
-  await sp.fill('#titleFr', product.fr);
-  await sp.fill('#titleAr', product.ar);
-  await sp.fill('#descriptionFr', 'Tapis en laine, 120 × 180 cm, motifs traditionnels.');
-  await sp.fill('#descriptionAr', 'زربية من الصوف، 120 × 180 سم، بزخارف تقليدية.');
-  // Optional English title and seller-stated characteristics, reviewed with the product.
-  await sp.fill('#titleEn', productEn);
-  await sp.fill('#spec_material', 'Laine');
-  // Two sizes: buyers choose one, each size is an offer of its own.
-  await sp.selectOption('#variantKind', 'size');
-  await sp.fill('#variantLabels', `${size}, 160 × 230 cm`);
   // One or two photos are required with a proposal (staff see them before approving).
   const shot = await (await context(400)).newPage();
   await shot.setContent(
     '<div style="width:400px;height:400px;background:linear-gradient(135deg,#c8f03c,#2957f5)"></div>',
   );
   const png = await shot.screenshot({ clip: { x: 0, y: 0, width: 400, height: 400 } });
+  // The guided form: photos, category and name, description, sizes and details, check.
+  await sp.goto(`${SELLER}/products/new`, { waitUntil: 'networkidle' });
   await sp
     .locator('#photo1')
     .setInputFiles({ name: 'tapis-proposition.png', mimeType: 'image/png', buffer: png });
-  await submit(sp, 'form:has(#titleFr)');
+  await sp.getByRole('button', { name: /Continuer/ }).click();
+  await sp.selectOption('#categoryId', { index: 1 });
+  await sp.fill('#titleFr', product.fr);
+  await sp.fill('#titleAr', product.ar);
+  // Optional English title, reviewed with the product.
+  await sp.fill('#titleEn', productEn);
+  await sp.getByRole('button', { name: /Continuer/ }).click();
+  await sp.fill('#descriptionFr', 'Tapis en laine, 120 × 180 cm, motifs traditionnels.');
+  await sp.fill('#descriptionAr', 'زربية من الصوف، 120 × 180 سم، بزخارف تقليدية.');
+  await sp.getByRole('button', { name: /Continuer/ }).click();
+  // Two sizes: buyers choose one, each size is an offer of its own; a seller-stated detail.
+  await sp.selectOption('#variantKind', 'size');
+  await sp.fill('#variantLabels', `${size}, 160 × 230 cm`);
+  await sp.fill('#spec_material', 'Laine');
+  await sp.getByRole('button', { name: /Continuer/ }).click();
+  await sp.getByRole('button', { name: 'Envoyer pour validation' }).click();
+  await sp.waitForURL(/\/products\?.*(submitted|approved)=1/, { timeout: 30000 });
   await sp.getByText(product.fr).first().waitFor({ timeout: 15000 });
 });
 await step('staff approves the product', st, async () => {

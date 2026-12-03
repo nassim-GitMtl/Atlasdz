@@ -52,19 +52,24 @@ const login = async (account) => {
 try {
   const page = await login('seller');
   await check('the form requires a main photo and sends it with the proposal', async () => {
-    await page.goto(`${SC}/products?lang=fr`);
+    // The guided form: photos, category and name, description, sizes and details, check.
+    await page.goto(`${SC}/products/new?lang=fr`, { waitUntil: 'networkidle' });
     expect(
       (await page.locator('#photo1').getAttribute('required')) !== null,
       'photo1 not required',
     );
+    await page.locator('#photo1').setInputFiles(photoFile);
+    await page.getByRole('button', { name: /Continuer/ }).click();
     await page.locator('#categoryId').selectOption({ index: 1 });
     await page.fill('#titleFr', tag);
     await page.fill('#titleAr', 'منتج تجريبي');
+    await page.getByRole('button', { name: /Continuer/ }).click();
     await page.fill('#descriptionFr', 'Proposition de test avec photo.');
     await page.fill('#descriptionAr', 'اقتراح تجريبي بصورة.');
+    await page.getByRole('button', { name: /Continuer/ }).click();
+    await page.getByRole('button', { name: /Continuer/ }).click();
     await page.screenshot({ path: join(OUT, 'proposal-form.png'), fullPage: true });
-    await page.locator('#photo1').setInputFiles(photoFile);
-    await page.locator('form.product-form button.button').last().click();
+    await page.getByRole('button', { name: 'Envoyer pour validation' }).click();
     await page.waitForURL(/\/products\?.*submitted=1/, { timeout: 20000 });
     const mine = (
       await (

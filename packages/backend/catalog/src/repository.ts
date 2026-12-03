@@ -344,6 +344,17 @@ async function transaction<T>(
   }
 }
 
+/** Whether staff switched on automatic approval, for everyone or for this seller. */
+async function autoApproves(client: PoolClient, sellerId: string): Promise<boolean> {
+  const result = await client.query<{ auto: boolean }>(
+    `SELECT COALESCE((SELECT auto_approve FROM catalog.moderation_settings WHERE singleton), false)
+       OR s.auto_approve AS auto
+     FROM sellers.sellers s WHERE s.id = $1`,
+    [sellerId],
+  );
+  return result.rows[0]?.auto === true;
+}
+
 async function lockSeller(client: PoolClient, sellerId: string): Promise<void> {
   const result = await client.query<{ status: string }>(
     'SELECT status FROM sellers.sellers WHERE id = $1 FOR UPDATE',
@@ -437,9 +448,13 @@ async function recordMutation(
   variantId: string,
   context: CatalogWriteContext,
   action: 'offer.created' | 'offer.activated' | 'offer.updated' | 'offer.rejected',
+  /** Activated by the seller's own change while automatic approval applies. */
+  automatic = false,
 ): Promise<void> {
   const actorType =
-    action === 'offer.activated' || action === 'offer.rejected' ? 'staff' : 'seller_user';
+    !automatic && (action === 'offer.activated' || action === 'offer.rejected')
+      ? 'staff'
+      : 'seller_user';
   const time = await client.query<{ occurredAt: Date }>('SELECT clock_timestamp() AS "occurredAt"');
   const occurredAt = time.rows[0]?.occurredAt.toISOString();
   const envelope = EventEnvelopeSchema.parse({
@@ -667,6 +682,8 @@ export class PostgresCatalogRepository {
     id: string,
     input: ReviewProductInput,
     context: CatalogWriteContext,
+    /** Approved by the seller's own submission while automatic approval applies. */
+    automatic = false,
   ): Promise<ProductSubmission> {
     UuidSchema.parse(id);
     UuidSchema.parse(context.actorUserId);
@@ -788,8 +805,101 @@ export class PostgresCatalogRepository {
         [id, data.decision, productId, reason, context.actorUserId],
       );
       const submission = await submissionById(client, id);
-      await recordSubmission(client, submission, context, true);
+      await recordSubmission(client, submission, context, !automatic);
       return submission;
+    });
+  }
+
+  /**
+   * Approves the seller's pending proposal at once when automatic approval applies (for
+   * everyone or for this seller) and it has its photo (a revision keeps the product's photos).
+   * Otherwise it stays pending for staff; either way the proposal is returned.
+   */
+  public async autoApproveSubmission(
+    sellerId: string,
+    id: string,
+    context: CatalogWriteContext,
+  ): Promise<ProductSubmission> {
+    UuidSchema.parse(sellerId);
+    UuidSchema.parse(id);
+    const current = await this.getProductSubmission(sellerId, id);
+    if (current === null) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
+    if (current.status !== 'PENDING_REVIEW') return current;
+    const client = await this.pool.connect();
+    const automatic = await autoApproves(client, sellerId).finally(() => client.release());
+    if (!automatic) return current;
+    try {
+      return await this.reviewProduct(
+        id,
+        { decision: 'APPROVED', expectedVersion: current.rowVersion },
+        context,
+        true,
+      );
+    } catch (error) {
+      // No photo yet, or a category closed meanwhile: staff decide as before.
+      if (
+        error instanceof CatalogWriteError &&
+        ['PHOTO_REQUIRED', 'PRODUCT_NOT_AVAILABLE', 'PRODUCT_STATE_CONFLICT'].includes(error.code)
+      )
+        return current;
+      throw error;
+    }
+  }
+
+  /** The automatic approval switch: for everyone, and the sellers switched on one by one. */
+  public async getModerationSettings(): Promise<{
+    autoApprove: boolean;
+    sellerIds: string[];
+  }> {
+    const result = await this.pool.query<{ autoApprove: boolean; sellerIds: string[] }>(
+      `SELECT COALESCE((SELECT auto_approve FROM catalog.moderation_settings WHERE singleton), false)
+         AS "autoApprove",
+       COALESCE((SELECT array_agg(id ORDER BY id) FROM sellers.sellers WHERE auto_approve), '{}')
+         AS "sellerIds"`,
+    );
+    return {
+      autoApprove: result.rows[0]?.autoApprove ?? false,
+      sellerIds: result.rows[0]?.sellerIds ?? [],
+    };
+  }
+
+  /** Staff switch automatic approval for everyone (sellerId null) or for one seller. */
+  public async setAutoApprove(
+    actorUserId: string,
+    sellerId: string | null,
+    autoApprove: boolean,
+    correlationId: string,
+  ): Promise<void> {
+    UuidSchema.parse(actorUserId);
+    CorrelationIdSchema.parse(correlationId);
+    if (sellerId !== null) UuidSchema.parse(sellerId);
+    await transaction(this.pool, async (client) => {
+      const changed =
+        sellerId === null
+          ? await client.query(
+              `UPDATE catalog.moderation_settings SET auto_approve=$1, updated_by=$2,
+                 updated_at=clock_timestamp() WHERE singleton`,
+              [autoApprove, actorUserId],
+            )
+          : await client.query('UPDATE sellers.sellers SET auto_approve=$2 WHERE id=$1', [
+              sellerId,
+              autoApprove,
+            ]);
+      if (changed.rowCount !== 1) throw new CatalogWriteError('SELLER_NOT_APPROVED');
+      await client.query(
+        `INSERT INTO platform.audit_events
+           (occurred_at, actor_type, actor_id, scope_snapshot, action, outcome, entity_type,
+            entity_id, entity_version, correlation_id, after_data)
+         VALUES (clock_timestamp(), 'staff', $1, '{"type":"GLOBAL"}'::jsonb,
+           'catalog.auto_approval_changed', 'SUCCEEDED', $2, $3, NULL, $4, $5::jsonb)`,
+        [
+          actorUserId,
+          sellerId === null ? 'marketplace' : 'seller',
+          sellerId,
+          correlationId,
+          JSON.stringify({ autoApprove }),
+        ],
+      );
     });
   }
 
@@ -993,10 +1103,16 @@ export class PostgresCatalogRepository {
       );
       if (data.availableQuantity + Number(reserved.rows[0]?.quantity ?? 0) > 1_000_000)
         throw new CatalogWriteError('OFFER_STATE_CONFLICT');
+      // A corrected refused offer goes back to staff, or live at once with automatic approval.
+      const automatic = prior.status === 'REJECTED' && (await autoApproves(client, sellerId));
       const result = await client.query(
         `UPDATE offers.offers SET price_minor=$3,available_quantity=$4,handling_days=$5,
            preorder=$6,preorder_min_days=$7,preorder_max_days=$8,preorder_origin=$9,
-           status=CASE WHEN status='REJECTED' THEN 'PENDING_REVIEW' ELSE status END,
+           status=CASE WHEN status='REJECTED' THEN $13 ELSE status END,
+           approved_at=CASE WHEN $13='APPROVED' AND status='REJECTED' THEN clock_timestamp()
+             ELSE approved_at END,
+           approved_by=CASE WHEN $13='APPROVED' AND status='REJECTED' THEN $14::uuid
+             ELSE approved_by END,
            rejection_reason=NULL,
            promo_price_minor=$10,promo_starts_at=$11,promo_ends_at=$12,
            row_version=row_version+1 WHERE id=$1 AND seller_id=$2 RETURNING ${OFFER_COLUMNS}`,
@@ -1008,6 +1124,8 @@ export class PostgresCatalogRepository {
           data.handlingDays,
           ...preorderColumns(data.preorder),
           ...promotionColumns(data.priceMinor, promotion),
+          automatic ? 'APPROVED' : 'PENDING_REVIEW',
+          context.actorUserId,
         ],
       );
       const offer = SellerOfferSchema.parse(result.rows[0]);
@@ -1021,7 +1139,8 @@ export class PostgresCatalogRepository {
         offer,
         UuidSchema.parse(variant.rows[0]?.id),
         context,
-        'offer.updated',
+        automatic ? 'offer.activated' : 'offer.updated',
+        automatic,
       );
       return offer;
     });
@@ -1066,7 +1185,17 @@ export class PostgresCatalogRepository {
       );
       const offer = SellerOfferSchema.parse(result.rows[0]);
       await recordMutation(client, offer, variantId, context, 'offer.created');
-      return offer;
+      if (!(await autoApproves(client, sellerId))) return offer;
+      // Automatic approval: live at once, approved by the seller's own action.
+      const approved = await client.query(
+        `UPDATE offers.offers SET status = 'APPROVED', row_version = row_version + 1,
+           approved_at = clock_timestamp(), approved_by = $2 WHERE id = $1
+         RETURNING ${OFFER_COLUMNS}`,
+        [offer.id, context.actorUserId],
+      );
+      const live = SellerOfferSchema.parse(approved.rows[0]);
+      await recordMutation(client, live, variantId, context, 'offer.activated', true);
+      return live;
     });
   }
 

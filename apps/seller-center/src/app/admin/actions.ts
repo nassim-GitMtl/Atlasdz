@@ -21,6 +21,7 @@ import {
   inviteStaff,
   removeStaff,
 } from '@/lib/admin';
+import { setAutoApprove } from '@/lib/api';
 import { trustedMutationOrigin } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -188,4 +189,28 @@ export async function removeStaffAction(_s: AdminState, form: FormData) {
   const userId = str(form, 'userId');
   if (!UUID.test(userId)) return { error: 'invalid' as const };
   return run((token) => removeStaff(token, userId));
+}
+
+export interface AutoApproveState extends AdminState {
+  /** What was waiting and went live when the switch was turned on. */
+  readonly approved?: { readonly offers: number; readonly products: number };
+}
+/** Automatic approval of offers and products, for every seller or for one (sellerId). */
+export async function autoApproveAction(
+  _s: AutoApproveState,
+  form: FormData,
+): Promise<AutoApproveState> {
+  const sellerId = str(form, 'sellerId');
+  let approved: AutoApproveState['approved'];
+  const state = await run(async (token) => {
+    const result = await setAutoApprove(
+      token,
+      /^[0-9a-f-]{36}$/.test(sellerId) && UUID.test(sellerId) ? sellerId : null,
+      str(form, 'autoApprove') === 'on',
+    );
+    approved = result.approved;
+  });
+  revalidatePath('/moderation');
+  revalidatePath('/moderation/products');
+  return approved ? { ...state, approved } : state;
 }

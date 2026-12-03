@@ -23,6 +23,7 @@ import {
   setSellerLegal,
   uploadProductPhoto,
 } from '@/lib/auth';
+import { autoApproveProduct } from '@/lib/api';
 import type { AuthError } from '@/lib/auth-copy';
 import { href, localeFrom } from '@/lib/i18n';
 import { legalDraft, legalFromForm, type LegalDraft } from '@/lib/legal';
@@ -364,6 +365,8 @@ export async function uploadPhotoAction(_state: PhotoState, form: FormData): Pro
     target === 'gallery' ? 'gallery' : target === 'proposal' ? 'proposal' : 'image',
   );
   if (result !== 'ok') return { error: result };
+  // A photo added to a waiting proposal may complete it for automatic approval.
+  if (target === 'proposal') await autoApproveProduct(token, productId.data).catch(() => null);
   revalidatePath('/products');
   return { done: true };
 }

@@ -24,6 +24,9 @@ export type CatalogRepositoryPort = Pick<
   | 'listPendingProducts'
   | 'submitProduct'
   | 'reviewProduct'
+  | 'autoApproveSubmission'
+  | 'getModerationSettings'
+  | 'setAutoApprove'
 >;
 
 @Injectable()

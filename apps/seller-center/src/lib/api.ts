@@ -5,6 +5,7 @@ import {
   CatalogCategorySchema,
   CatalogEntrySchema,
   ProductSubmissionSchema,
+  ModerationSettingsSchema,
   type SubmitProductInput,
   type ReviewProductInput,
   SellerOfferSchema,
@@ -288,6 +289,26 @@ export const listPendingOffers = (token: string) =>
   request('/api/v1/admin/offers?status=PENDING_REVIEW', OfferListSchema, token);
 export const createOffer = (token: string, input: CreateOfferInput) =>
   request('/api/v1/seller/offers', SellerOfferSchema, token, input);
+/** After its photos: approved at once when staff switched on automatic approval. */
+export const autoApproveProduct = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/products/${encodeURIComponent(id)}/auto-approve`,
+    ProductSubmissionSchema,
+    token,
+    {},
+  );
+/** Staff: automatic approval for every seller, and the sellers switched on one by one. */
+export const getModerationSettings = (token: string) =>
+  request('/api/v1/admin/moderation-settings', ModerationSettingsSchema, token);
+export const setAutoApprove = (token: string, sellerId: string | null, autoApprove: boolean) =>
+  request(
+    sellerId === null
+      ? '/api/v1/admin/moderation-settings'
+      : `/api/v1/admin/moderation-settings/sellers/${encodeURIComponent(sellerId)}`,
+    ModerationSettingsSchema,
+    token,
+    { autoApprove },
+  );
 export const getOffer = (token: string, id: string) =>
   request(`/api/v1/seller/offers/${encodeURIComponent(id)}`, SellerOfferSchema, token);
 export const updateOffer = (token: string, id: string, input: UpdateOfferInput) =>

@@ -144,6 +144,11 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
     reviewProduct: async () => {
       throw new Error('Unexpected product review');
     },
+    autoApproveSubmission: async () => {
+      throw new Error('Unexpected automatic approval');
+    },
+    getModerationSettings: async () => ({ autoApprove: false, sellerIds: [] }),
+    setAutoApprove: async () => undefined,
     listProducts: async () => ({ items: [] }),
     listCategories: async () => ({ items: [] }),
     getProduct: async () => null,

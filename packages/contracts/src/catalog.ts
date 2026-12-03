@@ -550,3 +550,21 @@ export const ReportProductInputSchema = z
 export const ResolveReportsInputSchema = z
   .object({ action: z.enum(['DISMISS', 'REMOVE_PRODUCT']) })
   .strict();
+
+/**
+ * Automatic approval (staff switch): for every seller, or for the sellers listed. While it
+ * applies, offers and product proposals skip the staff check. `approved` counts what was
+ * waiting and went live when the switch was turned on.
+ */
+export const ModerationSettingsSchema = z
+  .object({
+    autoApprove: z.boolean(),
+    sellerIds: z.array(UuidSchema).max(100_000),
+    approved: z
+      .object({ offers: z.number().int().min(0), products: z.number().int().min(0) })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type ModerationSettings = z.infer<typeof ModerationSettingsSchema>;
+export const SetAutoApproveInputSchema = z.object({ autoApprove: z.boolean() }).strict();

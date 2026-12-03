@@ -6,7 +6,13 @@ import { redirect } from 'next/navigation';
 import { ApproveForm, RejectOfferForm } from '@/components/forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { listPendingOffers, listProducts, listReviewProducts } from '@/lib/api';
+import { AutoApproveForm } from '@/components/admin-forms';
+import {
+  getModerationSettings,
+  listPendingOffers,
+  listProducts,
+  listReviewProducts,
+} from '@/lib/api';
 import {
   copy,
   href,
@@ -82,6 +88,8 @@ export default async function Moderation({
     }))
     .catch((error: unknown) => ({ offers: [], products: [], entries: [], error }));
   const q = queueCopy[locale];
+  // The switch shows only when it can be read (staff with approval rights).
+  const settings = await getModerationSettings(token).catch(() => null);
   return (
     <Shell locale={locale} currentPath="/moderation" signedIn local={local}>
       {result.error ? (
@@ -97,6 +105,7 @@ export default async function Moderation({
               <p>{t.reviewBody}</p>
             </div>
           </div>
+          {settings && <AutoApproveForm locale={locale} on={settings.autoApprove} />}
           {params.rejected === '1' && (
             <p role="status" className="notice">
               {q.rejected}

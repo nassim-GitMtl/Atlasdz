@@ -7,7 +7,7 @@ import {
   SafeApplicationError,
   UuidSchema,
 } from '@atlas/contracts';
-import { Body, Controller, Get, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -81,6 +81,29 @@ export class SellerProductsController {
     try {
       return ProductSubmissionSchema.parse(
         await this.catalog.submitProduct(p.id, input.data, {
+          actorUserId: p.userId,
+          correlationId: request.correlationId,
+        }),
+      );
+    } catch (error) {
+      return translateWriteError(error);
+    }
+  }
+
+  /**
+   * Called once the proposal's photos are attached: approves it at once when staff switched on
+   * automatic approval (for everyone or this seller); otherwise it stays pending.
+   */
+  @Post(':id/auto-approve')
+  @HttpCode(200)
+  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.products.auto_approve')
+  async autoApprove(@Req() request: ProductRequest, @Param('id') id: string) {
+    const p = seller(request);
+    if (!UuidSchema.safeParse(id).success) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    try {
+      return ProductSubmissionSchema.parse(
+        await this.catalog.autoApproveSubmission(p.id, id, {
           actorUserId: p.userId,
           correlationId: request.correlationId,
         }),

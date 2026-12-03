@@ -136,15 +136,20 @@ export async function createOfferAction(_state: ActionState, form: FormData): Pr
   if (!token) return { error: 'unauthorized', values };
   const parsed = parseOfferValues(values);
   if (!parsed.success) return { error: 'invalid', values };
+  let created: Awaited<ReturnType<typeof createOffer>>;
   try {
-    await createOffer(token, parsed.data);
+    created = await createOffer(token, parsed.data);
   } catch (error) {
     if (error instanceof SellerApiError && error.reason === 'VARIANT_REQUIRED')
       return { error: 'variantRequired', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
   revalidatePath('/offers');
-  redirect(`${href('/offers', localeFrom(String(form.get('lang'))))}&created=1`);
+  // Live at once when staff switched on automatic approval; otherwise sent for review.
+  const live = created.status === 'APPROVED';
+  redirect(
+    `${href('/offers', localeFrom(String(form.get('lang'))))}&${live ? 'live' : 'created'}=1`,
+  );
 }
 
 export async function approveOfferAction(

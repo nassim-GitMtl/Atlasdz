@@ -38,9 +38,9 @@ describe('PostgreSQL seller catalog', () => {
     // A new product is approved only with a proposal photo: these tests attach one first, as
     // the seller would (photo files are the API's concern; the row is what approval checks).
     const review = repository.reviewProduct.bind(repository);
-    repository.reviewProduct = async (id, decision, reviewContext) => {
+    repository.reviewProduct = async (id, decision, reviewContext, automatic) => {
       if (decision.decision === 'APPROVED') await attachProposalPhoto(id);
-      return review(id, decision, reviewContext);
+      return review(id, decision, reviewContext, automatic);
     };
   });
 
@@ -1063,6 +1063,84 @@ describe('PostgreSQL seller catalog', () => {
       await pool.query('UPDATE sellers.sellers SET is_synthetic = true WHERE id = $1', [
         SYNTHETIC_CATALOG_IDS.sellers[0],
       ]);
+    }
+  });
+  it('approves offers and proposals at once while automatic approval applies, for all or one seller', async () => {
+    const category = (await repository.listProductCategories(await newSeller()))[0];
+    assert.ok(category);
+    const proposal = async (sellerId: string) =>
+      repository.submitProduct(
+        sellerId,
+        {
+          requestId: randomUUID(),
+          categoryId: category.id,
+          title: { fr: 'Produit auto', ar: 'منتج تلقائي' },
+          description: { fr: 'Description', ar: 'وصف' },
+        },
+        context(),
+      );
+    try {
+      // Off (default): staff decide.
+      const off = await newSeller();
+      assert.equal(
+        (await repository.createOffer(off, input(), context())).status,
+        'PENDING_REVIEW',
+      );
+      const waiting = await proposal(off);
+      assert.equal(
+        (await repository.autoApproveSubmission(off, waiting.id, context())).status,
+        'PENDING_REVIEW',
+      );
+      assert.deepEqual(await repository.getModerationSettings(), {
+        autoApprove: false,
+        sellerIds: [],
+      });
+
+      // One seller switched on: only that seller skips the check.
+      const trusted = await newSeller();
+      await repository.setAutoApprove(actorUserId, trusted, true, randomUUID());
+      assert.deepEqual((await repository.getModerationSettings()).sellerIds, [trusted]);
+      const live = await repository.createOffer(trusted, input(), context());
+      assert.equal(live.status, 'APPROVED');
+      const sellerUser = context();
+      const submitted = await proposal(trusted);
+      await attachProposalPhoto(submitted.id);
+      const approved = await repository.autoApproveSubmission(trusted, submitted.id, sellerUser);
+      assert.equal(approved.status, 'APPROVED');
+      assert.ok(approved.productId);
+      const other = await newSeller();
+      assert.equal(
+        (await repository.createOffer(other, input(), context())).status,
+        'PENDING_REVIEW',
+      );
+
+      // Everyone: a refused offer, once corrected, goes live without staff.
+      const refused = await repository.rejectOffer(
+        actorUserId,
+        (await repository.createOffer(await newSeller(), input(), context())).id,
+        'Photo floue, merci de corriger',
+        randomUUID(),
+      );
+      await repository.setAutoApprove(actorUserId, null, true, randomUUID());
+      assert.equal((await repository.getModerationSettings()).autoApprove, true);
+      const corrected = await repository.updateOffer(
+        refused.sellerId,
+        refused.id,
+        {
+          priceMinor: refused.priceMinor,
+          availableQuantity: refused.availableQuantity,
+          handlingDays: refused.handlingDays,
+          expectedVersion: refused.rowVersion,
+        },
+        context(),
+      );
+      assert.equal(corrected.status, 'APPROVED');
+      const audit = await pool.query<{ n: string }>(
+        `SELECT count(*) AS n FROM platform.audit_events WHERE action = 'catalog.auto_approval_changed'`,
+      );
+      assert.equal(Number(audit.rows[0]?.n), 2);
+    } finally {
+      await repository.setAutoApprove(actorUserId, null, false, randomUUID());
     }
   });
 });

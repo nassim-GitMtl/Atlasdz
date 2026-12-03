@@ -42,7 +42,7 @@ export default async function NewOffer({
             </div>
           </div>
           <section className="form-panel">
-            <Link href={href('/products', locale)}>{productsCopy[locale].newProduct}</Link>
+            <Link href={href('/products/new', locale)}>{productsCopy[locale].newProduct}</Link>
             <OfferForm
               products={result.products}
               locale={locale}

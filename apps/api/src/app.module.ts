@@ -175,6 +175,7 @@ import {
 } from './identity/local-session.controller.js';
 import {
   AdminOffersController,
+  ModerationSettingsController,
   CatalogController,
   SellerOffersController,
 } from './catalog/catalog.controller.js';
@@ -326,6 +327,7 @@ export class AppModule {
         CatalogController,
         SellerOffersController,
         AdminOffersController,
+        ModerationSettingsController,
         SellerProductsController,
         AdminProductsController,
         CartController,

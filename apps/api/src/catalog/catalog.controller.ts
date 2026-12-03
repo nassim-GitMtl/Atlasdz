@@ -7,7 +7,9 @@ import {
   CatalogSlugSchema,
   CreateOfferInputSchema,
   ListProductsInputSchema,
+  ModerationSettingsSchema,
   SafeApplicationError,
+  SetAutoApproveInputSchema,
   RejectOfferInputSchema,
   SellerOfferSchema,
   UpdateOfferInputSchema,
@@ -264,5 +266,99 @@ export class AdminOffersController {
     } catch (error) {
       return translateWriteError(error);
     }
+  }
+}
+
+/**
+ * Automatic approval of offers and product proposals, for every seller or one at a time. Turning
+ * it on also approves what is waiting (up to 100 offers and 100 proposals per call; a proposal
+ * without its photo stays for staff), recorded under the staff member who switched it on.
+ */
+@Controller('api/v1/admin/moderation-settings')
+export class ModerationSettingsController {
+  public constructor(@Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort) {}
+
+  @Get()
+  @RequirePermission('offer.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.moderation_settings.read')
+  public async read(@Req() request: CatalogRequest) {
+    this.staff(request);
+    return ModerationSettingsSchema.parse(await this.catalog.getModerationSettings());
+  }
+
+  @Post()
+  @RequirePermission('offer.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.moderation_settings.write')
+  public async setAll(@Req() request: CatalogRequest, @Body() body: unknown) {
+    return this.set(request, null, body);
+  }
+
+  @Post('sellers/:sellerId')
+  @RequirePermission('offer.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.moderation_settings.write')
+  public async setSeller(
+    @Req() request: CatalogRequest,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    if (!UuidSchema.safeParse(sellerId).success)
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return this.set(request, sellerId, body);
+  }
+
+  private staff(request: CatalogRequest) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'staff' || principal.scope.type !== 'GLOBAL')
+      throw new SafeApplicationError('FORBIDDEN');
+    return principal;
+  }
+
+  private async set(request: CatalogRequest, sellerId: string | null, body: unknown) {
+    const principal = this.staff(request);
+    const input = SetAutoApproveInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    try {
+      await this.catalog.setAutoApprove(
+        principal.userId,
+        sellerId,
+        input.data.autoApprove,
+        request.correlationId,
+      );
+    } catch (error) {
+      if (error instanceof CatalogWriteError && error.code === 'SELLER_NOT_APPROVED')
+        throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+      return translateWriteError(error);
+    }
+    const approved = { offers: 0, products: 0 };
+    if (input.data.autoApprove) {
+      const context = { actorUserId: principal.userId, correlationId: request.correlationId };
+      for (const offer of await this.catalog.listPendingOffers()) {
+        if (sellerId !== null && offer.sellerId !== sellerId) continue;
+        try {
+          await this.catalog.approveOffer(principal.userId, offer.id, request.correlationId);
+          approved.offers += 1;
+        } catch (error) {
+          if (!(error instanceof CatalogWriteError)) throw error;
+        }
+      }
+      for (const proposal of await this.catalog.listPendingProducts()) {
+        if (sellerId !== null && proposal.sellerId !== sellerId) continue;
+        try {
+          await this.catalog.reviewProduct(
+            proposal.id,
+            { decision: 'APPROVED', expectedVersion: proposal.rowVersion },
+            context,
+          );
+          approved.products += 1;
+        } catch (error) {
+          // No photo yet, or changed meanwhile: it stays for staff.
+          if (!(error instanceof CatalogWriteError)) throw error;
+        }
+      }
+    }
+    return ModerationSettingsSchema.parse({
+      ...(await this.catalog.getModerationSettings()),
+      approved,
+    });
   }
 }

@@ -190,6 +190,16 @@ export default async function Offers({
               {t.submitted}
             </p>
           )}
+          {params.live === '1' && (
+            <p role="status" className="notice success">
+              {lang(
+                locale,
+                'Offre en ligne : les clients la voient déjà.',
+                'العرض منشور: يراه الزبائن الآن.',
+                'Offer live: customers can already see it.',
+              )}
+            </p>
+          )}
           {params.updated === '1' && (
             <p role="status" className="notice success">
               {t.updatedOffer}
