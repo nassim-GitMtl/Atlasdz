@@ -14,6 +14,11 @@ import {
   deliveryRateAction,
   offerTermsAction,
   sellerProfileAction,
+  billingSettingsAction,
+  markPaidAction,
+  promotionDecisionAction,
+  sellerBillingAction,
+  categoryCommissionAction,
   type AdminState,
 } from '@/app/admin/actions';
 import type { AdminCategory, AdminReview, AdminSeller } from '@/lib/admin';
@@ -687,6 +692,267 @@ export function DeliveryRateForm({
         <input type="checkbox" name="enabled" value="on" defaultChecked={rate.enabled} />
         {say('Livre ici', 'يوصل هنا', 'Delivers here')}
       </label>
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {say('Enregistrer', 'حفظ', 'Save')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+const pct = (bps: number) => String(bps / 100).replace('.', ',');
+const da = (minor: number) => (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
+const sayIn = (locale: Locale) => (fr: string, ar: string, en: string) =>
+  locale === 'ar' ? ar : locale === 'en' ? en : fr;
+
+/** Revenue prices and rates (Admin > Revenus). */
+export function BillingSettingsForm({
+  locale,
+  settings,
+}: {
+  readonly locale: Locale;
+  readonly settings: {
+    readonly commissionBps: number;
+    readonly proCommissionBps: number;
+    readonly proPriceMinor: number;
+    readonly freeOfferLimit: number;
+    readonly searchDayMinor: number;
+    readonly categoryDayMinor: number;
+    readonly homeDayMinor: number;
+    readonly featuredWeekMinor: number;
+    readonly graceDays: number;
+    readonly paymentDetails: string;
+  };
+}) {
+  const [state, action, pending] = useActionState(billingSettingsAction, {});
+  const say = sayIn(locale);
+  const fields: readonly [string, string, string][] = [
+    [
+      'commission',
+      say('Commission (tous, %)', 'العمولة (الكل، %)', 'Commission (all, %)'),
+      pct(settings.commissionBps),
+    ],
+    [
+      'proCommission',
+      say('Commission Pro (%)', 'عمولة Pro (%)', 'Pro commission (%)'),
+      pct(settings.proCommissionBps),
+    ],
+    [
+      'proPrice',
+      say('Formule Pro / mois (DA)', 'باقة Pro / شهر (دج)', 'Pro plan / month (DA)'),
+      da(settings.proPriceMinor),
+    ],
+    [
+      'freeOfferLimit',
+      say('Offres max. en Gratuit', 'أقصى عروض المجاني', 'Free plan offer limit'),
+      String(settings.freeOfferLimit),
+    ],
+    [
+      'searchDay',
+      say('Recherche / jour (DA)', 'البحث / يوم (دج)', 'Search / day (DA)'),
+      da(settings.searchDayMinor),
+    ],
+    [
+      'categoryDay',
+      say('Catégorie / jour (DA)', 'الفئة / يوم (دج)', 'Category / day (DA)'),
+      da(settings.categoryDayMinor),
+    ],
+    [
+      'homeDay',
+      say('Accueil / jour (DA)', 'الرئيسية / يوم (دج)', 'Home / day (DA)'),
+      da(settings.homeDayMinor),
+    ],
+    [
+      'featuredWeek',
+      say(
+        'Boutique à la une / semaine (DA)',
+        'متجر مميّز / أسبوع (دج)',
+        'Featured shop / week (DA)',
+      ),
+      da(settings.featuredWeekMinor),
+    ],
+    [
+      'graceDays',
+      say('Délai de paiement (jours)', 'مهلة الدفع (أيام)', 'Payment delay (days)'),
+      String(settings.graceDays),
+    ],
+  ];
+  return (
+    <form action={action} className="billing-settings">
+      <div className="billing-settings__grid">
+        {fields.map(([name, label, value]) => (
+          <div className="field" key={name}>
+            <label htmlFor={`bs-${name}`}>{label}</label>
+            <input
+              id={`bs-${name}`}
+              name={name}
+              defaultValue={value}
+              inputMode="decimal"
+              dir="ltr"
+              required
+            />
+          </div>
+        ))}
+      </div>
+      <div className="field">
+        <label htmlFor="bs-pay">
+          {say(
+            'Coordonnées de paiement (CCP, RIP…)',
+            'بيانات الدفع (CCP، RIP…)',
+            'Payment details (CCP, RIP…)',
+          )}
+        </label>
+        <textarea
+          id="bs-pay"
+          name="paymentDetails"
+          defaultValue={settings.paymentDetails}
+          rows={3}
+          maxLength={1000}
+        />
+      </div>
+      <button className="button" type="submit" disabled={pending}>
+        {say('Enregistrer les tarifs', 'حفظ الأسعار', 'Save prices')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+export function MarkPaidForm({
+  locale,
+  statementId,
+}: {
+  readonly locale: Locale;
+  readonly statementId: string;
+}) {
+  const [state, action, pending] = useActionState(markPaidAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="statementId" value={statementId} />
+      <select
+        name="method"
+        aria-label={say('Moyen de paiement', 'طريقة الدفع', 'Payment method')}
+        defaultValue="CCP"
+      >
+        <option value="CCP">CCP</option>
+        <option value="BARIDIMOB">BaridiMob</option>
+        <option value="TRANSFER">{say('Virement', 'تحويل', 'Transfer')}</option>
+        <option value="CASH">{say('Espèces', 'نقدًا', 'Cash')}</option>
+        <option value="OTHER">{say('Autre', 'آخر', 'Other')}</option>
+      </select>
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {say('Marquer payé', 'تسجيل الدفع', 'Mark paid')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+export function PromotionDecisionForm({
+  locale,
+  promotionId,
+}: {
+  readonly locale: Locale;
+  readonly promotionId: string;
+}) {
+  const [state, action, pending] = useActionState(promotionDecisionAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="promotionId" value={promotionId} />
+      <button
+        className="button small"
+        type="submit"
+        name="decision"
+        value="approve"
+        disabled={pending}
+      >
+        {say('Valider', 'قبول', 'Approve')}
+      </button>
+      <button
+        className="button secondary small"
+        type="submit"
+        name="decision"
+        value="reject"
+        disabled={pending}
+      >
+        {say('Refuser', 'رفض', 'Refuse')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+/** A vendor's plan and own commission rate (vendor page). */
+export function SellerBillingForm({
+  locale,
+  sellerId,
+  plan,
+  commissionBps,
+}: {
+  readonly locale: Locale;
+  readonly sellerId: string;
+  readonly plan: 'FREE' | 'PRO';
+  readonly commissionBps: number | null;
+}) {
+  const [state, action, pending] = useActionState(sellerBillingAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="sellerId" value={sellerId} />
+      <label className="admin-inline__check">
+        {say('Formule', 'الباقة', 'Plan')}
+        <select name="plan" defaultValue={plan}>
+          <option value="FREE">{say('Gratuit', 'مجاني', 'Free')}</option>
+          <option value="PRO">Pro</option>
+        </select>
+      </label>
+      <label className="admin-inline__check">
+        {say('Commission propre (%)', 'عمولة خاصة (%)', 'Own commission (%)')}
+        <input
+          name="commission"
+          defaultValue={commissionBps === null ? '' : pct(commissionBps)}
+          placeholder={say('par défaut', 'افتراضي', 'default')}
+          inputMode="decimal"
+          dir="ltr"
+        />
+      </label>
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {say('Enregistrer', 'حفظ', 'Save')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+export function CategoryCommissionForm({
+  locale,
+  categoryId,
+  name,
+  commissionBps,
+}: {
+  readonly locale: Locale;
+  readonly categoryId: string;
+  readonly name: string;
+  readonly commissionBps: number | null;
+}) {
+  const [state, action, pending] = useActionState(categoryCommissionAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="categoryId" value={categoryId} />
+      <input
+        name="commission"
+        defaultValue={commissionBps === null ? '' : pct(commissionBps)}
+        placeholder={say('par défaut', 'افتراضي', 'default')}
+        inputMode="decimal"
+        dir="ltr"
+        aria-label={`${say('Commission (%)', 'العمولة (%)', 'Commission (%)')} · ${name}`}
+      />
+      <span className="admin-inline__unit" aria-hidden="true">
+        %
+      </span>
       <button className="button secondary small" type="submit" disabled={pending}>
         {say('Enregistrer', 'حفظ', 'Save')}
       </button>

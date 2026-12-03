@@ -58,6 +58,8 @@ const accounts = {
       // Vendor pages in Admin: see a shop in full, correct or remove what it has.
       { id: fixtureId('54'), code: 'seller.approve' },
       { id: fixtureId('55'), code: 'account.manage' },
+      // Categories (and their commission rates) in Admin.
+      { id: fixtureId('56'), code: 'catalog.manage' },
     ],
   },
   customer: {

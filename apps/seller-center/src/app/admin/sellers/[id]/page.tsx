@@ -4,6 +4,7 @@ import {
   AccountActionForm,
   AutoApproveForm,
   DeliveryRateForm,
+  SellerBillingForm,
   OfferTermsForm,
   SellerProfileForm,
   SellerStatusForm,
@@ -16,6 +17,7 @@ import { statusLabel } from '@/lib/status-labels';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getSellerDetail, getSellerPerformance } from '@/lib/admin';
 import { getModerationSettings } from '@/lib/api';
+import { getSellerBillingAdmin } from '@/lib/admin';
 import { PerformanceTable } from '@/components/performance-table';
 import { performanceCopy } from '@/lib/performance-copy';
 import { accountsCopy } from '@/lib/accounts-copy';
@@ -48,6 +50,7 @@ export default async function AdminSeller({
   const admin = (await accountKind()) !== 'staff' || (await isAdministrator());
   const performance = await getSellerPerformance(token, id).catch(() => null);
   const settings = await getModerationSettings(token).catch(() => null);
+  const billing = await getSellerBillingAdmin(token, id).catch(() => null);
   const result = await getSellerDetail(token, id)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
@@ -71,6 +74,32 @@ export default async function AdminSeller({
             </span>
           </header>
 
+          {billing && admin && !closed && (
+            <section className="panel panel--pad" aria-labelledby="billing">
+              <h2 id="billing" className="panel-title">
+                {lang(
+                  locale,
+                  'Abonnement et commission',
+                  'الاشتراك والعمولة',
+                  'Plan and commission',
+                )}
+              </h2>
+              <p className="muted">
+                {lang(locale, 'Mois en cours', 'الشهر الجاري', 'This month')} :{' '}
+                {money(billing.current.totalMinor, locale)} · {billing.offerCount}{' '}
+                {lang(locale, 'offres', 'عروض', 'offers')}
+                {billing.paused
+                  ? ` · ${lang(locale, 'en pause (impayé)', 'متوقف (غير مدفوع)', 'paused (unpaid)')}`
+                  : ''}
+              </p>
+              <SellerBillingForm
+                locale={locale}
+                sellerId={d.seller.sellerId}
+                plan={billing.plan}
+                commissionBps={billing.sellerCommissionBps ?? null}
+              />
+            </section>
+          )}
           {settings && (
             <AutoApproveForm
               locale={locale}

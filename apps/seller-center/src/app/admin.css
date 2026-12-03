@@ -837,3 +837,58 @@
 .admin-folded {
   padding: 0 16px 12px;
 }
+
+/* Admin revenue (approved canvas EDjqPJg5qiN7FN6SWesqmN). */
+.revenue-page {
+  display: grid;
+  gap: 20px;
+}
+.revenue-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.revenue-kpi {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid #e3e7ef;
+  border-radius: 14px;
+  background: #fff;
+}
+.revenue-kpi span {
+  color: #5b6779;
+  font-size: 13px;
+}
+.revenue-kpi strong {
+  font-size: 24px;
+}
+.revenue-kpi--dark {
+  border-color: #171c24;
+  background: #171c24;
+  color: #fff;
+}
+.revenue-kpi--dark span {
+  color: #d5dbe5;
+}
+.revenue-kpi--warn {
+  border-color: #f3d3a5;
+  background: #fff4e5;
+  color: #6b3a00;
+}
+.revenue-kpi--warn span {
+  color: #6b3a00;
+}
+.billing-settings {
+  display: grid;
+  gap: 12px;
+}
+.billing-settings__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.workspace--staff .badge--plain {
+  background: #eef1f6;
+  color: #465163;
+}

@@ -131,6 +131,10 @@ export const AdminBillingSchema = z
     statements: z.array(StatementSchema).max(5000),
     requests: z.array(PromotionSchema).max(500),
     active: z.array(PromotionSchema).max(500),
+    /** Categories with their own commission rate. */
+    categoryRates: z
+      .array(z.object({ categoryId: UuidSchema, commissionBps: Bps }).strict())
+      .max(500),
   })
   .strict();
 export type AdminBilling = z.infer<typeof AdminBillingSchema>;

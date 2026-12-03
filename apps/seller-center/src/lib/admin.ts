@@ -1,4 +1,9 @@
-import { SellerOrderSchema } from '@atlas/contracts';
+import {
+  AdminBillingSchema,
+  SellerBillingSchema,
+  SellerOrderSchema,
+  type BillingSettings,
+} from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
 
@@ -272,6 +277,35 @@ export const verifySeller = (token: string, id: string) =>
   });
 export const removeSellerVerification = (token: string, id: string, reason: string) =>
   call(`/api/v1/admin/sellers/${path(id)}/verification/remove`, Done, token, { reason });
+/** Revenue (staff): the month, settings, payments, promotion requests, rates. */
+export const getAdminBilling = (token: string, month?: string) =>
+  call(
+    `/api/v1/admin/billing${month ? `?month=${encodeURIComponent(month)}` : ''}`,
+    AdminBillingSchema,
+    token,
+  );
+export const saveBillingSettings = (token: string, settings: BillingSettings) =>
+  call('/api/v1/admin/billing/settings', Done, token, settings);
+export const markStatementPaid = (
+  token: string,
+  id: string,
+  method: 'CCP' | 'BARIDIMOB' | 'TRANSFER' | 'CASH' | 'OTHER',
+) => call(`/api/v1/admin/billing/statements/${path(id)}/paid`, Done, token, { method });
+export const decidePromotion = (token: string, id: string, approve: boolean, reason?: string) =>
+  call(`/api/v1/admin/billing/promotions/${path(id)}`, Done, token, {
+    approve,
+    ...(reason ? { reason } : {}),
+  });
+export const getSellerBillingAdmin = (token: string, sellerId: string) =>
+  call(`/api/v1/admin/billing/sellers/${path(sellerId)}`, SellerBillingSchema, token);
+export const setSellerBilling = (
+  token: string,
+  sellerId: string,
+  input: { plan?: 'FREE' | 'PRO'; commissionBps?: number | null },
+) => call(`/api/v1/admin/billing/sellers/${path(sellerId)}`, Done, token, input);
+export const setCategoryCommission = (token: string, id: string, commissionBps: number | null) =>
+  call(`/api/v1/admin/billing/categories/${path(id)}`, Done, token, { commissionBps });
+
 /** Staff corrections on the vendor page. */
 export const updateSellerProfile = (
   token: string,

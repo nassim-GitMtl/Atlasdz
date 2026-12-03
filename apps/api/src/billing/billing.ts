@@ -575,6 +575,12 @@ export class BillingService {
       statements,
       requests: await this.promotions(this.pool, `p.status = 'REQUESTED'`, []),
       active: await this.promotions(this.pool, `p.status = 'ACTIVE'`, []),
+      categoryRates: (
+        await this.pool.query<{ categoryId: string; commissionBps: number }>(
+          `SELECT category_id AS "categoryId", commission_bps AS "commissionBps"
+           FROM billing.category_commissions ORDER BY category_id`,
+        )
+      ).rows,
     };
   }
 

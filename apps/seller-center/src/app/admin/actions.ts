@@ -21,6 +21,11 @@ import {
   setOfferTerms,
   setSellerDeliveryRate,
   updateSellerProfile,
+  saveBillingSettings,
+  markStatementPaid,
+  decidePromotion,
+  setSellerBilling,
+  setCategoryCommission,
   updateCategory,
   inviteStaff,
   removeStaff,
@@ -281,4 +286,100 @@ export async function deliveryRateAction(_s: AdminState, form: FormData): Promis
       codCollector,
     }),
   );
+}
+
+/** "12,5" (percent) -> 1250 basis points; empty -> null; undefined when not a rate. */
+function bps(value: string): number | null | undefined {
+  const text = value.replace(',', '.').replace('%', '').trim();
+  if (!text) return null;
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(text)) return undefined;
+  const result = Math.round(Number(text) * 100);
+  return result <= 5000 ? result : undefined;
+}
+
+/** Revenue settings (Admin > Revenus): rates in %, prices in dinars. */
+export async function billingSettingsAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const dinars = (key: string) => {
+    const text = str(form, key);
+    return text === '0' ? 0 : parseDinars(text);
+  };
+  const values = {
+    commissionBps: bps(str(form, 'commission')),
+    proCommissionBps: bps(str(form, 'proCommission')),
+    proPriceMinor: dinars('proPrice'),
+    freeOfferLimit: Number(str(form, 'freeOfferLimit')),
+    searchDayMinor: dinars('searchDay'),
+    categoryDayMinor: dinars('categoryDay'),
+    homeDayMinor: dinars('homeDay'),
+    featuredWeekMinor: dinars('featuredWeek'),
+    graceDays: Number(str(form, 'graceDays')),
+    paymentDetails: String(form.get('paymentDetails') ?? '')
+      .trim()
+      .slice(0, 1000),
+  };
+  if (
+    typeof values.commissionBps !== 'number' ||
+    typeof values.proCommissionBps !== 'number' ||
+    [
+      values.proPriceMinor,
+      values.searchDayMinor,
+      values.categoryDayMinor,
+      values.homeDayMinor,
+      values.featuredWeekMinor,
+    ].some((v) => v === undefined) ||
+    !Number.isInteger(values.freeOfferLimit) ||
+    values.freeOfferLimit < 1 ||
+    !Number.isInteger(values.graceDays) ||
+    values.graceDays < 1 ||
+    values.graceDays > 90
+  )
+    return { error: 'invalid' };
+  const settings = values as typeof values & { commissionBps: number; proCommissionBps: number };
+  return run((token) =>
+    saveBillingSettings(token, {
+      ...settings,
+      proPriceMinor: settings.proPriceMinor ?? 0,
+      searchDayMinor: settings.searchDayMinor ?? 0,
+      categoryDayMinor: settings.categoryDayMinor ?? 0,
+      homeDayMinor: settings.homeDayMinor ?? 0,
+      featuredWeekMinor: settings.featuredWeekMinor ?? 0,
+    }),
+  );
+}
+
+export async function markPaidAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const id = str(form, 'statementId');
+  const method = str(form, 'method');
+  if (!UUID.test(id) || !['CCP', 'BARIDIMOB', 'TRANSFER', 'CASH', 'OTHER'].includes(method))
+    return { error: 'invalid' };
+  return run((token) =>
+    markStatementPaid(token, id, method as 'CCP' | 'BARIDIMOB' | 'TRANSFER' | 'CASH' | 'OTHER'),
+  );
+}
+
+export async function promotionDecisionAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const id = str(form, 'promotionId');
+  if (!UUID.test(id)) return { error: 'invalid' };
+  const approve = str(form, 'decision') === 'approve';
+  return run((token) => decidePromotion(token, id, approve, str(form, 'reason') || undefined));
+}
+
+/** A vendor's plan and own commission rate (empty: the category's or the plan's). */
+export async function sellerBillingAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const plan = str(form, 'plan');
+  const rate = bps(str(form, 'commission'));
+  if (!UUID.test(sellerId) || (plan !== 'FREE' && plan !== 'PRO') || rate === undefined)
+    return { error: 'invalid' };
+  return run((token) => setSellerBilling(token, sellerId, { plan, commissionBps: rate }));
+}
+
+export async function categoryCommissionAction(
+  _s: AdminState,
+  form: FormData,
+): Promise<AdminState> {
+  const id = str(form, 'categoryId');
+  const rate = bps(str(form, 'commission'));
+  if (!UUID.test(id) || rate === undefined) return { error: 'invalid' };
+  return run((token) => setCategoryCommission(token, id, rate));
 }

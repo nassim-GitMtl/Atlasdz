@@ -10,6 +10,7 @@ import {
   Package,
   PlusSquare,
   Megaphone,
+  Coins,
   CreditCard,
   Receipt,
   ShieldCheck,
@@ -253,6 +254,11 @@ export async function Shell({
           {
             title: g.platform,
             items: [
+              {
+                path: '/admin/revenue',
+                label: lang(locale, 'Revenus', 'الإيرادات', 'Revenue'),
+                Icon: Coins,
+              },
               { path: '/admin/categories', label: g.categories, Icon: FolderSimple },
               { path: '/admin/audit', label: g.audit, Icon: ClockCounterClockwise },
             ],

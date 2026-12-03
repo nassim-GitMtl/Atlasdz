@@ -185,6 +185,7 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
         'review.moderate',
         'seller.approve',
         'account.manage',
+        'catalog.manage',
       ],
     );
     const persisted = await pool.query<{
