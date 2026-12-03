@@ -21,6 +21,7 @@ const copy = {
     unavailable: 'ne livre pas encore cette commune',
     loading: 'Calcul…',
     total: 'Total',
+    subtotal: 'Sous-total, livraison en plus',
     cash: 'Paiement à la livraison, en espèces.',
     order: 'Commander',
     cart: 'Voir le panier',
@@ -38,6 +39,7 @@ const copy = {
     unavailable: 'does not deliver to this commune yet',
     loading: 'Calculating…',
     total: 'Total',
+    subtotal: 'Subtotal, delivery extra',
     cash: 'Cash on delivery.',
     order: 'Order',
     cart: 'View cart',
@@ -55,6 +57,7 @@ const copy = {
     unavailable: 'لا يوصل إلى هذه البلدية بعد',
     loading: 'جارٍ الحساب…',
     total: 'المجموع',
+    subtotal: 'المجموع الفرعي، دون التوصيل',
     cash: 'الدفع نقدًا عند الاستلام.',
     order: 'اطلب الآن',
     cart: 'عرض السلة',
@@ -191,7 +194,8 @@ export function AddedPanel({
               <small>{t.deliveryHint}</small>
             )}
           </dd>
-          <dt className="added-panel__total">{t.total}</dt>
+          {/* "Total" only once the delivery is priced: until then it is a subtotal. */}
+          <dt className="added-panel__total">{delivery !== null ? t.total : t.subtotal}</dt>
           <dd className="added-panel__total">
             <bdi>{formatMoney(total, locale)}</bdi>
           </dd>
@@ -199,7 +203,13 @@ export function AddedPanel({
         <p className="added-panel__cash">{t.cash}</p>
         <div className="added-panel__actions">
           <Link className="button button--primary" href={localizedHref('/checkout', locale)}>
-            {t.order} · <bdi>{formatMoney(total, locale)}</bdi>
+            {t.order}
+            {delivery !== null && (
+              <>
+                {' · '}
+                <bdi>{formatMoney(total, locale)}</bdi>
+              </>
+            )}
           </Link>
           <Link className="button button--secondary" href={localizedHref('/cart', locale)}>
             {t.cart}

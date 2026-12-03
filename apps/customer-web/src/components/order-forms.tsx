@@ -506,7 +506,10 @@ export function OrderForm({
                 <small>{t.deliveryPending}</small>
               )}
             </dd>
-            <dt className="checkout-summary__total">{t.payOnDelivery}</dt>
+            {/* "Total" only once the delivery is priced: until then it is a subtotal. */}
+            <dt className="checkout-summary__total">
+              {Array.isArray(fees) && !blocked ? t.payOnDelivery : t.subtotalNoDelivery}
+            </dt>
             <dd className="checkout-summary__total">
               <bdi>
                 {formatMoney(
