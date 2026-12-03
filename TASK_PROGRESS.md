@@ -55,7 +55,7 @@ staff record payment; unpaid after grace days -> offers paused (billing_paused, 
 Commission 0 % at launch (owner), editable for all / category / seller.
 
 - [x] R1 Migration 000061 (billing schema) + API: seller billing, promotions, admin billing
-- [ ] R2 Seller Center: Abonnement et factures, Mettre en avant, Free-plan offer limit
+- [x] R2 Seller Center: Abonnement et factures, Mettre en avant, Free-plan offer limit
 - [ ] R3 Admin: Revenus page (statements, mark paid, requests, prices), vendor plan/commission
 - [ ] R4 Shop: sponsored products (search/category/home, labeled), featured shops, Pro badge
 - [ ] R5 Tick: close months, end promotions, pause/unpause; tests; deploy test copy

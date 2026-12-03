@@ -9,6 +9,8 @@ import {
   Lifebuoy,
   Package,
   PlusSquare,
+  Megaphone,
+  CreditCard,
   Receipt,
   ShieldCheck,
   Star,
@@ -194,6 +196,17 @@ export async function Shell({
       prefix: true,
     },
     { path: '/delivery', label: deliveryCopy[locale].title, Icon: Truck },
+    // Revenue (approved canvas EDjqPJg5qiN7FN6SWesqmN).
+    {
+      path: '/promote',
+      label: lang(locale, 'Mettre en avant', 'إبراز المنتجات', 'Promote'),
+      Icon: Megaphone,
+    },
+    {
+      path: '/billing',
+      label: lang(locale, 'Abonnement et factures', 'الاشتراك والفواتير', 'Plan and bills'),
+      Icon: CreditCard,
+    },
     { path: '/reviews', label: g.reviews, Icon: Star },
     { path: '/questions', label: g.questions, Icon: ChatCircleText },
     { path: '/support', label: supportCopy[locale].title, Icon: Lifebuoy },

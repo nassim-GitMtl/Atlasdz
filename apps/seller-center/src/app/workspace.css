@@ -1882,3 +1882,230 @@ fieldset,
     font-size: 13px;
   }
 }
+
+/* Revenue: plans and statements, promotions (approved canvas EDjqPJg5qiN7FN6SWesqmN). */
+.billing-page,
+.promote-page {
+  display: grid;
+  gap: 20px;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.plan-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 20px;
+  border: 1px solid #e3e7ef;
+  border-radius: 16px;
+  background: #fff;
+}
+.plan-card.is-current {
+  border: 2px solid var(--blue);
+}
+.plan-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plan-card h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.plan-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #1e40c8;
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan-tag--pro {
+  background: #fff4e5;
+  color: #6b3a00;
+}
+.plan-price {
+  font-size: 28px;
+}
+.plan-price small {
+  color: #5b6779;
+  font-size: 14px;
+}
+.plan-card ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 18px;
+  color: #465163;
+  font-size: 14px;
+}
+.plan-form {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.bill {
+  display: grid;
+  gap: 14px;
+}
+.bill__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bill__head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.bill__table td {
+  font-size: 14px;
+}
+.bill__total td {
+  font-size: 16px;
+  font-weight: 800;
+}
+.bill__total .num {
+  font-size: 20px;
+}
+.bill__pay {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid #c9d4fb;
+  border-radius: 12px;
+  background: #f7f9ff;
+  font-size: 14px;
+}
+.bill__pay p {
+  margin: 0;
+}
+.bill__history li,
+.promote-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eef1f6;
+  font-size: 14px;
+}
+.bill__state,
+.promote-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.billing-page .badge--good,
+.promote-page .badge--good {
+  background: #e7f4ea;
+  color: #146c2e;
+}
+.billing-page .badge--wait,
+.promote-page .badge--wait {
+  background: #fdf1e3;
+  color: #8a4b00;
+}
+.billing-page .badge--bad,
+.promote-page .badge--bad {
+  background: #fdecea;
+  color: #b42318;
+}
+.billing-page .badge--plain,
+.promote-page .badge--plain {
+  background: #eef1f6;
+  color: #465163;
+}
+.promote-list small {
+  display: block;
+  color: #5b6779;
+}
+.promote-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.promote-form {
+  display: grid;
+  gap: 16px;
+}
+.promote-places,
+.promote-days {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.promote-places legend,
+.promote-days legend {
+  padding-block-end: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.promote-place {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d5dbe5;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.promote-place.is-on {
+  border: 2px solid var(--blue);
+}
+.promote-place span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.promote-place small {
+  color: #5b6779;
+  font-size: 13px;
+}
+.promote-days {
+  display: flex;
+  flex-wrap: wrap;
+}
+.promote-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d5dbe5;
+  border-radius: 999px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.promote-chip.is-on {
+  border: 2px solid var(--blue);
+}
+.promote-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: 14px;
+  border-top: 1px solid #eef1f6;
+}
+.promote-total strong {
+  font-size: 22px;
+}
+.promote-total small {
+  color: #146c2e;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .promote-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -56,6 +56,7 @@ export interface ActionState {
     | 'localDisabled'
     /** A product with options: the offer must say which option it sells. */
     | 'variantRequired'
+    | 'planLimit'
     /** Options cannot be added to a product already sold without them. */
     | 'variantsLocked'
     /** A new product proposal needs 1 or 2 photos (and staff cannot approve one without). */
@@ -142,6 +143,8 @@ export async function createOfferAction(_state: ActionState, form: FormData): Pr
   } catch (error) {
     if (error instanceof SellerApiError && error.reason === 'VARIANT_REQUIRED')
       return { error: 'variantRequired', values };
+    if (error instanceof SellerApiError && error.reason === 'PLAN_LIMIT')
+      return { error: 'planLimit', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
   revalidatePath('/offers');

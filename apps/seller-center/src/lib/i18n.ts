@@ -129,6 +129,8 @@ export const copy = {
       'Vérifiez le produit, le prix, le stock et les conditions. Utilisez des montants positifs et au maximum deux décimales.',
     forbidden: 'Ce compte n’a pas l’autorisation nécessaire.',
     variantRequired: 'Choisissez l’option (taille, couleur, modèle) que cette offre vend.',
+    planLimit:
+      'Formule Gratuite : limite d’offres atteinte. Passez à Pro (Abonnement et factures) pour en ajouter.',
     selectVariant: 'Choisir l’option',
     variantHelp:
       'Une offre par option : créez-en une autre pour chaque taille ou couleur que vous vendez.',
@@ -233,6 +235,7 @@ export const copy = {
       'Check the product, price, stock and terms. Use positive amounts with at most two decimals.',
     forbidden: 'This account does not have the required permission.',
     variantRequired: 'Choose the option (size, colour, style) this offer sells.',
+    planLimit: 'Free plan: offer limit reached. Switch to Pro (Plan and bills) to add more.',
     selectVariant: 'Choose the option',
     variantHelp: 'One offer per option: create another for each size or colour you sell.',
     variantSold: 'Option sold:',
@@ -333,6 +336,8 @@ export const copy = {
       'تحقق من المنتج والسعر والمخزون والشروط. استخدم مبالغ موجبة بمنزلتين عشريتين كحد أقصى.',
     forbidden: 'هذا الحساب لا يملك الصلاحية المطلوبة.',
     variantRequired: 'اختر الخيار (المقاس، اللون، الطراز) الذي يبيعه هذا العرض.',
+    planLimit:
+      'الباقة المجانية: بلغت الحد الأقصى للعروض. انتقل إلى Pro (الاشتراك والفواتير) لإضافة المزيد.',
     selectVariant: 'اختر الخيار',
     variantHelp: 'عرض واحد لكل خيار: أنشئ عرضًا آخر لكل مقاس أو لون تبيعه.',
     variantSold: 'الخيار المعروض:',

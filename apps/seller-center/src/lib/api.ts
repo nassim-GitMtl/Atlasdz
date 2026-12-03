@@ -6,6 +6,8 @@ import {
   CatalogEntrySchema,
   ProductSubmissionSchema,
   ModerationSettingsSchema,
+  SellerBillingSchema,
+  PromotionSchema,
   type SubmitProductInput,
   type ReviewProductInput,
   SellerOfferSchema,
@@ -289,6 +291,22 @@ export const listPendingOffers = (token: string) =>
   request('/api/v1/admin/offers?status=PENDING_REVIEW', OfferListSchema, token);
 export const createOffer = (token: string, input: CreateOfferInput) =>
   request('/api/v1/seller/offers', SellerOfferSchema, token, input);
+/** Plan, current month, statements and promotions ("Abonnement et factures"). */
+export const getSellerBilling = (token: string) =>
+  request('/api/v1/seller/billing', SellerBillingSchema, token);
+export const setSellerPlan = (token: string, plan: 'FREE' | 'PRO') =>
+  request('/api/v1/seller/billing/plan', z.object({ plan: z.string() }), token, { plan });
+export const requestPromotion = (
+  token: string,
+  input: { kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP'; offerId?: string; days: number },
+) => request('/api/v1/seller/billing/promotions', PromotionSchema, token, input);
+export const cancelPromotion = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/billing/promotions/${encodeURIComponent(id)}/cancel`,
+    z.object({ status: z.string() }),
+    token,
+    {},
+  );
 /** After its photos: approved at once when staff switched on automatic approval. */
 export const autoApproveProduct = (token: string, id: string) =>
   request(
