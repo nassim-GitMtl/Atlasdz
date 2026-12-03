@@ -126,7 +126,8 @@ export const listProducts = () => request('/api/v1/catalog/products', CatalogPro
 const ProductSubmissionsSchema = z
   .object({ items: ProductSubmissionSchema.array().max(100) })
   .strict();
-const OfferProductsSchema = z.object({ items: CatalogEntrySchema.array().max(100) }).strict();
+// The shop's own products (proposed by it or already sold by it).
+const OfferProductsSchema = z.object({ items: CatalogEntrySchema.array().max(1000) }).strict();
 export const listOfferProducts = (token: string) =>
   request('/api/v1/seller/products/catalog', OfferProductsSchema, token);
 export const listReviewProducts = (token: string) =>

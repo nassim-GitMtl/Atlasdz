@@ -82,8 +82,7 @@ export const copy = {
     days: 'j',
     free: 'Gratuite',
     createTitle: 'Une nouvelle offre pour votre boutique.',
-    createBody:
-      'Ajoutez vos conditions à un produit existant. Votre offre sera examinée avant sa publication.',
+    createBody: 'Ajoutez une offre (prix, stock, option) à l’un de vos produits.',
     selectProduct: 'Choisir un produit',
     priceHelp: 'Prix unitaire en dinars, jusqu’à deux décimales.',
     quantityHelp: 'Votre stock disponible, de 0 à 1 000 000.',
@@ -188,8 +187,7 @@ export const copy = {
     days: 'd',
     free: 'Free',
     createTitle: 'A new offer for your shop.',
-    createBody:
-      'Add your terms to an existing product. Your offer is reviewed before it goes live.',
+    createBody: 'Add an offer (price, stock, option) to one of your products.',
     selectProduct: 'Choose a product',
     priceHelp: 'Unit price in dinars, up to two decimals.',
     quantityHelp: 'Your available stock, from 0 to 1,000,000.',
@@ -291,7 +289,7 @@ export const copy = {
     days: 'يوم',
     free: 'مجاني',
     createTitle: 'عرض جديد لمتجرك.',
-    createBody: 'أضف شروطك إلى منتج موجود. ستتم مراجعة عرضك قبل نشره.',
+    createBody: 'أضف عرضًا (السعر، المخزون، الخيار) إلى أحد منتجاتك.',
     selectProduct: 'اختر منتجاً',
     priceHelp: 'سعر الوحدة بالدينار، مع منزلتين عشريتين كحد أقصى.',
     quantityHelp: 'المخزون المتوفر من 0 إلى 1 000 000.',

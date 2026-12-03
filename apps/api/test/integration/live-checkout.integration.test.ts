@@ -354,6 +354,15 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       assert.ok([200, 201].includes(response.status)),
     );
     const productId = reviewed.body.productId as string;
+    // The shop's product list holds its own products only (here: the one it proposed).
+    const shopProducts = await http()
+      .get('/api/v1/seller/products/catalog')
+      .set(bearer(seller))
+      .expect(200);
+    assert.deepEqual(
+      shopProducts.body.items.map((p: { id: string }) => p.id),
+      [productId],
+    );
     assert.ok(productId);
 
     // Product photo: magic bytes are checked, then served publicly from /media.

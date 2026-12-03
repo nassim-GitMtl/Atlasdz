@@ -190,6 +190,9 @@ export class SellerOffersController {
     }
     const input = CreateOfferInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    // A shop adds offers to its own products only (proposed by it, or already sold by it).
+    if (!(await this.catalog.sellsOrProposed(principal.scope.id, input.data.productId)))
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     try {
       return SellerOfferSchema.parse(
         await this.catalog.createOffer(principal.scope.id, input.data, {

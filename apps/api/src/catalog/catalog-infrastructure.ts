@@ -19,6 +19,8 @@ export type CatalogRepositoryPort = Pick<
   | 'listPendingOffers'
   | 'listProductCategories'
   | 'listOfferProducts'
+  | 'listSellerProducts'
+  | 'sellsOrProposed'
   | 'listProductSubmissions'
   | 'getProductSubmission'
   | 'listPendingProducts'

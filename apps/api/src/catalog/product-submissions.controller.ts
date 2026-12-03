@@ -48,8 +48,11 @@ export class SellerProductsController {
   @RequirePermission('offer.read', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.select')
   async catalogProducts(@Req() request: ProductRequest) {
-    seller(request);
-    return { items: CatalogEntrySchema.array().parse(await this.catalog.listOfferProducts()) };
+    // Only the shop's own products: those it proposed or already sells.
+    const { id } = seller(request);
+    return {
+      items: CatalogEntrySchema.array().parse(await this.catalog.listSellerProducts(id)),
+    };
   }
   @Get()
   @RequirePermission('product.submit', { minimumAssurance: 'MFA' })

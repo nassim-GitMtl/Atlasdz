@@ -348,6 +348,16 @@ async function transaction<T>(
   }
 }
 
+/**
+ * A product of the shop $1: one it proposed, one it already sells, or (demo data only) the demo
+ * catalogue for a demo shop. A shop adds offers to its own products only.
+ */
+const SELLER_PRODUCT = `(EXISTS (SELECT 1 FROM catalog.product_submissions ps
+    WHERE ps.product_id = p.id AND ps.seller_id = $1)
+  OR EXISTS (SELECT 1 FROM offers.offers so WHERE so.product_id = p.id AND so.seller_id = $1)
+  OR (p.is_synthetic AND EXISTS (SELECT 1 FROM sellers.sellers ss
+    WHERE ss.id = $1 AND ss.is_synthetic)))`;
+
 /** Whether staff switched on automatic approval, for everyone or for this seller. */
 async function autoApproves(client: PoolClient, sellerId: string): Promise<boolean> {
   const result = await client.query<{ auto: boolean }>(
@@ -561,6 +571,32 @@ export class PostgresCatalogRepository {
       [sellerId],
     );
     return CatalogCategorySchema.array().parse(result.rows);
+  }
+
+  /** The shop's own products (see SELLER_PRODUCT), to add offers to. */
+  public async listSellerProducts(sellerId: string) {
+    const result = await this.pool.query<{ product: unknown }>(
+      `SELECT jsonb_strip_nulls(jsonb_build_object(
+      'id',p.id,'slug',p.slug,'title',jsonb_strip_nulls(jsonb_build_object('fr',p.title_fr,'ar',p.title_ar,'en',p.title_en)),
+      'description',jsonb_strip_nulls(jsonb_build_object('fr',p.description_fr,'ar',p.description_ar,'en',p.description_en)),
+      'category',jsonb_build_object('slug',c.slug,'title',jsonb_build_object('fr',c.title_fr,'ar',c.title_ar)),
+      'imageUrl',p.image_url,'variantKind',p.variant_kind,'variants',${variantsOf('p.id')})) AS product
+      FROM catalog.products p JOIN catalog.categories c ON c.id=p.category_id
+      WHERE p.status='ACTIVE' AND p.moderation_status='APPROVED' AND c.status='ACTIVE'
+      AND c.moderation_status='APPROVED' AND c.restriction_class='STANDARD' AND ${SELLER_PRODUCT}
+      ORDER BY p.created_at DESC,p.id LIMIT 1000`,
+      [UuidSchema.parse(sellerId)],
+    );
+    return result.rows.map((row) => CatalogEntrySchema.parse(row.product));
+  }
+
+  /** Whether the product is one of the shop's own (see SELLER_PRODUCT). */
+  public async sellsOrProposed(sellerId: string, productId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `SELECT 1 FROM catalog.products p WHERE p.id = $2 AND ${SELLER_PRODUCT}`,
+      [UuidSchema.parse(sellerId), UuidSchema.parse(productId)],
+    );
+    return result.rowCount === 1;
   }
 
   public async listOfferProducts() {
