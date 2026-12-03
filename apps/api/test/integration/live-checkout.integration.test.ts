@@ -2500,6 +2500,85 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       [sponsoredOffer.body.promotionId],
     );
     assert.deepEqual(counted.rows[0], { views: 1, clicks: 1 });
+    // Staff see the product, the vendor's plan and whether shoppers see it.
+    const running = (
+      await http().get('/api/v1/admin/billing').set(bearer(staff)).expect(200)
+    ).body.active.find(
+      (p: { promotionId: string }) => p.promotionId === sponsoredOffer.body.promotionId,
+    );
+    assert.equal(running.productSlug, productSlug);
+    assert.equal(running.sellerPlan, 'PRO');
+    assert.equal(running.notShownReason, null);
+    // A featured shop shows with photos of what it sells, and only while it has stock.
+    await http()
+      .post('/api/v1/admin/billing/settings')
+      .set(bearer(staff))
+      .send({
+        ...settings0,
+        commissionBps: 500,
+        paymentDetails: 'CCP 0000000000 clé 00',
+        featuredWeekMinor: 700_000,
+      })
+      .expect(200);
+    const featured = await http()
+      .post('/api/v1/seller/billing/promotions')
+      .set(bearer(seller))
+      .send({ kind: 'SHOP', days: 7 })
+      .expect(200);
+    assert.equal(featured.body.priceMinor, 700_000);
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${featured.body.promotionId}`)
+      .set(bearer(staff))
+      .send({ approve: true })
+      .expect(200);
+    type Card = { promotionId: string; productCount: number; previews: unknown[] };
+    const featuredCard = async () =>
+      (await http().get('/api/v1/catalog/featured-shops').expect(200)).body.items.find(
+        (c: Card) => c.promotionId === featured.body.promotionId,
+      ) as Card | undefined;
+    const card = await featuredCard();
+    assert.ok(card && card.productCount >= 1 && card.previews.length >= 1, 'card with photos');
+    const shopStock = await pool.query<{ id: string; available_quantity: number }>(
+      'SELECT id, available_quantity FROM offers.offers WHERE seller_id = $1',
+      [sellerId],
+    );
+    await pool.query('UPDATE offers.offers SET available_quantity = 0 WHERE seller_id = $1', [
+      sellerId,
+    ]);
+    assert.equal(await featuredCard(), undefined, 'no stock: not featured');
+    const empty = (
+      await http().get('/api/v1/admin/billing').set(bearer(staff)).expect(200)
+    ).body.active.find((p: { promotionId: string }) => p.promotionId === featured.body.promotionId);
+    assert.equal(empty.notShownReason, 'NO_STOCK');
+    for (const row of shopStock.rows)
+      await pool.query('UPDATE offers.offers SET available_quantity = $2 WHERE id = $1', [
+        row.id,
+        row.available_quantity,
+      ]);
+    // Stopped early in its month: one day of seven stays billed; it leaves the shop at once.
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${featured.body.promotionId}/stop`)
+      .set(bearer(seller))
+      .send({})
+      .expect(403);
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${featured.body.promotionId}/stop`)
+      .set(bearer(staff))
+      .send({ reason: 'Demande du vendeur' })
+      .expect(200);
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${featured.body.promotionId}/stop`)
+      .set(bearer(staff))
+      .send({})
+      .expect(404);
+    const afterStop = (await http().get('/api/v1/admin/billing').set(bearer(staff)).expect(200))
+      .body;
+    const stopped = afterStop.ended.find(
+      (p: { promotionId: string }) => p.promotionId === featured.body.promotionId,
+    );
+    assert.equal(stopped?.priceMinor, 100_000);
+    assert.equal(stopped?.reason, 'Demande du vendeur');
+    assert.equal(await featuredCard(), undefined, 'stopped: not featured');
     // An overdue statement pauses the shop (its offers leave the catalogue) until paid.
     const statement = await pool.query<{ id: string }>(
       `INSERT INTO billing.statements (seller_id, month, reference, delivered_orders, sales_minor,

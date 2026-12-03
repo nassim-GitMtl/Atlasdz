@@ -109,6 +109,8 @@ services:
       APP_ENV: ${APP_ENV:?Choose staging or production}
       NODE_ENV: production
       SELLER_WEB_ORIGIN: ${SELLER_WEB_ORIGIN:?Set HTTPS origin}
+      # Admin links to the public shop ("Voir dans la boutique").
+      CUSTOMER_WEB_ORIGIN: ${CUSTOMER_WEB_ORIGIN:?Set HTTPS origin}
       SELLER_API_BASE_URL: http://api:3000
       ATLAS_LIVE_CHECKOUT: ${ATLAS_LIVE_CHECKOUT:-false}
       ATLAS_SELLER_LEGAL_REQUIRED: ${ATLAS_SELLER_LEGAL_REQUIRED:-false}

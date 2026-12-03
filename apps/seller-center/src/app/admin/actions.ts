@@ -24,6 +24,7 @@ import {
   saveBillingSettings,
   markStatementPaid,
   decidePromotion,
+  stopPromotion,
   setSellerBilling,
   setCategoryCommission,
   updateCategory,
@@ -362,6 +363,15 @@ export async function promotionDecisionAction(_s: AdminState, form: FormData): P
   if (!UUID.test(id)) return { error: 'invalid' };
   const approve = str(form, 'decision') === 'approve';
   return run((token) => decidePromotion(token, id, approve, str(form, 'reason') || undefined));
+}
+
+/** Stop a running promotion early; staff confirm first (the form requires it). */
+export async function stopPromotionAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const id = str(form, 'promotionId');
+  const reason = str(form, 'reason').trim();
+  if (!UUID.test(id) || str(form, 'confirm') !== 'yes' || reason.length > 300)
+    return { error: 'invalid' };
+  return run((token) => stopPromotion(token, id, reason || undefined));
 }
 
 /** A vendor's plan and own commission rate (empty: the category's or the plan's). */

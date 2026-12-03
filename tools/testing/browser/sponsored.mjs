@@ -68,6 +68,14 @@ try {
       await page.goto(`${SHOP}/?lang=fr`, { waitUntil: 'networkidle' });
       await page.getByRole('heading', { name: 'Boutiques à la une' }).waitFor({ timeout: 15000 });
       await page.getByRole('heading', { name: 'Produits sponsorisés' }).waitFor();
+      // First on the page, above the banner, with photos of what the shop sells.
+      const top = async (selector) =>
+        page
+          .locator(selector)
+          .first()
+          .evaluate((e) => e.getBoundingClientRect().top + scrollY);
+      expect((await top('.featured-shops')) < (await top('.discovery')), 'featured not on top');
+      expect((await page.locator('.featured-shop__photos img').count()) >= 1, 'no shop photos');
       expect((await page.locator('.sponsored-tag').count()) >= 1, 'no "Sponsorisé" tag');
       const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(
@@ -76,6 +84,11 @@ try {
       );
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(overflow <= 0, `overflow ${overflow}px`);
+    });
+    await check(`${label}: a featured shop card opens the shop`, async () => {
+      await page.goto(`${SHOP}/?lang=fr`, { waitUntil: 'networkidle' });
+      await page.locator('.featured-shop h3 a').first().click();
+      await page.waitForURL((u) => u.pathname.startsWith('/store/'), { timeout: 15000 });
     });
     await check(`${label}: a search shows the promotion first; a click opens it`, async () => {
       const word = product.title.fr.split(' ')[0];

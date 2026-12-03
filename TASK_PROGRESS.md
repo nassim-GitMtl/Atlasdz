@@ -59,6 +59,9 @@ Commission 0 % at launch (owner), editable for all / category / seller.
 - [x] R3 Admin: Revenus page (statements, mark paid, requests, prices), vendor plan/commission
 - [x] R4 Shop: sponsored products (search/category/home, labeled), featured shops, Pro badge
 - [x] R5 Tick: close months, end promotions, pause/unpause; tests; deploy test copy (000061, 6b6b961)
+- [x] R6 Featured shops first on the home page with photos (hidden without stock); Admin
+      Revenus: promotion tabs, vendor links, stop early (days run billed), statement filters,
+      search and CSV (canvas 3aACCQeZwK9xED3GoxDK39)
 - [ ] Follow-up: remember a closed month even when it had no statement (the tick re-checks it each minute)
 - [ ] **[owner]** Payment details (CCP, RIP) and prices in Admin > Revenus; company RC/NIF before billing
 

@@ -2,6 +2,7 @@ import {
   AdminBillingSchema,
   BillingSettingsSchema,
   DecidePromotionInputSchema,
+  StopPromotionInputSchema,
   FeaturedShopsSchema,
   MarkPaidInputSchema,
   PromotionSchema,
@@ -184,6 +185,21 @@ export class AdminBillingController {
       ),
     );
     return { promotionId, status: input.data.approve ? 'ACTIVE' : 'REJECTED' };
+  }
+
+  /** Stop a running promotion early (only the days already run stay billed this month). */
+  @Post('promotions/:id/stop')
+  @HttpCode(200)
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async stop(@Req() req: Request, @Param('id') promotionId: string, @Body() body: unknown) {
+    const actor = staff(req);
+    const input = StopPromotionInputSchema.safeParse(body ?? {});
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() =>
+      this.billing.stopPromotion(id(promotionId), input.data.reason, actor, req.correlationId),
+    );
+    return { promotionId, status: 'ENDED' };
   }
 
   @Get('sellers/:id')

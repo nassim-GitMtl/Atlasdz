@@ -66,56 +66,153 @@ export function SponsoredProducts({
   );
 }
 
-/** Shops that paid to be featured on the home page, marked "Sponsorisé". */
+type FeaturedShop = {
+  readonly promotionId: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly logoUrl: string | null;
+  readonly productCount: number;
+  readonly pro: boolean;
+  readonly previews: readonly {
+    readonly slug: string;
+    readonly title: { readonly fr: string; readonly ar: string; readonly en?: string | undefined };
+    readonly imageUrl: string;
+  }[];
+};
+
+/** Mark colours for shops without a logo: white text stays readable on each. */
+const MARKS = ['#2957f5', '#0f766e', '#b4235f', '#6d28d9', '#9a3412'] as const;
+const markOf = (name: string) =>
+  MARKS[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % MARKS.length];
+
+/**
+ * Shops that paid to be featured, first thing on the home page (approved canvas
+ * 3aACCQeZwK9xED3GoxDK39): photos of what they sell, marked "Sponsorisé". The API leaves out
+ * shops with nothing in stock. One link per card; the click is counted for the seller.
+ */
 export function FeaturedShops({
   shops,
   locale,
 }: {
-  readonly shops: readonly {
-    readonly promotionId: string;
-    readonly slug: string;
-    readonly name: string;
-    readonly logoUrl: string | null;
-    readonly productCount: number;
-    readonly pro: boolean;
-  }[];
+  readonly shops: readonly FeaturedShop[];
   readonly locale: Locale;
 }) {
   if (shops.length === 0) return null;
   return (
     <section className="featured-shops" aria-labelledby="featured-shops">
       <div className="featured-shops__head">
-        <h2 id="featured-shops">
-          {lang(locale, 'Boutiques à la une', 'متاجر مميّزة', 'Featured shops')}
-        </h2>
+        <span className="featured-shops__icon" aria-hidden="true">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 9l1.5-5h15L21 9" />
+            <path d="M4 9v11h16V9" />
+            <path d="M3 9h18" />
+            <path d="M9 20v-6h6v6" />
+          </svg>
+        </span>
+        <div>
+          <h2 id="featured-shops">
+            {lang(locale, 'Boutiques à la une', 'متاجر مميّزة', 'Featured shops')}
+          </h2>
+          <p>
+            {lang(
+              locale,
+              'Des vendeurs à découvrir, avec leurs produits disponibles.',
+              'بائعون لاكتشافهم، مع منتجاتهم المتوفرة.',
+              'Sellers to discover, with the products they have in stock.',
+            )}
+          </p>
+        </div>
         <span className="sponsored-note">{sponsoredLabel(locale)}</span>
       </div>
       <div className="featured-shops__row">
-        {shops.map((shop) => (
-          <a
-            key={shop.promotionId}
-            className="featured-shop"
-            href={track(shop.promotionId, shop.slug, locale, true)}
-          >
-            {shop.logoUrl ? (
-              // Shop logos are square WebP files served from /media.
-              <img src={shop.logoUrl} alt="" width={56} height={56} />
-            ) : (
-              <span className="featured-shop__mark" aria-hidden="true">
-                {shop.name.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <span>
-              <strong>
-                {shop.name}
-                {shop.pro && <span className="pro-badge">Pro</span>}
-              </strong>
-              <small>
-                {shop.productCount} {lang(locale, 'produits', 'منتجات', 'products')}
-              </small>
-            </span>
-          </a>
-        ))}
+        {shops.map((shop) => {
+          const [first, ...rest] = shop.previews;
+          return (
+            <article className="featured-shop" key={shop.promotionId}>
+              <div className="featured-shop__photos" aria-hidden="true">
+                {first ? (
+                  <ProductPhoto
+                    src={first.imageUrl}
+                    alt=""
+                    width={420}
+                    height={420}
+                    sizes="(max-width: 760px) 70vw, 22vw"
+                  />
+                ) : (
+                  <span />
+                )}
+                {[0, 1].map((i) => {
+                  const item = rest[i];
+                  return item ? (
+                    <ProductPhoto
+                      key={item.slug}
+                      src={item.imageUrl}
+                      alt=""
+                      width={200}
+                      height={200}
+                      sizes="(max-width: 760px) 35vw, 11vw"
+                    />
+                  ) : (
+                    <span key={i} />
+                  );
+                })}
+              </div>
+              <div className="featured-shop__body">
+                {shop.logoUrl ? (
+                  // Shop logos are square WebP files served from /media.
+                  <img
+                    className="featured-shop__logo"
+                    src={shop.logoUrl}
+                    alt=""
+                    width={64}
+                    height={64}
+                  />
+                ) : (
+                  <span
+                    className="featured-shop__logo featured-shop__mark"
+                    style={{ background: markOf(shop.name) }}
+                    aria-hidden="true"
+                  >
+                    {shop.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <h3>
+                  <a href={track(shop.promotionId, shop.slug, locale, true)}>{shop.name}</a>
+                  {shop.pro && <span className="pro-badge">Pro</span>}
+                </h3>
+                <p>
+                  {shop.productCount}{' '}
+                  {shop.productCount === 1
+                    ? lang(locale, 'produit disponible', 'منتج متوفر', 'product in stock')
+                    : lang(locale, 'produits disponibles', 'منتجات متوفرة', 'products in stock')}
+                </p>
+                <span className="featured-shop__cta" aria-hidden="true">
+                  {lang(locale, 'Voir la boutique', 'زيارة المتجر', 'Visit the shop')}
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                  >
+                    <path d="M5 12h14" />
+                    <path d="M13 6l6 6-6 6" />
+                  </svg>
+                </span>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

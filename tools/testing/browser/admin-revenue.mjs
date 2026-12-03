@@ -1,8 +1,9 @@
 // Admin "Revenus" on the local stack (Seller Center 3002 or ATLAS_SELLER_URL, API 3003 or
 // ATLAS_API_URL, local staff and demo seller, API session cookies): staff start a promotion the
-// seller asked for, change the commission and a category's rate, and set a vendor's plan and
-// own rate from the vendor page. Settings, rates and plan are put back; the promotion stays on
-// (the shop tests use it).
+// seller asked for, open the vendor from it, stop another one early (only the days run stay
+// billed), filter and search the statements and export them, change the commission and a
+// category's rate, and set a vendor's plan and own rate from the vendor page. Settings, rates and
+// plan are put back; the first promotion stays on (the shop tests use it).
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -64,8 +65,8 @@ try {
       offerId: offer.id,
       days: 3,
     }).catch(() => null);
-    await page.goto(`${SC}/admin/revenue?lang=fr`, { waitUntil: 'networkidle' });
-    await page.getByRole('heading', { name: 'Revenus' }).waitFor();
+    await page.goto(`${SC}/admin/revenue?lang=fr&promos=requests`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Revenus', exact: true }).waitFor();
     const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(
       scan.violations.length === 0,
@@ -85,6 +86,65 @@ try {
     }
   });
 
+  await check('staff open the vendor from a running promotion', async () => {
+    await page.goto(`${SC}/admin/revenue?lang=fr&promos=active`, { waitUntil: 'networkidle' });
+    const row = page.locator('li.promo-row').first();
+    await row.getByRole('link', { name: 'Voir le vendeur' }).click();
+    await page.waitForURL((u) => u.pathname.startsWith('/admin/sellers/'), { timeout: 15000 });
+  });
+
+  await check('staff stop a running promotion early, with a confirmation', async () => {
+    const asked = await call(seller, '/api/v1/seller/billing/promotions', {
+      kind: 'CATEGORY',
+      offerId: offer.id,
+      days: 3,
+    });
+    await call(admin, `/api/v1/admin/billing/promotions/${asked.promotionId}`, { approve: true });
+    await page.goto(`${SC}/admin/revenue?lang=fr&promos=active`, { waitUntil: 'networkidle' });
+    const row = page.locator('li.promo-row', {
+      has: page.locator(`input[name=promotionId][value="${asked.promotionId}"]`),
+    });
+    await row.locator('summary', { hasText: 'Arrêter' }).click();
+    await row.locator('input[name=reason]').fill('Test navigateur');
+    await row.locator('input[name=confirm]').check();
+    await row.getByRole('button', { name: 'Confirmer l’arrêt' }).click();
+    await row.waitFor({ state: 'detached', timeout: 15000 });
+    const ended = (await call(admin, '/api/v1/admin/billing')).ended.find(
+      (p) => p.promotionId === asked.promotionId,
+    );
+    expect(ended?.status === 'ENDED' && ended.reason === 'Test navigateur', 'not ended');
+    await page.goto(`${SC}/admin/revenue?lang=fr&promos=ended`, { waitUntil: 'networkidle' });
+    await page.getByText('Test navigateur').first().waitFor();
+    const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(
+      scan.violations.length === 0,
+      scan.violations.map((v) => `${v.id} ${v.nodes[0]?.target}`).join('; '),
+    );
+  });
+
+  await check('statements: status filter, vendor search and CSV export', async () => {
+    await page.goto(`${SC}/admin/revenue?lang=fr`, { waitUntil: 'networkidle' });
+    await page.locator('.statement-filters a', { hasText: 'Payés' }).click();
+    await page.waitForURL((u) => u.searchParams.get('status') === 'PAID', { timeout: 15000 });
+    await page.locator('.statement-filters a', { hasText: 'Tous' }).click();
+    await page.waitForURL((u) => !u.searchParams.has('status'), { timeout: 15000 });
+    const first = page.locator('.data-table tbody tr td:first-child a').first();
+    if ((await first.count()) === 0) {
+      // No statement this month on this copy: the empty state shows instead of a table.
+      await page.getByText('Aucun relevé.').waitFor();
+    } else {
+      const name = (await first.innerText()).trim();
+      await page.fill('#statement-seller', name);
+      await page.getByRole('button', { name: 'Chercher' }).click();
+      await page.waitForURL((u) => u.searchParams.get('seller') === name, { timeout: 15000 });
+      const names = await page.locator('.data-table tbody tr td:first-child a').allInnerTexts();
+      expect(names.length >= 1 && names.every((n) => n.includes(name)), 'search');
+    }
+    const csv = await page.request.get(`${SC}/admin/revenue/export`);
+    expect(csv.ok() && (csv.headers()['content-type'] ?? '').includes('text/csv'), 'csv');
+    expect(/seller\W+,\W*reference/.test(await csv.text()), 'csv header');
+  });
+
   await check('staff change the commission rate', async () => {
     await page.fill('#bs-commission', '2,5');
     await page.getByRole('button', { name: 'Enregistrer les tarifs' }).click();
@@ -94,10 +154,9 @@ try {
 
   await check('staff set a category rate, then clear it', async () => {
     await page.reload({ waitUntil: 'networkidle' });
-    const form = page
-      .locator('section', { has: page.locator('#category-rates') })
-      .locator('form')
-      .first();
+    const panel = page.locator('section', { has: page.locator('#category-rates') });
+    await panel.locator('summary').click();
+    const form = panel.locator('form').first();
     const id = await form.locator('input[name=categoryId]').getAttribute('value');
     await form.locator('input[name=commission]').fill('7');
     await form.getByRole('button', { name: 'Enregistrer' }).click();

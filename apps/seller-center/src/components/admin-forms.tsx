@@ -17,6 +17,7 @@ import {
   billingSettingsAction,
   markPaidAction,
   promotionDecisionAction,
+  stopPromotionAction,
   sellerBillingAction,
   categoryCommissionAction,
   type AdminState,
@@ -881,6 +882,48 @@ export function PromotionDecisionForm({
       </button>
       <Saved state={state} locale={locale} />
     </form>
+  );
+}
+
+/** Stop a running promotion early (Admin > Revenus): a reason and a confirmation first. */
+export function StopPromotionForm({
+  locale,
+  promotionId,
+  name,
+}: {
+  readonly locale: Locale;
+  readonly promotionId: string;
+  readonly name: string;
+}) {
+  const [state, action, pending] = useActionState(stopPromotionAction, {});
+  const say = sayIn(locale);
+  return (
+    <details className="stop-promotion">
+      <summary className="button danger small">{say('Arrêter…', 'إيقاف…', 'Stop…')}</summary>
+      <form action={action}>
+        <input type="hidden" name="promotionId" value={promotionId} />
+        <label>
+          {say(
+            'Raison (facultatif, vue par l’équipe)',
+            'السبب (اختياري)',
+            'Reason (optional, staff only)',
+          )}
+          <input name="reason" maxLength={300} />
+        </label>
+        <label className="admin-inline__check">
+          <input type="checkbox" name="confirm" value="yes" required />
+          {say(
+            `Arrêter « ${name} » maintenant. Seuls les jours déjà écoulés restent facturés ce mois-ci.`,
+            `إيقاف «${name}» الآن. تُفوتَر الأيام المنقضية فقط لهذا الشهر.`,
+            `Stop “${name}” now. Only the days already run stay billed this month.`,
+          )}
+        </label>
+        <button className="button danger small" type="submit" disabled={pending}>
+          {say('Confirmer l’arrêt', 'تأكيد الإيقاف', 'Confirm stop')}
+        </button>
+        <Saved state={state} locale={locale} />
+      </form>
+    </details>
   );
 }
 

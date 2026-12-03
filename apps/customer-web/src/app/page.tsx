@@ -100,6 +100,8 @@ export default async function HomePage({
   return (
     <SiteChrome locale={locale} pathname="/" searchParams={params}>
       <div className="home-shell">
+        {/* Paid placement first, as sold to sellers (canvas 3aACCQeZwK9xED3GoxDK39). */}
+        <FeaturedShops shops={shops} locale={locale} />
         <section className="discovery" aria-labelledby="hero-title">
           <div className="discovery-heading">
             <div>
@@ -154,7 +156,6 @@ export default async function HomePage({
           }}
         />
         <RecentStrip locale={locale} />
-        <FeaturedShops shops={shops} locale={locale} />
         <SponsoredProducts
           items={sponsored}
           locale={locale}

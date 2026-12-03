@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { CatalogLocalizedTextSchema } from './catalog.js';
 import { IsoTimestampSchema, UuidSchema } from './primitives.js';
 
 /**
@@ -61,14 +62,27 @@ export const StatementSchema = z
   .strict();
 export type Statement = z.infer<typeof StatementSchema>;
 
+export const PromotionNotShownSchema = z.enum([
+  'SHOP_NOT_APPROVED',
+  'SHOP_PAUSED',
+  'SHOP_HOLIDAY',
+  'NO_STOCK',
+  'PRODUCT_UNAVAILABLE',
+]);
+export type PromotionNotShown = z.infer<typeof PromotionNotShownSchema>;
 export const PromotionSchema = z
   .object({
     promotionId: UuidSchema,
     sellerId: UuidSchema,
     sellerName: z.string().max(160),
+    sellerSlug: z.string().max(200),
+    sellerPlan: SellerPlanSchema,
     kind: PromotionKindSchema,
     offerId: UuidSchema.nullable(),
     productTitle: z.string().max(500).nullable(),
+    productSlug: z.string().max(200).nullable(),
+    /** Why shoppers don't see it right now (null: shown, or would be once started). */
+    notShownReason: PromotionNotShownSchema.nullable(),
     days: z.number().int().min(1).max(90),
     priceMinor: Minor,
     status: PromotionStatusSchema,
@@ -131,6 +145,8 @@ export const AdminBillingSchema = z
     statements: z.array(StatementSchema).max(5000),
     requests: z.array(PromotionSchema).max(500),
     active: z.array(PromotionSchema).max(500),
+    /** Promotions that ended in the month shown (their time ran out or staff stopped them). */
+    ended: z.array(PromotionSchema).max(500),
     /** Categories with their own commission rate. */
     categoryRates: z
       .array(z.object({ categoryId: UuidSchema, commissionBps: Bps }).strict())
@@ -142,6 +158,10 @@ export type AdminBilling = z.infer<typeof AdminBillingSchema>;
 export const MarkPaidInputSchema = z.object({ method: PaymentMethodSchema }).strict();
 export const DecidePromotionInputSchema = z
   .object({ approve: z.boolean(), reason: z.string().trim().min(1).max(300).optional() })
+  .strict();
+/** Staff stop a running promotion early; only the days already run stay billed. */
+export const StopPromotionInputSchema = z
+  .object({ reason: z.string().trim().min(1).max(300).optional() })
   .strict();
 export const SetSellerBillingInputSchema = z
   .object({ plan: SellerPlanSchema.optional(), commissionBps: Bps.nullable().optional() })
@@ -168,8 +188,20 @@ export const FeaturedShopsSchema = z
             slug: z.string().max(200),
             name: z.string().max(160),
             logoUrl: z.string().max(200).nullable(),
-            productCount: z.number().int().min(0),
+            productCount: z.number().int().min(1),
             pro: z.boolean(),
+            /** Up to three of the shop's products in stock, for the card's photos. */
+            previews: z
+              .array(
+                z
+                  .object({
+                    slug: z.string().max(200),
+                    title: CatalogLocalizedTextSchema,
+                    imageUrl: z.string().max(200),
+                  })
+                  .strict(),
+              )
+              .max(3),
           })
           .strict(),
       )

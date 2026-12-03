@@ -296,6 +296,8 @@ export const decidePromotion = (token: string, id: string, approve: boolean, rea
     approve,
     ...(reason ? { reason } : {}),
   });
+export const stopPromotion = (token: string, id: string, reason?: string) =>
+  call(`/api/v1/admin/billing/promotions/${path(id)}/stop`, Done, token, reason ? { reason } : {});
 export const getSellerBillingAdmin = (token: string, sellerId: string) =>
   call(`/api/v1/admin/billing/sellers/${path(sellerId)}`, SellerBillingSchema, token);
 export const setSellerBilling = (

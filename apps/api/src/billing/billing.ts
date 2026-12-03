@@ -13,6 +13,10 @@ export const BILLING = Symbol('atlas.billing');
 
 /** Months are counted in Algiers time. */
 const ALGIERS = `'Africa/Algiers'`;
+/** A shop's offers that shoppers can buy now (approved, in stock, on a live product). */
+const IN_STOCK = `SELECT 1 FROM offers.offers io JOIN catalog.products ip ON ip.id = io.product_id
+  WHERE io.seller_id = $SELLER AND io.status = 'APPROVED' AND io.available_quantity > 0
+    AND ip.status = 'ACTIVE' AND ip.moderation_status = 'APPROVED'`;
 const MONTH_START = `date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS}) AT TIME ZONE ${ALGIERS}`;
 
 export class BillingError extends Error {
@@ -256,8 +260,18 @@ export class BillingService {
     values: unknown[],
   ): Promise<Promotion[]> {
     const result = await db.query(
-      `SELECT p.id AS "promotionId", p.seller_id AS "sellerId", s.name AS "sellerName", p.kind,
-         p.offer_id AS "offerId", pr.title_fr AS "productTitle", p.days, p.price_minor::int AS "priceMinor",
+      `SELECT p.id AS "promotionId", p.seller_id AS "sellerId", s.name AS "sellerName",
+         s.slug AS "sellerSlug", s.plan AS "sellerPlan", p.kind,
+         p.offer_id AS "offerId", pr.title_fr AS "productTitle", pr.slug AS "productSlug",
+         CASE
+           WHEN s.status <> 'APPROVED' THEN 'SHOP_NOT_APPROVED'
+           WHEN s.billing_paused THEN 'SHOP_PAUSED'
+           WHEN s.holiday_until IS NOT NULL AND s.holiday_until > now() THEN 'SHOP_HOLIDAY'
+           WHEN p.kind = 'SHOP' AND NOT EXISTS (${IN_STOCK.replace('$SELLER', 's.id')}) THEN 'NO_STOCK'
+           WHEN p.kind <> 'SHOP' AND NOT (o.status = 'APPROVED' AND o.available_quantity > 0
+             AND pr.status = 'ACTIVE' AND pr.moderation_status = 'APPROVED') THEN 'PRODUCT_UNAVAILABLE'
+         END AS "notShownReason",
+         p.days, p.price_minor::int AS "priceMinor",
          p.status, p.starts_at AS "startsAt", p.ends_at AS "endsAt", p.views, p.clicks, p.reason,
          p.created_at AS "createdAt"
        FROM billing.promotions p JOIN sellers.sellers s ON s.id = p.seller_id
@@ -550,6 +564,43 @@ export class BillingService {
     });
   }
 
+  /**
+   * Staff stop a running promotion now. While its month is still open, only the days already
+   * run stay billed (at least one); a promotion billed in a closed month keeps its price.
+   */
+  public async stopPromotion(
+    id: string,
+    reason: string | undefined,
+    actorId: string,
+    correlationId: string,
+  ) {
+    await this.transaction(async (db) => {
+      const done = await db.query<{ price: string }>(
+        `UPDATE billing.promotions SET status = 'ENDED', ends_at = clock_timestamp(),
+           reason = COALESCE($2, reason),
+           price_minor = CASE
+             WHEN date_trunc('month', decided_at AT TIME ZONE ${ALGIERS})
+                = date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS})
+             THEN round(price_minor * LEAST(days, GREATEST(1,
+               ceil(extract(epoch FROM clock_timestamp() - starts_at) / 86400)))::numeric / days)
+             ELSE price_minor END
+         WHERE id = $1 AND status = 'ACTIVE' RETURNING price_minor AS price`,
+        [id, reason ?? null],
+      );
+      if (done.rowCount !== 1) throw new BillingError('NOT_FOUND');
+      await this.audit(
+        db,
+        'staff',
+        actorId,
+        'billing.promotion_stopped',
+        'promotion',
+        id,
+        correlationId,
+        { reason: reason ?? null, priceMinor: Number(done.rows[0]?.price ?? 0) },
+      );
+    });
+  }
+
   /** Staff: one month's statements (closed: stored; this month: an estimate) and what waits. */
   public async adminOverview(month?: string) {
     const { from, to, current } = await this.bounds(this.pool, month);
@@ -575,6 +626,11 @@ export class BillingService {
       statements,
       requests: await this.promotions(this.pool, `p.status = 'REQUESTED'`, []),
       active: await this.promotions(this.pool, `p.status = 'ACTIVE'`, []),
+      ended: await this.promotions(
+        this.pool,
+        `p.status = 'ENDED' AND p.ends_at >= $1 AND p.ends_at < $2`,
+        [from.toISOString(), to.toISOString()],
+      ),
       categoryRates: (
         await this.pool.query<{ categoryId: string; commissionBps: number }>(
           `SELECT category_id AS "categoryId", commission_bps AS "commissionBps"
@@ -724,6 +780,8 @@ export class BillingService {
   }
 
   public async featuredShops() {
+    // A shop with nothing to buy is not shown (staff see why on Revenus); same rules as the
+    // catalogue: approved, not paused for billing, not on holiday.
     const result = await this.pool.query<{
       id: string;
       slug: string;
@@ -731,13 +789,29 @@ export class BillingService {
       logo_url: string | null;
       products: string;
       plan: string;
+      previews: {
+        slug: string;
+        title: { fr: string; ar: string; en?: string };
+        imageUrl: string;
+      }[];
     }>(
       `SELECT p.id, s.slug, s.name, s.logo_url, s.plan,
-         (SELECT count(*) FROM offers.offers o WHERE o.seller_id = s.id AND o.status = 'APPROVED'
-            AND o.available_quantity > 0) AS products
+         (SELECT count(DISTINCT io.product_id) FROM (${IN_STOCK.replace('SELECT 1', 'SELECT io.product_id').replace('$SELLER', 's.id')}) io) AS products,
+         COALESCE((SELECT json_agg(json_strip_nulls(json_build_object('slug', x.slug,
+             'title', json_build_object('fr', x.title_fr, 'ar', x.title_ar, 'en', x.title_en),
+             'imageUrl', x.image_url)) ORDER BY x.updated)
+           FROM (SELECT ip.slug, ip.title_fr, ip.title_ar, ip.title_en, ip.image_url,
+                   max(io.created_at) AS updated
+                 FROM offers.offers io JOIN catalog.products ip ON ip.id = io.product_id
+                 WHERE io.seller_id = s.id AND io.status = 'APPROVED' AND io.available_quantity > 0
+                   AND ip.status = 'ACTIVE' AND ip.moderation_status = 'APPROVED'
+                   AND ip.image_url IS NOT NULL
+                 GROUP BY ip.id ORDER BY updated DESC LIMIT 3) x), '[]') AS previews
        FROM billing.promotions p JOIN sellers.sellers s ON s.id = p.seller_id
        WHERE p.kind = 'SHOP' AND p.status = 'ACTIVE' AND p.ends_at > clock_timestamp()
          AND s.status = 'APPROVED' AND NOT s.billing_paused
+         AND (s.holiday_until IS NULL OR s.holiday_until <= now())
+         AND EXISTS (${IN_STOCK.replace('$SELLER', 's.id')})
        ORDER BY p.starts_at LIMIT 6`,
     );
     if (result.rows.length)
@@ -753,6 +827,7 @@ export class BillingService {
         logoUrl: r.logo_url,
         productCount: Number(r.products),
         pro: r.plan === 'PRO',
+        previews: r.previews,
       })),
     };
   }

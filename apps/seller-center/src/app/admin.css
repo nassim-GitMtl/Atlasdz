@@ -879,6 +879,214 @@
 .revenue-kpi--warn span {
   color: #6b3a00;
 }
+.revenue-kpi small {
+  color: #5b6779;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.revenue-kpi--dark small {
+  color: #d5dbe5;
+}
+/* Promotions panel and statements (approved canvas 3aACCQeZwK9xED3GoxDK39). */
+.promo-panel .panel-head,
+.revenue-page .panel-head {
+  flex-wrap: wrap;
+}
+.promo-list {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 18px;
+}
+.promo-list .promo-row {
+  display: grid;
+  font-weight: 400;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(170px, auto);
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid #e3e7ef;
+  border-radius: 14px;
+  background: #fff;
+}
+.promo-row__who {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.promo-row__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #2957f5;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.promo-kind {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #1e40c8;
+  font-size: 12px;
+  font-weight: 700;
+}
+.promo-row h3 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.promo-row p {
+  margin: 2px 0 0;
+  color: #5b6779;
+  font-size: 13px;
+}
+.promo-row p a {
+  font-weight: 700;
+}
+.promo-row__when {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.promo-row__when small {
+  color: #5b6779;
+  font-size: 13px;
+}
+.promo-progress {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eceff5;
+}
+.promo-progress span {
+  display: block;
+  height: 100%;
+  background: #2957f5;
+}
+.promo-row__stats {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+}
+.promo-row__stats dt {
+  color: #5b6779;
+  font-size: 13px;
+}
+.promo-row__stats dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.promo-row__actions {
+  display: grid;
+  gap: 8px;
+}
+.promo-row__actions .button {
+  justify-content: center;
+}
+.promo-row__price {
+  color: #5b6779;
+  font-size: 13px;
+  text-align: end;
+}
+.promo-row .promo-row__warn {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdf1e3;
+  color: #8a4b00;
+  font-weight: 600;
+}
+.revenue-page .category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.revenue-page .category-chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid #d5dbe6;
+  border-radius: 999px;
+  background: #fff;
+  color: #171c24;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.revenue-page .category-chips a.is-selected {
+  border-color: #2957f5;
+  background: #eef2ff;
+  color: #1e40c8;
+}
+.revenue-page .chip-count {
+  color: #5b6779;
+  font-size: 12px;
+  font-weight: 500;
+}
+.revenue-page .category-chips a.is-selected .chip-count {
+  color: #1e40c8;
+}
+.promo-row .stop-promotion > summary.button {
+  list-style: none;
+  justify-content: center;
+  border: 1px solid #f3c7c2;
+  background: #fdecec;
+  color: #b42318;
+  cursor: pointer;
+}
+.promo-row .stop-promotion > summary.button:hover {
+  border-color: #b42318;
+}
+.stop-promotion > summary::-webkit-details-marker {
+  display: none;
+}
+.stop-promotion form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #f3c7c2;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 13px;
+}
+.stop-promotion label {
+  display: grid;
+  gap: 4px;
+}
+.statement-filters {
+  padding: 14px 18px 0;
+}
+.statement-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  white-space: nowrap;
+}
+.category-rates > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .promo-list .promo-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .promo-row__price {
+    text-align: start;
+  }
+}
 .billing-settings {
   display: grid;
   gap: 12px;

@@ -1,11 +1,13 @@
+import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { Statement } from '@atlas/contracts';
+import type { Promotion, Statement } from '@atlas/contracts';
 import {
   BillingSettingsForm,
   CategoryCommissionForm,
   MarkPaidForm,
   PromotionDecisionForm,
+  StopPromotionForm,
 } from '@/components/admin-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -30,6 +32,40 @@ const KIND = {
   SHOP: ['Boutique à la une', 'متجر مميّز', 'Featured shop'],
 } as const;
 
+/** Why shoppers don't see a promotion now (approved canvas 3aACCQeZwK9xED3GoxDK39). */
+const NOT_SHOWN = {
+  NO_STOCK: [
+    'Aucun produit disponible : la boutique est cachée de « Boutiques à la une » tant qu’elle n’a pas de stock.',
+    'لا يوجد منتج متوفر: المتجر مخفي من «متاجر مميّزة» حتى يتوفر مخزون.',
+    'No product in stock: the shop is hidden from “Featured shops” until it has stock.',
+  ],
+  PRODUCT_UNAVAILABLE: [
+    'Produit indisponible (stock épuisé ou retiré) : la mise en avant n’est pas montrée.',
+    'المنتج غير متوفر (نفد أو سُحب): لا يظهر الإبراز.',
+    'Product unavailable (sold out or removed): the promotion is not shown.',
+  ],
+  SHOP_PAUSED: [
+    'Boutique en pause pour impayé : rien n’est montré.',
+    'المتجر متوقف بسبب عدم الدفع: لا يظهر شيء.',
+    'Shop paused for an unpaid statement: nothing is shown.',
+  ],
+  SHOP_HOLIDAY: [
+    'Boutique en congé : rien n’est montré jusqu’à son retour.',
+    'المتجر في عطلة: لا يظهر شيء حتى عودته.',
+    'Shop on holiday: nothing is shown until it returns.',
+  ],
+  SHOP_NOT_APPROVED: [
+    'Boutique non validée ou suspendue : rien n’est montré.',
+    'المتجر غير مقبول أو معلّق: لا يظهر شيء.',
+    'Shop not approved or suspended: nothing is shown.',
+  ],
+} as const;
+
+const TABS = ['requests', 'active', 'ended'] as const;
+type Tab = (typeof TABS)[number];
+const FILTERS = ['all', 'DUE', 'OVERDUE', 'PAID'] as const;
+type Filter = (typeof FILTERS)[number];
+
 function state(s: Statement, locale: Locale) {
   if (s.status === 'PAID')
     return ['good', `${lang(locale, 'Payé', 'مدفوع', 'Paid')} · ${s.paidMethod ?? ''}`];
@@ -50,7 +86,21 @@ function state(s: Statement, locale: Locale) {
   return ['wait', lang(locale, 'À payer', 'للدفع', 'Due')];
 }
 
-/** Admin "Revenus" (approved canvas EDjqPJg5qiN7FN6SWesqmN). */
+/** The public shop's address, when configured: "Voir dans la boutique" links need it. */
+function shopOrigin(): string | null {
+  const raw = process.env['CUSTOMER_WEB_ORIGIN'];
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Admin "Revenus" (approved canvases EDjqPJg5qiN7FN6SWesqmN and 3aACCQeZwK9xED3GoxDK39). */
 export default async function Revenue({
   searchParams,
 }: {
@@ -83,24 +133,101 @@ export default async function Revenue({
       month: 'long',
       year: 'numeric',
     });
+  const day = (iso: string | null) =>
+    iso
+      ? new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })
+      : '—';
+  const say = (t: readonly [string, string, string]) => lang(locale, t[0], t[1], t[2]);
+  const shop = shopOrigin();
+
+  if (!b)
+    return (
+      <Shell locale={locale} currentPath="/admin/revenue" signedIn local={local}>
+        <ServiceState error={result.error} locale={locale} retryPath="/admin/revenue" />
+      </Shell>
+    );
+
+  const lists: Record<Tab, readonly Promotion[]> = {
+    requests: b.requests,
+    active: b.active,
+    ended: b.ended,
+  };
+  const tab: Tab = TABS.includes(params.promos as Tab)
+    ? (params.promos as Tab)
+    : b.requests.length > 0
+      ? 'requests'
+      : 'active';
+  const filter: Filter = FILTERS.includes(params.status as Filter)
+    ? (params.status as Filter)
+    : 'all';
+  const sellerQuery = typeof params.seller === 'string' ? params.seller.trim().slice(0, 100) : '';
+  const link = (change: Record<string, string>) => {
+    const q = new URLSearchParams({ lang: locale });
+    if (month) q.set('month', month);
+    q.set('promos', tab);
+    if (filter !== 'all') q.set('status', filter);
+    if (sellerQuery) q.set('seller', sellerQuery);
+    for (const [key, value] of Object.entries(change))
+      if (value) q.set(key, value);
+      else q.delete(key);
+    return `/admin/revenue?${q.toString()}`;
+  };
+  const matching = b.statements.filter(
+    (s) => !sellerQuery || fold(s.sellerName).includes(fold(sellerQuery)),
+  );
+  const shown = matching.filter((s) => filter === 'all' || s.status === filter);
+  const count = (f: Filter) =>
+    f === 'all' ? matching.length : matching.filter((s) => s.status === f).length;
+  const sum = (pick: (s: Statement) => number) => b.statements.reduce((t, s) => t + pick(s), 0);
+  const activeShops = b.active.filter((p) => p.kind === 'SHOP').length;
+  const sellerPage = (id: string) => href(`/admin/sellers/${id}`, locale);
+  const shopLink = (p: Promotion) =>
+    !shop
+      ? null
+      : p.kind === 'SHOP'
+        ? `${shop}/store/${encodeURIComponent(p.sellerSlug)}?lang=${locale}`
+        : p.productSlug
+          ? `${shop}/product/${encodeURIComponent(p.productSlug)}?lang=${locale}`
+          : null;
+  const shopState = (p: Promotion) =>
+    p.notShownReason === 'SHOP_PAUSED'
+      ? lang(locale, 'Boutique en pause', 'المتجر متوقف', 'Shop paused')
+      : p.notShownReason === 'SHOP_HOLIDAY'
+        ? lang(locale, 'Boutique en congé', 'المتجر في عطلة', 'Shop on holiday')
+        : p.notShownReason === 'SHOP_NOT_APPROVED'
+          ? lang(locale, 'Boutique non validée', 'المتجر غير مقبول', 'Shop not approved')
+          : lang(locale, 'Boutique active', 'المتجر نشط', 'Shop active');
+  const left = (p: Promotion) => {
+    if (!p.startsAt || !p.endsAt) return { text: '', percent: 0 };
+    const start = Date.parse(p.startsAt);
+    const end = Date.parse(p.endsAt);
+    const now = Date.now();
+    const days = Math.max(0, Math.ceil((end - now) / 86_400_000));
+    return {
+      text:
+        days <= 1
+          ? lang(locale, 'Dernier jour', 'اليوم الأخير', 'Last day')
+          : lang(locale, `${days} jours restants`, `${days} أيام متبقية`, `${days} days left`),
+      percent: Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100))),
+    };
+  };
+
   return (
     <Shell locale={locale} currentPath="/admin/revenue" signedIn local={local}>
-      {!b ? (
-        <ServiceState error={result.error} locale={locale} retryPath="/admin/revenue" />
-      ) : (
-        <div className="revenue-page">
-          <div className="page-heading">
-            <div>
-              <h1>{lang(locale, 'Revenus', 'الإيرادات', 'Revenue')}</h1>
-              <p>
-                {lang(
-                  locale,
-                  'Ce que les vendeurs doivent chaque mois, et vos tarifs.',
-                  'ما يدين به البائعون كل شهر، وأسعارك.',
-                  'What sellers owe each month, and your prices.',
-                )}
-              </p>
-            </div>
+      <div className="revenue-page">
+        <div className="page-heading">
+          <div>
+            <h1>{lang(locale, 'Revenus', 'الإيرادات', 'Revenue')}</h1>
+            <p>
+              {lang(
+                locale,
+                'Ce que les vendeurs doivent chaque mois, leurs mises en avant et vos tarifs.',
+                'ما يدين به البائعون كل شهر، وإبرازاتهم، وأسعارك.',
+                'What sellers owe each month, their promotions and your prices.',
+              )}
+            </p>
+          </div>
+          <div className="admin-inline">
             <form method="get" className="admin-inline">
               <input type="hidden" name="lang" value={locale} />
               <label className="admin-inline__check">
@@ -117,182 +244,382 @@ export default async function Revenue({
                 {lang(locale, 'Afficher', 'عرض', 'Show')}
               </button>
             </form>
+            <a
+              className="button secondary small"
+              href={`/admin/revenue/export?month=${b.month}`}
+              download
+            >
+              {lang(locale, 'Exporter (CSV)', 'تصدير CSV', 'Export (CSV)')}
+            </a>
           </div>
-          <div className="revenue-kpis">
-            <div className="revenue-kpi revenue-kpi--dark">
-              <span>{lang(locale, 'À encaisser', 'للتحصيل', 'To collect')}</span>
-              <strong>{money(b.totals.dueMinor, locale)}</strong>
-            </div>
-            <div className="revenue-kpi">
-              <span>{lang(locale, 'Encaissé', 'محصَّل', 'Collected')}</span>
-              <strong>{money(b.totals.paidMinor, locale)}</strong>
-            </div>
-            <div className="revenue-kpi revenue-kpi--warn">
-              <span>{lang(locale, 'En retard', 'متأخر', 'Overdue')}</span>
-              <strong>
-                {b.totals.overdueSellers} {lang(locale, 'vendeurs', 'بائعين', 'sellers')}
-              </strong>
-            </div>
-            <div className="revenue-kpi">
-              <span>{lang(locale, 'Ventes livrées', 'مبيعات مُسلَّمة', 'Delivered sales')}</span>
-              <strong>{money(b.totals.salesMinor, locale)}</strong>
-            </div>
+        </div>
+
+        <div className="revenue-kpis">
+          <div className="revenue-kpi revenue-kpi--dark">
+            <span>{lang(locale, 'À encaisser', 'للتحصيل', 'To collect')}</span>
+            <strong>{money(b.totals.dueMinor, locale)}</strong>
+            <small>
+              {lang(locale, 'Commission', 'العمولة', 'Commission')}{' '}
+              {money(
+                sum((s) => s.commissionMinor),
+                locale,
+              )}{' '}
+              · {lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}{' '}
+              {money(
+                sum((s) => s.promotionsMinor),
+                locale,
+              )}{' '}
+              · {lang(locale, 'Formules', 'الباقات', 'Plans')}{' '}
+              {money(
+                sum((s) => s.planMinor),
+                locale,
+              )}
+            </small>
           </div>
-          <section className="panel" aria-labelledby="statements">
-            <div className="panel-head">
-              <h2 id="statements">
-                {lang(locale, 'Relevés des vendeurs', 'كشوف البائعين', 'Seller statements')} ·{' '}
-                {monthName(b.month)}
-              </h2>
-              <span>{b.statements.length}</span>
-            </div>
-            {b.statements.length === 0 ? (
-              <p className="panel-empty">
-                {lang(locale, 'Rien ce mois-ci.', 'لا شيء هذا الشهر.', 'Nothing this month.')}
-              </p>
-            ) : (
-              <div className="table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{lang(locale, 'Vendeur', 'البائع', 'Seller')}</th>
-                      <th scope="col" className="num">
-                        {lang(locale, 'Commission', 'العمولة', 'Commission')}
-                      </th>
-                      <th scope="col" className="num">
-                        {lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}
-                      </th>
-                      <th scope="col" className="num">
-                        {lang(locale, 'Formule', 'الباقة', 'Plan')}
-                      </th>
-                      <th scope="col" className="num">
-                        Total
-                      </th>
-                      <th scope="col">{lang(locale, 'Statut', 'الحالة', 'Status')}</th>
-                      <th scope="col">
-                        <span className="sr-only">{lang(locale, 'Action', 'إجراء', 'Action')}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.statements.map((s) => {
-                      const [tone, text] = state(s, locale);
-                      return (
-                        <tr key={s.statementId ?? s.sellerId}>
-                          <td>
-                            <strong>{s.sellerName}</strong>
-                            {s.reference && <small className="mono"> {s.reference}</small>}
-                          </td>
-                          <td className="num">{money(s.commissionMinor, locale)}</td>
-                          <td className="num">{money(s.promotionsMinor, locale)}</td>
-                          <td className="num">{money(s.planMinor, locale)}</td>
-                          <td className="num strong">{money(s.totalMinor, locale)}</td>
-                          <td>
-                            <span className={`badge badge--${tone}`}>{text}</span>
-                          </td>
-                          <td>
-                            {s.statementId && (s.status === 'DUE' || s.status === 'OVERDUE') && (
-                              <MarkPaidForm locale={locale} statementId={s.statementId} />
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-          <div className="admin-grid">
-            <section className="panel" aria-labelledby="requests">
-              <div className="panel-head">
-                <h2 id="requests">
-                  {lang(locale, 'Demandes à valider', 'طلبات للمراجعة', 'Requests to review')}
-                </h2>
-                <span>{b.requests.length}</span>
-              </div>
-              {b.requests.length === 0 ? (
-                <p className="panel-empty">{lang(locale, 'Aucune.', 'لا شيء.', 'None.')}</p>
-              ) : (
-                <ul className="plain-list panel-list">
-                  {b.requests.map((p) => (
-                    <li key={p.promotionId}>
-                      <span>
-                        <strong>
-                          {p.productTitle ?? lang(locale, KIND.SHOP[0], KIND.SHOP[1], KIND.SHOP[2])}
-                        </strong>{' '}
-                        · {lang(locale, KIND[p.kind][0], KIND[p.kind][1], KIND[p.kind][2])} ·{' '}
-                        {p.days} {lang(locale, 'jours', 'أيام', 'days')}
-                        <small>
-                          {p.sellerName} · {money(p.priceMinor, locale)}
-                        </small>
+          <div className="revenue-kpi">
+            <span>{lang(locale, 'Encaissé', 'محصَّل', 'Collected')}</span>
+            <strong>{money(b.totals.paidMinor, locale)}</strong>
+            <small>
+              {lang(locale, 'Ventes livrées', 'مبيعات مُسلَّمة', 'Delivered sales')}{' '}
+              {money(b.totals.salesMinor, locale)}
+            </small>
+          </div>
+          <div className="revenue-kpi revenue-kpi--warn">
+            <span>{lang(locale, 'En retard', 'متأخر', 'Overdue')}</span>
+            <strong>
+              {b.totals.overdueSellers} {lang(locale, 'vendeur(s)', 'بائع', 'seller(s)')}
+            </strong>
+          </div>
+          <div className="revenue-kpi">
+            <span>
+              {lang(locale, 'Mises en avant actives', 'إبرازات نشطة', 'Running promotions')}
+            </span>
+            <strong>{b.active.length}</strong>
+            <small>
+              {activeShops} {lang(locale, 'boutique(s)', 'متجر', 'shop(s)')} ·{' '}
+              {b.active.length - activeShops} {lang(locale, 'produit(s)', 'منتج', 'product(s)')}
+            </small>
+          </div>
+        </div>
+
+        <section className="panel promo-panel" aria-labelledby="promos">
+          <div className="panel-head">
+            <h2 id="promos">{lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}</h2>
+            <nav
+              className="category-chips"
+              aria-label={lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}
+            >
+              {TABS.map((t) => (
+                <Link
+                  key={t}
+                  href={link({ promos: t })}
+                  className={t === tab ? 'is-selected' : ''}
+                  aria-current={t === tab ? 'page' : undefined}
+                >
+                  {t === 'requests'
+                    ? lang(locale, 'À valider', 'للمراجعة', 'To review')
+                    : t === 'active'
+                      ? lang(locale, 'En cours', 'جارية', 'Running')
+                      : lang(locale, 'Terminées', 'منتهية', 'Ended')}{' '}
+                  <span className="chip-count">{lists[t].length}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+          {lists[tab].length === 0 ? (
+            <p className="panel-empty">{lang(locale, 'Aucune.', 'لا شيء.', 'None.')}</p>
+          ) : (
+            <ul className="plain-list promo-list">
+              {lists[tab].map((p) => {
+                const target = p.productTitle ?? p.sellerName;
+                const time = left(p);
+                const rate =
+                  p.views > 0
+                    ? `${((p.clicks / p.views) * 100).toLocaleString(intlLocale(locale), { maximumFractionDigits: 1 })} %`
+                    : '—';
+                const open = shopLink(p);
+                return (
+                  <li key={p.promotionId} className="promo-row">
+                    <div className="promo-row__who">
+                      <span className="promo-row__mark" aria-hidden="true">
+                        {p.sellerName.slice(0, 1).toUpperCase()}
                       </span>
-                      <PromotionDecisionForm locale={locale} promotionId={p.promotionId} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {b.active.length > 0 && (
-                <>
-                  <div className="panel-head">
-                    <h2>{lang(locale, 'En cours', 'جارية', 'Running')}</h2>
-                    <span>{b.active.length}</span>
-                  </div>
-                  <ul className="plain-list panel-list">
-                    {b.active.map((p) => (
-                      <li key={p.promotionId}>
-                        <span>
-                          <strong>{p.productTitle ?? p.sellerName}</strong> ·{' '}
-                          {lang(locale, KIND[p.kind][0], KIND[p.kind][1], KIND[p.kind][2])}
+                      <div>
+                        <span className="promo-kind">{say(KIND[p.kind])}</span>
+                        <h3>{target}</h3>
+                        <p>
+                          {lang(locale, 'Vendeur', 'البائع', 'Seller')} :{' '}
+                          <Link href={sellerPage(p.sellerId)}>{p.sellerName}</Link> ·{' '}
+                          {p.sellerPlan === 'PRO'
+                            ? 'Pro'
+                            : lang(locale, 'Gratuite', 'مجانية', 'Free')}{' '}
+                          · {shopState(p)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="promo-row__when">
+                      {tab === 'requests' ? (
+                        <>
+                          <span>
+                            {p.days} {lang(locale, 'jours demandés', 'أيام مطلوبة', 'days asked')}
+                          </span>
                           <small>
-                            {p.sellerName} · {p.views} {lang(locale, 'vues', 'مشاهدة', 'views')} ·{' '}
-                            {p.clicks} {lang(locale, 'clics', 'نقرة', 'clicks')}
+                            {lang(locale, 'Demandé le', 'طُلب في', 'Asked on')} {day(p.createdAt)}
                           </small>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-            <section className="panel panel--pad" aria-labelledby="prices">
-              <h2 id="prices" className="panel-title">
-                {lang(locale, 'Tarifs', 'الأسعار', 'Prices')}
-              </h2>
-              <BillingSettingsForm locale={locale} settings={b.settings} />
-            </section>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {day(p.startsAt)} → {day(p.endsAt)}
+                          </span>
+                          {tab === 'active' ? (
+                            <>
+                              <small>{time.text}</small>
+                              <span className="promo-progress" aria-hidden="true">
+                                <span style={{ width: `${time.percent}%` }} />
+                              </span>
+                            </>
+                          ) : (
+                            p.reason && <small>{p.reason}</small>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <dl className="promo-row__stats">
+                      <div>
+                        <dt>{lang(locale, 'Vues', 'مشاهدات', 'Views')}</dt>
+                        <dd>{p.views}</dd>
+                      </div>
+                      <div>
+                        <dt>{lang(locale, 'Clics', 'نقرات', 'Clicks')}</dt>
+                        <dd>{p.clicks}</dd>
+                      </div>
+                      <div>
+                        <dt>{lang(locale, 'Taux', 'النسبة', 'Rate')}</dt>
+                        <dd>{rate}</dd>
+                      </div>
+                    </dl>
+                    <div className="promo-row__actions">
+                      <span className="promo-row__price">
+                        {p.priceMinor === 0
+                          ? lang(locale, 'Offerte (Pro)', 'مجانية (Pro)', 'Free (Pro)')
+                          : money(p.priceMinor, locale)}
+                      </span>
+                      {tab === 'requests' && (
+                        <PromotionDecisionForm locale={locale} promotionId={p.promotionId} />
+                      )}
+                      <Link className="button secondary small" href={sellerPage(p.sellerId)}>
+                        {lang(locale, 'Voir le vendeur', 'عرض البائع', 'View seller')}
+                      </Link>
+                      {tab === 'active' && open && (
+                        <a
+                          className="button secondary small"
+                          href={open}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {lang(locale, 'Voir dans la boutique', 'عرض في المتجر', 'View in shop')}
+                        </a>
+                      )}
+                      {tab === 'active' && (
+                        <StopPromotionForm
+                          locale={locale}
+                          promotionId={p.promotionId}
+                          name={target}
+                        />
+                      )}
+                    </div>
+                    {tab !== 'ended' && p.notShownReason && (
+                      <p className="promo-row__warn" role="status">
+                        {say(NOT_SHOWN[p.notShownReason])}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel" aria-labelledby="statements">
+          <div className="panel-head">
+            <h2 id="statements">
+              {lang(locale, 'Relevés des vendeurs', 'كشوف البائعين', 'Seller statements')} ·{' '}
+              {monthName(b.month)}
+            </h2>
+            <form method="get" className="admin-inline" role="search">
+              <input type="hidden" name="lang" value={locale} />
+              {month && <input type="hidden" name="month" value={month} />}
+              <input type="hidden" name="promos" value={tab} />
+              {filter !== 'all' && <input type="hidden" name="status" value={filter} />}
+              <label htmlFor="statement-seller" className="sr-only">
+                {lang(locale, 'Chercher un vendeur', 'البحث عن بائع', 'Search a seller')}
+              </label>
+              <input
+                id="statement-seller"
+                type="search"
+                name="seller"
+                defaultValue={sellerQuery}
+                maxLength={100}
+                placeholder={lang(
+                  locale,
+                  'Chercher un vendeur',
+                  'البحث عن بائع',
+                  'Search a seller',
+                )}
+              />
+              <button className="button secondary small" type="submit">
+                {lang(locale, 'Chercher', 'بحث', 'Search')}
+              </button>
+            </form>
           </div>
+          <nav
+            className="category-chips statement-filters"
+            aria-label={lang(locale, 'Statut', 'الحالة', 'Status')}
+          >
+            {FILTERS.map((f) => (
+              <Link
+                key={f}
+                href={link({ status: f === 'all' ? '' : f })}
+                className={f === filter ? 'is-selected' : ''}
+                aria-current={f === filter ? 'page' : undefined}
+              >
+                {f === 'all'
+                  ? lang(locale, 'Tous', 'الكل', 'All')
+                  : f === 'DUE'
+                    ? lang(locale, 'À payer', 'للدفع', 'Due')
+                    : f === 'OVERDUE'
+                      ? lang(locale, 'En retard', 'متأخر', 'Overdue')
+                      : lang(locale, 'Payés', 'مدفوعة', 'Paid')}{' '}
+                <span className="chip-count">{count(f)}</span>
+              </Link>
+            ))}
+          </nav>
+          {shown.length === 0 ? (
+            <p className="panel-empty">
+              {lang(locale, 'Aucun relevé.', 'لا توجد كشوف.', 'No statement.')}
+            </p>
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{lang(locale, 'Vendeur', 'البائع', 'Seller')}</th>
+                    <th scope="col" className="num">
+                      {lang(locale, 'Commission', 'العمولة', 'Commission')}
+                    </th>
+                    <th scope="col" className="num">
+                      {lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}
+                    </th>
+                    <th scope="col" className="num">
+                      {lang(locale, 'Formule', 'الباقة', 'Plan')}
+                    </th>
+                    <th scope="col" className="num">
+                      Total
+                    </th>
+                    <th scope="col">{lang(locale, 'Statut', 'الحالة', 'Status')}</th>
+                    <th scope="col">
+                      <span className="sr-only">{lang(locale, 'Action', 'إجراء', 'Action')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((s) => {
+                    const [tone, text] = state(s, locale);
+                    return (
+                      <tr key={s.statementId ?? s.sellerId}>
+                        <td>
+                          <Link href={sellerPage(s.sellerId)} className="strong">
+                            {s.sellerName}
+                          </Link>
+                          {s.reference && <small className="mono"> {s.reference}</small>}
+                        </td>
+                        <td className="num">{money(s.commissionMinor, locale)}</td>
+                        <td className="num">{money(s.promotionsMinor, locale)}</td>
+                        <td className="num">{money(s.planMinor, locale)}</td>
+                        <td className="num strong">{money(s.totalMinor, locale)}</td>
+                        <td>
+                          <span className={`badge badge--${tone}`}>{text}</span>
+                        </td>
+                        <td className="statement-actions">
+                          <Link href={sellerPage(s.sellerId)}>
+                            {lang(locale, 'Voir le vendeur', 'عرض البائع', 'View seller')}
+                          </Link>
+                          {s.statementId && (s.status === 'DUE' || s.status === 'OVERDUE') && (
+                            <MarkPaidForm locale={locale} statementId={s.statementId} />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <div className="admin-grid">
+          <section className="panel panel--pad" aria-labelledby="prices">
+            <h2 id="prices" className="panel-title">
+              {lang(locale, 'Tarifs', 'الأسعار', 'Prices')}
+            </h2>
+            <BillingSettingsForm locale={locale} settings={b.settings} />
+          </section>
           {result.categories.length > 0 && (
-            <section className="panel" aria-labelledby="category-rates">
-              <div className="panel-head">
-                <h2 id="category-rates">
+            <section className="panel panel--pad" aria-labelledby="category-rates">
+              <h2 id="category-rates" className="panel-title">
+                {lang(
+                  locale,
+                  'Commission par catégorie',
+                  'العمولة حسب الفئة',
+                  'Commission by category',
+                )}
+              </h2>
+              <p className="muted">
+                {b.categoryRates.length}{' '}
+                {lang(
+                  locale,
+                  'catégorie(s) avec un taux propre.',
+                  'فئة بنسبة خاصة.',
+                  'category(ies) with their own rate.',
+                )}
+              </p>
+              <details className="category-rates">
+                <summary>
                   {lang(
                     locale,
-                    'Commission par catégorie',
-                    'العمولة حسب الفئة',
-                    'Commission by category',
+                    `Voir les ${result.categories.length} catégories`,
+                    `عرض ${result.categories.length} فئة`,
+                    `Show the ${result.categories.length} categories`,
                   )}
-                </h2>
-              </div>
-              <ul className="plain-list panel-list">
-                {result.categories.map((c) => (
-                  <li key={c.id}>
-                    <span>{localized(c.title, locale)}</span>
-                    <CategoryCommissionForm
-                      locale={locale}
-                      categoryId={c.id}
-                      name={localized(c.title, locale) ?? ''}
-                      commissionBps={
-                        b.categoryRates.find((r) => r.categoryId === c.id)?.commissionBps ?? null
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
+                </summary>
+                <ul className="plain-list panel-list">
+                  {[...result.categories]
+                    .sort(
+                      (x, y) =>
+                        Number(b.categoryRates.some((r) => r.categoryId === y.id)) -
+                        Number(b.categoryRates.some((r) => r.categoryId === x.id)),
+                    )
+                    .map((c) => (
+                      <li key={c.id}>
+                        <span>{localized(c.title, locale)}</span>
+                        <CategoryCommissionForm
+                          locale={locale}
+                          categoryId={c.id}
+                          name={localized(c.title, locale) ?? ''}
+                          commissionBps={
+                            b.categoryRates.find((r) => r.categoryId === c.id)?.commissionBps ??
+                            null
+                          }
+                        />
+                      </li>
+                    ))}
+                </ul>
+              </details>
             </section>
           )}
         </div>
-      )}
+      </div>
     </Shell>
   );
 }
