@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { Package, Plus } from '@phosphor-icons/react/dist/ssr';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
+import { OfferTable, type OfferRow } from '@/components/offer-table';
 import { ServiceState } from '@/components/states';
 import { listOffers, listOfferProducts } from '@/lib/api';
 import { sellerAccount } from '@/lib/auth';
@@ -20,6 +20,10 @@ import {
 } from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
+
+/** Centimes as the dinars a seller types: "1500" or "1500.50". */
+const dinars = (minor: number) =>
+  minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
 
 export default async function Offers({
   searchParams,
@@ -44,27 +48,88 @@ export default async function Offers({
     }))
     .catch((error: unknown) => ({ offers: [], products: [], error }));
   const query = typeof params.q === 'string' ? params.q.slice(0, 100).trim() : '';
-  const status =
-    typeof params.status === 'string' &&
-    ['APPROVED', 'PENDING_REVIEW', 'REJECTED', 'SUSPENDED'].includes(params.status)
-      ? params.status
-      : '';
+  const views = ['all', 'live', 'review', 'low', 'out', 'ended'] as const;
+  type View = (typeof views)[number];
+  const view: View = views.find((v) => v === params.view) ?? 'all';
+  const sort = params.sort === 'stock' || params.sort === 'price' ? params.sort : 'recent';
   const normalizedQuery = query.toLocaleLowerCase();
   const category = typeof params.category === 'string' ? params.category : '';
   const categories = [
     ...new Map(result.products.map((p) => [p.category.slug, p.category])).values(),
   ];
-  const shownOffers = result.offers.filter((offer) => {
-    const product = result.products.find((item) => item.id === offer.productId);
-    const title = withVariant(
-      localized(product?.title, locale) ?? offer.productId,
-      offer.variantLabel,
+  const productOf = (offer: (typeof result.offers)[number]) =>
+    result.products.find((item) => item.id === offer.productId);
+  const titleOf = (offer: (typeof result.offers)[number]) =>
+    withVariant(localized(productOf(offer)?.title, locale) ?? offer.productId, offer.variantLabel);
+  const ended = (offer: (typeof result.offers)[number]) =>
+    offer.status === 'REJECTED' || offer.status === 'SUSPENDED';
+  const inView = (offer: (typeof result.offers)[number], v: View) =>
+    v === 'all' ||
+    (v === 'live' && offer.status === 'APPROVED') ||
+    (v === 'review' && offer.status === 'PENDING_REVIEW') ||
+    (v === 'low' && !ended(offer) && offer.availableQuantity > 0 && offer.availableQuantity <= 5) ||
+    (v === 'out' && !ended(offer) && offer.availableQuantity === 0) ||
+    (v === 'ended' && ended(offer));
+  const shownOffers = result.offers
+    .filter(
+      (offer) =>
+        inView(offer, view) &&
+        (!category || productOf(offer)?.category.slug === category) &&
+        (!normalizedQuery || titleOf(offer).toLocaleLowerCase().includes(normalizedQuery)),
+    )
+    .sort((a, b) =>
+      sort === 'stock'
+        ? a.availableQuantity - b.availableQuantity
+        : sort === 'price'
+          ? a.priceMinor - b.priceMinor
+          : 0,
     );
-    return (
-      (!status || offer.status === status) &&
-      (!category || product?.category.slug === category) &&
-      (!normalizedQuery || title.toLocaleLowerCase().includes(normalizedQuery))
-    );
+  const tabs: readonly { view: View; label: string }[] = [
+    { view: 'all', label: lang(locale, 'Toutes', 'الكل', 'All') },
+    { view: 'live', label: lang(locale, 'En ligne', 'منشورة', 'Live') },
+    { view: 'review', label: lang(locale, 'À vérifier', 'قيد المراجعة', 'In review') },
+    { view: 'low', label: lang(locale, 'Stock faible', 'مخزون منخفض', 'Low stock') },
+    { view: 'out', label: lang(locale, 'Rupture', 'نفدت', 'Out of stock') },
+    {
+      view: 'ended',
+      label: lang(locale, 'Refusées ou suspendues', 'مرفوضة أو موقوفة', 'Refused or paused'),
+    },
+  ];
+  const tabHref = (v: View) =>
+    `${href('/offers', locale)}${v === 'all' ? '' : `&view=${v}`}${query ? `&q=${encodeURIComponent(query)}` : ''}${category ? `&category=${encodeURIComponent(category)}` : ''}${sort === 'recent' ? '' : `&sort=${sort}`}`;
+  const rows: OfferRow[] = shownOffers.map((offer) => {
+    const product = productOf(offer);
+    const waiting = offer.waitingCustomers ?? 0;
+    return {
+      id: offer.id,
+      productId: offer.productId,
+      title: titleOf(offer),
+      detail: product?.category ? (localized(product.category.title, locale) ?? null) : null,
+      imageUrl: product?.imageUrl ?? null,
+      status: offer.status,
+      version: offer.rowVersion,
+      price: dinars(offer.priceMinor),
+      priceLabel: money(offer.priceMinor, locale),
+      stock: offer.availableQuantity,
+      handling: `${offer.handlingDays} ${t.days}`,
+      editable: !ended(offer),
+      notes: [
+        offer.promotion
+          ? `${lang(locale, 'Promotion', 'تخفيض', 'Sale')} : ${money(offer.promotion.priceMinor, locale)}`
+          : null,
+        offer.status === 'REJECTED' && offer.rejectionReason
+          ? `${lang(locale, 'Refusée', 'مرفوضة', 'Refused')} : ${offer.rejectionReason}`
+          : null,
+        waiting > 0 && offer.availableQuantity === 0
+          ? lang(
+              locale,
+              `${waiting} client${waiting > 1 ? 's' : ''} attend${waiting > 1 ? 'ent' : ''} le retour en stock`,
+              `${waiting} زبون ينتظر عودة المخزون`,
+              `${waiting} customer${waiting > 1 ? 's' : ''} waiting for a restock`,
+            )
+          : null,
+      ].filter((note): note is string => note !== null),
+    };
   });
   return (
     <Shell locale={locale} currentPath="/offers" signedIn local={local}>
@@ -79,9 +144,9 @@ export default async function Offers({
               <p>
                 {lang(
                   locale,
-                  'Gérez vos produits, vos prix et votre stock depuis un seul espace',
-                  'إدارة منتجاتك وأسعارك ومخزونك من مكان واحد',
-                  'Manage your products, prices and stock in one place',
+                  'Prix et stock se modifient directement dans le tableau.',
+                  'يُعدَّل السعر والمخزون مباشرة في الجدول.',
+                  'Price and stock are edited right in the table.',
                 )}
               </p>
             </div>
@@ -130,52 +195,26 @@ export default async function Offers({
               {t.updatedOffer}
             </p>
           )}
-          <div className="stats offer-stats">
-            <div className="stat stat--primary">
-              <span>{t.total}</span>
-              <strong>{result.offers.length}</strong>
-            </div>
-            <div className="stat stat--good">
-              <span>
-                <i className="stat-dot" aria-hidden="true" />
-                {t.live}
-              </span>
-              <strong>{result.offers.filter((offer) => offer.status === 'APPROVED').length}</strong>
-            </div>
-            <div className="stat stat--wait">
-              <span>
-                <i className="stat-dot" aria-hidden="true" />
-                {t.pending}
-              </span>
-              <strong>
-                {result.offers.filter((offer) => offer.status === 'PENDING_REVIEW').length}
-              </strong>
-            </div>
-            <div className="stat stat--bad">
-              <span>
-                <i className="stat-dot" aria-hidden="true" />
-                {lang(locale, 'Stock faible', 'مخزون منخفض', 'Low stock')}
-              </span>
-              <strong>
-                {result.offers.filter((offer) => offer.availableQuantity <= 5).length}
-              </strong>
-            </div>
-            <div className="stat stat--plain">
-              <span>
-                <i className="stat-dot" aria-hidden="true" />
-                {lang(locale, 'Terminées', 'منتهية', 'Ended')}
-              </span>
-              <strong>
-                {
-                  result.offers.filter((offer) => ['REJECTED', 'SUSPENDED'].includes(offer.status))
-                    .length
-                }
-              </strong>
-            </div>
-          </div>
+          <nav
+            className="offer-tabs"
+            aria-label={lang(locale, 'Filtrer les offres', 'تصفية العروض', 'Filter offers')}
+          >
+            {tabs.map((tab) => (
+              <Link
+                key={tab.view}
+                href={tabHref(tab.view)}
+                className={`offer-tab${tab.view === 'low' ? ' offer-tab--warn' : ''}`}
+                aria-current={tab.view === view ? 'page' : undefined}
+              >
+                <span>{tab.label}</span>
+                <strong>{result.offers.filter((offer) => inView(offer, tab.view)).length}</strong>
+              </Link>
+            ))}
+          </nav>
           <section className="offers-panel offer-workspace">
             <form className="offer-toolbar" method="get">
               <input type="hidden" name="lang" value={locale} />
+              {view !== 'all' && <input type="hidden" name="view" value={view} />}
               <label className="sr-only" htmlFor="offer-search">
                 {lang(locale, 'Rechercher une offre', 'البحث عن عرض', 'Search offers')}
               </label>
@@ -192,18 +231,6 @@ export default async function Offers({
                   'Search a product or variant',
                 )}
               />
-              <label className="sr-only" htmlFor="offer-status">
-                {lang(locale, 'Statut', 'الحالة', 'Status')}
-              </label>
-              <select id="offer-status" name="status" defaultValue={status}>
-                <option value="">
-                  {lang(locale, 'Tous les statuts', 'كل الحالات', 'All statuses')}
-                </option>
-                <option value="APPROVED">{t.APPROVED}</option>
-                <option value="PENDING_REVIEW">{t.PENDING_REVIEW}</option>
-                <option value="REJECTED">{t.REJECTED}</option>
-                <option value="SUSPENDED">{t.SUSPENDED}</option>
-              </select>
               <label className="sr-only" htmlFor="offer-category">
                 {lang(locale, 'Catégorie', 'الفئة', 'Category')}
               </label>
@@ -217,10 +244,22 @@ export default async function Offers({
                   </option>
                 ))}
               </select>
+              <label className="sr-only" htmlFor="offer-sort">
+                {lang(locale, 'Trier', 'ترتيب', 'Sort')}
+              </label>
+              <select id="offer-sort" name="sort" defaultValue={sort}>
+                <option value="recent">{lang(locale, 'Récentes', 'الأحدث', 'Recent')}</option>
+                <option value="stock">
+                  {lang(locale, 'Stock le plus bas', 'الأقل مخزونًا', 'Lowest stock')}
+                </option>
+                <option value="price">
+                  {lang(locale, 'Prix croissant', 'السعر تصاعديًا', 'Price')}
+                </option>
+              </select>
               <button className="button secondary" type="submit">
                 {lang(locale, 'Filtrer', 'تصفية', 'Filter')}
               </button>
-              {(query || status || category) && (
+              {(query || category || sort !== 'recent' || view !== 'all') && (
                 <Link href={href('/offers', locale)}>
                   {lang(locale, 'Réinitialiser', 'إعادة ضبط', 'Reset')}
                 </Link>
@@ -235,90 +274,17 @@ export default async function Offers({
                   {t.newOffer}
                 </Link>
               </div>
-            ) : (
-              <div className="table-scroll">
-                <table className="data-table offer-table">
-                  <thead>
-                    <tr>
-                      <th>
-                        {lang(locale, 'Produit / variante', 'المنتج / الخيار', 'Product / variant')}
-                      </th>
-                      <th>{lang(locale, 'Statut', 'الحالة', 'Status')}</th>
-                      <th className="num">{t.price}</th>
-                      <th className="num">{t.stock}</th>
-                      <th className="num">{t.handling}</th>
-                      <th className="end">
-                        <span className="sr-only">{lang(locale, 'Action', 'إجراء', 'Action')}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shownOffers.map((offer) => {
-                      const product = result.products.find((item) => item.id === offer.productId);
-                      const title = withVariant(
-                        localized(product?.title, locale) ?? offer.productId,
-                        offer.variantLabel,
-                      );
-                      return (
-                        <tr key={offer.id}>
-                          <td>
-                            <div className="offer-product">
-                              {product?.imageUrl ? (
-                                <Image
-                                  className="product-thumbnail"
-                                  src={product.imageUrl}
-                                  alt=""
-                                  width={48}
-                                  height={48}
-                                />
-                              ) : (
-                                <span className="product-marker" aria-hidden="true">
-                                  <Package size={20} />
-                                </span>
-                              )}
-                              <span className="offer-product__copy">
-                                <strong>{title}</strong>
-                                {product?.category && (
-                                  <small>{localized(product.category.title, locale)}</small>
-                                )}
-                              </span>
-                            </div>
-                          </td>
-                          <td>
-                            <span
-                              className={`badge ${offer.status === 'APPROVED' ? 'approved' : offer.status === 'REJECTED' ? 'badge--bad' : ''}`}
-                            >
-                              {t[offer.status]}
-                            </span>
-                          </td>
-                          <td className="num strong">{money(offer.priceMinor, locale)}</td>
-                          <td
-                            className={`num strong ${offer.availableQuantity <= 5 ? 'stock-low' : ''}`}
-                          >
-                            {offer.availableQuantity}
-                          </td>
-                          <td className="num">
-                            {offer.handlingDays} {t.days}
-                          </td>
-                          <td className="end">
-                            <Link href={href(`/offers/${offer.id}`, locale)}>{t.editOffer}</Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                {shownOffers.length === 0 && (
-                  <p className="panel-empty" role="status">
-                    {lang(
-                      locale,
-                      'Aucune offre ne correspond à ces filtres.',
-                      'لا توجد عروض مطابقة.',
-                      'No offers match these filters.',
-                    )}
-                  </p>
+            ) : rows.length === 0 ? (
+              <p className="panel-empty" role="status">
+                {lang(
+                  locale,
+                  'Aucune offre ne correspond à ces filtres.',
+                  'لا توجد عروض مطابقة.',
+                  'No offers match these filters.',
                 )}
-              </div>
+              </p>
+            ) : (
+              <OfferTable locale={locale} rows={rows} />
             )}
           </section>
         </>

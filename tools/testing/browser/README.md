@@ -192,6 +192,12 @@ offers at once; pre-order terms are kept, a row edited elsewhere meanwhile is re
 invalid value is reported. If a suite fails with 429 on `/api/v1/local/session`, the local
 test login's rate limit was reached by back-to-back runs: restart the local API.
 
+`offers-table.mjs` (Seller Center on 3002, or `ATLAS_SELLER_URL`; signs in with an API session
+cookie): tabs count the offers and "Stock faible" filters; selected offers go out of stock and
+"Annuler" restores them; + on a stock and +10 % on a price are saved from the table and read
+back from the API (then put back); no accessibility findings or sideways scroll, computer and
+phone.
+
 `gallery.mjs` (same stack, plus Seller Center on 3002): a seller adds extra photos in Seller
 Center, makes one the main photo and removes another; shop and app thumbnails switch the large
 photo; a staff account made with `create-staff` takes down an extra photo by its address.

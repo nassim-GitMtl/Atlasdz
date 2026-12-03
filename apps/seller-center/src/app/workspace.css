@@ -1248,3 +1248,311 @@ fieldset,
 [dir='rtl'] h3 {
   letter-spacing: 0;
 }
+
+/* Offers: tabs with counts, price and stock edited in the table, several offers at once,
+   cards on a phone (approved canvas A1g2GQbpfaTNDd4M1LYtke). */
+.offer-tabs {
+  display: flex;
+  gap: 10px;
+  margin-block-end: 16px;
+  overflow-x: auto;
+  padding-block-end: 2px;
+}
+.offer-tab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+  padding: 12px 16px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+  color: #171c24;
+  text-decoration: none;
+}
+.offer-tab span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.offer-tab strong {
+  font-size: 22px;
+}
+.offer-tab--warn {
+  border-color: #f3d3a5;
+  background: #fff4e5;
+  color: #6b3a00;
+}
+.offer-tab[aria-current='page'] {
+  border-color: #171c24;
+  background: #171c24;
+  color: #fff;
+}
+.offer-editor {
+  display: grid;
+  gap: 12px;
+}
+.offer-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #c9d4fb;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.offer-bulk__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.offer-bulk__field input {
+  width: 72px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d5dbe5;
+  border-radius: 10px;
+  font: inherit;
+}
+.link-button {
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.offer-table .pick {
+  width: 40px;
+}
+.offer-table .pick input {
+  width: 18px;
+  height: 18px;
+}
+.offer-input {
+  width: 88px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d5dbe5;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  text-align: end;
+}
+/* Seven columns fit a laptop screen without sideways scrolling. */
+.workspace .offer-table.data-table th,
+.workspace .offer-table.data-table td {
+  padding-inline: 10px;
+}
+.offer-table .offer-product {
+  min-width: 200px;
+}
+/* The older list's .offer-row (flex, padding) does not apply to table rows. */
+.offer-table tr.offer-row {
+  display: table-row;
+  padding: 0;
+  border-bottom: 0;
+}
+.offer-row.is-dirty .offer-input {
+  border-color: var(--blue);
+  background: #f7f9ff;
+}
+.offer-row.is-failed {
+  background: #fdecea;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #d5dbe5;
+  border-radius: 10px;
+}
+.stepper button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 40px;
+  border: 0;
+  background: var(--surface);
+  color: #171c24;
+  cursor: pointer;
+}
+.stepper .offer-input {
+  width: 64px;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+}
+.offer-table td small.stock-low {
+  display: block;
+  margin-block-start: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.offer-note {
+  color: #8a4b00;
+}
+.offer-table .badge {
+  font-size: 12px;
+  font-weight: 700;
+}
+/* #8a4b00 rather than the lighter --warning: small text needs 4.5:1 on the pale fill. */
+.offer-table .badge--wait {
+  color: #8a4b00;
+}
+.offer-table .end {
+  white-space: nowrap;
+}
+.row-menu {
+  position: relative;
+  display: inline-block;
+}
+.row-menu summary {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.row-menu summary::-webkit-details-marker {
+  display: none;
+}
+.row-menu summary:hover,
+.row-menu[open] summary {
+  background: var(--surface);
+}
+.row-menu__list {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(23, 28, 36, 0.14);
+}
+.row-menu__list a {
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #171c24;
+  text-align: start;
+  text-decoration: none;
+  white-space: normal;
+}
+.row-menu__list a:hover {
+  background: var(--surface);
+}
+.offer-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #171c24;
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(23, 28, 36, 0.24);
+}
+.offer-savebar span {
+  margin-inline-end: auto;
+  font-weight: 700;
+}
+.offer-savebar .link-button {
+  color: #c9d4fb;
+}
+
+@media (min-width: 761px) and (max-width: 1300px) {
+  /* Laptop: the handling time stays on the offer's page; the editable columns fit. */
+  .offer-table .offer-handling {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  /* Phone: each offer is a card; price and stock keep 40px+ controls. */
+  .offer-table thead {
+    display: none;
+  }
+  .offer-table,
+  .offer-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .offer-table tr.offer-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 10px 8px;
+    margin-block-end: 12px;
+    padding: 14px;
+    border: 1px solid #e3e7ef;
+    border-radius: 14px;
+    background: #fff;
+  }
+  .offer-table tr.offer-row td {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .offer-table tr.offer-row .offer-cell {
+    grid-column: 2 / 4;
+  }
+  .offer-table tr.offer-row .offer-status-cell {
+    grid-column: 2;
+  }
+  .offer-table tr.offer-row .end {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+  }
+  .offer-table tr.offer-row .offer-cell {
+    padding-inline-end: 44px;
+  }
+  .offer-table tr.offer-row td[data-label] {
+    grid-column: 2 / 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: start;
+  }
+  .offer-table tr.offer-row td[data-label]::before {
+    content: attr(data-label);
+    color: #5b6779;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .offer-table tr.offer-row td.offer-handling {
+    font-size: 13px;
+  }
+  .offer-table tr.offer-row td[data-label] {
+    flex-wrap: wrap;
+  }
+  .offer-table .stepper {
+    flex: none;
+  }
+  .offer-table td small.stock-low {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: end;
+  }
+  .offer-bulk {
+    position: sticky;
+    top: 8px;
+    z-index: 6;
+  }
+  .offer-savebar {
+    bottom: 8px;
+  }
+}
