@@ -60,8 +60,6 @@ Commission 0 % at launch (owner), editable for all / category / seller.
 - [ ] R4 Shop: sponsored products (search/category/home, labeled), featured shops, Pro badge
 - [ ] R5 Tick: close months, end promotions, pause/unpause; tests; deploy test copy
 
-
-
 ### Seller/Admin page quality pass (2026-12-02)
 
 - Updated page layouts for offers/editing, product submissions/moderation, orders/details, coupons, team, questions, reviews, support, notifications and account settings; Admin categories/staff/questions/reviews use real summary totals.
