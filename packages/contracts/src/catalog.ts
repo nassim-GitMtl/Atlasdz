@@ -387,6 +387,13 @@ export const CatalogCategorySchema = z
     title: CatalogLocalizedTextSchema,
   })
   .strict();
+/** Selling details held with a new proposal until its product is approved. */
+export const InitialProductOfferSchema = CreateOfferInputSchema.pick({
+  priceMinor: true,
+  availableQuantity: true,
+  handlingDays: true,
+});
+
 export const SubmitProductInputSchema = z
   .object({
     requestId: UuidSchema,
@@ -404,6 +411,7 @@ export const SubmitProductInputSchema = z
     specs: ProductSpecsSchema.optional(),
     /** Sizes, colours or styles; a revision lists them all (values already sold stay). */
     variants: ProductVariantsInputSchema.optional(),
+    initialOffer: InitialProductOfferSchema.optional(),
   })
   .strict();
 export const ReviewProductInputSchema = z.discriminatedUnion('decision', [
@@ -435,6 +443,7 @@ export const ProductSubmissionSchema = z
     status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED']),
     rowVersion: z.number().int().positive(),
     productId: UuidSchema.nullable(),
+    initialOffer: InitialProductOfferSchema.nullish(),
     reviewReason: z.string().max(1000).nullable(),
     revisionOfSubmissionId: UuidSchema.nullable(),
     canRevise: z.boolean(),

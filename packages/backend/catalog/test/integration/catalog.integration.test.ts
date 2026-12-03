@@ -486,6 +486,22 @@ describe('PostgreSQL seller catalog', () => {
       context(),
     );
     assert.ok(approved.productId);
+    assert.equal((await repository.getReviewSubmission(proposal.id))?.status, 'APPROVED');
+    assert.ok(
+      (await repository.listReviewHistory('APPROVED')).some((item) => item.id === proposal.id),
+    );
+    assert.ok(
+      !(await repository.listReviewHistory('PENDING_REVIEW')).some(
+        (item) => item.id === proposal.id,
+      ),
+    );
+    assert.ok(
+      (await repository.listReviewHistory()).some(
+        (item) => item.id === proposal.id && item.status === 'APPROVED',
+      ),
+    );
+    assert.ok(!(await repository.listPendingProducts()).some((item) => item.id === proposal.id));
+    assert.equal(await repository.getReviewSubmission(randomUUID()), null);
   });
 
   it('submits products privately with concurrent retry safety and seller isolation', async () => {
@@ -1065,7 +1081,136 @@ describe('PostgreSQL seller catalog', () => {
       ]);
     }
   });
+  it('keeps product selling details pending and creates each variant offer exactly once on approval', async () => {
+    const sellerId = await newSeller();
+    const category = (await repository.listProductCategories(sellerId))[0];
+    assert.ok(category);
+    const data = {
+      requestId: randomUUID(),
+      categoryId: category.id,
+      title: { fr: 'Produit et offre', ar: 'منتج وعرض' },
+      description: { fr: 'Description', ar: 'وصف' },
+      variants: { kind: 'size' as const, labels: ['S', 'M'] },
+      initialOffer: { priceMinor: 250000, availableQuantity: 3, handlingDays: 2 },
+    };
+    const draft = await repository.submitProduct(sellerId, data, context());
+    assert.deepEqual(draft.initialOffer, data.initialOffer);
+    assert.equal(
+      (await pool.query('SELECT id FROM offers.offers WHERE seller_id=$1', [sellerId])).rowCount,
+      0,
+    );
+    assert.equal((await repository.submitProduct(sellerId, data, context())).id, draft.id);
+    await assert.rejects(
+      repository.submitProduct(
+        sellerId,
+        { ...data, initialOffer: { ...data.initialOffer, priceMinor: 1 } },
+        context(),
+      ),
+    );
+    const approved = await repository.reviewProduct(
+      draft.id,
+      { decision: 'APPROVED', expectedVersion: draft.rowVersion },
+      context(),
+    );
+    assert.ok(approved.productId);
+    const offers = await pool.query<{
+      price: string;
+      quantity: number;
+      status: string;
+      label: string;
+    }>(
+      `SELECT o.price_minor::text AS price, o.available_quantity AS quantity, o.status, v.label
+       FROM offers.offers o JOIN catalog.product_variants v ON v.id=o.variant_id
+       WHERE o.product_id=$1 ORDER BY v.label`,
+      [approved.productId],
+    );
+    assert.deepEqual(
+      offers.rows.map((row) => row.label),
+      ['M', 'S'],
+    );
+    assert.ok(
+      offers.rows.every(
+        (row) => row.price === '250000' && row.quantity === 3 && row.status === 'PENDING_REVIEW',
+      ),
+    );
+    await repository.reviewProduct(
+      draft.id,
+      { decision: 'APPROVED', expectedVersion: draft.rowVersion },
+      context(),
+    );
+    assert.equal(
+      (await pool.query('SELECT id FROM offers.offers WHERE seller_id=$1', [sellerId])).rowCount,
+      2,
+    );
+  });
+
+  it('publishes a combined product and offer automatically and rolls back a plan-limited approval', async () => {
+    const sellerId = await newSeller();
+    const category = (await repository.listProductCategories(sellerId))[0];
+    assert.ok(category);
+    const data = {
+      requestId: randomUUID(),
+      categoryId: category.id,
+      title: { fr: 'Vente en un clic', ar: 'بيع' },
+      description: { fr: 'Description', ar: 'وصف' },
+      initialOffer: { priceMinor: 190000, availableQuantity: 0, handlingDays: 2 },
+    };
+    await repository.setAutoApprove(actorUserId, sellerId, true, randomUUID());
+    const draft = await repository.submitProduct(sellerId, data, context());
+    await attachProposalPhoto(draft.id);
+    const approved = await repository.autoApproveSubmission(sellerId, draft.id, context());
+    assert.equal(approved.status, 'APPROVED');
+    assert.equal(
+      (
+        await pool.query('SELECT status FROM offers.offers WHERE product_id=$1', [
+          approved.productId,
+        ])
+      ).rows[0]?.['status'],
+      'APPROVED',
+    );
+
+    const settings = await pool.query<{ limit: number }>(
+      'SELECT free_offer_limit AS limit FROM billing.settings',
+    );
+    const blockedSeller = await newSeller();
+    const limited = await repository.submitProduct(
+      blockedSeller,
+      {
+        ...data,
+        requestId: randomUUID(),
+        variants: { kind: 'size', labels: ['S', 'M'] },
+      },
+      context(),
+    );
+    try {
+      await pool.query('UPDATE billing.settings SET free_offer_limit=1');
+      await assert.rejects(
+        repository.reviewProduct(
+          limited.id,
+          { decision: 'APPROVED', expectedVersion: limited.rowVersion },
+          context(),
+        ),
+      );
+      const kept = await repository.getProductSubmission(blockedSeller, limited.id);
+      assert.equal(kept?.status, 'PENDING_REVIEW');
+      assert.equal(kept?.productId, null);
+      assert.equal(
+        (await pool.query('SELECT id FROM offers.offers WHERE seller_id=$1', [blockedSeller]))
+          .rowCount,
+        0,
+      );
+    } finally {
+      await pool.query('UPDATE billing.settings SET free_offer_limit=$1', [
+        settings.rows[0]?.limit,
+      ]);
+      await repository.setAutoApprove(actorUserId, sellerId, false, randomUUID());
+    }
+  });
+
   it('approves offers and proposals at once while automatic approval applies, for all or one seller', async () => {
+    const auditBefore = await pool.query<{ n: string }>(
+      `SELECT count(*) AS n FROM platform.audit_events WHERE action = 'catalog.auto_approval_changed'`,
+    );
     const category = (await repository.listProductCategories(await newSeller()))[0];
     assert.ok(category);
     const proposal = async (sellerId: string) =>
@@ -1138,7 +1283,7 @@ describe('PostgreSQL seller catalog', () => {
       const audit = await pool.query<{ n: string }>(
         `SELECT count(*) AS n FROM platform.audit_events WHERE action = 'catalog.auto_approval_changed'`,
       );
-      assert.equal(Number(audit.rows[0]?.n), 2);
+      assert.equal(Number(audit.rows[0]?.n) - Number(auditBefore.rows[0]?.n), 2);
     } finally {
       await repository.setAutoApprove(actorUserId, null, false, randomUUID());
     }

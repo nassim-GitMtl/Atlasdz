@@ -7,11 +7,13 @@ import {
   SafeApplicationError,
   UuidSchema,
 } from '@atlas/contracts';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import {
   getRequestPrincipal,
   RequirePermission,
   type AuthenticatedRequest,
+  PRINCIPAL_PERMISSION_AUTHORIZER,
+  type PrincipalPermissionAuthorizer,
 } from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
@@ -34,7 +36,11 @@ function staff(request: ProductRequest) {
 
 @Controller('api/v1/seller/products')
 export class SellerProductsController {
-  constructor(@Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort) {}
+  constructor(
+    @Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort,
+    @Inject(PRINCIPAL_PERMISSION_AUTHORIZER)
+    private readonly authorizer: PrincipalPermissionAuthorizer,
+  ) {}
   @Get('categories')
   @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.categories')
@@ -81,6 +87,17 @@ export class SellerProductsController {
     const p = seller(request);
     const input = SubmitProductInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    if (input.data.initialOffer) {
+      const principal = getRequestPrincipal(request);
+      if (
+        !this.authorizer.authorize(principal, {
+          permission: 'offer.create',
+          scope: principal.scope,
+          minimumAssurance: 'MFA',
+        }).allowed
+      )
+        throw new SafeApplicationError('FORBIDDEN');
+    }
     try {
       return ProductSubmissionSchema.parse(
         await this.catalog.submitProduct(p.id, input.data, {
@@ -130,11 +147,39 @@ export class AdminProductsController {
   @Get()
   @RequirePermission('product.review', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.review_list')
-  async list(@Req() request: ProductRequest) {
+  async list(
+    @Req() request: ProductRequest,
+    @Query('status') status?: string,
+    @Query('page') pageText?: string,
+  ) {
     staff(request);
+    if (
+      (status !== undefined &&
+        !['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'all'].includes(status)) ||
+      (pageText !== undefined && !/^[1-9]\d{0,4}$/.test(pageText))
+    )
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    const page = Number(pageText ?? '1');
+    if (page > 10000) throw new SafeApplicationError('VALIDATION_FAILED');
+    const filter =
+      status === 'all'
+        ? undefined
+        : ((status ?? 'PENDING_REVIEW') as 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED');
     return {
-      items: ProductSubmissionSchema.array().parse(await this.catalog.listPendingProducts()),
+      items: ProductSubmissionSchema.array().parse(
+        await this.catalog.listReviewHistory(filter, page),
+      ),
     };
+  }
+  @Get(':id')
+  @RequirePermission('product.review', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.products.review_detail')
+  async detail(@Req() request: ProductRequest, @Param('id') id: string) {
+    staff(request);
+    if (!UuidSchema.safeParse(id).success) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const submission = await this.catalog.getReviewSubmission(id);
+    if (!submission) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return ProductSubmissionSchema.parse(submission);
   }
   @Post(':id/review')
   @RequirePermission('product.review', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })

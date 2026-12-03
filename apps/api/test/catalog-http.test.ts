@@ -129,6 +129,24 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
     listProductSubmissions: async () => [],
     getProductSubmission: async () => null,
     listPendingProducts: async () => [],
+    listReviewHistory: async () => [],
+    getReviewSubmission: async (id) =>
+      id === ids.product
+        ? {
+            id,
+            sellerId: ids.seller,
+            category: { id: ids.role, slug: 'test', title: { fr: 'Test', ar: 'تجربة' } },
+            title: { fr: 'Produit approuvé', ar: 'منتج مقبول' },
+            description: { fr: 'Description', ar: 'وصف' },
+            status: 'APPROVED',
+            rowVersion: 2,
+            productId: ids.product,
+            reviewReason: null,
+            revisionOfSubmissionId: null,
+            canRevise: false,
+            previous: null,
+          }
+        : null,
     submitProduct: async (sellerId, input) => ({
       id: ids.product,
       sellerId,
@@ -290,6 +308,15 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .send(data)
       .expect(201);
     assert.equal((result.body as { sellerId: string }).sellerId, ids.seller);
+    // Product submission alone must not grant the ability to create selling offers.
+    await request(allowed.getHttpServer())
+      .post('/api/v1/seller/products')
+      .set('Authorization', 'Bearer synthetic-valid')
+      .send({
+        ...data,
+        initialOffer: { priceMinor: 250000, availableQuantity: 0, handlingDays: 2 },
+      })
+      .expect(403);
     const revision = await request(allowed.getHttpServer())
       .post('/api/v1/seller/products')
       .set('Authorization', 'Bearer synthetic-valid')
@@ -337,6 +364,35 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .set('Authorization', 'Bearer synthetic-valid')
       .expect(403);
     const staffReview = await create(identityFor('staff', 'product.review'));
+    for (const denied of [
+      allowed,
+      await create(identityFor('staff', 'offer.approve')),
+      await create(identityFor('customer', 'product.review')),
+    ]) {
+      await request(denied.getHttpServer())
+        .get(`/api/v1/admin/products/${ids.product}`)
+        .set('Authorization', 'Bearer synthetic-valid')
+        .expect(403);
+    }
+    await request(staffReview.getHttpServer())
+      .get(`/api/v1/admin/products/${ids.product}`)
+      .set('Authorization', 'Bearer synthetic-valid')
+      .expect(200)
+      .expect((response) => assert.equal(response.body.status, 'APPROVED'));
+    await request(staffReview.getHttpServer())
+      .get(`/api/v1/admin/products/${ids.offer}`)
+      .set('Authorization', 'Bearer synthetic-valid')
+      .expect(404);
+    for (const query of ['status=UNKNOWN', 'page=0', 'page=10001', 'page=1.5']) {
+      await request(staffReview.getHttpServer())
+        .get(`/api/v1/admin/products?${query}`)
+        .set('Authorization', 'Bearer synthetic-valid')
+        .expect(422);
+    }
+    await request(staffReview.getHttpServer())
+      .get('/api/v1/admin/products/not-a-uuid')
+      .set('Authorization', 'Bearer synthetic-valid')
+      .expect(404);
     await request(staffReview.getHttpServer())
       .get('/api/v1/admin/products')
       .set('Authorization', 'Bearer synthetic-valid')

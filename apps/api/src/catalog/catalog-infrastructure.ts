@@ -24,6 +24,8 @@ export type CatalogRepositoryPort = Pick<
   | 'listProductSubmissions'
   | 'getProductSubmission'
   | 'listPendingProducts'
+  | 'listReviewHistory'
+  | 'getReviewSubmission'
   | 'submitProduct'
   | 'reviewProduct'
   | 'autoApproveSubmission'

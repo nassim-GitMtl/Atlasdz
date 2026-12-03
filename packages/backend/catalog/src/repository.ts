@@ -219,6 +219,7 @@ const SUBMISSION_SELECT = `SELECT jsonb_build_object(
   'title', jsonb_strip_nulls(jsonb_build_object('fr', s.title_fr, 'ar', s.title_ar, 'en', s.title_en)),
   'description', jsonb_strip_nulls(jsonb_build_object('fr', s.description_fr, 'ar', s.description_ar, 'en', s.description_en)),
   'status', s.status, 'rowVersion', s.row_version, 'productId', s.product_id,
+  'initialOffer', s.initial_offer,
   'reviewReason', s.review_reason, 'revisionOfSubmissionId', s.revision_of_submission_id,
   'canRevise', s.status='APPROVED' AND NOT EXISTS (
     SELECT 1 FROM catalog.product_submissions next WHERE next.revision_of_submission_id=s.id
@@ -629,6 +630,27 @@ export class PostgresCatalogRepository {
     return result.rows.map((row) => ProductSubmissionSchema.parse(row.submission));
   }
 
+  /** Staff history is separate from the pending-only queue used by automatic approval. */
+  public async listReviewHistory(status?: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED', page = 1) {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 10000)
+      throw new Error('Invalid review page');
+    const result = await this.pool.query<{ submission: unknown }>(
+      `${SUBMISSION_SELECT}
+      WHERE ($1::text IS NULL OR s.status::text=$1)
+      ORDER BY s.created_at ${status === 'PENDING_REVIEW' ? 'ASC' : 'DESC'},s.id LIMIT 100 OFFSET $2`,
+      [status ?? null, (page - 1) * 100],
+    );
+    return result.rows.map((row) => ProductSubmissionSchema.parse(row.submission));
+  }
+
+  public async getReviewSubmission(id: string) {
+    const result = await this.pool.query<{ submission: unknown }>(
+      `${SUBMISSION_SELECT} WHERE s.id=$1`,
+      [UuidSchema.parse(id)],
+    );
+    return result.rows[0] ? ProductSubmissionSchema.parse(result.rows[0].submission) : null;
+  }
+
   public async getProductSubmission(sellerId: string, id: string) {
     const result = await this.pool.query<{ submission: unknown }>(
       `${SUBMISSION_SELECT} WHERE s.seller_id=$1 AND s.id=$2`,
@@ -646,6 +668,8 @@ export class PostgresCatalogRepository {
     UuidSchema.parse(context.actorUserId);
     CorrelationIdSchema.parse(context.correlationId);
     const data = SubmitProductInputSchema.parse(input);
+    if (data.revisionOfSubmissionId && data.initialOffer)
+      throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
     const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
     return transaction(this.pool, async (client) => {
       await lockSeller(client, sellerId);
@@ -694,8 +718,8 @@ export class PostgresCatalogRepository {
       }
       const result = await client.query<{ id: string }>(
         `INSERT INTO catalog.product_submissions
-        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14) RETURNING id`,
+        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels,initial_offer)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15::jsonb) RETURNING id`,
         [
           sellerId,
           data.requestId,
@@ -711,6 +735,7 @@ export class PostgresCatalogRepository {
           data.description.en ?? null,
           data.variants?.kind ?? null,
           data.variants?.labels ?? [],
+          data.initialOffer ? JSON.stringify(data.initialOffer) : null,
         ],
       );
       const submission = await submissionById(client, UuidSchema.parse(result.rows[0]?.id));
@@ -839,6 +864,26 @@ export class PostgresCatalogRepository {
            WHERE p.id = $2`,
           [id, productId],
         );
+      }
+      if (productId && !prior.revisionOfSubmissionId && prior.initialOffer) {
+        const variants = await client.query<{ id: string }>(
+          `SELECT id FROM catalog.product_variants WHERE product_id=$1
+           AND (label IS NOT NULL OR is_default) ORDER BY position, id`,
+          [productId],
+        );
+        for (const variant of variants.rows) {
+          await this.createOfferWithClient(
+            client,
+            located.sellerId,
+            {
+              ...prior.initialOffer,
+              productId,
+              variantId: variant.id,
+              deliveryFeeMinor: 0,
+            },
+            { ...context, staff: !automatic },
+          );
+        }
       }
       await client.query(
         `UPDATE catalog.product_submissions SET status=$2,product_id=$3,review_reason=$4,
@@ -1205,59 +1250,68 @@ export class PostgresCatalogRepository {
     const data = CreateOfferInputSchema.parse(input);
     UuidSchema.parse(context.actorUserId);
     CorrelationIdSchema.parse(context.correlationId);
-    return transaction(this.pool, async (client) => {
-      await lockSeller(client, sellerId);
-      // Free plan: a limited number of live or pending offers; Pro has no limit.
-      const plan = await client.query<{ plan: string; limit: number; count: string }>(
-        `SELECT s.plan, b.free_offer_limit AS limit,
+    return transaction(this.pool, (client) =>
+      this.createOfferWithClient(client, sellerId, data, context),
+    );
+  }
+
+  private async createOfferWithClient(
+    client: PoolClient,
+    sellerId: string,
+    data: CreateOfferInput,
+    context: CatalogWriteContext,
+  ): Promise<SellerOffer> {
+    await lockSeller(client, sellerId);
+    // Free plan: a limited number of live or pending offers; Pro has no limit.
+    const plan = await client.query<{ plan: string; limit: number; count: string }>(
+      `SELECT s.plan, b.free_offer_limit AS limit,
            (SELECT count(*) FROM offers.offers o
             WHERE o.seller_id = s.id AND o.status IN ('APPROVED', 'PENDING_REVIEW')) AS count
          FROM sellers.sellers s CROSS JOIN billing.settings b WHERE s.id = $1`,
-        [sellerId],
-      );
-      const usage = plan.rows[0];
-      if (usage && usage.plan === 'FREE' && Number(usage.count) >= usage.limit)
-        throw new CatalogWriteError('PLAN_LIMIT');
-      const variantId = await lockProduct(client, data.productId, data.variantId ?? null);
-      const existing = await client.query(
-        'SELECT id FROM offers.offers WHERE seller_id = $1 AND variant_id = $2',
-        [sellerId, variantId],
-      );
-      if (existing.rows.length > 0) throw new CatalogWriteError('OFFER_ALREADY_EXISTS');
-      const result = await client.query(
-        `
+      [sellerId],
+    );
+    const usage = plan.rows[0];
+    if (usage && usage.plan === 'FREE' && Number(usage.count) >= usage.limit)
+      throw new CatalogWriteError('PLAN_LIMIT');
+    const variantId = await lockProduct(client, data.productId, data.variantId ?? null);
+    const existing = await client.query(
+      'SELECT id FROM offers.offers WHERE seller_id = $1 AND variant_id = $2',
+      [sellerId, variantId],
+    );
+    if (existing.rows.length > 0) throw new CatalogWriteError('OFFER_ALREADY_EXISTS');
+    const result = await client.query(
+      `
         INSERT INTO offers.offers (seller_id, product_id, variant_id, price_minor,
           available_quantity, handling_days, delivery_fee_minor,
           preorder, preorder_min_days, preorder_max_days, preorder_origin,
           promo_price_minor, promo_starts_at, promo_ends_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${OFFER_COLUMNS}
       `,
-        [
-          sellerId,
-          data.productId,
-          variantId,
-          data.priceMinor,
-          data.availableQuantity,
-          data.handlingDays,
-          data.deliveryFeeMinor,
-          ...preorderColumns(data.preorder),
-          ...promotionColumns(data.priceMinor, data.promotion),
-        ],
-      );
-      const offer = SellerOfferSchema.parse(result.rows[0]);
-      await recordMutation(client, offer, variantId, context, 'offer.created');
-      if (!(await autoApproves(client, sellerId))) return offer;
-      // Automatic approval: live at once, approved by the seller's own action.
-      const approved = await client.query(
-        `UPDATE offers.offers SET status = 'APPROVED', row_version = row_version + 1,
+      [
+        sellerId,
+        data.productId,
+        variantId,
+        data.priceMinor,
+        data.availableQuantity,
+        data.handlingDays,
+        data.deliveryFeeMinor,
+        ...preorderColumns(data.preorder),
+        ...promotionColumns(data.priceMinor, data.promotion),
+      ],
+    );
+    const offer = SellerOfferSchema.parse(result.rows[0]);
+    await recordMutation(client, offer, variantId, context, 'offer.created');
+    if (!(await autoApproves(client, sellerId))) return offer;
+    // Automatic approval: live at once, approved by the seller's own action.
+    const approved = await client.query(
+      `UPDATE offers.offers SET status = 'APPROVED', row_version = row_version + 1,
            approved_at = clock_timestamp(), approved_by = $2 WHERE id = $1
          RETURNING ${OFFER_COLUMNS}`,
-        [offer.id, context.actorUserId],
-      );
-      const live = SellerOfferSchema.parse(approved.rows[0]);
-      await recordMutation(client, live, variantId, context, 'offer.activated', true);
-      return live;
-    });
+      [offer.id, context.actorUserId],
+    );
+    const live = SellerOfferSchema.parse(approved.rows[0]);
+    await recordMutation(client, live, variantId, context, 'offer.activated', true);
+    return live;
   }
 
   public async approveOffer(
