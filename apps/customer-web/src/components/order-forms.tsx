@@ -354,25 +354,6 @@ export function OrderForm({
           >
             <legend>{t.deliveryContact}</legend>
             <p id="contact-hint">{t.contactHint}</p>
-            {guest && (
-              <label htmlFor="checkout-email">
-                {t.guestEmail}
-                <input
-                  id="checkout-email"
-                  name="email"
-                  type="email"
-                  dir="ltr"
-                  autoComplete="email"
-                  inputMode="email"
-                  maxLength={254}
-                  aria-describedby="checkout-email-hint"
-                />
-                <span id="checkout-email-hint" className="auth-hint">
-                  {t.guestEmailHint}{' '}
-                  <a href={localizedHref('/login', locale, { next: '/cart' })}>{t.guestSignIn}</a>
-                </span>
-              </label>
-            )}
             {(
               [
                 ['recipientName', 2, 120],
@@ -403,6 +384,25 @@ export function OrderForm({
                 )}
               </label>
             ))}
+            {guest && (
+              <label htmlFor="checkout-email">
+                {t.guestEmail}
+                <input
+                  id="checkout-email"
+                  name="email"
+                  type="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  inputMode="email"
+                  maxLength={254}
+                  aria-describedby="checkout-email-hint"
+                />
+                <span id="checkout-email-hint" className="auth-hint">
+                  {t.guestEmailHint}{' '}
+                  <a href={localizedHref('/login', locale, { next: '/cart' })}>{t.guestSignIn}</a>
+                </span>
+              </label>
+            )}
             <details className="checkout-more" open={Boolean(contact.note)}>
               <summary>+ {t.note}</summary>
               <label htmlFor="checkout-note">
@@ -548,6 +548,8 @@ export function OrderForm({
                 <a href={localizedHref('/verify-email', locale)}>{t.resendVerification}</a>
               ) : state.error === 'phoneRequired' ? (
                 <a href={localizedHref('/account', locale)}>{t.accountLink}</a>
+              ) : state.error === 'codLimit' ? (
+                <a href={localizedHref('/orders', locale)}>{t.title}</a>
               ) : (
                 <a href={localizedHref(state.error === 'auth' ? '/login' : '/cart', locale)}>
                   {state.error === 'auth' ? t.login : t.cart}
@@ -570,7 +572,33 @@ export function OrderForm({
             <li>{t.promiseCancel}</li>
           </ul>
         </aside>
-      ) : (
+      ) : null}
+      {summary && (
+        // Phone: the amount and the button stay in sight at the bottom while the form scrolls.
+        <div className="checkout-bar">
+          <span>
+            <small>
+              {Array.isArray(fees) && !blocked ? t.payOnDelivery : t.subtotalNoDelivery}
+            </small>
+            <strong>
+              <bdi>
+                {formatMoney(
+                  summary.subtotalMinor + (Array.isArray(fees) && !blocked ? chosenDelivery : 0),
+                  locale,
+                )}
+              </bdi>
+            </strong>
+          </span>
+          <button
+            className="button button--primary"
+            disabled={pending || destinations.length === 0 || blocked}
+            type="submit"
+          >
+            {pending ? t.busy : t.confirmNow}
+          </button>
+        </div>
+      )}
+      {summary ? null : (
         <>
           <button
             className={`button ${kind === 'cancel' ? 'button--secondary' : 'button--primary'}`}
@@ -599,6 +627,8 @@ export function OrderForm({
                 <a href={localizedHref('/verify-email', locale)}>{t.resendVerification}</a>
               ) : state.error === 'phoneRequired' ? (
                 <a href={localizedHref('/account', locale)}>{t.accountLink}</a>
+              ) : state.error === 'codLimit' ? (
+                <a href={localizedHref('/orders', locale)}>{t.title}</a>
               ) : (
                 <a href={localizedHref(state.error === 'auth' ? '/login' : '/cart', locale)}>
                   {state.error === 'auth' ? t.login : t.cart}

@@ -2385,3 +2385,42 @@ dd.checkout-summary__total {
   border: 1px solid #e3e7ef;
   border-radius: 10px;
 }
+
+/* Checkout on a phone: the total and "Confirmer" stay at the bottom of the screen. */
+.checkout-bar {
+  display: none;
+}
+@media (max-width: 860px) {
+  .order-form.checkout-layout {
+    padding-block-end: 88px;
+  }
+  .checkout-bar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid #e3e7ef;
+    background: #fff;
+    box-shadow: 0 -8px 24px rgba(23, 28, 36, 0.08);
+  }
+  .checkout-bar span {
+    display: grid;
+    min-width: 0;
+  }
+  .checkout-bar small {
+    color: #5b6779;
+    font-size: 12px;
+  }
+  .checkout-bar strong {
+    font-size: 18px;
+  }
+  .checkout-bar .button {
+    flex: none;
+    min-height: 48px;
+  }
+}

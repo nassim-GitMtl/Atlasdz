@@ -119,17 +119,19 @@ export async function quoteAction(
   } catch (error) {
     return failure(error);
   }
-  // One-page checkout: the order is placed at once. Anything that still needs the buyer (a
-  // phone check, a changed price) is handled by the review page of this quote.
+  // One-page checkout: the order is placed at once. A refusal is explained on the same page
+  // (open-order limit, phone, delivery…); only a changed price opens this quote's review page.
   if (form.get('direct') === '1') {
-    const orderId = await placeOrder(token, id)
-      .then((order) => order.id)
-      .catch(() => null);
-    if (orderId !== null) {
+    const placed = await placeOrder(token, id)
+      .then((order) => ({ orderId: order.id, error: null }))
+      .catch((error: unknown) => ({ orderId: null, error }));
+    if (placed.orderId !== null) {
       revalidatePath('/cart');
       revalidatePath('/orders');
-      redirect(`${localizedHref(`/orders/${orderId}`, lang)}&placed=1`);
+      redirect(`${localizedHref(`/orders/${placed.orderId}`, lang)}&placed=1`);
     }
+    const refused = failure(placed.error);
+    if (refused.error !== 'changed' && refused.error !== 'expired') return refused;
   }
   redirect(localizedHref(`/checkout/${id}`, lang));
 }

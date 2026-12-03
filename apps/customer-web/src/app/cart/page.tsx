@@ -1,5 +1,4 @@
 import { PromoPrice } from '@/components/promo-price';
-import { CheckoutSteps } from '@/components/checkout-steps';
 import { ProductPhoto } from '@/components/product-photo';
 import Link from 'next/link';
 import { headers } from 'next/headers';
@@ -67,7 +66,6 @@ export default async function CartPage({
   return (
     <SiteChrome locale={locale} pathname="/cart" searchParams={params}>
       <section className="page-container cart-page">
-        {Boolean(result.cart?.items.length) && <CheckoutSteps locale={locale} current={0} />}
         <div className="cart-heading">
           <h1>{t.title}</h1>
           {token && <CustomerSessionForm locale={locale} logout />}
