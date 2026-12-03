@@ -70,23 +70,28 @@ export function CatalogResults({
           <SlidersHorizontal aria-hidden="true" size={19} weight="bold" />
           {t.filterTitle}
         </div>
-        <nav className="category-chips" aria-label={t.categoryTitle}>
-          <Link
-            className={category ? '' : 'is-selected'}
-            href={localizedHref('/search', locale, query ? { query } : {})}
-          >
-            {t.allCategories}
-          </Link>
-          {categories.map((item) => (
+        <details className="browse-categories">
+          <summary>{t.categoryTitle}</summary>
+          <nav className="category-chips" aria-label={t.categoryTitle}>
             <Link
-              className={category === item.slug ? 'is-selected' : ''}
-              href={localizedHref(`/category/${item.slug}`, locale, query ? { query } : {})}
-              key={item.slug}
+              className={category ? '' : 'is-selected'}
+              href={localizedHref('/search', locale, query ? { query } : {})}
             >
-              {text(item.title, locale)} <span className="chip-count">{item.productCount}</span>
+              {t.allCategories}
             </Link>
-          ))}
-        </nav>
+            {categories
+              .filter((item) => item.productCount > 0 || category === item.slug)
+              .map((item) => (
+                <Link
+                  className={category === item.slug ? 'is-selected' : ''}
+                  href={localizedHref(`/category/${item.slug}`, locale, query ? { query } : {})}
+                  key={item.slug}
+                >
+                  {text(item.title, locale)} <span className="chip-count">{item.productCount}</span>
+                </Link>
+              ))}
+          </nav>
+        </details>
         <form className="sort-form" action={path}>
           <input name="lang" type="hidden" value={locale} />
           {query ? <input name="query" type="hidden" value={query} /> : null}

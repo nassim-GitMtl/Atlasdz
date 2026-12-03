@@ -1097,6 +1097,64 @@ select {
   font-size: 1rem;
   margin-block: 0 0.5rem;
 }
+.browse-categories {
+  min-width: 0;
+  margin-block: 0.5rem 1rem;
+}
+.browse-categories summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e3e7ef;
+  border-radius: 0.625rem;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.browse-categories[open] .category-chips {
+  margin-block-start: 1rem;
+}
+.notification-card {
+  padding: 1.25rem;
+  border-radius: 1rem;
+}
+.notification-card[data-unread='true'] {
+  border-inline-start: 4px solid #2957f5;
+}
+.notification-meta,
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.notification-meta {
+  justify-content: space-between;
+  color: #5b6779;
+  font-size: 0.8125rem;
+}
+.notification-state {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
+  background: #eef1f6;
+  color: #465163;
+  font-weight: 600;
+}
+[data-unread='true'] .notification-state {
+  background: #eef2ff;
+  color: #1e40c8;
+}
+.notification-reference {
+  color: #5b6779;
+  font-size: 0.8125rem;
+}
+.notification-actions {
+  margin-block-start: 1rem;
+}
+.notification-actions form {
+  margin: 0;
+}
 .order-items {
   list-style: none;
   padding: 0;

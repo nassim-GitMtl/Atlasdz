@@ -77,6 +77,51 @@ Commission 0 % at launch (owner), editable for all / category / seller.
 
 ## Notes
 
+### Orders inbox and shop polish (2026-12-03, finished by Claude after Codex)
+
+- Orders: replies awaiting the seller come first (by deadline); one next-step panel per order with
+  section links; reject folded under the main action. Shop: categories folded into one menu
+  (empty ones hidden); notification cards with date, short order number and actions.
+- Badge text darkened globally (#8a4b00 / #146c2e) for 4.5:1 on pale fills.
+- Checks: browser `tools/testing/browser/seller-inbox-delivery.mjs` 7/7 (inbox, order, delivery
+  search/editor, bulk on then off; computer + phone, axe clean); shop category menu axe clean.
+  Customer notifications page not browser-checked (needs a customer session).
+
+### Seller product list (2026-12-03)
+
+- Replaced cropped gallery cards with inventory rows (responsive phone cards): contained thumbnails, localized names, category/variant metadata, price ranges, declared stock and one main next action. Revision/photo tools remain under details.
+- Corrected “on sale” classification: distinguishes pending/rejected/suspended offers and approved offers without stock. Added attention tab, category filtering, explicit search submit/reset, accent-insensitive title/category/ID search, result count, and filter preservation across status tabs.
+- Data scope is explicitly latest 100 products/offers, matching existing APIs. No backend/migration change. Live page requires seller login; used normal synthetic local seller login for inspection.
+- 50 Seller tests passed, including 4 new classification/aggregation/search tests; final lint and production build passed. Browser verified combined filters (3 T-shirts, price ranges/variant stock), desktop rows and 390px mobile reflow without horizontal overflow. Screenshots `/private/tmp/atlas-product-list/`. Not deployed; prior deployment unchanged.
+
+### Deployment (2026-12-03)
+
+- Published API `dpl_8gZVRHFsZWWcbCdPysE342eVaJ57` and Seller/Admin `dpl_DZfW72BCJNLiGYbcS1MaUZ9NAwy7`; both Vercel production deployments READY and canonical domains aliased.
+- Applied only additive migration `000062` to the existing Supabase deployment database after checking all prior checksums. API live/readiness checks return 200 with PostgreSQL up; admin list/detail routes return 401 without authentication.
+- Existing permissions, checkout settings and Customer Web deployment unchanged. Authenticated production moderation submissions/destructive operations not exercised.
+- Seller health/login and delivery/product/moderation page responses passed smoke checks; protected pages contain their sign-in gate without server-error markers.
+
+### Admin moderation inspection (2026-12-03)
+
+- Added permission-protected admin submission detail endpoint/page, large photo gallery, bilingual descriptions, specs/variants, previous revision comparison and declared initial selling details. Approved/rejected records remain accessible; existing pending-only auto-approval queue unchanged.
+- Staff history has status filtering and 100-item pagination (pending oldest first). Queue links to inspection before decisions; one explicit decision panel requires confirmation and a refusal reason, retaining concurrency/authorization checks. Decision success returns to the retained record.
+- Follow-up links reach existing seller/product/offer management tools; permissions unchanged. Automatic-approval settings collapsed. Mobile seller queue bounded and selection anchors the file.
+- Visual evidence: `/private/tmp/atlas-moderation-audit/` (pending desktop/mobile, approved desktop/Arabic mobile, queue, seller queue, offer empty state). 390px French/Arabic preview has no horizontal overflow. Normal admin login restored by rebuilding/restarting stale local API (session `23277`), not changing grants.
+- Checks: 46 Seller tests, 7 focused API HTTP tests (approved record, denied roles, missing IDs, invalid filters/pages), 20 catalogue integrations plus focused status-filter test passed; lint/typechecks and final Seller production build passed. Deploy API + Seller together; production unchanged. No moderation decisions submitted in browser; browser submission test requires explicit approval because it changes state. Administrator-only destructive tools and populated offer queue remain visually unverified.
+
+### Delivery controls (2026-12-03)
+
+- Compact searchable commune selection with a shared bulk activation/deactivation form; only the requested individual editor mounts. Mobile rows use two columns and coverage counters stay compact.
+- Explicit confirmation, valid fee/collector, optimistic versions and bounded requests retained. Partial failures identify unsaved communes. Defaults remain disabled; inheritance copy corrected in French, Arabic and English.
+- 46 Seller unit tests, typecheck and lint passed. Browser confirms local delivery settings are gated by checkout being disabled; new controls still need desktop/mobile interaction verification with that gate enabled. Production not changed.
+
+### One-save product editor (2026-12-03)
+
+- Product creation now includes price, stock and preparation time in one save; optional translations/specifications/variants stay collapsed, with photo dropzones and a live preview.
+- Migration `000062` stores selling details with pending submissions. Product approval creates variant offers in the same transaction, respecting offer moderation, plan limits and permissions; retries do not duplicate offers.
+- Verified a synthetic local zero-stock submission with its photo and 2,500 DA price retained. Local migration applied and test API restarted; production unchanged.
+- Checks: 43 Seller unit tests, 98 API tests plus focused permission check, 20 catalogue integration tests, typechecks and production build passed. Deploy API + Seller together after migration `000062`; preserve unrelated billing/shop work.
+
 - Couriers: docs/implementation/COURIERS.md; launch status: LAUNCH-READINESS.md.
 - Test copy: shop auto-deploys; API + Seller Center (f708366) by hand; Supabase at 000059.
 - `eas.json` preview/testflight builds point at the test copy.

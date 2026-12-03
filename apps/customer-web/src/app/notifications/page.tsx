@@ -23,7 +23,7 @@ export default async function Notifications({
     : { data: undefined, error: new OrderApiError('auth') };
   return (
     <SiteChrome locale={locale} pathname="/notifications" searchParams={query}>
-      <section className="page-container order-page">
+      <section className="page-container order-page notifications-page">
         <h1>{lang(locale, 'Notifications', 'الإشعارات', 'Notifications')}</h1>
         <p>
           {lang(
@@ -33,7 +33,7 @@ export default async function Notifications({
             'News about your orders. The most important ones are also sent to you by email.',
           )}
         </p>
-        <Link href={localizedHref('/notifications', locale)}>
+        <Link className="button button--secondary" href={localizedHref('/notifications', locale)}>
           {lang(locale, 'Actualiser la liste', 'تحديث القائمة', 'Refresh the list')}
         </Link>
         {result.data ? (
@@ -53,33 +53,42 @@ export default async function Notifications({
                 </p>
               )}
               {result.data.items.map((item) => (
-                <article className="order-card" key={`${item.sellerOrderId}:${item.version}`}>
-                  <p>
-                    {item.readAt
-                      ? lang(locale, 'Lue', 'مقروءة', 'Read')
-                      : lang(locale, 'Nouvelle', 'جديدة', 'New')}
-                  </p>
+                <article
+                  className="order-card notification-card"
+                  data-unread={!item.readAt}
+                  key={`${item.sellerOrderId}:${item.version}`}
+                >
+                  <div className="notification-meta">
+                    <span className="notification-state">
+                      {item.readAt
+                        ? lang(locale, 'Lue', 'مقروءة', 'Read')
+                        : lang(locale, 'Nouvelle', 'جديدة', 'New')}
+                    </span>
+                    <time dateTime={item.occurredAt}>{orderDate(item.occurredAt, locale)}</time>
+                  </div>
                   <h2>
                     {item.sellerName} · {orderCopy[locale][item.status]}
                   </h2>
-                  <p>
-                    <time dateTime={item.occurredAt}>{orderDate(item.occurredAt, locale)}</time>
-                  </p>
-                  <p>
+                  <p className="notification-reference">
                     {lang(locale, 'Référence vendeur', 'مرجع طلب البائع', 'Seller reference')} :{' '}
-                    <bdi className="order-id">{item.sellerOrderId}</bdi>
+                    <bdi className="order-id" title={item.sellerOrderId}>
+                      #{item.sellerOrderId.slice(0, 8)}
+                    </bdi>
                   </p>
-                  <p>
-                    <Link href={localizedHref(`/orders/${item.orderId}`, locale)}>
+                  <div className="notification-actions">
+                    <Link
+                      className="button button--primary"
+                      href={localizedHref(`/orders/${item.orderId}`, locale)}
+                    >
                       {lang(locale, 'Voir la commande', 'عرض الطلب', 'View the order')}
                     </Link>
-                  </p>
-                  {!item.readAt && (
-                    <NotificationReadForm
-                      locale={locale}
-                      input={{ sellerOrderId: item.sellerOrderId, version: item.version }}
-                    />
-                  )}
+                    {!item.readAt && (
+                      <NotificationReadForm
+                        locale={locale}
+                        input={{ sellerOrderId: item.sellerOrderId, version: item.version }}
+                      />
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
