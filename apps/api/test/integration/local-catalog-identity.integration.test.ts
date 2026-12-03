@@ -178,7 +178,14 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     assert.deepEqual(adminPrincipal.principal.scope, { type: 'GLOBAL' });
     assert.deepEqual(
       adminPrincipal.principal.permissionGrants.map((grant) => grant.permission),
-      ['offer.approve', 'support.escalations', 'product.review', 'review.moderate'],
+      [
+        'offer.approve',
+        'support.escalations',
+        'product.review',
+        'review.moderate',
+        'seller.approve',
+        'account.manage',
+      ],
     );
     const persisted = await pool.query<{
       token_hash: Buffer;

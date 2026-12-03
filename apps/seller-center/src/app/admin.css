@@ -156,17 +156,18 @@
   border-radius: 50%;
   background: currentColor;
 }
+/* Fixed dark tones: small badge text keeps 4.5:1 whatever the page's lighter accent tokens. */
 .workspace--staff .badge--good {
   background: #e7f4ea;
-  color: var(--success);
+  color: #146c2e;
 }
 .workspace--staff .badge--wait {
   background: #fdf1e3;
-  color: var(--warning);
+  color: #8a4b00;
 }
 .workspace--staff .badge--bad {
   background: #fdecea;
-  color: var(--danger);
+  color: #b42318;
 }
 .workspace--staff .badge--action {
   background: var(--soft);
@@ -789,4 +790,50 @@
   margin: 4px 0;
   padding-inline-start: 12px;
   border-inline-start: 3px solid var(--line);
+}
+
+/* Vendor page: staff corrections inline (price and stock, delivery price) and the profile. */
+.admin-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-end: 6px;
+}
+.admin-inline input:not([type='checkbox']) {
+  width: 88px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid #d5dbe5;
+  border-radius: 8px;
+  font: inherit;
+}
+.admin-inline__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+.admin-edit summary {
+  min-height: 36px;
+  margin-block-start: 8px;
+  color: var(--blue);
+  font-weight: 700;
+  cursor: pointer;
+}
+.saved-note {
+  color: #146c2e;
+  font-weight: 700;
+}
+
+.admin-inline__unit {
+  color: #5b6779;
+  font-size: 12px;
+}
+.panel-list strong.mono {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.admin-folded {
+  padding: 0 16px 12px;
 }

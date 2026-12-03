@@ -185,6 +185,8 @@ describe('explicit LOCAL/TEST catalog identity harness', () => {
       'support.escalations',
       'product.review',
       'review.moderate',
+      'seller.approve',
+      'account.manage',
     ]);
     const sessionInsert = db.calls.find((call) =>
       call.sql.includes('INSERT INTO identity.sessions'),

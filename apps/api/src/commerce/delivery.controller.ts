@@ -112,3 +112,40 @@ export class SellerDeliveryController {
     );
   }
 }
+
+/** Staff change a shop's delivery price or switch a destination off, from the vendor page. */
+@Controller('api/v1/admin/sellers/:sellerId/delivery')
+export class AdminDeliveryController {
+  constructor(@Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort) {}
+  @Post(':destinationId')
+  @HttpCode(200)
+  @RequirePermission('account.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.seller_delivery.write')
+  async set(
+    @Req() req: Request,
+    @Param('sellerId') sellerId: string,
+    @Param('destinationId') destinationId: string,
+    @Body() body: unknown,
+  ) {
+    const p = getRequestPrincipal(req);
+    if (p.actorType !== 'staff' || p.scope.type !== 'GLOBAL')
+      throw new SafeApplicationError('FORBIDDEN');
+    const shop = UuidSchema.safeParse(sellerId);
+    const id = UuidSchema.safeParse(destinationId);
+    const input = SetSellerDeliveryRateInputSchema.safeParse(body);
+    if (!shop.success || !id.success || !input.success)
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      SellerDeliveryRateSchema.parse(
+        await this.orders.setSellerRate(
+          shop.data,
+          p.userId,
+          id.data,
+          input.data,
+          req.correlationId,
+          'staff',
+        ),
+      ),
+    );
+  }
+}

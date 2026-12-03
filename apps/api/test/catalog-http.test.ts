@@ -148,6 +148,7 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       throw new Error('Unexpected automatic approval');
     },
     getModerationSettings: async () => ({ autoApprove: false, sellerIds: [] }),
+    findOffer: async () => null,
     setAutoApprove: async () => undefined,
     listProducts: async () => ({ items: [] }),
     listCategories: async () => ({ items: [] }),

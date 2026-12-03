@@ -376,6 +376,8 @@ export class PostgresDeliveryRepository {
     destinationId: string,
     raw: SetSellerDeliveryRateInput,
     correlationId: string,
+    /** Staff changing a shop's price from Admin are recorded as staff. */
+    actorType: 'seller_user' | 'staff' = 'seller_user',
   ) {
     enabled(this.environment);
     [sellerId, actorId, destinationId].forEach((value) => UuidSchema.parse(value));
@@ -480,7 +482,7 @@ export class PostgresDeliveryRepository {
         aggregateVersion: saved.version,
         correlationId,
         causationId: null,
-        actor: { type: 'seller_user', id: actorId },
+        actor: { type: actorType, id: actorId },
         data: {
           sellerId,
           destinationId,
@@ -491,12 +493,14 @@ export class PostgresDeliveryRepository {
       });
       await db.query(
         `INSERT INTO platform.audit_events(occurred_at,actor_type,actor_id,scope_snapshot,action,outcome,
-        entity_type,entity_id,entity_version,correlation_id,after_data) VALUES($1,'seller_user',$2,$3,
+        entity_type,entity_id,entity_version,correlation_id,after_data) VALUES($1,'${actorType}',$2,$3,
         'seller_delivery.changed','SUCCEEDED','seller_delivery_rate',$4,$5,$6,$7)`,
         [
           event.occurredAt,
           actorId,
-          JSON.stringify({ type: 'SELLER', id: sellerId }),
+          JSON.stringify(
+            actorType === 'staff' ? { type: 'GLOBAL' } : { type: 'SELLER', id: sellerId },
+          ),
           saved.id,
           saved.version,
           correlationId,
@@ -506,7 +510,7 @@ export class PostgresDeliveryRepository {
       await db.query(
         `INSERT INTO platform.outbox_events(event_id,event_type,event_version,producer,aggregate_type,
         aggregate_id,aggregate_version,payload,actor_type,actor_id,correlation_id,occurred_at)
-        VALUES($1,'seller_delivery.changed',1,'atlas-api','seller_delivery_rate',$2,$3,$4,'seller_user',$5,$6,$7)`,
+        VALUES($1,'seller_delivery.changed',1,'atlas-api','seller_delivery_rate',$2,$3,$4,'${actorType}',$5,$6,$7)`,
         [
           event.eventId,
           saved.id,

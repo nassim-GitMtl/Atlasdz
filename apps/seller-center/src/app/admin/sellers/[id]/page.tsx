@@ -3,6 +3,9 @@ import { notFound, redirect } from 'next/navigation';
 import {
   AccountActionForm,
   AutoApproveForm,
+  DeliveryRateForm,
+  OfferTermsForm,
+  SellerProfileForm,
   SellerStatusForm,
   SellerVerificationPanel,
 } from '@/components/admin-forms';
@@ -16,7 +19,7 @@ import { getModerationSettings } from '@/lib/api';
 import { PerformanceTable } from '@/components/performance-table';
 import { performanceCopy } from '@/lib/performance-copy';
 import { accountsCopy } from '@/lib/accounts-copy';
-import { href, localeFrom, money, type SearchParams, localized } from '@/lib/i18n';
+import { href, lang, localeFrom, money, type SearchParams, localized } from '@/lib/i18n';
 import { orderDate, orderText } from '@/lib/orders-copy';
 import { accessToken, accountKind, isAdministrator } from '@/lib/session';
 
@@ -93,6 +96,15 @@ export default async function AdminSeller({
                   </>
                 )}
               </dl>
+              {admin && !closed && (
+                <SellerProfileForm
+                  locale={locale}
+                  sellerId={d.seller.sellerId}
+                  name={d.seller.name}
+                  descriptionFr={d.seller.description.fr}
+                  descriptionAr={d.seller.description.ar}
+                />
+              )}
               <p>{localized(d.seller.description, locale)}</p>
               {!closed && admin && (
                 <SellerStatusForm
@@ -212,6 +224,20 @@ export default async function AdminSeller({
                         </td>
                         {admin && (
                           <td>
+                            {offer.version !== undefined && !closed && (
+                              <OfferTermsForm
+                                locale={locale}
+                                offerId={offer.offerId}
+                                version={offer.version}
+                                price={
+                                  offer.priceMinor % 100 === 0
+                                    ? String(offer.priceMinor / 100)
+                                    : (offer.priceMinor / 100).toFixed(2)
+                                }
+                                stock={offer.availableQuantity}
+                                title={localized(offer.title, locale)}
+                              />
+                            )}
                             <div className="decision">
                               {offer.status === 'SUSPENDED' ? (
                                 !closed && (
@@ -256,6 +282,172 @@ export default async function AdminSeller({
               </div>
             )}
           </section>
+
+          {/* Everything else the shop has: product proposals, discount codes, delivery. */}
+          <section className="panel" aria-labelledby="products">
+            <div className="panel-head">
+              <h2 id="products">
+                {lang(locale, 'Produits proposés', 'المنتجات المقترحة', 'Proposed products')}
+              </h2>
+              <span>{d.products?.length ?? 0}</span>
+            </div>
+            {!d.products?.length ? (
+              <p className="panel-empty">{t.none}</p>
+            ) : (
+              <ul className="plain-list panel-list">
+                {d.products.map((p) => (
+                  <li key={p.submissionId}>
+                    <span>
+                      <strong>{p.title.fr}</strong>{' '}
+                      <bdi lang="ar" dir="rtl">
+                        {p.title.ar}
+                      </bdi>
+                      <small>
+                        {p.category} · {orderDate(p.createdAt, locale)}
+                        {p.reviewReason ? ` · ${p.reviewReason}` : ''}
+                      </small>
+                    </span>
+                    <span className="decision">
+                      <span className={`badge badge--${tone(p.status)}`}>
+                        {statusLabel(p.status, locale).label}
+                      </span>
+                      {p.status === 'PENDING_REVIEW' && (
+                        <Link href={href('/moderation/products', locale)}>
+                          {lang(locale, 'Examiner', 'مراجعة', 'Review')}
+                        </Link>
+                      )}
+                      {admin && p.productId && (
+                        <AccountActionForm
+                          action="remove-product"
+                          id={p.productId}
+                          label={t.removeProduct}
+                          locale={locale}
+                          danger
+                          warning={t.removeProductWarn}
+                        />
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <div className="admin-grid">
+            <section className="panel" aria-labelledby="coupons">
+              <div className="panel-head">
+                <h2 id="coupons">
+                  {lang(locale, 'Codes promo', 'رموز التخفيض', 'Discount codes')}
+                </h2>
+                <span>{d.coupons?.length ?? 0}</span>
+              </div>
+              {!d.coupons?.length ? (
+                <p className="panel-empty">{t.none}</p>
+              ) : (
+                <ul className="plain-list panel-list">
+                  {d.coupons.map((c) => (
+                    <li key={c.couponId}>
+                      <span>
+                        <strong className="mono">{c.code}</strong> −{c.percentOff} %
+                        <small>
+                          {lang(locale, 'Utilisé', 'استُعمل', 'Used')} {c.usedCount}
+                          {c.maxUses ? ` / ${c.maxUses}` : ''}
+                          {c.endsAt ? ` · ${orderDate(c.endsAt, locale)}` : ''}
+                        </small>
+                      </span>
+                      <span className="decision">
+                        <span className={`badge badge--${c.active ? 'good' : 'wait'}`}>
+                          {c.active
+                            ? lang(locale, 'Actif', 'مفعّل', 'On')
+                            : lang(locale, 'Désactivé', 'معطّل', 'Off')}
+                        </span>
+                        {admin && (
+                          <>
+                            <AccountActionForm
+                              action={c.active ? 'coupon-off' : 'coupon-on'}
+                              id={c.couponId}
+                              label={
+                                c.active
+                                  ? lang(locale, 'Désactiver', 'تعطيل', 'Turn off')
+                                  : lang(locale, 'Activer', 'تفعيل', 'Turn on')
+                              }
+                              locale={locale}
+                            />
+                            <AccountActionForm
+                              action="delete-coupon"
+                              id={c.couponId}
+                              label={lang(locale, 'Supprimer', 'حذف', 'Delete')}
+                              locale={locale}
+                              danger
+                              warning={lang(
+                                locale,
+                                'Le code ne marchera plus ; les commandes passées gardent leur réduction.',
+                                'لن يعمل الرمز بعد الآن؛ تحتفظ الطلبات السابقة بتخفيضها.',
+                                'The code stops working; past orders keep their discount.',
+                              )}
+                            />
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="panel" aria-labelledby="delivery">
+              <div className="panel-head">
+                <h2 id="delivery">{lang(locale, 'Livraison', 'التوصيل', 'Delivery')}</h2>
+                <span>
+                  {d.deliveryRates?.filter((r) => r.enabled).length ?? d.activeDeliveryRates}
+                </span>
+              </div>
+              {!d.deliveryRates?.some((r) => r.enabled) ? (
+                <p className="panel-empty">{t.none}</p>
+              ) : (
+                <ul className="plain-list panel-list">
+                  {d.deliveryRates
+                    .filter((r) => r.enabled)
+                    .map((r) => (
+                      <li key={r.destinationId}>
+                        <span>
+                          <strong>{r.name}</strong>
+                          <small>
+                            {r.kind === 'WILAYA'
+                              ? lang(locale, 'Wilaya', 'ولاية', 'Province')
+                              : lang(locale, 'Commune', 'بلدية', 'Commune')}{' '}
+                            · <bdi>{money(r.shippingFeeMinor, locale)}</bdi>
+                          </small>
+                        </span>
+                        {admin && !closed && (
+                          <DeliveryRateForm locale={locale} sellerId={d.seller.sellerId} rate={r} />
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              )}
+              {admin && !closed && d.deliveryRates?.some((r) => !r.enabled) && (
+                // Places the shop switched off: kept folded, to switch one on again.
+                <details className="admin-edit admin-folded">
+                  <summary>
+                    {lang(locale, 'Lieux désactivés', 'أماكن معطّلة', 'Places switched off')} (
+                    {d.deliveryRates.filter((r) => !r.enabled).length})
+                  </summary>
+                  <ul className="plain-list panel-list">
+                    {d.deliveryRates
+                      .filter((r) => !r.enabled)
+                      .map((r) => (
+                        <li key={r.destinationId}>
+                          <span>
+                            <strong>{r.name}</strong>
+                          </span>
+                          <DeliveryRateForm locale={locale} sellerId={d.seller.sellerId} rate={r} />
+                        </li>
+                      ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+          </div>
 
           <div className="admin-grid">
             <section className="panel" aria-labelledby="orders">

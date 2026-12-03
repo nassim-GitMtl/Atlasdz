@@ -25,6 +25,7 @@ export type CatalogRepositoryPort = Pick<
   | 'submitProduct'
   | 'reviewProduct'
   | 'autoApproveSubmission'
+  | 'findOffer'
   | 'getModerationSettings'
   | 'setAutoApprove'
 >;

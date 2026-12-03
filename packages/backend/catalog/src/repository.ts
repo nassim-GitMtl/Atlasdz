@@ -60,6 +60,8 @@ export class CatalogWriteError extends Error {
 export interface CatalogWriteContext {
   readonly actorUserId: string;
   readonly correlationId: string;
+  /** Staff acting on a seller's offer from Admin (recorded as staff, not as the seller). */
+  readonly staff?: boolean;
 }
 
 /** A promotion counts from its start until (excluding) its end, in database time. */
@@ -452,7 +454,8 @@ async function recordMutation(
   automatic = false,
 ): Promise<void> {
   const actorType =
-    !automatic && (action === 'offer.activated' || action === 'offer.rejected')
+    context.staff === true ||
+    (!automatic && (action === 'offer.activated' || action === 'offer.rejected'))
       ? 'staff'
       : 'seller_user';
   const time = await client.query<{ occurredAt: Date }>('SELECT clock_timestamp() AS "occurredAt"');
@@ -1042,6 +1045,15 @@ export class PostgresCatalogRepository {
       [UuidSchema.parse(actorSellerId)],
     );
     return result.rows.map((row: unknown) => SellerOfferSchema.parse(row));
+  }
+
+  /** Any offer by id (staff tools), whoever sells it. */
+  public async findOffer(offerId: string): Promise<SellerOffer | null> {
+    const result = await this.pool.query(
+      `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE id = $1`,
+      [UuidSchema.parse(offerId)],
+    );
+    return result.rows[0] ? SellerOfferSchema.parse(result.rows[0]) : null;
   }
 
   public async listPendingOffers(): Promise<readonly SellerOffer[]> {

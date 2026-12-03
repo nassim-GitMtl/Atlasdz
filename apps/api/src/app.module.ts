@@ -21,6 +21,7 @@ import {
 import {
   DeliveryDestinationsController,
   SellerDeliveryController,
+  AdminDeliveryController,
 } from './commerce/delivery.controller.js';
 import type {
   LiveCheckoutPolicy,
@@ -336,6 +337,7 @@ export class AppModule {
         SellerOrdersController,
         DeliveryDestinationsController,
         SellerDeliveryController,
+        AdminDeliveryController,
         OrderNotificationsController,
         StockAlertsController,
         ProductQuestionsController,

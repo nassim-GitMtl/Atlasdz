@@ -2428,6 +2428,66 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(detail.body.users[0].email, 'boutique@example.dz');
     assert.ok(detail.body.offers.some((o: { offerId: string }) => o.offerId === offer.body.id));
     assert.ok(detail.body.orders.length >= 1);
+    // Everything else the shop has (proposals, discount codes, delivery prices), and staff
+    // corrections: shop profile, offer price and stock, codes, delivery price.
+    assert.ok(Array.isArray(detail.body.products));
+    assert.ok(detail.body.coupons.length >= 1);
+    const shopRate = detail.body.deliveryRates.find((r: { enabled: boolean }) => r.enabled);
+    assert.ok(shopRate, 'an enabled delivery price is listed');
+    const profile = {
+      name: 'Boutique corrigée',
+      descriptionFr: 'Description corrigée par l’équipe',
+      descriptionAr: 'وصف صححه الفريق',
+    };
+    await http()
+      .post(`/api/v1/admin/sellers/${sellerId}/profile`)
+      .set(bearer(seller))
+      .send(profile)
+      .expect(403);
+    await http()
+      .post(`/api/v1/admin/sellers/${sellerId}/profile`)
+      .set(bearer(staff))
+      .send(profile)
+      .expect(200);
+    const before = await http()
+      .get(`/api/v1/seller/offers/${offer.body.id}`)
+      .set(bearer(seller))
+      .expect(200);
+    const staffTerms = await http()
+      .post(`/api/v1/admin/offers/${offer.body.id}/terms`)
+      .set(bearer(staff))
+      .send({
+        priceMinor: before.body.priceMinor + 100,
+        availableQuantity: before.body.availableQuantity + 1,
+        expectedVersion: before.body.rowVersion,
+      })
+      .expect((response) => assert.ok([200, 201].includes(response.status), response.text));
+    assert.equal(staffTerms.body.priceMinor, before.body.priceMinor + 100);
+    assert.equal(staffTerms.body.availableQuantity, before.body.availableQuantity + 1);
+    const code = detail.body.coupons[0].couponId as string;
+    await http().post(`/api/v1/admin/coupons/${code}/off`).set(bearer(staff)).expect(200);
+    const after = await http()
+      .get(`/api/v1/admin/sellers/${sellerId}/detail`)
+      .set(bearer(staff))
+      .expect(200);
+    assert.equal(after.body.seller.name, profile.name);
+    assert.equal(
+      after.body.coupons.find((c: { couponId: string }) => c.couponId === code).active,
+      false,
+    );
+    await http().post(`/api/v1/admin/coupons/${code}/delete`).set(bearer(staff)).expect(200);
+    await http().post(`/api/v1/admin/coupons/${code}/delete`).set(bearer(staff)).expect(404);
+    const fee = await http()
+      .post(`/api/v1/admin/sellers/${sellerId}/delivery/${shopRate.destinationId}`)
+      .set(bearer(staff))
+      .send({
+        expectedVersion: shopRate.version,
+        enabled: true,
+        shippingFeeMinor: shopRate.shippingFeeMinor + 1000,
+        codCollector: shopRate.codCollector,
+      })
+      .expect(200);
+    assert.equal(fee.body.shippingFeeMinor, shopRate.shippingFeeMinor + 1000);
     await http()
       .post(`/api/v1/admin/offers/${offer.body.id}/status`)
       .set(bearer(staff))

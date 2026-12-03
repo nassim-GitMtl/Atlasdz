@@ -17,11 +17,16 @@ import {
   removeSellerVerification,
   verifySeller,
   setSellerStatus,
+  changeCoupon,
+  setOfferTerms,
+  setSellerDeliveryRate,
+  updateSellerProfile,
   updateCategory,
   inviteStaff,
   removeStaff,
 } from '@/lib/admin';
 import { setAutoApprove } from '@/lib/api';
+import { parseDinars, parseStock } from '@/lib/quick-edit';
 import { trustedMutationOrigin } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -139,6 +144,12 @@ export async function accountAction(_s: AdminState, form: FormData): Promise<Adm
       return run((token) => deleteReviewAdmin(token, id));
     case 'close-customer':
       return run((token) => closeCustomer(token, id));
+    case 'coupon-on':
+      return run((token) => changeCoupon(token, id, 'on'));
+    case 'coupon-off':
+      return run((token) => changeCoupon(token, id, 'off'));
+    case 'delete-coupon':
+      return run((token) => changeCoupon(token, id, 'delete'));
     default:
       return { error: 'invalid' };
   }
@@ -213,4 +224,61 @@ export async function autoApproveAction(
   revalidatePath('/moderation');
   revalidatePath('/moderation/products');
   return approved ? { ...state, approved } : state;
+}
+
+/** The shop's public name and description, corrected by staff. */
+export async function sellerProfileAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const profile = {
+    name: str(form, 'name'),
+    descriptionFr: str(form, 'descriptionFr'),
+    descriptionAr: str(form, 'descriptionAr'),
+  };
+  if (!UUID.test(sellerId) || !profile.name || !profile.descriptionFr || !profile.descriptionAr)
+    return { error: 'invalid' };
+  return run((token) => updateSellerProfile(token, sellerId, profile));
+}
+
+/** An offer's price (dinars) and stock, corrected by staff; other terms stay. */
+export async function offerTermsAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const offerId = str(form, 'offerId');
+  const priceMinor = parseDinars(str(form, 'price'));
+  const availableQuantity = parseStock(str(form, 'stock'));
+  const expectedVersion = Number(str(form, 'version'));
+  if (
+    !UUID.test(offerId) ||
+    priceMinor === undefined ||
+    availableQuantity === undefined ||
+    !Number.isSafeInteger(expectedVersion) ||
+    expectedVersion < 1
+  )
+    return { error: 'invalid' };
+  return run((token) =>
+    setOfferTerms(token, offerId, { priceMinor, availableQuantity, expectedVersion }),
+  );
+}
+
+/** A shop's delivery price for one place (dinars), or that place switched on or off. */
+export async function deliveryRateAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const destinationId = str(form, 'destinationId');
+  const fee = str(form, 'fee');
+  const shippingFeeMinor = fee === '0' ? 0 : parseDinars(fee);
+  const expectedVersion = Number(str(form, 'version'));
+  const codCollector = str(form, 'codCollector') === 'SELLER_COURIER' ? 'SELLER_COURIER' : 'SELLER';
+  if (
+    !UUID.test(sellerId) ||
+    !UUID.test(destinationId) ||
+    shippingFeeMinor === undefined ||
+    !Number.isSafeInteger(expectedVersion)
+  )
+    return { error: 'invalid' };
+  return run((token) =>
+    setSellerDeliveryRate(token, sellerId, destinationId, {
+      expectedVersion,
+      enabled: str(form, 'enabled') === 'on',
+      shippingFeeMinor,
+      codCollector,
+    }),
+  );
 }

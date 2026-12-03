@@ -304,6 +304,51 @@ export class AccountAdminController {
     return { sellerId: id, status: 'CLOSED' };
   }
 
+  @Post('sellers/:id/profile')
+  @HttpCode(200)
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'admin.accounts.seller_profile')
+  public async sellerProfile(
+    @Req() request: StaffRequest,
+    @Param('id') id: string,
+    @Body() input: unknown,
+  ) {
+    const actor = staff(request);
+    const raw = body(input, ['name', 'descriptionFr', 'descriptionAr']);
+    const text = (key: string, max: number) => {
+      const value = raw[key];
+      if (typeof value !== 'string' || value.trim().length < 1 || value.trim().length > max)
+        invalid(key);
+      return value.trim();
+    };
+    const profile = {
+      name: text('name', 160),
+      descriptionFr: text('descriptionFr', 8000),
+      descriptionAr: text('descriptionAr', 8000),
+    };
+    if (!(await this.accounts.updateSellerProfile(uuid(id), profile, actor, request.correlationId)))
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { sellerId: id, status: 'UPDATED' };
+  }
+
+  @Post('coupons/:id/:change')
+  @HttpCode(200)
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'admin.accounts.coupon')
+  public async coupon(
+    @Req() request: StaffRequest,
+    @Param('id') id: string,
+    @Param('change') change: string,
+  ) {
+    const actor = staff(request);
+    const kind =
+      change === 'on' ? 'ON' : change === 'off' ? 'OFF' : change === 'delete' ? 'DELETE' : null;
+    if (kind === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    if (!(await this.accounts.changeCoupon(uuid(id), kind, actor, request.correlationId)))
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { couponId: id, change: kind };
+  }
+
   @Post('offers/:id/status')
   @HttpCode(200)
   @RequirePermission('account.manage', GLOBAL)

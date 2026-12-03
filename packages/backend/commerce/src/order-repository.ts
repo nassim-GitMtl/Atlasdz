@@ -411,8 +411,16 @@ export class PostgresOrderRepository {
     destinationId: string,
     input: SetSellerDeliveryRateInput,
     correlationId: string,
+    actorType: 'seller_user' | 'staff' = 'seller_user',
   ) {
-    return this.delivery.setSellerRate(sellerId, actorId, destinationId, input, correlationId);
+    return this.delivery.setSellerRate(
+      sellerId,
+      actorId,
+      destinationId,
+      input,
+      correlationId,
+      actorType,
+    );
   }
   applySellerRatePlan(
     sellerId: string,

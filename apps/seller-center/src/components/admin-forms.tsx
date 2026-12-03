@@ -11,6 +11,9 @@ import {
   updateCategoryAction,
   verifySellerAction,
   autoApproveAction,
+  deliveryRateAction,
+  offerTermsAction,
+  sellerProfileAction,
   type AdminState,
 } from '@/app/admin/actions';
 import type { AdminCategory, AdminReview, AdminSeller } from '@/lib/admin';
@@ -487,6 +490,207 @@ export function AutoApproveForm({
           )}
         </p>
       )}
+    </form>
+  );
+}
+
+/** Saved / not saved, next to the button of a staff correction. */
+function Saved({ state, locale }: { readonly state: AdminState; readonly locale: Locale }) {
+  const say = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  if (state.done)
+    return (
+      <small role="status" className="saved-note">
+        {say('Enregistré', 'تم الحفظ', 'Saved')}
+      </small>
+    );
+  if (!state.error) return null;
+  return (
+    <small role="alert" className="reject-reason">
+      {state.error === 'conflict'
+        ? say(
+            'Modifié ailleurs entre-temps : rechargez la page.',
+            'عُدّل في مكان آخر: أعد تحميل الصفحة.',
+            'Changed elsewhere meanwhile: reload the page.',
+          )
+        : state.error === 'invalid'
+          ? say('Valeur refusée.', 'قيمة مرفوضة.', 'Value refused.')
+          : say('Non enregistré, réessayez.', 'لم يُحفظ، أعد المحاولة.', 'Not saved, try again.')}
+    </small>
+  );
+}
+
+/** The shop's public name and descriptions, corrected by staff. */
+export function SellerProfileForm({
+  locale,
+  sellerId,
+  name,
+  descriptionFr,
+  descriptionAr,
+}: {
+  readonly locale: Locale;
+  readonly sellerId: string;
+  readonly name: string;
+  readonly descriptionFr: string;
+  readonly descriptionAr: string;
+}) {
+  const [state, action, pending] = useActionState(sellerProfileAction, {});
+  const say = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  return (
+    <details className="admin-edit">
+      <summary>
+        {say(
+          'Modifier le nom et la description',
+          'تعديل الاسم والوصف',
+          'Edit name and description',
+        )}
+      </summary>
+      <form action={action} className="offer-form">
+        <input type="hidden" name="sellerId" value={sellerId} />
+        <div className="field">
+          <label htmlFor="shop-name">{say('Nom de la boutique', 'اسم المتجر', 'Shop name')}</label>
+          <input id="shop-name" name="name" defaultValue={name} maxLength={160} required />
+        </div>
+        <div className="field">
+          <label htmlFor="shop-fr">
+            {say('Description — français', 'الوصف — بالفرنسية', 'Description — French')}
+          </label>
+          <textarea
+            id="shop-fr"
+            name="descriptionFr"
+            defaultValue={descriptionFr}
+            maxLength={8000}
+            rows={4}
+            required
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="shop-ar">
+            {say('Description — arabe', 'الوصف — بالعربية', 'Description — Arabic')}
+          </label>
+          <textarea
+            id="shop-ar"
+            name="descriptionAr"
+            lang="ar"
+            dir="rtl"
+            defaultValue={descriptionAr}
+            maxLength={8000}
+            rows={4}
+            required
+          />
+        </div>
+        <button className="button" type="submit" disabled={pending}>
+          {say('Enregistrer', 'حفظ', 'Save')}
+        </button>
+        <Saved state={state} locale={locale} />
+      </form>
+    </details>
+  );
+}
+
+/** An offer's price and stock, corrected by staff in the vendor's offer list. */
+export function OfferTermsForm({
+  locale,
+  offerId,
+  version,
+  price,
+  stock,
+  title,
+}: {
+  readonly locale: Locale;
+  readonly offerId: string;
+  readonly version: number;
+  readonly price: string;
+  readonly stock: number;
+  readonly title: string;
+}) {
+  const [state, action, pending] = useActionState(offerTermsAction, {});
+  const say = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="offerId" value={offerId} />
+      <input type="hidden" name="version" value={version} />
+      <input
+        name="price"
+        defaultValue={price}
+        inputMode="decimal"
+        dir="ltr"
+        maxLength={14}
+        aria-label={`${say('Prix (DA)', 'السعر (دج)', 'Price (DA)')} · ${title}`}
+      />
+      <span className="admin-inline__unit" aria-hidden="true">
+        DA
+      </span>
+      <input
+        name="stock"
+        defaultValue={stock}
+        inputMode="numeric"
+        dir="ltr"
+        maxLength={7}
+        aria-label={`${say('Stock', 'المخزون', 'Stock')} · ${title}`}
+      />
+      <span className="admin-inline__unit" aria-hidden="true">
+        {say('en stock', 'في المخزون', 'in stock')}
+      </span>
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {say('Enregistrer', 'حفظ', 'Save')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+/** One delivery place of a shop: its price, and whether the shop delivers there. */
+export function DeliveryRateForm({
+  locale,
+  sellerId,
+  rate,
+}: {
+  readonly locale: Locale;
+  readonly sellerId: string;
+  readonly rate: {
+    readonly destinationId: string;
+    readonly name: string;
+    readonly enabled: boolean;
+    readonly shippingFeeMinor: number;
+    readonly codCollector: 'SELLER' | 'SELLER_COURIER';
+    readonly version: number;
+  };
+}) {
+  const [state, action, pending] = useActionState(deliveryRateAction, {});
+  const say = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  const fee =
+    rate.shippingFeeMinor % 100 === 0
+      ? String(rate.shippingFeeMinor / 100)
+      : (rate.shippingFeeMinor / 100).toFixed(2);
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="sellerId" value={sellerId} />
+      <input type="hidden" name="destinationId" value={rate.destinationId} />
+      <input type="hidden" name="version" value={rate.version} />
+      <input type="hidden" name="codCollector" value={rate.codCollector} />
+      <input
+        name="fee"
+        defaultValue={fee}
+        inputMode="decimal"
+        dir="ltr"
+        maxLength={14}
+        aria-label={`${say('Prix de livraison (DA)', 'سعر التوصيل (دج)', 'Delivery price (DA)')} · ${rate.name}`}
+      />
+      <span className="admin-inline__unit" aria-hidden="true">
+        DA
+      </span>
+      <label className="admin-inline__check">
+        <input type="checkbox" name="enabled" value="on" defaultChecked={rate.enabled} />
+        {say('Livre ici', 'يوصل هنا', 'Delivers here')}
+      </label>
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {say('Enregistrer', 'حفظ', 'Save')}
+      </button>
+      <Saved state={state} locale={locale} />
     </form>
   );
 }

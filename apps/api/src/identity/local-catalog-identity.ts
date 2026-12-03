@@ -55,6 +55,9 @@ const accounts = {
       { id: fixtureId('47'), code: 'support.escalations' },
       { id: fixtureId('49'), code: 'product.review' },
       { id: fixtureId('51'), code: 'review.moderate' },
+      // Vendor pages in Admin: see a shop in full, correct or remove what it has.
+      { id: fixtureId('54'), code: 'seller.approve' },
+      { id: fixtureId('55'), code: 'account.manage' },
     ],
   },
   customer: {

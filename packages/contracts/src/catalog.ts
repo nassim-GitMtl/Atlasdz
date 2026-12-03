@@ -568,3 +568,12 @@ export const ModerationSettingsSchema = z
   .strict();
 export type ModerationSettings = z.infer<typeof ModerationSettingsSchema>;
 export const SetAutoApproveInputSchema = z.object({ autoApprove: z.boolean() }).strict();
+
+/** Staff correct an offer's price and stock (Admin, vendor page); other terms stay. */
+export const AdminOfferTermsInputSchema = z
+  .object({
+    priceMinor: z.number().int().positive().max(2_000_000_000),
+    availableQuantity: z.number().int().min(0).max(1_000_000),
+    expectedVersion: z.number().int().min(1).max(2_147_483_646),
+  })
+  .strict();

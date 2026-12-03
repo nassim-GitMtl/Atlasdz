@@ -198,6 +198,12 @@ cookie): tabs count the offers and "Stock faible" filters; selected offers go ou
 back from the API (then put back); no accessibility findings or sideways scroll, computer and
 phone.
 
+`vendor-admin.mjs` (Seller Center on 3002 or `ATLAS_SELLER_URL`, API session cookies): the
+Admin vendor page lists offers, proposed products, discount codes and delivery prices; staff
+change an offer price, the shop name, a delivery price, switch a code off and delete it;
+everything is put back. `auto-approve.mjs`: the automatic approval switch and the guided
+product form (the switch is turned off again at the end).
+
 `gallery.mjs` (same stack, plus Seller Center on 3002): a seller adds extra photos in Seller
 Center, makes one the main photo and removes another; shop and app thumbnails switch the large
 photo; a staff account made with `create-staff` takes down an extra photo by its address.

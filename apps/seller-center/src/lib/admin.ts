@@ -192,6 +192,8 @@ const SellerDetail = z.object({
       priceMinor: z.number(),
       availableQuantity: z.number(),
       status: z.string(),
+      /** Needed to correct price and stock (absent from an older API). */
+      version: z.number().optional(),
       promotion: z.object({ priceMinor: z.number(), endsAt: z.string().nullable() }).nullable(),
     }),
   ),
@@ -216,6 +218,47 @@ const SellerDetail = z.object({
     }),
   ),
   activeDeliveryRates: z.number(),
+  /** Everything else the shop has (optional: an older API leaves them out). */
+  products: z
+    .array(
+      z.object({
+        submissionId: z.uuid(),
+        status: z.string(),
+        title: z.object({ fr: z.string(), ar: z.string() }),
+        category: z.string(),
+        productId: z.uuid().nullable(),
+        reviewReason: z.string().nullable(),
+        createdAt: z.string(),
+      }),
+    )
+    .optional(),
+  coupons: z
+    .array(
+      z.object({
+        couponId: z.uuid(),
+        code: z.string(),
+        percentOff: z.number(),
+        minSubtotalMinor: z.number(),
+        maxUses: z.number().nullable(),
+        usedCount: z.number(),
+        endsAt: z.string().nullable(),
+        active: z.boolean(),
+      }),
+    )
+    .optional(),
+  deliveryRates: z
+    .array(
+      z.object({
+        destinationId: z.uuid(),
+        kind: z.string(),
+        name: z.string(),
+        enabled: z.boolean(),
+        shippingFeeMinor: z.number(),
+        codCollector: z.enum(['SELLER', 'SELLER_COURIER']),
+        version: z.number(),
+      }),
+    )
+    .optional(),
 });
 export type AdminSellerDetail = z.infer<typeof SellerDetail>;
 const Done = z.object({}).passthrough();
@@ -229,6 +272,36 @@ export const verifySeller = (token: string, id: string) =>
   });
 export const removeSellerVerification = (token: string, id: string, reason: string) =>
   call(`/api/v1/admin/sellers/${path(id)}/verification/remove`, Done, token, { reason });
+/** Staff corrections on the vendor page. */
+export const updateSellerProfile = (
+  token: string,
+  id: string,
+  profile: { name: string; descriptionFr: string; descriptionAr: string },
+) => call(`/api/v1/admin/sellers/${path(id)}/profile`, Done, token, profile);
+export const changeCoupon = (token: string, id: string, change: 'on' | 'off' | 'delete') =>
+  call(`/api/v1/admin/coupons/${path(id)}/${change}`, Done, token, {});
+export const setOfferTerms = (
+  token: string,
+  id: string,
+  terms: { priceMinor: number; availableQuantity: number; expectedVersion: number },
+) => call(`/api/v1/admin/offers/${path(id)}/terms`, Done, token, terms);
+export const setSellerDeliveryRate = (
+  token: string,
+  sellerId: string,
+  destinationId: string,
+  rate: {
+    expectedVersion: number;
+    enabled: boolean;
+    shippingFeeMinor: number;
+    codCollector: 'SELLER' | 'SELLER_COURIER';
+  },
+) =>
+  call(
+    `/api/v1/admin/sellers/${path(sellerId)}/delivery/${path(destinationId)}`,
+    Done,
+    token,
+    rate,
+  );
 export const closeSeller = (token: string, id: string) =>
   call(`/api/v1/admin/sellers/${path(id)}/close`, Done, token, {});
 export const setOfferStatusAdmin = (token: string, id: string, status: 'SUSPENDED' | 'APPROVED') =>

@@ -97,9 +97,11 @@ describe('route access inventory', () => {
     }
 
     assert.deepEqual(inventory.sort(), [
+      'AdminDeliveryController.set:permission-protected',
       'AdminOffersController.approve:permission-protected',
       'AdminOffersController.list:permission-protected',
       'AdminOffersController.reject:permission-protected',
+      'AdminOffersController.terms:permission-protected',
       'AdminProductsController.catalogProducts:permission-protected',
       'AdminProductsController.list:permission-protected',
       'AdminProductsController.review:permission-protected',

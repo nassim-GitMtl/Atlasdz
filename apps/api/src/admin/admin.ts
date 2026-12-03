@@ -513,6 +513,60 @@ export class AccountAdminService {
     );
     const row = seller.rows[0];
     if (!row) return null;
+    // Everything else the shop has: product proposals, discount codes, delivery prices.
+    const [submissions, coupons, rates] = await Promise.all([
+      this.pool.query<{
+        id: string;
+        status: string;
+        title_fr: string;
+        title_ar: string;
+        category: string;
+        product_id: string | null;
+        review_reason: string | null;
+        created_at: Date;
+      }>(
+        `SELECT s.id, s.status, s.title_fr, s.title_ar, c.title_fr AS category, s.product_id,
+           s.review_reason, s.created_at
+         FROM catalog.product_submissions s JOIN catalog.categories c ON c.id = s.category_id
+         WHERE s.seller_id = $1 ORDER BY s.created_at DESC LIMIT 200`,
+        [sellerId],
+      ),
+      this.pool.query<{
+        id: string;
+        code: string;
+        percent_off: number;
+        min_subtotal_minor: string;
+        max_uses: number | null;
+        used_count: number;
+        ends_at: Date | null;
+        active: boolean;
+      }>(
+        `SELECT id, code, percent_off, min_subtotal_minor, max_uses, used_count, ends_at, active
+         FROM sellers.coupons WHERE seller_id = $1 ORDER BY created_at DESC LIMIT 200`,
+        [sellerId],
+      ),
+      this.pool.query<{
+        destination_id: string;
+        kind: string;
+        name: string;
+        enabled: boolean;
+        fee: number;
+        cod_collector: string;
+        version: number;
+      }>(
+        `SELECT w.id AS destination_id, 'WILAYA' AS kind, w.code || ' ' || w.name_fr AS name,
+           r.enabled, r.shipping_fee_minor AS fee, r.cod_collector, r.row_version AS version
+         FROM sellers.wilaya_delivery_rates r JOIN locations.wilayas w ON w.id = r.wilaya_id
+         WHERE r.seller_id = $1
+         UNION ALL
+         SELECT c.id, 'COMMUNE', c.name_fr, r.enabled, r.shipping_fee_minor, r.cod_collector,
+           r.row_version
+         FROM sellers.delivery_rates r JOIN locations.communes c ON c.id = r.commune_id
+         WHERE r.seller_id = $1
+         ORDER BY 2 DESC, 3 LIMIT 500`,
+        [sellerId],
+      ),
+    ]);
     const [users, offers, orders, counts, reviews, coverage] = await Promise.all([
       this.pool.query<{
         id: string;
@@ -539,9 +593,10 @@ export class AccountAdminService {
         status: string;
         promo_price_minor: number | null;
         promo_ends_at: Date | null;
+        row_version: number;
       }>(
         `SELECT o.id, p.title_fr, p.title_ar, p.id AS product_id, o.price_minor,
-           o.available_quantity, o.status, o.promo_price_minor, o.promo_ends_at
+           o.available_quantity, o.status, o.promo_price_minor, o.promo_ends_at, o.row_version
          FROM offers.offers o JOIN catalog.products p ON p.id = o.product_id
          WHERE o.seller_id = $1 ORDER BY o.created_at DESC LIMIT 200`,
         [sellerId],
@@ -588,6 +643,34 @@ export class AccountAdminService {
         .catch(() => ({ rows: [{ count: '0' }] })),
     ]);
     return {
+      products: submissions.rows.map((p) => ({
+        submissionId: p.id,
+        status: p.status,
+        title: { fr: p.title_fr, ar: p.title_ar },
+        category: p.category,
+        productId: p.product_id,
+        reviewReason: p.review_reason,
+        createdAt: p.created_at.toISOString(),
+      })),
+      coupons: coupons.rows.map((c) => ({
+        couponId: c.id,
+        code: c.code,
+        percentOff: c.percent_off,
+        minSubtotalMinor: Number(c.min_subtotal_minor),
+        maxUses: c.max_uses,
+        usedCount: c.used_count,
+        endsAt: c.ends_at?.toISOString() ?? null,
+        active: c.active,
+      })),
+      deliveryRates: rates.rows.map((r) => ({
+        destinationId: r.destination_id,
+        kind: r.kind,
+        name: r.name,
+        enabled: r.enabled,
+        shippingFeeMinor: r.fee,
+        codCollector: r.cod_collector,
+        version: r.version,
+      })),
       seller: {
         sellerId: row.id,
         slug: row.slug,
@@ -615,6 +698,7 @@ export class AccountAdminService {
         priceMinor: o.price_minor,
         availableQuantity: o.available_quantity,
         status: o.status,
+        version: o.row_version,
         promotion:
           o.promo_price_minor === null
             ? null
@@ -641,6 +725,56 @@ export class AccountAdminService {
   }
 
   /** Staff take an offer off sale (SUSPENDED) or put a suspended one back on sale. */
+  /** Staff correct the shop's public name and description (French and Arabic). */
+  public async updateSellerProfile(
+    sellerId: string,
+    profile: { name: string; descriptionFr: string; descriptionAr: string },
+    actorId: string,
+    correlationId: string,
+  ): Promise<boolean> {
+    return this.transaction(async (db) => {
+      const updated = await db.query(
+        `UPDATE sellers.sellers SET name = $2, description_fr = $3, description_ar = $4
+         WHERE id = $1 AND closed_at IS NULL`,
+        [sellerId, profile.name, profile.descriptionFr, profile.descriptionAr],
+      );
+      if (updated.rowCount !== 1) return false;
+      await this.audit(db, actorId, 'seller.profile_updated', 'seller', sellerId, correlationId, {
+        name: profile.name,
+      });
+      return true;
+    });
+  }
+
+  /** Switches a seller's discount code on or off, or deletes it (orders keep their copy). */
+  public async changeCoupon(
+    couponId: string,
+    change: 'ON' | 'OFF' | 'DELETE',
+    actorId: string,
+    correlationId: string,
+  ): Promise<boolean> {
+    return this.transaction(async (db) => {
+      const done =
+        change === 'DELETE'
+          ? await db.query('DELETE FROM sellers.coupons WHERE id = $1', [couponId])
+          : await db.query('UPDATE sellers.coupons SET active = $2 WHERE id = $1', [
+              couponId,
+              change === 'ON',
+            ]);
+      if (done.rowCount !== 1) return false;
+      await this.audit(
+        db,
+        actorId,
+        change === 'DELETE' ? 'coupon.deleted' : 'coupon.status_changed',
+        'coupon',
+        couponId,
+        correlationId,
+        { change },
+      );
+      return true;
+    });
+  }
+
   public async setOfferStatus(
     offerId: string,
     status: 'SUSPENDED' | 'APPROVED',

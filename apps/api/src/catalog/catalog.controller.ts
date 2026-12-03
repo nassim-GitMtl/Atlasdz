@@ -8,6 +8,7 @@ import {
   CreateOfferInputSchema,
   ListProductsInputSchema,
   ModerationSettingsSchema,
+  AdminOfferTermsInputSchema,
   SafeApplicationError,
   SetAutoApproveInputSchema,
   RejectOfferInputSchema,
@@ -232,6 +233,45 @@ export class AdminOffersController {
     try {
       return SellerOfferSchema.parse(
         await this.catalog.approveOffer(principal.userId, offerId, request.correlationId),
+      );
+    } catch (error) {
+      return translateWriteError(error);
+    }
+  }
+
+  /** Staff correct an offer's price and stock from the vendor page (other terms unchanged). */
+  @Post(':offerId/terms')
+  @RequirePermission('account.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.offers.admin_terms')
+  public async terms(
+    @Req() request: CatalogRequest,
+    @Param('offerId') offerId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'staff' || principal.scope.type !== 'GLOBAL') {
+      throw new SafeApplicationError('FORBIDDEN');
+    }
+    if (!UuidSchema.safeParse(offerId).success)
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const input = AdminOfferTermsInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    const offer = await this.catalog.findOffer(offerId);
+    if (offer === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    try {
+      return SellerOfferSchema.parse(
+        await this.catalog.updateOffer(
+          offer.sellerId,
+          offerId,
+          {
+            priceMinor: input.data.priceMinor,
+            availableQuantity: input.data.availableQuantity,
+            handlingDays: offer.handlingDays,
+            preorder: offer.preorder ?? null,
+            expectedVersion: input.data.expectedVersion,
+          },
+          { actorUserId: principal.userId, correlationId: request.correlationId, staff: true },
+        ),
       );
     } catch (error) {
       return translateWriteError(error);
