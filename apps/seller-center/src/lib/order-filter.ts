@@ -29,7 +29,7 @@ const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toL
 
 /**
  * Orders in a tab that match a search on the customer name, phone (digits only), order number
- * or product title. Newest first is kept from the API order.
+ * or product title. Pending decisions are prioritised by deadline in the action inbox only.
  */
 export function filterOrders(
   orders: readonly SellerOrder[],
@@ -54,8 +54,20 @@ export function filterOrders(
   const found = orders.filter(matches);
   const inTab = (order: SellerOrder, which: OrderTab) =>
     which === 'all' || TAB_STATUSES[which].includes(order.status);
+  const items = found.filter((order) => inTab(order, tab));
+  if (tab === 'todo')
+    items.sort((a, b) => {
+      const awaiting =
+        Number(b.status === 'AWAITING_SELLER') - Number(a.status === 'AWAITING_SELLER');
+      return (
+        awaiting ||
+        (a.status === 'AWAITING_SELLER' && b.status === 'AWAITING_SELLER'
+          ? a.acceptanceDeadline.localeCompare(b.acceptanceDeadline)
+          : 0)
+      );
+    });
   return {
-    items: found.filter((order) => inTab(order, tab)),
+    items,
     counts: {
       todo: found.filter((order) => inTab(order, 'todo')).length,
       shipped: found.filter((order) => inTab(order, 'shipped')).length,

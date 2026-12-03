@@ -30,6 +30,9 @@ const TEXT_FIELDS = [
   'descriptionEn',
   'variantKind',
   'variantLabels',
+  'price',
+  'quantity',
+  'handlingDays',
   ...PRODUCT_SPEC_KEYS.map(specField),
 ] as const;
 type Fields = Readonly<Record<string, string>>;
@@ -46,11 +49,13 @@ export function ProductForm({
   requestId,
   categories,
   revision,
+  singlePage = false,
 }: {
   readonly locale: Locale;
   readonly requestId: string;
   readonly categories: readonly ProductSubmission['category'][];
   readonly revision?: ProductSubmission;
+  readonly singlePage?: boolean;
 }) {
   const [state, action, pending] = useActionState(submitProductAction, {});
   const t = productsCopy[locale];
@@ -84,6 +89,7 @@ export function ProductForm({
     Object.fromEntries(TEXT_FIELDS.map((key) => [key, String(initial[key] ?? '')])),
   );
   const [photos, setPhotos] = useState<readonly (string | null)[]>([null, null]);
+  const [photoNames, setPhotoNames] = useState<readonly string[]>(['', '']);
   const [hasDraft, setHasDraft] = useState(false);
   const sections = useRef<Partial<Record<StepKey, HTMLElement | null>>>({});
   const draftKey = `atlas.product-draft${revision ? `.${revision.id}` : ''}`;
@@ -110,8 +116,27 @@ export function ProductForm({
   }, [draftKey, state.values]);
   // A refused proposal comes back on the last step with its message.
   useEffect(() => {
-    if (state.error) setStep(steps.length - 1);
-  }, [state, steps.length]);
+    if (state.error) {
+      setStep(steps.length - 1);
+      // React resets native file controls after the action. Keep the preview honest too,
+      // and restore text drafts so a failed save never discards the seller's work.
+      setPhotos((now) => {
+        now.forEach((url) => {
+          if (url) URL.revokeObjectURL(url);
+        });
+        return [null, null];
+      });
+      setPhotoNames(['', '']);
+      if (state.values) {
+        try {
+          localStorage.setItem(draftKey, JSON.stringify(state.values));
+          setHasDraft(true);
+        } catch {
+          /* Storage may be unavailable; entered text is still kept in the form. */
+        }
+      }
+    }
+  }, [state, steps.length, draftKey]);
   const set = (key: string, value: string) => {
     setFields((now) => {
       const next = { ...now, [key]: value };
@@ -187,7 +212,7 @@ export function ProductForm({
         {key.startsWith('title') ? (
           <input {...props} maxLength={500} />
         ) : (
-          <textarea {...props} maxLength={8000} rows={6} />
+          <textarea {...props} maxLength={8000} rows={singlePage ? 4 : 6} />
         )}
       </div>
     );
@@ -196,7 +221,7 @@ export function ProductForm({
   return (
     <form
       action={action}
-      className="offer-form product-form product-wizard"
+      className={`offer-form product-form product-wizard${singlePage ? ' product-editor' : ''}`}
       noValidate
       onSubmit={(event) => {
         // Every step is checked again; the first one with a missing field is shown.
@@ -204,6 +229,10 @@ export function ProductForm({
         if (index !== -1) {
           event.preventDefault();
           setStep(index);
+          if (singlePage) {
+            const invalid = invalidIn(steps[index] ?? 'review');
+            invalid?.closest('details')?.setAttribute('open', '');
+          }
           window.setTimeout(() => invalidIn(steps[index] ?? 'review')?.reportValidity(), 0);
           return;
         }
@@ -217,21 +246,24 @@ export function ProductForm({
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="requestId" value={initial.requestId} />
       <input type="hidden" name="revisionOfSubmissionId" value={initial.revisionOfSubmissionId} />
-      <ol className="wizard-steps">
-        {steps.map((key, index) => (
-          <li key={key} className={index < step ? 'is-done' : index === step ? 'is-now' : ''}>
-            <button
-              type="button"
-              onClick={() => index < step && go(index)}
-              disabled={index >= step}
-              aria-current={index === step ? 'step' : undefined}
-            >
-              <span aria-hidden="true">{index < step ? '✓' : index + 1}</span>
-              {STEP_LABELS[key][locale]}
-            </button>
-          </li>
-        ))}
-      </ol>
+      {singlePage && <input type="hidden" name="selling" value="yes" />}
+      {!singlePage && (
+        <ol className="wizard-steps">
+          {steps.map((key, index) => (
+            <li key={key} className={index < step ? 'is-done' : index === step ? 'is-now' : ''}>
+              <button
+                type="button"
+                onClick={() => index < step && go(index)}
+                disabled={index >= step}
+                aria-current={index === step ? 'step' : undefined}
+              >
+                <span aria-hidden="true">{index < step ? '✓' : index + 1}</span>
+                {STEP_LABELS[key][locale]}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       <div className="wizard-body">
         <div className="wizard-main">
           {state.error && (
@@ -245,7 +277,7 @@ export function ProductForm({
               ref={(el) => {
                 sections.current.photos = el;
               }}
-              hidden={current !== 'photos'}
+              hidden={!singlePage && current !== 'photos'}
               aria-labelledby="step-photos"
             >
               <h2 id="step-photos">{STEP_LABELS.photos[locale]}</h2>
@@ -253,23 +285,43 @@ export function ProductForm({
               {(['photo1', 'photo2'] as const).map((name, index) => (
                 <div className="field" key={name}>
                   <label htmlFor={name}>{index === 0 ? t.photoMain : t.photoSecond}</label>
-                  <input
-                    id={name}
-                    name={name}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    required={index === 0}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      setPhotos((now) =>
-                        now.map((url, i) => {
-                          if (i !== index) return url;
-                          if (url) URL.revokeObjectURL(url);
-                          return file ? URL.createObjectURL(file) : null;
-                        }),
-                      );
-                    }}
-                  />
+                  <div className={singlePage ? 'product-upload' : undefined}>
+                    <input
+                      id={name}
+                      name={name}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      required={index === 0}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        setPhotoNames((now) =>
+                          now.map((name, i) => (i === index ? (file?.name ?? '') : name)),
+                        );
+                        setPhotos((now) =>
+                          now.map((url, i) => {
+                            if (i !== index) return url;
+                            if (url) URL.revokeObjectURL(url);
+                            return file ? URL.createObjectURL(file) : null;
+                          }),
+                        );
+                      }}
+                    />
+                    {singlePage && (
+                      <span className="product-upload-content" aria-hidden="true">
+                        {photos[index] && <img src={photos[index]} alt="" />}
+                        <strong>
+                          {photoNames[index] ||
+                            lang(
+                              locale,
+                              'Choisir ou déposer une photo',
+                              'اختر صورة أو اسحبها هنا',
+                              'Choose or drop a photo',
+                            )}
+                        </strong>
+                        <small>JPEG, PNG, WebP · 5 Mo max.</small>
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </section>
@@ -278,7 +330,7 @@ export function ProductForm({
             ref={(el) => {
               sections.current.names = el;
             }}
-            hidden={current !== 'names'}
+            hidden={!singlePage && current !== 'names'}
             aria-labelledby="step-names"
           >
             <h2 id="step-names">{STEP_LABELS.names[locale]}</h2>
@@ -303,70 +355,150 @@ export function ProductForm({
             </div>
             {text('titleFr')}
             {text('titleAr')}
-            {text('titleEn')}
+            <details className="editor-optional" open={Boolean(fields['titleEn'])}>
+              <summary>
+                {lang(
+                  locale,
+                  'Nom en anglais (facultatif)',
+                  'الاسم بالإنجليزية (اختياري)',
+                  'English name (optional)',
+                )}
+              </summary>
+              {text('titleEn')}
+            </details>
           </section>
           <section
             ref={(el) => {
               sections.current.description = el;
             }}
-            hidden={current !== 'description'}
+            hidden={!singlePage && current !== 'description'}
             aria-labelledby="step-description"
           >
             <h2 id="step-description">{STEP_LABELS.description[locale]}</h2>
             {text('descriptionFr')}
             {text('descriptionAr')}
-            {text('descriptionEn')}
+            <details className="editor-optional" open={Boolean(fields['descriptionEn'])}>
+              <summary>
+                {lang(
+                  locale,
+                  'Description en anglais (facultatif)',
+                  'الوصف بالإنجليزية (اختياري)',
+                  'English description (optional)',
+                )}
+              </summary>
+              {text('descriptionEn')}
+            </details>
           </section>
           <section
             ref={(el) => {
               sections.current.details = el;
             }}
-            hidden={current !== 'details'}
+            hidden={!singlePage && current !== 'details'}
             aria-labelledby="step-details"
           >
-            <h2 id="step-details">{STEP_LABELS.details[locale]}</h2>
-            <fieldset className="spec-fields">
-              <legend>{t.optionsTitle}</legend>
-              <p className="muted">{t.optionsNote}</p>
-              <div className="field">
-                <label htmlFor="variantKind">{t.optionKind}</label>
-                <select {...field('variantKind')}>
-                  <option value="">{t.optionNone}</option>
-                  {VARIANT_KINDS.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {VARIANT_KIND_LABELS[kind][locale]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="variantLabels">{t.optionLabels}</label>
-                <input
-                  {...field('variantLabels')}
-                  maxLength={1300}
-                  aria-describedby="variantLabels-hint"
-                />
-                <p className="muted" id="variantLabels-hint">
-                  {t.optionLabelsHint} {revision?.variants ? t.optionsKept : ''}
+            {singlePage && (
+              <div className="product-selling">
+                <h2>{lang(locale, 'Prix et stock', 'السعر والمخزون', 'Price and stock')}</h2>
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="price">{common.price}</label>
+                    <input
+                      {...field('price')}
+                      required
+                      inputMode="decimal"
+                      maxLength={11}
+                      placeholder="2500"
+                      pattern="[0-9]{1,8}([.,][0-9]{1,2})?"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="quantity">{common.quantity}</label>
+                    <input
+                      {...field('quantity')}
+                      required
+                      type="number"
+                      min={0}
+                      max={1000000}
+                      step={1}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="handlingDays">{common.handling}</label>
+                    <input
+                      {...field('handlingDays')}
+                      required
+                      type="number"
+                      min={0}
+                      max={30}
+                      step={1}
+                    />
+                  </div>
+                </div>
+                <p className="muted">
+                  {lang(
+                    locale,
+                    'Avec plusieurs variantes, ce prix et ce stock sont appliqués à chacune. Vous pourrez les ajuster ensuite. Les tarifs de livraison restent configurés par commune.',
+                    'مع عدة خيارات، يطبق السعر والمخزون على كل خيار. يمكنك تعديلهما لاحقًا. تحدد رسوم التوصيل حسب البلدية.',
+                    'For multiple variants, this price and stock apply to each variant. You can adjust them later. Delivery rates remain configured per commune.',
+                  )}
                 </p>
               </div>
-            </fieldset>
-            <fieldset className="spec-fields">
-              <legend>{t.specsTitle}</legend>
-              <p className="muted">{t.specsNote}</p>
-              {PRODUCT_SPEC_KEYS.map((key) => (
-                <div className="field" key={key}>
-                  <label htmlFor={specField(key)}>{PRODUCT_SPEC_LABELS[key][locale]}</label>
-                  <input {...field(specField(key))} maxLength={120} />
+            )}
+            <h2 id="step-details">{STEP_LABELS.details[locale]}</h2>
+            <details
+              className="editor-optional"
+              open={Boolean(fields['variantKind'] || fields['variantLabels'])}
+            >
+              <summary>{t.optionsTitle}</summary>
+              <fieldset className="spec-fields">
+                <legend>{t.optionsTitle}</legend>
+                <p className="muted">{t.optionsNote}</p>
+                <div className="field">
+                  <label htmlFor="variantKind">{t.optionKind}</label>
+                  <select {...field('variantKind')}>
+                    <option value="">{t.optionNone}</option>
+                    {VARIANT_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {VARIANT_KIND_LABELS[kind][locale]}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ))}
-            </fieldset>
+                <div className="field">
+                  <label htmlFor="variantLabels">{t.optionLabels}</label>
+                  <input
+                    {...field('variantLabels')}
+                    maxLength={1300}
+                    aria-describedby="variantLabels-hint"
+                  />
+                  <p className="muted" id="variantLabels-hint">
+                    {t.optionLabelsHint} {revision?.variants ? t.optionsKept : ''}
+                  </p>
+                </div>
+              </fieldset>
+            </details>
+            <details
+              className="editor-optional"
+              open={PRODUCT_SPEC_KEYS.some((key) => Boolean(fields[specField(key)]))}
+            >
+              <summary>{t.specsTitle}</summary>
+              <fieldset className="spec-fields">
+                <legend>{t.specsTitle}</legend>
+                <p className="muted">{t.specsNote}</p>
+                {PRODUCT_SPEC_KEYS.map((key) => (
+                  <div className="field" key={key}>
+                    <label htmlFor={specField(key)}>{PRODUCT_SPEC_LABELS[key][locale]}</label>
+                    <input {...field(specField(key))} maxLength={120} />
+                  </div>
+                ))}
+              </fieldset>
+            </details>
           </section>
           <section
             ref={(el) => {
               sections.current.review = el;
             }}
-            hidden={current !== 'review'}
+            hidden={singlePage || current !== 'review'}
             aria-labelledby="step-review"
           >
             <h2 id="step-review">{STEP_LABELS.review[locale]}</h2>
@@ -399,12 +531,17 @@ export function ProductForm({
             {categories.length === 0 && <p role="status">{t.noCategories}</p>}
           </section>
           <div className="wizard-nav">
-            {step > 0 && (
+            {singlePage && (
+              <a className="button secondary" href={`/products?lang=${locale}`}>
+                {lang(locale, 'Annuler', 'إلغاء', 'Cancel')}
+              </a>
+            )}
+            {!singlePage && step > 0 && (
               <button type="button" className="button secondary" onClick={() => go(step - 1)}>
                 ← {STEP_LABELS[steps[step - 1] ?? 'names'][locale]}
               </button>
             )}
-            {current === 'review' ? (
+            {singlePage || current === 'review' ? (
               // Its own key: React must not turn the "Continuer" button into this one during
               // the click, or the browser would send the form at once.
               <button
@@ -413,7 +550,11 @@ export function ProductForm({
                 className="button"
                 disabled={pending || categories.length === 0}
               >
-                {pending ? common.submitting : t.submit}
+                {pending
+                  ? common.submitting
+                  : singlePage
+                    ? lang(locale, 'Enregistrer le produit', 'حفظ المنتج', 'Save product')
+                    : t.submit}
               </button>
             ) : (
               <button key="next" type="button" className="button" onClick={next}>
@@ -477,14 +618,25 @@ export function ProductForm({
               ))}
             </p>
           )}
-          <small>
-            {lang(
-              locale,
-              'Le prix et le stock se fixent après validation.',
-              'يُحدَّد السعر والمخزون بعد الموافقة.',
-              'Price and stock are set after approval.',
-            )}
-          </small>
+          {singlePage ? (
+            <div className="product-preview-selling">
+              <strong>
+                <bdi>{fields['price'] || '—'}</bdi> {locale === 'ar' ? 'دج' : 'DA'}
+              </strong>
+              <small>
+                {common.quantity}: <bdi>{fields['quantity'] || '0'}</bdi>
+              </small>
+            </div>
+          ) : (
+            <small>
+              {lang(
+                locale,
+                'Le prix et le stock se fixent après validation.',
+                'يُحدَّد السعر والمخزون بعد الموافقة.',
+                'Price and stock are set after approval.',
+              )}
+            </small>
+          )}
         </aside>
       </div>
     </form>
@@ -493,13 +645,14 @@ export function ProductForm({
 export function ProductReviewForm({
   locale,
   submission,
-  decision,
+  decision: initialDecision,
 }: {
   readonly locale: Locale;
   readonly submission: ProductSubmission;
-  readonly decision: 'APPROVED' | 'REJECTED';
+  readonly decision?: 'APPROVED' | 'REJECTED';
 }) {
   const [state, action, pending] = useActionState(reviewProductAction, {});
+  const [decision, setDecision] = useState<'APPROVED' | 'REJECTED' | ''>(initialDecision ?? '');
   const t = productsCopy[locale];
   // A new product needs a photo from its proposal (the API refuses it too).
   const missingPhoto =
@@ -509,12 +662,62 @@ export function ProductReviewForm({
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="id" value={submission.id} />
       <input type="hidden" name="version" value={submission.rowVersion} />
-      <input type="hidden" name="decision" value={decision} />
+      <fieldset disabled={pending} className="moderation-choice">
+        <legend>
+          {lang(locale, 'Choisir une décision', 'اختيار القرار', 'Choose a decision')}
+        </legend>
+        <label>
+          <input
+            type="radio"
+            name="decision"
+            value="APPROVED"
+            checked={decision === 'APPROVED'}
+            onChange={() => setDecision('APPROVED')}
+          />
+          {t.approved}
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="decision"
+            value="REJECTED"
+            checked={decision === 'REJECTED'}
+            onChange={() => setDecision('REJECTED')}
+          />
+          {t.rejected}
+        </label>
+      </fieldset>
+      {missingPhoto && (
+        <p className="notice">
+          {lang(
+            locale,
+            'Approbation indisponible : une photo est requise. Vous pouvez refuser avec un motif.',
+            'الموافقة غير متاحة: يلزم إرفاق صورة. يمكنك الرفض مع ذكر السبب.',
+            'Approval unavailable: a photo is required. You can reject with a reason.',
+          )}
+        </p>
+      )}
       {state.error && (
         <p className="notice error" role="alert">
           {state.error === 'conflict' ? t.conflict : copy[locale][state.error]}
         </p>
       )}
+      <label className="moderation-confirm">
+        <input
+          key={decision}
+          type="checkbox"
+          name="confirm"
+          value="yes"
+          required
+          disabled={pending}
+        />
+        {lang(
+          locale,
+          'J’ai examiné ce produit et je confirme cette décision.',
+          'راجعت هذا المنتج وأؤكد هذا القرار.',
+          'I have inspected this product and confirm this decision.',
+        )}
+      </label>
       {decision === 'REJECTED' && (
         <div className="field">
           <label htmlFor={`reason-${submission.id}`}>{t.reason}</label>
@@ -523,15 +726,18 @@ export function ProductReviewForm({
             name="reason"
             maxLength={1000}
             required
+            disabled={pending}
             defaultValue={state.reason ?? ''}
           />
         </div>
       )}
       <button
         className={decision === 'APPROVED' ? 'button' : 'button secondary'}
-        disabled={pending || (decision === 'APPROVED' && missingPhoto)}
+        disabled={pending || !decision || (decision === 'APPROVED' && missingPhoto)}
       >
-        {pending ? copy[locale].submitting : decision === 'APPROVED' ? t.approved : t.rejected}
+        {pending
+          ? copy[locale].submitting
+          : lang(locale, 'Enregistrer la décision', 'حفظ القرار', 'Save decision')}
       </button>
     </form>
   );

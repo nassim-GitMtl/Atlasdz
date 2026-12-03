@@ -62,11 +62,11 @@ export async function submitProductAction(
   for (const file of photos)
     await uploadProductPhoto(token, submissionId, await file.arrayBuffer(), file.type, 'proposal');
   // With automatic approval switched on by staff, the product is approved now (else it waits).
-  const approved = await autoApproveProduct(token, submissionId)
-    .then((submission) => submission.status === 'APPROVED')
-    .catch(() => false);
+  const approval = await autoApproveProduct(token, submissionId).catch(() => null);
+  const approved = approval?.status === 'APPROVED';
   revalidatePath('/products');
   revalidatePath('/moderation/products');
+  revalidatePath('/offers');
   redirect(
     `${href('/products', localeFrom(String(form.get('lang'))))}&${approved ? 'approved' : 'submitted'}=1`,
   );
@@ -76,6 +76,7 @@ export async function reviewProductAction(
   form: FormData,
 ): Promise<ProductActionState> {
   const reason = String(form.get('reason') ?? '');
+  if (form.get('confirm') !== 'yes') return { error: 'invalid', reason };
   if (!(await originAllowed())) return { error: 'csrf', reason };
   const token = await accessToken();
   if (!token) return { error: 'unauthorized', reason };
@@ -92,5 +93,8 @@ export async function reviewProductAction(
   revalidatePath('/moderation/products');
   revalidatePath('/products');
   revalidatePath('/offers/new');
-  redirect(`${href('/moderation/products', localeFrom(String(form.get('lang'))))}&reviewed=1`);
+  revalidatePath(`/moderation/products/${id.data}`);
+  redirect(
+    `${href(`/moderation/products/${id.data}`, localeFrom(String(form.get('lang'))))}&reviewed=1`,
+  );
 }

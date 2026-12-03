@@ -2,6 +2,38 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { emptyProductValues, parseProductValues, parseProductReview } from './product-input.ts';
+test('one-save product includes validated selling details and keeps legacy proposals unchanged', () => {
+  const values = {
+    ...emptyProductValues,
+    requestId: randomUUID(),
+    categoryId: randomUUID(),
+    titleFr: 'Panier',
+    titleAr: 'سلة',
+    descriptionFr: 'Panier tressé',
+    descriptionAr: 'سلة مضفورة',
+    selling: 'yes',
+    price: '2500,50',
+    quantity: '4',
+    handlingDays: '2',
+  };
+  const parsed = parseProductValues(values);
+  assert.ok(parsed.success);
+  assert.deepEqual(parsed.data.initialOffer, {
+    priceMinor: 250050,
+    availableQuantity: 4,
+    handlingDays: 2,
+  });
+  for (const patch of [
+    { price: '0' },
+    { price: '-2' },
+    { quantity: '1.5' },
+    { handlingDays: '31' },
+  ])
+    assert.equal(parseProductValues({ ...values, ...patch }).success, false);
+  const legacy = parseProductValues({ ...values, selling: '' });
+  assert.ok(legacy.success);
+  assert.equal(legacy.data.initialOffer, undefined);
+});
 test('validates both languages, identifiers and text bounds without losing entered text', () => {
   const values = {
     ...emptyProductValues,

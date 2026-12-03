@@ -88,13 +88,22 @@ export function OfferForm({
   const preorderMax = values.preorderMax ?? '';
   const preorderOrigin = values.preorderOrigin ?? '';
   return (
-    <form action={action} className="offer-form">
+    <form action={action} className="offer-form offer-editor">
       <input type="hidden" name="lang" value={locale} />
       {offer && (
         <>
           <input type="hidden" name="offerId" value={offer.id} />
           <input type="hidden" name="version" value={offer.rowVersion} />
-          <p className="notice">{t.editHelp}</p>
+          <details className="editor-help">
+            <summary>
+              {locale === 'fr'
+                ? 'À savoir avant de modifier'
+                : locale === 'ar'
+                  ? 'قبل تعديل العرض'
+                  : 'Before editing your offer'}
+            </summary>
+            <p>{t.editHelp}</p>
+          </details>
         </>
       )}
       {state.error && (
@@ -102,7 +111,9 @@ export function OfferForm({
           {t[state.error]}
         </p>
       )}
-      {!offer && (
+      {!offer && products.length === 1 && productId ? (
+        <input type="hidden" name="productId" value={productId} />
+      ) : !offer ? (
         <div className="field">
           <label htmlFor="productId">{t.product}</label>
           <select
@@ -120,7 +131,7 @@ export function OfferForm({
             ))}
           </select>
         </div>
-      )}
+      ) : null}
       {!offer && chosen?.variants?.length && chosen.variantKind ? (
         <div className="field">
           <label htmlFor="variantId">{VARIANT_KIND_LABELS[chosen.variantKind][locale]}</label>
@@ -173,7 +184,7 @@ export function OfferForm({
             max="1000000"
             step="1"
             required
-            defaultValue={values.quantity}
+            defaultValue={values.quantity || '0'}
             placeholder="25"
             aria-describedby="quantity-help"
           />
@@ -189,15 +200,15 @@ export function OfferForm({
             max="30"
             step="1"
             required
-            defaultValue={values.handlingDays}
+            defaultValue={values.handlingDays || '2'}
             placeholder="2"
             aria-describedby="handling-help"
           />
           <small id="handling-help">{t.handlingHelp}</small>
         </div>
-        <fieldset className="field preorder-fields">
+        <fieldset className="field preorder-fields" data-enabled={preorder}>
           <legend>{t.preorder}</legend>
-          <label htmlFor="preorder">
+          <label className="option-toggle" htmlFor="preorder">
             <input
               id="preorder"
               name="preorder"
@@ -247,9 +258,9 @@ export function OfferForm({
             </>
           )}
         </fieldset>
-        <fieldset className="field preorder-fields">
+        <fieldset className="field preorder-fields" data-enabled={promo}>
           <legend>{p.title}</legend>
-          <label htmlFor="promo">
+          <label className="option-toggle" htmlFor="promo">
             <input
               id="promo"
               name="promo"
@@ -292,30 +303,40 @@ export function OfferForm({
           )}
         </fieldset>
         {!offer && (
-          <div className="field">
-            <label htmlFor="deliveryFee">{t.delivery}</label>
-            <input
-              id="deliveryFee"
-              name="deliveryFee"
-              type="text"
-              inputMode="decimal"
-              required
-              maxLength={11}
-              defaultValue={values.deliveryFee}
-              placeholder="500"
-              aria-describedby="delivery-help"
-            />
-            <small id="delivery-help">{t.deliveryHelp}</small>
-          </div>
+          <>
+            <input type="hidden" name="deliveryFee" value="0" />
+            <p className="muted">
+              {locale === 'fr'
+                ? 'Les frais de livraison se règlent par commune dans '
+                : locale === 'ar'
+                  ? 'تُحدد رسوم التوصيل حسب البلدية في '
+                  : 'Delivery fees are configured per commune in '}
+              <a href={`/delivery?lang=${locale}`}>
+                {locale === 'fr' ? 'Livraison' : locale === 'ar' ? 'التوصيل' : 'Delivery'}
+              </a>
+              .
+            </p>
+          </>
         )}
       </div>
       <div className="form-footer">
+        <a className="button secondary" href={`/offers?lang=${locale}`}>
+          {locale === 'fr' ? 'Annuler' : locale === 'ar' ? 'إلغاء' : 'Cancel'}
+        </a>
         <button
           className="button"
           type="submit"
           disabled={pending || (!offer && products.length === 0)}
         >
-          {pending ? t.submitting : offer ? t.saveOffer : t.submit}
+          {pending
+            ? t.submitting
+            : offer
+              ? t.saveOffer
+              : locale === 'fr'
+                ? 'Enregistrer l’offre'
+                : locale === 'ar'
+                  ? 'حفظ العرض'
+                  : 'Save offer'}
           <span aria-hidden="true">↗</span>
         </button>
       </div>

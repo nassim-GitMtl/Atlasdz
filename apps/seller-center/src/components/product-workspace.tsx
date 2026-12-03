@@ -8,14 +8,12 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 import { Package } from '@phosphor-icons/react/dist/ssr';
-import { WorkspaceSummary } from './workspace-summary';
 import { EmptyState } from './status-badge';
 import { Fragment } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Shell } from './shell';
 import { ServiceState } from './states';
-import { ProductReviewForm } from './product-forms';
 import { ProductPhotoForm, ProductPhotos, ProposalPhotos, RemovePhotoButton } from './auth-forms';
 import { getModerationSettings, listOffers, listProductSubmissions } from '@/lib/api';
 import { AutoApproveForm } from './admin-forms';
@@ -23,6 +21,43 @@ import { href, lang, localeFrom, type Locale, type SearchParams, localized } fro
 import { productsCopy } from '@/lib/products-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
+import {
+  productListing,
+  normalizeProductSearch,
+  type ProductListOffer,
+  type ProductView,
+} from '@/lib/product-list';
+import { money } from '@/lib/i18n';
+
+function PendingSellingDetails({
+  submission,
+  locale,
+}: {
+  readonly submission: ProductSubmission;
+  readonly locale: Locale;
+}) {
+  const offer = submission.initialOffer;
+  if (!offer || submission.status !== 'PENDING_REVIEW') return null;
+  const price = new Intl.NumberFormat(locale, {
+    numberingSystem: 'latn',
+    maximumFractionDigits: 2,
+  }).format(offer.priceMinor / 100);
+  return (
+    <p className="product-listing-draft">
+      <strong>
+        <bdi>
+          {price} {locale === 'ar' ? 'دج' : 'DA'}
+        </bdi>
+      </strong>
+      {' · '}
+      {lang(locale, 'Stock enregistré', 'المخزون المحفوظ', 'Saved stock')}:{' '}
+      <bdi>{offer.availableQuantity}</bdi>
+      {submission.variants?.labels.length
+        ? lang(locale, ' par variante', ' لكل خيار', ' per variant')
+        : ''}
+    </p>
+  );
+}
 
 export async function ProductWorkspace({
   searchParams,
@@ -38,8 +73,19 @@ export async function ProductWorkspace({
   if (!token) redirect(href('/', locale));
   const path = review ? '/moderation/products' : '/products';
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
+  const status =
+    typeof params.status === 'string' &&
+    ['APPROVED', 'PENDING_REVIEW', 'REJECTED', 'all'].includes(params.status)
+      ? params.status
+      : review
+        ? 'PENDING_REVIEW'
+        : 'all';
+  const page =
+    typeof params.page === 'string' && /^[1-9]\d{0,4}$/.test(params.page)
+      ? Math.min(Number(params.page), 10000)
+      : 1;
   const result = await Promise.all([
-    listProductSubmissions(token, review),
+    listProductSubmissions(token, review, status, page),
     // The seller's offers tell which approved products are already for sale.
     review ? Promise.resolve({ items: [] }) : listOffers(token),
   ])
@@ -52,14 +98,9 @@ export async function ProductWorkspace({
   if (!review && params.new === '1') redirect(href('/products/new', locale));
   const settings = review ? await getModerationSettings(token).catch(() => null) : null;
   const query = typeof params.q === 'string' ? params.q.slice(0, 100).trim() : '';
-  const status =
-    typeof params.status === 'string' &&
-    ['APPROVED', 'PENDING_REVIEW', 'REJECTED'].includes(params.status)
-      ? params.status
-      : '';
   const shown = result.submissions.filter(
     (s) =>
-      (!status || s.status === status) &&
+      (status === 'all' || s.status === status) &&
       (!query ||
         localized(s.title, locale).toLocaleLowerCase().includes(query.toLocaleLowerCase())),
   );
@@ -77,6 +118,7 @@ export async function ProductWorkspace({
             view={typeof params.view === 'string' ? params.view : ''}
             submitted={params.submitted === '1'}
             approved={params.approved === '1'}
+            category={typeof params.category === 'string' ? params.category : ''}
           />
         )}
       </Shell>
@@ -93,32 +135,57 @@ export async function ProductWorkspace({
               <p>{review ? t.reviewBody : t.body}</p>
             </div>
           </div>
-          {settings && <AutoApproveForm locale={locale} on={settings.autoApprove} />}
-          <WorkspaceSummary
-            items={[
-              {
-                label: lang(locale, 'Propositions', 'المقترحات', 'Submissions'),
-                value: result.submissions.length,
-              },
-              {
-                label: lang(locale, 'En attente', 'قيد الانتظار', 'Pending'),
-                value: result.submissions.filter((s) => s.status === 'PENDING_REVIEW').length,
-                tone: 'wait',
-              },
-              {
-                label: lang(locale, 'Approuvées', 'مقبولة', 'Approved'),
-                value: result.submissions.filter((s) => s.status === 'APPROVED').length,
-                tone: 'good',
-              },
-            ]}
-          />
+          {settings && (
+            <details className="panel moderation-settings">
+              <summary>
+                {lang(
+                  locale,
+                  'Réglages de validation automatique',
+                  'إعدادات الموافقة التلقائية',
+                  'Automatic approval settings',
+                )}
+              </summary>
+              <AutoApproveForm locale={locale} on={settings.autoApprove} />
+            </details>
+          )}
+          <p className="muted">
+            {result.submissions.length}{' '}
+            {lang(
+              locale,
+              'résultat(s) sur cette page',
+              'نتيجة في هذه الصفحة',
+              'result(s) on this page',
+            )}
+          </p>
           {(params.submitted === '1' || params.reviewed === '1') && (
             <p role="status" className="notice success">
               {review ? t.reviewed : t.submitted}
             </p>
           )}
-          <p>{t.listingLimit}</p>
-          <form className="product-filters" method="get">
+          <nav
+            className="product-controls__tabs"
+            aria-label={lang(locale, 'Statut de modération', 'حالة المراجعة', 'Moderation status')}
+          >
+            {(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'all'] as const).map((value) => (
+              <Link
+                key={value}
+                className="product-chip"
+                aria-current={status === value ? 'page' : undefined}
+                href={`${href(path, locale)}&status=${value}`}
+              >
+                {value === 'all' ? lang(locale, 'Tous', 'الكل', 'All') : t[value]}
+              </Link>
+            ))}
+          </nav>
+          <p className="muted">
+            {lang(
+              locale,
+              '100 résultats par page. En attente : les plus anciennes propositions en premier. Recherche sur la page affichée.',
+              '100 نتيجة لكل صفحة. المقترحات المعلقة الأقدم أولاً. البحث في الصفحة المعروضة.',
+              '100 results per page. Pending submissions: oldest first. Search covers the displayed page.',
+            )}
+          </p>
+          <form key={`${status}-${page}-${query}`} className="product-filters" method="get">
             <input type="hidden" name="lang" value={locale} />
             <label className="sr-only" htmlFor="product-q">
               {lang(locale, 'Rechercher un produit', 'البحث عن منتج', 'Search products')}
@@ -140,7 +207,7 @@ export async function ProductWorkspace({
               {lang(locale, 'Statut', 'الحالة', 'Status')}
             </label>
             <select id="product-status" name="status" defaultValue={status}>
-              <option value="">
+              <option value="all">
                 {lang(locale, 'Tous les statuts', 'كل الحالات', 'All statuses')}
               </option>
               {(['PENDING_REVIEW', 'APPROVED', 'REJECTED'] as const).map((s) => (
@@ -196,109 +263,142 @@ export async function ProductWorkspace({
                   </span>
                   <h2 style={{ overflowWrap: 'anywhere' }}>{localized(s.title, locale)}</h2>
                   <p>{localized(s.category.title, locale)}</p>
-                  {s.revisionOfSubmissionId && <p className="notice">{t.revision}</p>}
-                  {s.previous && (
-                    <details open={review}>
-                      <summary>{t.previous}</summary>
-                      {written(s.previous).map((lang) => (
+                  <Link className="button" href={href(`/moderation/products/${s.id}`, locale)}>
+                    {lang(locale, 'Ouvrir et examiner', 'فتح ومراجعة', 'Open and inspect')}
+                  </Link>
+                  <details className="moderation-card-details">
+                    <summary>
+                      {lang(locale, 'Aperçu rapide', 'معاينة سريعة', 'Quick preview')}
+                    </summary>
+                    {s.revisionOfSubmissionId && <p className="notice">{t.revision}</p>}
+                    {s.previous && (
+                      <details>
+                        <summary>{t.previous}</summary>
+                        {written(s.previous).map((lang) => (
+                          <div key={lang} lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                            {s.previous?.title[lang] && (
+                              <h3 style={{ overflowWrap: 'anywhere' }}>
+                                {s.previous?.title[lang]}
+                              </h3>
+                            )}
+                            <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                              {s.previous?.description[lang]}
+                            </p>
+                          </div>
+                        ))}
+                        <SpecList specs={s.previous.specs} locale={locale} title={t.specsReview} />
+                        <OptionList
+                          variants={s.previous.variants}
+                          locale={locale}
+                          title={t.optionsReview}
+                        />
+                      </details>
+                    )}
+                    <details>
+                      <summary>{t.details}</summary>
+                      {written(s).map((lang) => (
                         <div key={lang} lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-                          {s.previous?.title[lang] && (
-                            <h3 style={{ overflowWrap: 'anywhere' }}>{s.previous?.title[lang]}</h3>
+                          {s.title[lang] && (
+                            <h3 style={{ overflowWrap: 'anywhere' }}>{s.title[lang]}</h3>
                           )}
                           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                            {s.previous?.description[lang]}
+                            {s.description[lang]}
                           </p>
                         </div>
                       ))}
-                      <SpecList specs={s.previous.specs} locale={locale} title={t.specsReview} />
-                      <OptionList
-                        variants={s.previous.variants}
-                        locale={locale}
-                        title={t.optionsReview}
-                      />
+                      <SpecList specs={s.specs} locale={locale} title={t.specsReview} />
+                      <OptionList variants={s.variants} locale={locale} title={t.optionsReview} />
                     </details>
-                  )}
-                  <details open={review}>
-                    <summary>{t.details}</summary>
-                    {written(s).map((lang) => (
-                      <div key={lang} lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-                        {s.title[lang] && (
-                          <h3 style={{ overflowWrap: 'anywhere' }}>{s.title[lang]}</h3>
-                        )}
-                        <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                          {s.description[lang]}
-                        </p>
-                      </div>
-                    ))}
-                    <SpecList specs={s.specs} locale={locale} title={t.specsReview} />
-                    <OptionList variants={s.variants} locale={locale} title={t.optionsReview} />
-                  </details>
-                  {s.reviewReason && (
-                    <p
-                      className="notice"
-                      style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                    >
-                      {s.reviewReason}
-                    </p>
-                  )}
-                  {!review && s.canRevise && (
-                    <Link
-                      className="button secondary"
-                      href={href(`/products/${s.id}/edit`, locale)}
-                    >
-                      {t.edit}
-                    </Link>
-                  )}
-                  {s.revisionOfSubmissionId === null && s.status !== 'APPROVED' && (
-                    // Staff see the proposal's photos; the seller adds them while it is pending.
-                    <ProposalPhotos
-                      locale={locale}
-                      submissionId={s.id}
-                      photos={s.proposalPhotos ?? []}
-                      editable={!review && s.status === 'PENDING_REVIEW'}
-                      pending={s.status === 'PENDING_REVIEW'}
-                    />
-                  )}
-                  {review ? (
-                    <>
-                      <small className="mono">{s.sellerId}</small>
-                      <ProductReviewForm locale={locale} submission={s} decision="APPROVED" />
-                      <ProductReviewForm locale={locale} submission={s} decision="REJECTED" />
-                    </>
-                  ) : (
-                    s.productId && (
+                    {s.reviewReason && (
+                      <p
+                        className="notice"
+                        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                      >
+                        {s.reviewReason}
+                      </p>
+                    )}
+                    {!review && s.canRevise && (
+                      <Link
+                        className="button secondary"
+                        href={href(`/products/${s.id}/edit`, locale)}
+                      >
+                        {t.edit}
+                      </Link>
+                    )}
+                    {s.revisionOfSubmissionId === null && s.status !== 'APPROVED' && (
+                      // Staff see the proposal's photos; the seller adds them while it is pending.
+                      <ProposalPhotos
+                        locale={locale}
+                        submissionId={s.id}
+                        photos={s.proposalPhotos ?? []}
+                        editable={!review && s.status === 'PENDING_REVIEW'}
+                        pending={s.status === 'PENDING_REVIEW'}
+                      />
+                    )}
+                    {review ? (
                       <>
-                        <Link
-                          className="button"
-                          href={`${href('/offers/new', locale)}&productId=${s.productId}`}
-                        >
-                          {t.createOffer}
-                        </Link>
-                        {s.revisionOfSubmissionId === null && (
-                          <details className="product-photo-settings">
-                            <summary>
-                              {lang(locale, 'Gérer les photos', 'إدارة الصور', 'Manage photos')}
-                            </summary>
-                            <ProductPhotos
-                              locale={locale}
-                              productId={s.productId}
-                              imageUrl={s.imageUrl}
-                              gallery={s.gallery ?? []}
-                            />
-                            <ProductPhotoForm locale={locale} productId={s.productId} />
-                            <RemovePhotoButton locale={locale} productId={s.productId} />
-                            {(s.gallery?.length ?? 0) < MAX_GALLERY_PHOTOS && (
-                              <ProductPhotoForm locale={locale} productId={s.productId} gallery />
-                            )}
-                          </details>
-                        )}
+                        <PendingSellingDetails submission={s} locale={locale} />
+                        <small className="mono">{s.sellerId}</small>
                       </>
-                    )
-                  )}
+                    ) : (
+                      s.productId && (
+                        <>
+                          <Link
+                            className="button"
+                            href={`${href('/offers/new', locale)}&productId=${s.productId}`}
+                          >
+                            {t.createOffer}
+                          </Link>
+                          {s.revisionOfSubmissionId === null && (
+                            <details className="product-photo-settings">
+                              <summary>
+                                {lang(locale, 'Gérer les photos', 'إدارة الصور', 'Manage photos')}
+                              </summary>
+                              <ProductPhotos
+                                locale={locale}
+                                productId={s.productId}
+                                imageUrl={s.imageUrl}
+                                gallery={s.gallery ?? []}
+                              />
+                              <ProductPhotoForm locale={locale} productId={s.productId} />
+                              <RemovePhotoButton locale={locale} productId={s.productId} />
+                              {(s.gallery?.length ?? 0) < MAX_GALLERY_PHOTOS && (
+                                <ProductPhotoForm locale={locale} productId={s.productId} gallery />
+                              )}
+                            </details>
+                          )}
+                        </>
+                      )
+                    )}
+                  </details>
                 </article>
               ))}
             </div>
           )}
+          <nav
+            className="product-pagination"
+            aria-label={lang(locale, 'Pages de modération', 'صفحات المراجعة', 'Moderation pages')}
+          >
+            {page > 1 && (
+              <Link
+                className="button secondary"
+                href={`${href(path, locale)}&status=${status}&page=${page - 1}`}
+              >
+                {lang(locale, 'Précédent', 'السابق', 'Previous')}
+              </Link>
+            )}
+            <span>
+              {lang(locale, 'Page', 'الصفحة', 'Page')} {page}
+            </span>
+            {result.submissions.length === 100 && page < 10000 && (
+              <Link
+                className="button secondary"
+                href={`${href(path, locale)}&status=${status}&page=${page + 1}`}
+              >
+                {lang(locale, 'Suivant', 'التالي', 'Next')}
+              </Link>
+            )}
+          </nav>
         </>
       )}
     </Shell>
@@ -307,7 +407,7 @@ export async function ProductWorkspace({
 
 /** Characteristics as the seller stated them, for the seller and for staff review. */
 /** Proposed options (sizes, colours, styles) as the buyer will choose them. */
-function OptionList({
+export function OptionList({
   variants,
   locale,
   title,
@@ -332,7 +432,7 @@ function OptionList({
   );
 }
 
-function SpecList({
+export function SpecList({
   specs,
   locale,
   title,
@@ -358,14 +458,14 @@ function SpecList({
 }
 
 /** Languages the seller wrote: French and Arabic always, English when given. */
-function written(texts: {
+export function written(texts: {
   readonly title: { readonly en?: string | undefined };
   readonly description: { readonly en?: string | undefined };
 }): ('fr' | 'ar' | 'en')[] {
   return texts.title.en || texts.description.en ? ['fr', 'ar', 'en'] : ['fr', 'ar'];
 }
 
-type Views = 'all' | 'sell' | 'review' | 'selling' | 'refused';
+type Views = ProductView;
 
 /**
  * The seller's products as cards (approved canvas A1g2GQbpfaTNDd4M1LYtke): photo, status, the
@@ -380,35 +480,37 @@ function SellerProducts({
   view: requested,
   submitted,
   approved,
+  category: requestedCategory,
 }: {
   readonly locale: Locale;
   readonly submissions: readonly ProductSubmission[];
-  readonly offers: readonly { readonly id: string; readonly productId: string }[];
+  readonly offers: readonly ProductListOffer[];
   readonly query: string;
   readonly view: string;
   readonly submitted: boolean;
   readonly approved: boolean;
+  readonly category: string;
 }) {
   const t = productsCopy[locale];
-  const offerOf = (s: ProductSubmission) =>
-    s.productId ? offers.find((offer) => offer.productId === s.productId) : undefined;
-  const kindOf = (s: ProductSubmission): Exclude<Views, 'all'> =>
-    s.status === 'PENDING_REVIEW'
-      ? 'review'
-      : s.status === 'REJECTED'
-        ? 'refused'
-        : offerOf(s)
-          ? 'selling'
-          : 'sell';
+  const listings = new Map(submissions.map((s) => [s.id, productListing(s, offers)]));
+  const infoOf = (s: ProductSubmission) => listings.get(s.id) ?? productListing(s, offers);
+  const kindOf = (s: ProductSubmission) => infoOf(s).view;
+  const categories = [...new Map(submissions.map((s) => [s.category.id, s.category])).values()];
+  const category = categories.some((item) => item.id === requestedCategory)
+    ? requestedCategory
+    : '';
   const views: readonly { view: Views; label: string }[] = [
     { view: 'all', label: lang(locale, 'Tous', 'الكل', 'All') },
     { view: 'sell', label: lang(locale, 'À mettre en vente', 'جاهزة للبيع', 'Ready to sell') },
     { view: 'review', label: lang(locale, 'En vérification', 'قيد المراجعة', 'Being checked') },
     { view: 'selling', label: lang(locale, 'En vente', 'معروضة للبيع', 'On sale') },
+    { view: 'attention', label: lang(locale, 'À traiter', 'تحتاج متابعة', 'Needs attention') },
     { view: 'refused', label: lang(locale, 'Refusés', 'مرفوضة', 'Refused') },
   ];
   const view: Views = views.find((v) => v.view === requested)?.view ?? 'all';
-  const status: Readonly<Record<Exclude<Views, 'all'>, { label: string; tone: string }>> = {
+  const status: Readonly<
+    Record<ReturnType<typeof productListing>['state'], { label: string; tone: string }>
+  > = {
     sell: { label: lang(locale, 'Validé', 'مقبول', 'Approved'), tone: 'good' },
     review: {
       label: lang(locale, 'En vérification', 'قيد المراجعة', 'Being checked'),
@@ -416,34 +518,53 @@ function SellerProducts({
     },
     selling: { label: lang(locale, 'En vente', 'معروض للبيع', 'On sale'), tone: 'live' },
     refused: { label: lang(locale, 'Refusé', 'مرفوض', 'Refused'), tone: 'bad' },
+    offerReview: {
+      label: lang(locale, 'Offre en vérification', 'العرض قيد المراجعة', 'Offer under review'),
+      tone: 'wait',
+    },
+    outOfStock: {
+      label: lang(locale, 'Stock épuisé', 'نفد المخزون', 'Out of stock'),
+      tone: 'wait',
+    },
+    paused: { label: lang(locale, 'Offre suspendue', 'عرض معلّق', 'Offer suspended'), tone: 'bad' },
+    offerRejected: {
+      label: lang(locale, 'Offre refusée', 'عرض مرفوض', 'Offer rejected'),
+      tone: 'bad',
+    },
   };
   const shown = submissions.filter(
     (s) =>
       (view === 'all' || kindOf(s) === view) &&
+      (!category || s.category.id === category) &&
       (!query ||
-        [s.title.fr, s.title.ar, s.title.en ?? ''].some((title) =>
-          title.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-        )),
+        [
+          s.title.fr,
+          s.title.ar,
+          s.title.en ?? '',
+          s.id,
+          s.productId ?? '',
+          localized(s.category.title, locale),
+        ].some((title) => normalizeProductSearch(title).includes(normalizeProductSearch(query)))),
   );
   const viewHref = (v: Views) =>
-    `${href('/products', locale)}${v === 'all' ? '' : `&view=${v}`}${query ? `&q=${encodeURIComponent(query)}` : ''}`;
+    `${href('/products', locale)}${v === 'all' ? '' : `&view=${v}`}${query ? `&q=${encodeURIComponent(query)}` : ''}${category ? `&category=${encodeURIComponent(category)}` : ''}`;
   return (
-    <>
+    <div className="seller-products">
       <div className="page-heading">
         <div>
           <h1>{lang(locale, 'Mes produits', 'منتجاتي', 'My products')}</h1>
           <p>
             {lang(
               locale,
-              'Proposez un produit ; une fois validé par l’équipe, mettez-le en vente en un clic.',
-              'اقترح منتجًا؛ بعد موافقة الفريق، اعرضه للبيع بنقرة واحدة.',
-              'Propose a product; once the team approves it, put it on sale in one click.',
+              'Retrouvez vos produits, leurs offres et les prochaines actions à effectuer.',
+              'تابع منتجاتك وعروضها والإجراءات المطلوبة.',
+              'Manage your products, their offers and what needs your attention.',
             )}
           </p>
         </div>
         <div className="heading-actions">
           <Link className="button" href={href('/products/new', locale)}>
-            + {t.newProduct}
+            + {lang(locale, 'Ajouter un produit', 'إضافة منتج', 'Add product')}
           </Link>
         </div>
       </div>
@@ -456,9 +577,9 @@ function SellerProducts({
         <p role="status" className="notice success">
           {lang(
             locale,
-            'Produit validé automatiquement : mettez-le en vente avec « Mettre en vente ».',
-            'تمت الموافقة على المنتج تلقائيًا: اعرضه للبيع عبر « اعرضه للبيع ».',
-            'Product approved automatically: put it on sale with “Put on sale”.',
+            'Produit validé automatiquement. Retrouvez son offre et son statut ci-dessous.',
+            'تم قبول المنتج تلقائيًا. تابع عرضه وحالته أدناه.',
+            'Product approved automatically. Find its offer and status below.',
           )}
         </p>
       )}
@@ -480,7 +601,11 @@ function SellerProducts({
             </Link>
           ))}
         </nav>
-        <form className="product-filters" method="get">
+        <form
+          key={`${view}-${query}-${category}`}
+          className="product-filters seller-product-filters"
+          method="get"
+        >
           <input type="hidden" name="lang" value={locale} />
           {view !== 'all' && <input type="hidden" name="view" value={view} />}
           <label className="sr-only" htmlFor="product-q">
@@ -494,8 +619,33 @@ function SellerProducts({
             defaultValue={query}
             placeholder={lang(locale, 'Rechercher', 'بحث', 'Search')}
           />
+          <label className="sr-only" htmlFor="seller-product-category">
+            {lang(locale, 'Catégorie', 'الفئة', 'Category')}
+          </label>
+          <select id="seller-product-category" name="category" defaultValue={category}>
+            <option value="">
+              {lang(locale, 'Toutes les catégories', 'كل الفئات', 'All categories')}
+            </option>
+            {categories.map((c) => (
+              <option value={c.id} key={c.id}>
+                {localized(c.title, locale)}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="button secondary">
+            {lang(locale, 'Filtrer', 'تصفية', 'Filter')}
+          </button>
+          {(query || category || view !== 'all') && (
+            <Link href={href('/products', locale)}>
+              {lang(locale, 'Réinitialiser', 'إعادة ضبط', 'Reset')}
+            </Link>
+          )}
         </form>
       </div>
+      <p className="product-result-count" role="status">
+        {shown.length} / {submissions.length}{' '}
+        {lang(locale, 'produits affichés', 'منتج معروض', 'products shown')}
+      </p>
       {submissions.length === 0 ? (
         <section className="panel">
           <EmptyState icon={Package} title={t.empty} />
@@ -514,10 +664,11 @@ function SellerProducts({
           )}
         />
       ) : (
-        <div className="product-cards">
+        <div className="product-cards seller-product-list">
           {shown.map((s) => {
             const kind = kindOf(s);
-            const offer = offerOf(s);
+            const info = infoOf(s);
+            const offer = info.primary;
             const photo = s.imageUrl || s.proposalPhotos?.[0]?.url || null;
             const photoCount =
               (s.gallery?.length ?? 0) + (s.imageUrl ? 1 : (s.proposalPhotos?.length ?? 0));
@@ -542,18 +693,65 @@ function SellerProducts({
                   ) : (
                     <Package size={40} aria-hidden="true" />
                   )}
-                  <span
-                    className={`product-card__status product-card__status--${status[kind].tone}`}
-                  >
-                    {status[kind].label}
-                  </span>
                 </div>
                 <div className="product-card__body">
-                  <h2 dir="auto">{s.title.fr}</h2>
-                  <p lang="ar" dir="rtl" className="product-card__ar">
-                    {s.title.ar}
-                  </p>
-                  <p className="muted">{meta.join(' · ')}</p>
+                  <div className="product-card__identity">
+                    <span
+                      className={`product-card__status product-card__status--${status[info.state].tone}`}
+                    >
+                      {status[info.state].label}
+                    </span>
+                    <h2 dir="auto">{localized(s.title, locale)}</h2>
+                    <p
+                      lang={locale === 'ar' ? 'fr' : 'ar'}
+                      dir={locale === 'ar' ? 'ltr' : 'rtl'}
+                      className="product-card__ar"
+                    >
+                      {locale === 'ar' ? s.title.fr : s.title.ar}
+                    </p>
+                    <p className="muted">{meta.join(' · ')}</p>
+                  </div>
+                  <div className="product-card__inventory">
+                    {info.minPrice !== null ? (
+                      <>
+                        <span>
+                          {lang(locale, 'Prix de vos offres', 'أسعار عروضك', 'Your offer prices')}
+                        </span>
+                        <strong>
+                          <bdi>
+                            {money(info.minPrice, locale)}
+                            {info.maxPrice !== info.minPrice && info.maxPrice !== null
+                              ? ` – ${money(info.maxPrice, locale)}`
+                              : ''}
+                          </bdi>
+                        </strong>
+                        <span>
+                          {lang(locale, 'Stock déclaré', 'المخزون المصرح به', 'Declared stock')}:{' '}
+                          <bdi>{info.stock}</bdi> · {info.attached.length}{' '}
+                          {lang(locale, 'offre(s)', 'عرض', 'offer(s)')}
+                        </span>
+                      </>
+                    ) : s.initialOffer && s.status === 'PENDING_REVIEW' ? (
+                      <>
+                        <span>
+                          {lang(locale, 'À la validation', 'عند الموافقة', 'On approval')}
+                        </span>
+                        <PendingSellingDetails submission={s} locale={locale} />
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          {lang(
+                            locale,
+                            'Aucune offre associée',
+                            'لا يوجد عرض مرتبط',
+                            'No offer attached',
+                          )}
+                        </span>
+                        <strong>—</strong>
+                      </>
+                    )}
+                  </div>
                   {s.revisionOfSubmissionId && <p className="notice">{t.revision}</p>}
                   {s.reviewReason && <p className="product-card__reason">{s.reviewReason}</p>}
                   <div className="product-card__actions">
@@ -565,9 +763,9 @@ function SellerProducts({
                         {lang(locale, 'Mettre en vente', 'اعرضه للبيع', 'Put on sale')}
                       </Link>
                     )}
-                    {kind === 'selling' && offer && (
+                    {s.status === 'APPROVED' && offer && (
                       <Link className="button secondary" href={href(`/offers/${offer.id}`, locale)}>
-                        {lang(locale, 'Voir l’offre', 'عرض العرض', 'See the offer')}
+                        {lang(locale, 'Gérer l’offre', 'إدارة العرض', 'Manage offer')}
                       </Link>
                     )}
                     {kind === 'refused' && s.canRevise && (
@@ -578,11 +776,6 @@ function SellerProducts({
                           'صحّح وأعد الإرسال',
                           'Correct and resend',
                         )}
-                      </Link>
-                    )}
-                    {kind !== 'refused' && s.canRevise && (
-                      <Link className="link-button" href={href(`/products/${s.id}/edit`, locale)}>
-                        {t.edit}
                       </Link>
                     )}
                   </div>
@@ -607,6 +800,24 @@ function SellerProducts({
                     ))}
                     <SpecList specs={s.specs} locale={locale} title={t.specsReview} />
                     <OptionList variants={s.variants} locale={locale} title={t.optionsReview} />
+                    {kind !== 'refused' && s.canRevise && (
+                      <Link
+                        className="button secondary"
+                        href={href(`/products/${s.id}/edit`, locale)}
+                      >
+                        {t.edit}
+                      </Link>
+                    )}
+                    {info.attached.length > 1 && (
+                      <Link className="button secondary" href={href('/offers', locale)}>
+                        {lang(
+                          locale,
+                          'Gérer toutes les offres et variantes',
+                          'إدارة جميع العروض والخيارات',
+                          'Manage all offers and variants',
+                        )}
+                      </Link>
+                    )}
                     {s.revisionOfSubmissionId === null && s.status !== 'APPROVED' && (
                       // The seller adds photos to the proposal while it is being checked.
                       <ProposalPhotos
@@ -640,7 +851,14 @@ function SellerProducts({
           })}
         </div>
       )}
-      <p className="muted">{t.listingLimit}</p>
-    </>
+      <p className="muted">
+        {lang(
+          locale,
+          'Affichage des 100 produits et 100 offres les plus récents. Les prix et stocks regroupent les offres chargées.',
+          'تُعرض أحدث 100 منتج و100 عرض. تجمع الأسعار والمخزونات العروض المحملة.',
+          'Showing the latest 100 products and 100 offers. Prices and stock aggregate loaded offers.',
+        )}
+      </p>
+    </div>
   );
 }

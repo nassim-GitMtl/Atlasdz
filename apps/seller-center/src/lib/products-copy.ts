@@ -28,7 +28,7 @@ export const productsCopy = {
     submitted: 'Demande envoyée. Les nouveaux textes restent privés jusqu’à validation.',
     empty: 'Aucun produit proposé.',
     reviewBody:
-      'Vérifiez les deux langues et la catégorie. Pour une modification, comparez la version précédente : l’approbation met à jour la fiche commune à tous les vendeurs. Les offres et commandes ne changent pas.',
+      'Ouvrez une proposition pour vérifier les photos, les textes et les variantes avant de décider. Retrouvez les fiches déjà examinées dans les onglets Approuvé et Refusé.',
     approved: 'Approuver la fiche',
     rejected: 'Refuser',
     reason: 'Motif du refus (visible au vendeur)',
@@ -86,7 +86,7 @@ export const productsCopy = {
     submitted: 'Request sent. The new texts stay private until approval.',
     empty: 'No products proposed.',
     reviewBody:
-      'Check both languages and the category. For a change, compare with the previous version: approving updates the page shared by all sellers. Offers and orders do not change.',
+      'Open a submission to inspect photos, content and variants before deciding. Find previously reviewed records in Approved and Rejected.',
     approved: 'Approve the product page',
     rejected: 'Refuse',
     reason: 'Refusal reason (shown to the seller)',
@@ -143,7 +143,7 @@ export const productsCopy = {
     submitted: 'تم إرسال الطلب. تبقى النصوص الجديدة خاصة حتى الموافقة.',
     empty: 'لا توجد منتجات مقترحة.',
     reviewBody:
-      'تحقق من اللغتين والفئة. عند التعديل، قارن النسخة السابقة: تحدّث الموافقة الصفحة المشتركة بين جميع البائعين. لا تتغير العروض والطلبات.',
+      'افتح المقترح للتحقق من الصور والنصوص والخيارات قبل اتخاذ القرار. تجد الملفات التي سبق فحصها ضمن المقبول والمرفوض.',
     approved: 'الموافقة على المنتج',
     rejected: 'رفض',
     reason: 'سبب الرفض (يظهر للبائع)',

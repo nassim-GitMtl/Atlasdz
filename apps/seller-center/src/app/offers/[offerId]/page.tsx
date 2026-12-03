@@ -5,6 +5,7 @@ import { UuidSchema } from '@atlas/contracts';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { OfferForm } from '@/components/forms';
+import { StatusBadge } from '@/components/status-badge';
 import { getOffer } from '@/lib/api';
 import { copy, href, localeFrom, type SearchParams, lang } from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
@@ -49,7 +50,7 @@ export default async function EditOffer({
       {result.offer ? (
         <section className="form-panel">
           <div className="offer-edit-context">
-            <span className="badge">{t[result.offer.status]}</span>
+            <StatusBadge code={result.offer.status} locale={locale} />
             <span className="muted" title={result.offer.id}>
               #{result.offer.id.slice(0, 8)}
             </span>

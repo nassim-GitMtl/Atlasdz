@@ -33,6 +33,7 @@ import {
 import { liveCheckoutEnabled, orderDate, orderText } from '@/lib/orders-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
+import { orderNextStep } from '@/lib/order-next-step';
 export default async function OrderDetail({
   params,
   searchParams,
@@ -91,15 +92,95 @@ export default async function OrderDetail({
     <Shell locale={locale} currentPath={path} signedIn local={local}>
       <Link href={href('/orders', locale)}>{t.inbox}</Link>
       <div className="page-heading">
-        <h1>{t.detail}</h1>
+        <div>
+          <h1>
+            {lang(locale, 'Commande', 'طلب', 'Order')} <bdi>#{sellerOrderId.slice(0, 8)}</bdi>
+          </h1>
+          {order && (
+            <p>
+              <time dateTime={order.createdAt}>{orderDate(order.createdAt, locale)}</time> ·{' '}
+              {order.snapshot.sellerName}
+            </p>
+          )}
+        </div>
       </div>
-      <p className="notice">{t.notice}</p>
+      <p className="notice order-mode-notice">{t.notice}</p>
       {result.order ? (
-        <article className="seller-order-card">
+        <article className="seller-order-card order-detail-record">
           <span className="badge" role="status">
             {t[result.order.status]}
           </span>
           <h2>{result.order.snapshot.sellerName}</h2>
+          <nav
+            className="order-section-links"
+            aria-label={lang(locale, 'Sections de la commande', 'أقسام الطلب', 'Order sections')}
+          >
+            <a href="#order-next">
+              {lang(locale, 'Prochaine étape', 'الخطوة التالية', 'Next step')}
+            </a>
+            <a href="#order-items">{t.items}</a>
+            <a href="#order-customer">{t.deliveryContact}</a>
+            <a href="#order-timeline">{t.history}</a>
+          </nav>
+          <section id="order-next" className="order-action-panel">
+            <h2>{lang(locale, 'Prochaine étape', 'الخطوة التالية', 'Next step')}</h2>
+            <strong>{money(result.order.snapshot.totalMinor, locale)}</strong>
+            {result.order.status === 'AWAITING_SELLER' && (
+              <p>
+                {t.deadline}:{' '}
+                <time dateTime={result.order.acceptanceDeadline}>
+                  {orderDate(result.order.acceptanceDeadline, locale)}
+                </time>
+              </p>
+            )}
+            {['WAIT', 'DONE', 'CLOSED'].includes(orderNextStep(result.order.status)) ? (
+              <p>
+                {result.order.status === 'DELIVERY_REPORTED'
+                  ? lang(
+                      locale,
+                      'Livraison déclarée. La confirmation du client reste distincte.',
+                      'تم التصريح بالتسليم. تأكيد الزبون خطوة منفصلة.',
+                      'Delivery reported. Customer confirmation remains separate.',
+                    )
+                  : lang(
+                      locale,
+                      'Aucune étape de traitement vendeur disponible. Consultez l’historique ou le support pour le suivi.',
+                      'لا توجد خطوة معالجة متاحة للبائع. راجع السجل أو الدعم للمتابعة.',
+                      'No seller processing step is available. Review history or support for follow-up.',
+                    )}
+              </p>
+            ) : (
+              <ProcessOrderForm
+                key={`${result.order.version}-${parcel?.tracking ?? ''}`}
+                order={result.order}
+                locale={locale}
+                shipDefaults={shipDefaults}
+              />
+            )}
+            {result.order.status === 'PREPARING' && result.order.dataClass === 'live' && (
+              <a href="#order-parcel">
+                {lang(
+                  locale,
+                  'Préparer le colis avec un transporteur connecté',
+                  'إعداد الطرد مع ناقل متصل',
+                  'Prepare the parcel with a connected courier',
+                )}
+              </a>
+            )}
+            {result.order.status === 'AWAITING_SELLER' && (
+              <details className="order-rejection">
+                <summary>
+                  {lang(locale, 'Refuser cette commande', 'رفض هذا الطلب', 'Reject this order')}
+                </summary>
+                <RejectOrderForm
+                  id={sellerOrderId}
+                  version={result.order.version}
+                  locale={locale}
+                  live={result.order.dataClass === 'live'}
+                />
+              </details>
+            )}
+          </section>
           {signal && result.order.dataClass === 'live' && (
             <CustomerSignalPanel signal={signal} locale={locale} />
           )}
@@ -125,6 +206,7 @@ export default async function OrderDetail({
               'Print the summary (for the parcel)',
             )}
           </Link>
+          <h2 id="order-items">{t.items}</h2>
           <ul className="seller-order-items">
             {result.order.snapshot.items.map((item) => (
               <li key={item.offerId}>
@@ -165,7 +247,7 @@ export default async function OrderDetail({
             </div>
           )}
           {notes && <OrderNotes sellerOrderId={sellerOrderId} notes={notes} locale={locale} />}
-          <section className="delivery-contact-summary">
+          <section id="order-customer" className="delivery-contact-summary">
             <h2>{t.deliveryContact}</h2>
             <p>{t.contactHint}</p>
             {result.order.deliveryContact ? (
@@ -262,12 +344,6 @@ export default async function OrderDetail({
               </dd>
             </div>
           </dl>
-          <p>
-            {t.deadline}:{' '}
-            <time dateTime={result.order.acceptanceDeadline}>
-              {orderDate(result.order.acceptanceDeadline, locale)}
-            </time>
-          </p>
           {result.order.rejectionReason && (
             <p>
               {t.reason}: {t[result.order.rejectionReason]}
@@ -283,31 +359,18 @@ export default async function OrderDetail({
               </p>
             </>
           )}
-          {couriers && (
-            <OrderParcel
-              order={result.order}
-              parcel={parcel}
-              accounts={couriers}
-              stopDesks={stopDesks}
-              locale={locale}
-            />
-          )}
-          <ProcessOrderForm
-            key={`${result.order.version}-${parcel?.tracking ?? ''}`}
-            order={result.order}
-            locale={locale}
-            shipDefaults={shipDefaults}
-          />
-          {result.order.status === 'AWAITING_SELLER' && (
-            // Refusing needs a reason sent to the customer; it comes after the main action.
-            <RejectOrderForm
-              id={sellerOrderId}
-              version={result.order.version}
-              locale={locale}
-              live={result.order.dataClass === 'live'}
-            />
-          )}
-          <h2>{t.history}</h2>
+          <div id="order-parcel">
+            {couriers && (
+              <OrderParcel
+                order={result.order}
+                parcel={parcel}
+                accounts={couriers}
+                stopDesks={stopDesks}
+                locale={locale}
+              />
+            )}
+          </div>
+          <h2 id="order-timeline">{t.history}</h2>
           <ol className="order-history">
             {result.order.history.map((entry) => (
               <li key={entry.version}>

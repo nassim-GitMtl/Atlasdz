@@ -91,7 +91,7 @@ export default async function Orders({
           {lang(locale, 'Exporter (CSV)', 'تصدير CSV', 'Export (CSV)')}
         </a>
       </div>
-      <p className="notice">{t.notice}</p>
+      <p className="notice order-mode-notice">{t.notice}</p>
       {result.items ? (
         <OrderList
           orders={result.items}
@@ -146,13 +146,15 @@ function OrderList({
   const historyShown = tab === 'closed' || tab === 'all' || query !== '';
   return (
     <>
-      <WorkspaceSummary
-        items={[
-          { label: tabLabels.todo[index], value: counts.todo, tone: 'wait' },
-          { label: tabLabels.shipped[index], value: counts.shipped },
-          { label: tabLabels.closed[index], value: counts.closed, tone: 'good' },
-        ]}
-      />
+      <div className="order-summary">
+        <WorkspaceSummary
+          items={[
+            { label: tabLabels.todo[index], value: counts.todo, tone: 'wait' },
+            { label: tabLabels.shipped[index], value: counts.shipped },
+            { label: tabLabels.closed[index], value: counts.closed, tone: 'good' },
+          ]}
+        />
+      </div>
       <div className="order-filters">
         <nav
           className="category-chips"
@@ -169,7 +171,7 @@ function OrderList({
             </Link>
           ))}
         </nav>
-        <form action="/orders" className="order-search" role="search">
+        <form key={`${tab}-${query}`} action="/orders" className="order-search" role="search">
           <input type="hidden" name="lang" value={locale} />
           <input type="hidden" name="tab" value={tab} />
           {pages > 1 && <input type="hidden" name="pages" value={pages} />}
@@ -194,6 +196,11 @@ function OrderList({
           </button>
         </form>
       </div>
+      <p className="order-result-note" role="status">
+        {items.length} {lang(locale, 'commande(s) affichée(s)', 'طلب معروض', 'order(s) shown')}
+        {tab === 'todo' &&
+          ` · ${lang(locale, 'Réponses attendues en premier, par échéance', 'الطلبات التي تنتظر الرد أولاً حسب الموعد', 'Awaiting responses first, by deadline')}`}
+      </p>
       {historyShown && more && (
         <p className="muted order-history-note">
           {lang(
@@ -220,7 +227,11 @@ function OrderList({
           </div>
         )}
         {items.map((order) => (
-          <article className="seller-order-card" key={order.id} id={`order-${order.id}`}>
+          <article
+            className={`seller-order-card order-inbox-card ${order.status === 'AWAITING_SELLER' ? 'needs-response' : ''}`}
+            key={order.id}
+            id={`order-${order.id}`}
+          >
             <div className="order-preview">
               {order.snapshot.items.slice(0, 3).map((item) => (
                 <Image key={item.offerId} src={item.imageUrl} alt="" width={48} height={48} />
@@ -271,7 +282,16 @@ function OrderList({
               }
               href={href(`/orders/${order.id}`, locale)}
             >
-              {t.detail}
+              {order.status === 'AWAITING_SELLER'
+                ? lang(locale, 'Examiner et répondre', 'مراجعة والرد', 'Review and respond')
+                : order.status === 'ACCEPTED' || order.status === 'PREPARING'
+                  ? lang(
+                      locale,
+                      'Continuer la préparation',
+                      'متابعة التحضير',
+                      'Continue preparation',
+                    )
+                  : lang(locale, 'Ouvrir le suivi', 'فتح المتابعة', 'Open tracking')}
             </Link>
           </article>
         ))}

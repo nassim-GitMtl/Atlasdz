@@ -7,10 +7,10 @@ export const deliveryCopy = {
     search: 'Rechercher une commune',
     show: 'Afficher',
     baseRate: 'Tarif de la wilaya',
-    baseHint: 'Ce tarif couvre toutes les communes de la wilaya, sauf les exceptions ci-dessous.',
+    baseHint: 'Ce tarif couvre uniquement les communes qui l’utilisent explicitement.',
     communeRates: 'Tarifs et exceptions par commune',
     overrideHint:
-      'Chaque commune utilise le tarif de la wilaya par défaut. Vous pouvez fixer un autre prix ou exclure une commune.',
+      'Les communes sont désactivées par défaut. Activez votre sélection avec un tarif valide.',
     inherited: 'Tarif de la wilaya',
     custom: 'Règle propre à cette destination',
     configure: 'Configurer',
@@ -32,7 +32,7 @@ export const deliveryCopy = {
     followsBase: (fee: string) =>
       `Suit le tarif de la wilaya : ${fee}. Décochez la case pour fixer un autre prix ou exclure cette commune.`,
     baseMissing:
-      'Non desservie : le tarif de la wilaya (en haut de la page) n’est pas activé. Activez-le pour couvrir toutes les communes, ou décochez la case pour régler cette commune seule.',
+      'Non desservie : le tarif de la wilaya n’est pas activé. Activez-le pour les communes qui l’utilisent explicitement, ou décochez la case pour régler cette commune seule.',
     SELLER: 'Le vendeur',
     SELLER_COURIER: 'Le transporteur du vendeur',
     save: 'Enregistrer ce tarif',
@@ -52,10 +52,9 @@ export const deliveryCopy = {
     search: 'Search a commune',
     show: 'Show',
     baseRate: 'Wilaya rate',
-    baseHint: 'This rate covers every commune of the wilaya, except the exceptions below.',
+    baseHint: 'This rate covers only communes explicitly set to use it.',
     communeRates: 'Rates and exceptions per commune',
-    overrideHint:
-      'Each commune uses the wilaya rate by default. You can set another price or exclude a commune.',
+    overrideHint: 'Communes are disabled by default. Activate your selection with a valid rate.',
     inherited: 'Wilaya rate',
     custom: 'Rule specific to this destination',
     configure: 'Configure',
@@ -77,7 +76,7 @@ export const deliveryCopy = {
     followsBase: (fee: string) =>
       `Follows the wilaya rate: ${fee}. Untick the box to set another price or exclude this commune.`,
     baseMissing:
-      'Not served: the wilaya rate (top of the page) is not switched on. Switch it on to cover every commune, or untick the box to set this commune alone.',
+      'Not served: the wilaya rate is off. Enable it for communes explicitly using it, or untick the box to configure this commune alone.',
     SELLER: 'The seller',
     SELLER_COURIER: 'The seller’s courier',
     save: 'Save this rate',
@@ -96,10 +95,9 @@ export const deliveryCopy = {
     search: 'البحث عن بلدية',
     show: 'عرض',
     baseRate: 'تعريفة الولاية',
-    baseHint: 'تسري هذه التعريفة على جميع بلديات الولاية باستثناء القواعد الخاصة أدناه.',
+    baseHint: 'تسري هذه التعريفة على البلديات التي تختار استخدامها صراحةً فقط.',
     communeRates: 'تعريفات واستثناءات البلديات',
-    overrideHint:
-      'تستخدم كل بلدية تعريفة الولاية افتراضيًا. يمكنك تحديد سعر خاص أو استثناء بلدية من التغطية.',
+    overrideHint: 'البلديات معطّلة افتراضيًا. فعّل البلديات المحددة بسعر صالح.',
     inherited: 'تعريفة الولاية',
     custom: 'قاعدة خاصة بهذه الوجهة',
     configure: 'إعداد',
@@ -121,7 +119,7 @@ export const deliveryCopy = {
     followsBase: (fee: string) =>
       `تتبع سعر الولاية: ${fee}. ألغِ تحديد الخانة لتحديد سعر آخر أو استثناء هذه البلدية.`,
     baseMissing:
-      'غير مخدومة: سعر الولاية (أعلى الصفحة) غير مفعّل. فعّله لتغطية كل البلديات، أو ألغِ تحديد الخانة لضبط هذه البلدية وحدها.',
+      'غير مخدومة: سعر الولاية غير مفعّل. فعّله للبلديات التي تستخدمه صراحةً، أو ألغِ تحديد الخانة لضبط هذه البلدية وحدها.',
     SELLER: 'البائع',
     SELLER_COURIER: 'ناقل البائع',
     save: 'حفظ التعريفة',

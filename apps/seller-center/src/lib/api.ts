@@ -138,10 +138,21 @@ export const listProductCategories = (token: string) =>
     z.object({ items: CatalogCategorySchema.array().max(100) }).strict(),
     token,
   );
-export const listProductSubmissions = (token: string, staff = false) =>
-  request(`/api/v1/${staff ? 'admin' : 'seller'}/products`, ProductSubmissionsSchema, token);
+export const listProductSubmissions = (
+  token: string,
+  staff = false,
+  status = 'PENDING_REVIEW',
+  page = 1,
+) =>
+  request(
+    `/api/v1/${staff ? 'admin' : 'seller'}/products${staff ? `?status=${encodeURIComponent(status)}&page=${page}` : ''}`,
+    ProductSubmissionsSchema,
+    token,
+  );
 export const getProductSubmission = (token: string, id: string) =>
   request(`/api/v1/seller/products/${encodeURIComponent(id)}`, ProductSubmissionSchema, token);
+export const getReviewSubmission = (token: string, id: string) =>
+  request(`/api/v1/admin/products/${encodeURIComponent(id)}`, ProductSubmissionSchema, token);
 export const submitProduct = (token: string, input: SubmitProductInput) =>
   request('/api/v1/seller/products', ProductSubmissionSchema, token, input);
 export const reviewProduct = (token: string, id: string, input: ReviewProductInput) =>

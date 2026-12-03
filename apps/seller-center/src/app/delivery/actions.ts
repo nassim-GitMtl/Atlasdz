@@ -24,6 +24,47 @@ import { trustedMutationOrigin } from '@/lib/security';
 import { moneyToMinor } from '@/lib/offer-input';
 import { ecotrackHost } from '@/lib/courier-copy';
 import type { ActionState } from '@/app/actions';
+import type { SellerDeliveryRate } from '@atlas/contracts';
+import { parseBulkDelivery } from '@/lib/delivery-bulk';
+
+export interface BulkDeliveryState {
+  readonly error?: ActionState['error'];
+  readonly updated?: SellerDeliveryRate[];
+  readonly failed?: string[];
+}
+
+export async function saveBulkDeliveryAction(
+  _state: BulkDeliveryState,
+  form: FormData,
+): Promise<BulkDeliveryState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const parsed = parseBulkDelivery(form);
+  if (!parsed) return { error: 'invalid' };
+  const updated: SellerDeliveryRate[] = [];
+  const failed: string[] = [];
+  // Bounded concurrency; each destination retains the existing API's ownership/version checks.
+  for (let start = 0; start < parsed.targets.length; start += 4) {
+    await Promise.all(
+      parsed.targets.slice(start, start + 4).map(async (target) => {
+        try {
+          updated.push(
+            await setDeliveryRate(token, target.id, {
+              ...parsed.input,
+              expectedVersion: target.version,
+            }),
+          );
+        } catch {
+          failed.push(target.id);
+        }
+      }),
+    );
+  }
+  revalidatePath('/delivery');
+  return { updated, failed };
+}
 export interface DeliveryState extends ActionState {
   readonly saved?: boolean;
 }

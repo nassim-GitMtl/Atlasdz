@@ -74,7 +74,7 @@ export default async function SellerApplications({
                 {result.items.map((seller) => (
                   <li key={seller.sellerId}>
                     <Link
-                      href={`${href('/moderation/sellers', locale)}&id=${seller.sellerId}`}
+                      href={`${href('/moderation/sellers', locale)}&id=${seller.sellerId}#seller-file`}
                       aria-current={seller.sellerId === selected.sellerId ? 'true' : undefined}
                     >
                       <span className="row-top">

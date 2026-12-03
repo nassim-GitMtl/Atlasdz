@@ -15,6 +15,7 @@ import {
 } from '@/lib/api';
 import {
   copy,
+  lang,
   href,
   localeFrom,
   money,
@@ -105,7 +106,19 @@ export default async function Moderation({
               <p>{t.reviewBody}</p>
             </div>
           </div>
-          {settings && <AutoApproveForm locale={locale} on={settings.autoApprove} />}
+          {settings && (
+            <details className="panel moderation-settings">
+              <summary>
+                {lang(
+                  locale,
+                  'Réglages de validation automatique',
+                  'إعدادات الموافقة التلقائية',
+                  'Automatic approval settings',
+                )}
+              </summary>
+              <AutoApproveForm locale={locale} on={settings.autoApprove} />
+            </details>
+          )}
           {params.rejected === '1' && (
             <p role="status" className="notice">
               {q.rejected}

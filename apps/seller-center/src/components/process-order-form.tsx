@@ -4,6 +4,7 @@ import type { SellerOrder } from '@atlas/contracts';
 import { processOrderAction } from '@/app/orders/actions';
 import { copy, href, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
+import { orderNextStep } from '@/lib/order-next-step';
 export function ProcessOrderForm({
   order,
   locale,
@@ -18,17 +19,8 @@ export function ProcessOrderForm({
   const [state, action, pending] = useActionState(processOrderAction, {});
   const live = order.dataClass === 'live';
   const t = orderText(locale, live);
-  const next =
-    order.status === 'AWAITING_SELLER'
-      ? 'ACCEPT'
-      : order.status === 'ACCEPTED'
-        ? 'PREPARE'
-        : order.status === 'PREPARING'
-          ? 'SHIP'
-          : order.status === 'SHIPPED'
-            ? 'REPORT_DELIVERY'
-            : null;
-  if (!next) return null;
+  const next = orderNextStep(order.status);
+  if (next === 'WAIT' || next === 'DONE' || next === 'CLOSED') return null;
   return (
     <form action={action} className="order-reject-form">
       <input name="sellerOrderId" type="hidden" value={order.id} />

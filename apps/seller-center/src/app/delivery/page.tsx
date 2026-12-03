@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { DeliveryRateForm } from '@/components/delivery-rate-form';
+import { DeliveryCoverage } from '@/components/delivery-coverage';
 import {
   SellerApiError,
   latestRateImport,
@@ -13,7 +14,7 @@ import {
 } from '@/lib/api';
 import { CourierAccounts } from '@/components/courier-forms';
 import { CourierRates } from '@/components/courier-rates';
-import { href, lang, localeFrom, type SearchParams, localized, intlLocale } from '@/lib/i18n';
+import { href, lang, localeFrom, type SearchParams, localized } from '@/lib/i18n';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -68,10 +69,6 @@ export default async function Delivery({
     wilaya ? d.wilaya?.id === wilaya.id : !d.wilaya,
   );
   const query = typeof params.q === 'string' ? params.q.slice(0, 100).trim() : '';
-  const normalize = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-  const shown = destinations.filter((d) =>
-    normalize(`${d.name.fr} ${d.name.ar}`).includes(normalize(query)),
-  );
   const baseRate = result.rates?.find((r) => r.destination.id === wilaya?.id);
   const baseDestination: DeliveryDestination | undefined =
     wilaya && destinations[0]
@@ -187,14 +184,6 @@ export default async function Delivery({
                   <option value="test">{t.testLocations}</option>
                 )}
               </select>
-              <label htmlFor="delivery-search">{t.search}</label>
-              <input
-                id="delivery-search"
-                name="q"
-                type="search"
-                maxLength={100}
-                defaultValue={query}
-              />
               <button className="button" type="submit">
                 {t.show}
               </button>
@@ -230,52 +219,14 @@ export default async function Delivery({
                 />
               </details>
             )}
-            {shown.length === 0 && (
-              <p className="panel-empty" role="status">
-                {t.noResults}
-              </p>
-            )}
-            <div className="delivery-table" role="list">
-              {shown.map((destination) => {
-                const rate = result.rates.find((r) => r.destination.id === destination.id);
-                const inherited = Boolean(destination.wilaya && rate?.useWilayaRate);
-                const effective = inherited ? baseRate : rate;
-                return (
-                  <details className="delivery-row" key={destination.id} role="listitem">
-                    <summary>
-                      <strong>{localized(destination.name, locale)}</strong>
-                      <span className={`badge ${effective?.enabled ? 'badge--good' : ''}`}>
-                        {effective?.enabled ? t.active : t.inactive}
-                      </span>
-                      <span className="delivery-row__rate">
-                        {effective?.enabled ? (
-                          <>
-                            {new Intl.NumberFormat(intlLocale(locale), {
-                              style: 'currency',
-                              currency: 'DZD',
-                            }).format(effective.shippingFeeMinor / 100)}
-                            {effective.deliveryDays &&
-                              ` · ${t.daysShort(effective.deliveryDays.min, effective.deliveryDays.max)}`}
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </span>
-                      <span className="delivery-row__action">{t.configure}</span>
-                    </summary>
-                    <div className="delivery-row__form">
-                      <DeliveryRateForm
-                        key={destination.id}
-                        destination={destination}
-                        rate={rate}
-                        baseRate={baseRate}
-                        locale={locale}
-                      />
-                    </div>
-                  </details>
-                );
-              })}
-            </div>
+            <DeliveryCoverage
+              key={selected}
+              destinations={destinations}
+              rates={result.rates}
+              baseRate={baseRate}
+              locale={locale}
+              initialQuery={query}
+            />
           </div>
         </section>
       ) : result.error instanceof SellerApiError && result.error.reason === 'CHECKOUT_DISABLED' ? (
