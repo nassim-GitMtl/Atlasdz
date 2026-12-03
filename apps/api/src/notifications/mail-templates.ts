@@ -360,3 +360,116 @@ export function backInStockMail(
         text: `Bonjour,\n\n« ${title} » est de nouveau disponible. Le stock peut partir vite.\n${link}\n\nVous aviez demandé à être prévenu une fois : cette alerte est maintenant close.\n\nAtlas DZ`,
       };
 }
+
+/** What a promotion email is about (Seller Center "Mettre en avant"). */
+export interface PromotionNotice {
+  readonly kind: string;
+  readonly title: string | null;
+  readonly startsOn: string | null;
+  readonly reason: string | null;
+  readonly renewed: boolean;
+  readonly views: number;
+  readonly clicks: number;
+  readonly orders: number;
+}
+
+const PLACE: Record<string, readonly [string, string, string]> = {
+  SEARCH: ['la recherche', 'البحث', 'search'],
+  CATEGORY: ['la catégorie', 'الفئة', 'the category'],
+  HOME: ['l’accueil', 'الصفحة الرئيسية', 'the home page'],
+  SHOP: ['Boutiques à la une', 'متاجر مميّزة', 'Featured shops'],
+};
+
+/** A promotion started, was planned, refused, paused (sold out), ends tomorrow or ended. */
+export function promotionMail(
+  to: string,
+  locale: Locale,
+  event: string,
+  link: string,
+  n: PromotionNotice,
+): MailMessage | null {
+  const i = locale === 'ar' ? 1 : locale === 'en' ? 2 : 0;
+  const place = (PLACE[n.kind] ?? PLACE['HOME'] ?? ['', '', ''])[i];
+  const what = n.title ?? place;
+  const t = (fr: string, ar: string, en: string) => [fr, ar, en][i] ?? fr;
+  const results = t(
+    `Résultats : ${n.views} vues, ${n.clicks} clics, ${n.orders} commande(s).`,
+    `النتائج: ${n.views} مشاهدة، ${n.clicks} نقرة، ${n.orders} طلب.`,
+    `Results: ${n.views} views, ${n.clicks} clicks, ${n.orders} order(s).`,
+  );
+  const sign = t('Atlas DZ', 'أطلس دي زد', 'Atlas DZ');
+  const hello = t('Bonjour,', 'مرحبًا،', 'Hello,');
+  const body = (subject: string, line: string) => ({
+    to,
+    subject: `${sign} — ${subject}`,
+    text: `${hello}\n\n${line}\n\n${link}\n\n${sign}`,
+  });
+  switch (event) {
+    case 'promotion.started':
+      return body(
+        t(`Mise en avant démarrée : ${what}`, `بدأ الإبراز: ${what}`, `Promotion started: ${what}`),
+        t(
+          `« ${what} » est maintenant mis en avant (${place}).`,
+          `«${what}» مُبرز الآن (${place}).`,
+          `“${what}” is now promoted (${place}).`,
+        ),
+      );
+    case 'promotion.scheduled':
+      return body(
+        t(
+          `Mise en avant validée : ${what}`,
+          `تمت الموافقة على الإبراز: ${what}`,
+          `Promotion approved: ${what}`,
+        ),
+        t(
+          `« ${what} » démarrera le ${n.startsOn ?? ''}.`,
+          `سيبدأ إبراز «${what}» يوم ${n.startsOn ?? ''}.`,
+          `“${what}” will start on ${n.startsOn ?? ''}.`,
+        ),
+      );
+    case 'promotion.refused':
+      return body(
+        t(`Mise en avant refusée : ${what}`, `رُفض الإبراز: ${what}`, `Promotion refused: ${what}`),
+        `${t(`« ${what} » n’a pas été validée.`, `لم تتم الموافقة على «${what}».`, `“${what}” was not approved.`)}${
+          n.reason ? `\n${t('Raison', 'السبب', 'Reason')} : ${n.reason}` : ''
+        }`,
+      );
+    case 'promotion.paused':
+      return body(
+        t(
+          `Stock épuisé : ${what} n’apparaît plus`,
+          `نفد المخزون: «${what}» لم يعد يظهر`,
+          `Sold out: ${what} is no longer shown`,
+        ),
+        t(
+          `« ${what} » est épuisé : la mise en avant est en pause et vos jours ne sont pas décomptés. Ajoutez du stock pour réapparaître.`,
+          `«${what}» نفد: الإبراز متوقف ولا تُحسب أيامك. أضف مخزونًا ليظهر من جديد.`,
+          `“${what}” is sold out: the promotion is paused and your days are not counted. Add stock to show again.`,
+        ),
+      );
+    case 'promotion.ending':
+      return body(
+        t(`Fin demain : ${what}`, `ينتهي غدًا: ${what}`, `Ends tomorrow: ${what}`),
+        `${t(`La mise en avant de « ${what} » se termine demain.`, `ينتهي إبراز «${what}» غدًا.`, `The promotion of “${what}” ends tomorrow.`)}\n${results}\n${t('Renouvelez-la pour rester visible.', 'جدّده لتبقى ظاهرًا.', 'Renew it to stay visible.')}`,
+      );
+    case 'promotion.ended':
+      return body(
+        t(`Mise en avant terminée : ${what}`, `انتهى الإبراز: ${what}`, `Promotion ended: ${what}`),
+        `${results}\n${
+          n.renewed
+            ? t(
+                'Elle a été renouvelée automatiquement.',
+                'تم تجديده تلقائيًا.',
+                'It was renewed automatically.',
+              )
+            : t(
+                'Vous pouvez la renouveler en un clic.',
+                'يمكنك تجديده بنقرة واحدة.',
+                'You can renew it in one click.',
+              )
+        }`,
+      );
+    default:
+      return null;
+  }
+}

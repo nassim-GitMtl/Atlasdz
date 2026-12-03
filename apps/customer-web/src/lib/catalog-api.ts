@@ -1,5 +1,6 @@
 import {
   FeaturedShopsSchema,
+  SponsoredClickSchema,
   SponsoredListSchema,
   DeliveryFeesSchema,
   CatalogProductListSchema,
@@ -263,13 +264,16 @@ export async function getFeaturedShops() {
 }
 
 /** Counts a click on a sponsored product or shop (best effort). */
-export async function countSponsoredClick(promotionId: string): Promise<void> {
-  await fetch(
+export async function countSponsoredClick(promotionId: string): Promise<string | null> {
+  const response = await fetch(
     new URL(`/api/v1/catalog/sponsored/${encodeURIComponent(promotionId)}/click`, apiBaseUrl()),
     {
       method: 'POST',
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     },
-  ).catch(() => undefined);
+  ).catch(() => null);
+  if (!response?.ok) return null;
+  const body = SponsoredClickSchema.safeParse(await response.json().catch(() => null));
+  return body.success ? body.data.clickId : null;
 }

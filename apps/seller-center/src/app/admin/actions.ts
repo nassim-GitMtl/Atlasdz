@@ -314,6 +314,8 @@ export async function billingSettingsAction(_s: AdminState, form: FormData): Pro
     homeDayMinor: dinars('homeDay'),
     featuredWeekMinor: dinars('featuredWeek'),
     graceDays: Number(str(form, 'graceDays')),
+    autoStart: str(form, 'autoStart') === 'yes',
+    packDiscountBps: bps(str(form, 'packDiscount')),
     paymentDetails: String(form.get('paymentDetails') ?? '')
       .trim()
       .slice(0, 1000),
@@ -321,6 +323,7 @@ export async function billingSettingsAction(_s: AdminState, form: FormData): Pro
   if (
     typeof values.commissionBps !== 'number' ||
     typeof values.proCommissionBps !== 'number' ||
+    typeof values.packDiscountBps !== 'number' ||
     [
       values.proPriceMinor,
       values.searchDayMinor,
@@ -335,7 +338,11 @@ export async function billingSettingsAction(_s: AdminState, form: FormData): Pro
     values.graceDays > 90
   )
     return { error: 'invalid' };
-  const settings = values as typeof values & { commissionBps: number; proCommissionBps: number };
+  const settings = values as typeof values & {
+    commissionBps: number;
+    proCommissionBps: number;
+    packDiscountBps: number;
+  };
   return run((token) =>
     saveBillingSettings(token, {
       ...settings,

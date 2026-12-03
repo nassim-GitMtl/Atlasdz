@@ -179,7 +179,8 @@ export default async function Revenue({
   const count = (f: Filter) =>
     f === 'all' ? matching.length : matching.filter((s) => s.status === f).length;
   const sum = (pick: (s: Statement) => number) => b.statements.reduce((t, s) => t + pick(s), 0);
-  const activeShops = b.active.filter((p) => p.kind === 'SHOP').length;
+  const running = b.active.filter((p) => p.status === 'ACTIVE');
+  const activeShops = running.filter((p) => p.kind === 'SHOP').length;
   const sellerPage = (id: string) => href(`/admin/sellers/${id}`, locale);
   const shopLink = (p: Promotion) =>
     !shop
@@ -294,10 +295,10 @@ export default async function Revenue({
             <span>
               {lang(locale, 'Mises en avant actives', 'إبرازات نشطة', 'Running promotions')}
             </span>
-            <strong>{b.active.length}</strong>
+            <strong>{running.length}</strong>
             <small>
               {activeShops} {lang(locale, 'boutique(s)', 'متجر', 'shop(s)')} ·{' '}
-              {b.active.length - activeShops} {lang(locale, 'produit(s)', 'منتج', 'product(s)')}
+              {running.length - activeShops} {lang(locale, 'produit(s)', 'منتج', 'product(s)')}
             </small>
           </div>
         </div>
@@ -358,7 +359,16 @@ export default async function Revenue({
                       </div>
                     </div>
                     <div className="promo-row__when">
-                      {tab === 'requests' ? (
+                      {p.status === 'SCHEDULED' ? (
+                        <>
+                          <span>
+                            {lang(locale, 'Prévue le', 'مبرمجة يوم', 'Planned for')} {p.startsOn}
+                          </span>
+                          <small>
+                            {p.days} {lang(locale, 'jours', 'أيام', 'days')}
+                          </small>
+                        </>
+                      ) : tab === 'requests' ? (
                         <>
                           <span>
                             {p.days} {lang(locale, 'jours demandés', 'أيام مطلوبة', 'days asked')}
@@ -421,7 +431,7 @@ export default async function Revenue({
                           {lang(locale, 'Voir dans la boutique', 'عرض في المتجر', 'View in shop')}
                         </a>
                       )}
-                      {tab === 'active' && (
+                      {tab === 'active' && p.status === 'ACTIVE' && (
                         <StopPromotionForm
                           locale={locale}
                           promotionId={p.promotionId}

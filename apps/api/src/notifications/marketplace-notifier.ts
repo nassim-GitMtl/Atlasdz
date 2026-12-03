@@ -16,6 +16,8 @@ import {
   verifyEmailMail,
   type NotifiedStatus,
   offerDecisionMail,
+  promotionMail,
+  type PromotionNotice,
   backInStockMail,
   sellerInvitationMail,
 } from './mail-templates.js';
@@ -197,6 +199,34 @@ export class MarketplaceNotifier {
         reason,
       ),
     );
+  }
+
+  /** A promotion started, was refused, paused, ends tomorrow or ended ("Mettre en avant"). */
+  public async promotionNotice(
+    sellerId: string,
+    event: string,
+    notice: Omit<PromotionNotice, 'title'> & {
+      readonly title: {
+        readonly fr: string;
+        readonly ar: string;
+        readonly en?: string | null;
+      } | null;
+    },
+  ): Promise<void> {
+    const contact = await this.sellerContact(sellerId);
+    if (!contact) return;
+    const link = this.links.sellerWebOrigin
+      ? `${this.links.sellerWebOrigin}/promote?lang=${contact.locale}`
+      : '/promote';
+    const title = notice.title
+      ? contact.locale === 'ar'
+        ? notice.title.ar
+        : contact.locale === 'en'
+          ? (notice.title.en ?? notice.title.fr)
+          : notice.title.fr
+      : null;
+    const mail = promotionMail(contact.email, contact.locale, event, link, { ...notice, title });
+    if (mail) await this.mailer.send(mail);
   }
 
   /** The buyer cancelled: the seller must not prepare or ship it. */

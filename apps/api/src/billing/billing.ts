@@ -7,12 +7,35 @@ import {
   type SellerPlan,
   type Statement,
 } from '@atlas/contracts';
+import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
 export const BILLING = Symbol('atlas.billing');
 
 /** Months are counted in Algiers time. */
 const ALGIERS = `'Africa/Algiers'`;
+/** Orders credited to a promotion that were not refused, cancelled, expired or failed. */
+const CREDITED = `billing.promotion_orders po JOIN commerce.seller_orders cso
+  ON cso.id = po.seller_order_id AND cso.status NOT IN ('REJECTED', 'CANCELLED', 'EXPIRED',
+  'DELIVERY_FAILED')`;
+/** True when shoppers cannot buy what promotion p shows: its days pause (owner's choice). */
+const STOCK_GONE = `(CASE WHEN p.kind = 'SHOP' THEN NOT EXISTS (SELECT 1 FROM offers.offers go
+    JOIN catalog.products gp ON gp.id = go.product_id WHERE go.seller_id = p.seller_id
+      AND go.status = 'APPROVED' AND go.available_quantity > 0 AND gp.status = 'ACTIVE'
+      AND gp.moderation_status = 'APPROVED')
+  ELSE NOT EXISTS (SELECT 1 FROM offers.offers go JOIN catalog.products gp ON gp.id = go.product_id
+    WHERE go.id = p.offer_id AND go.status = 'APPROVED' AND go.available_quantity > 0
+      AND gp.status = 'ACTIVE' AND gp.moderation_status = 'APPROVED') END)`;
+const TODAY = `(clock_timestamp() AT TIME ZONE 'Africa/Algiers')::date`;
+type Placement = PromotionKind;
+export type PromotionEvent =
+  | 'promotion.started'
+  | 'promotion.scheduled'
+  | 'promotion.refused'
+  | 'promotion.paused'
+  | 'promotion.ending'
+  | 'promotion.ended';
+
 /** A shop's offers that shoppers can buy now (approved, in stock, on a live product). */
 const IN_STOCK = `SELECT 1 FROM offers.offers io JOIN catalog.products ip ON ip.id = io.product_id
   WHERE io.seller_id = $SELLER AND io.status = 'APPROVED' AND io.available_quantity > 0
@@ -59,7 +82,8 @@ export class BillingService {
          pro_price_minor::int AS "proPriceMinor", free_offer_limit AS "freeOfferLimit",
          search_day_minor::int AS "searchDayMinor", category_day_minor::int AS "categoryDayMinor",
          home_day_minor::int AS "homeDayMinor", featured_week_minor::int AS "featuredWeekMinor",
-         grace_days AS "graceDays", payment_details AS "paymentDetails"
+         grace_days AS "graceDays", payment_details AS "paymentDetails",
+         auto_start AS "autoStart", pack_discount_bps AS "packDiscountBps"
        FROM billing.settings WHERE singleton`,
     );
     return BillingSettingsSchema.parse(row.rows[0]);
@@ -72,7 +96,7 @@ export class BillingService {
         `UPDATE billing.settings SET commission_bps=$1, pro_commission_bps=$2, pro_price_minor=$3,
            free_offer_limit=$4, search_day_minor=$5, category_day_minor=$6, home_day_minor=$7,
            featured_week_minor=$8, grace_days=$9, payment_details=$10, updated_by=$11,
-           updated_at=clock_timestamp() WHERE singleton`,
+           auto_start=$12, pack_discount_bps=$13, updated_at=clock_timestamp() WHERE singleton`,
         [
           s.commissionBps,
           s.proCommissionBps,
@@ -85,6 +109,8 @@ export class BillingService {
           s.graceDays,
           s.paymentDetails,
           actorId,
+          s.autoStart,
+          s.packDiscountBps,
         ],
       );
       await this.audit(
@@ -273,7 +299,11 @@ export class BillingService {
          END AS "notShownReason",
          p.days, p.price_minor::int AS "priceMinor",
          p.status, p.starts_at AS "startsAt", p.ends_at AS "endsAt", p.views, p.clicks, p.reason,
-         p.created_at AS "createdAt"
+         p.created_at AS "createdAt", p.starts_on::text AS "startsOn", p.auto_renew AS "autoRenew",
+         p.pack_id AS "packId", p.paused_at AS "pausedAt",
+         (SELECT count(*) FROM ${CREDITED} WHERE po.promotion_id = p.id)::int AS orders,
+         (SELECT COALESCE(sum(po.amount_minor), 0) FROM ${CREDITED}
+           WHERE po.promotion_id = p.id)::bigint AS "salesMinor"
        FROM billing.promotions p JOIN sellers.sellers s ON s.id = p.seller_id
        LEFT JOIN offers.offers o ON o.id = p.offer_id
        LEFT JOIN catalog.products pr ON pr.id = o.product_id
@@ -286,6 +316,8 @@ export class BillingService {
         startsAt: iso(r['startsAt'] as Date | null),
         endsAt: iso(r['endsAt'] as Date | null),
         createdAt: (r['createdAt'] as Date).toISOString(),
+        pausedAt: iso(r['pausedAt'] as Date | null),
+        salesMinor: Number(r['salesMinor']),
       }),
     );
   }
@@ -439,71 +471,140 @@ export class BillingService {
    */
   public async requestPromotion(
     sellerId: string,
-    input: { kind: PromotionKind; offerId?: string | undefined; days: number },
+    input: {
+      kind: Placement | 'PACK';
+      offerId?: string | undefined;
+      days: number;
+      startsOn?: string | undefined;
+      autoRenew?: boolean | undefined;
+    },
     actorId: string,
     correlationId: string,
   ) {
     return this.transaction(async (db) => {
-      const settings = await this.settings();
-      const seller = await db.query<{ plan: SellerPlan; free_used: boolean }>(
-        `SELECT s.plan, EXISTS (SELECT 1 FROM billing.promotions p WHERE p.seller_id = s.id
-           AND p.price_minor = 0 AND p.status NOT IN ('REJECTED', 'CANCELLED')
-           AND p.created_at >= ${MONTH_START}) AS free_used
-         FROM sellers.sellers s WHERE s.id = $1 AND s.status = 'APPROVED' FOR UPDATE`,
-        [sellerId],
-      );
-      const shop = seller.rows[0];
-      if (!shop) throw new BillingError('NOT_FOUND');
-      if (input.offerId !== undefined) {
-        const offer = await db.query<{ status: string; available_quantity: number }>(
-          'SELECT status, available_quantity FROM offers.offers WHERE id = $1 AND seller_id = $2',
-          [input.offerId, sellerId],
+      const rows = await this.createPromotion(db, sellerId, input, null);
+      for (const row of rows)
+        await this.audit(
+          db,
+          'seller_user',
+          actorId,
+          'billing.promotion_requested',
+          'promotion',
+          row.id,
+          correlationId,
+          { kind: row.kind, days: input.days, priceMinor: row.price, status: row.status },
         );
-        const found = offer.rows[0];
-        if (!found || found.status !== 'APPROVED') throw new BillingError('NOT_FOUND');
-        if (found.available_quantity <= 0) throw new BillingError('OUT_OF_STOCK');
-      }
-      const waiting = await db.query(
-        `SELECT 1 FROM billing.promotions WHERE seller_id = $1 AND kind = $2
-           AND offer_id IS NOT DISTINCT FROM $3 AND status IN ('REQUESTED', 'ACTIVE')`,
-        [sellerId, input.kind, input.offerId ?? null],
-      );
-      if (waiting.rowCount) throw new BillingError('CONFLICT');
-      const perDay =
-        input.kind === 'SEARCH'
-          ? settings.searchDayMinor
-          : input.kind === 'CATEGORY'
-            ? settings.categoryDayMinor
-            : input.kind === 'HOME'
-              ? settings.homeDayMinor
-              : settings.featuredWeekMinor / 7;
-      const free =
-        shop.plan === 'PRO' && !shop.free_used && input.kind !== 'SHOP' && input.days <= 7;
-      const price = free ? 0 : Math.round(perDay * input.days);
-      const created = await db.query<{ id: string }>(
-        `INSERT INTO billing.promotions (seller_id, kind, offer_id, days, price_minor)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [sellerId, input.kind, input.offerId ?? null, input.days, price],
-      );
-      const id = created.rows[0]?.id ?? '';
-      await this.audit(
-        db,
-        'seller_user',
-        actorId,
-        'billing.promotion_requested',
-        'promotion',
-        id,
-        correlationId,
-        {
-          kind: input.kind,
-          days: input.days,
-          priceMinor: price,
-        },
-      );
-      return (await this.promotions(db, 'p.id = $1', [id]))[0];
+      return (await this.promotions(db, 'p.id = $1', [rows[0]?.id ?? '']))[0];
     });
   }
 
+  /**
+   * One promotion, or the three of a pack. With automatic start on (Admin), it starts now or
+   * on its day when the shop is approved and not paused; otherwise staff review it first.
+   * `renewedFrom`: a renewal at the end of another one (same rules, today's prices).
+   */
+  private async createPromotion(
+    db: PoolClient,
+    sellerId: string,
+    input: {
+      kind: Placement | 'PACK';
+      offerId?: string | undefined;
+      days: number;
+      startsOn?: string | undefined;
+      autoRenew?: boolean | undefined;
+    },
+    renewedFrom: string | null,
+  ): Promise<{ id: string; kind: Placement; status: string; price: number }[]> {
+    const settings = await this.settings();
+    const seller = await db.query<{
+      plan: SellerPlan;
+      free_used: boolean;
+      open: boolean;
+      today: string;
+    }>(
+      `SELECT s.plan, EXISTS (SELECT 1 FROM billing.promotions p WHERE p.seller_id = s.id
+         AND p.price_minor = 0 AND p.status NOT IN ('REJECTED', 'CANCELLED')
+         AND p.created_at >= ${MONTH_START}) AS free_used,
+         (NOT s.billing_paused AND (s.holiday_until IS NULL OR s.holiday_until <= now())) AS open,
+         ${TODAY}::text AS today
+       FROM sellers.sellers s WHERE s.id = $1 AND s.status = 'APPROVED' FOR UPDATE`,
+      [sellerId],
+    );
+    const shop = seller.rows[0];
+    if (!shop) throw new BillingError('NOT_FOUND');
+    if (input.offerId !== undefined) {
+      const offer = await db.query<{ status: string; available_quantity: number }>(
+        'SELECT status, available_quantity FROM offers.offers WHERE id = $1 AND seller_id = $2',
+        [input.offerId, sellerId],
+      );
+      const found = offer.rows[0];
+      if (!found || found.status !== 'APPROVED') throw new BillingError('NOT_FOUND');
+      if (found.available_quantity <= 0) throw new BillingError('OUT_OF_STOCK');
+    }
+    // A start day from today up to two months ahead.
+    const startsOn = input.startsOn && input.startsOn > shop.today ? input.startsOn : null;
+    if (startsOn && Date.parse(startsOn) - Date.parse(shop.today) > 62 * 86_400_000)
+      throw new BillingError('INVALID');
+    const kinds: Placement[] =
+      input.kind === 'PACK' ? ['SEARCH', 'CATEGORY', 'HOME'] : [input.kind];
+    for (const kind of kinds) {
+      const waiting = await db.query(
+        `SELECT 1 FROM billing.promotions WHERE seller_id = $1 AND kind = $2
+           AND offer_id IS NOT DISTINCT FROM $3 AND status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE')`,
+        [sellerId, kind, input.offerId ?? null],
+      );
+      if (waiting.rowCount) throw new BillingError('CONFLICT');
+    }
+    const perDay = (kind: Placement) =>
+      kind === 'SEARCH'
+        ? settings.searchDayMinor
+        : kind === 'CATEGORY'
+          ? settings.categoryDayMinor
+          : kind === 'HOME'
+            ? settings.homeDayMinor
+            : settings.featuredWeekMinor / 7;
+    const free =
+      input.kind !== 'PACK' &&
+      shop.plan === 'PRO' &&
+      !shop.free_used &&
+      input.kind !== 'SHOP' &&
+      input.days <= 7;
+    const automatic = settings.autoStart && shop.open;
+    const status = !automatic ? 'REQUESTED' : startsOn ? 'SCHEDULED' : 'ACTIVE';
+    const packId = input.kind === 'PACK' ? randomUUID() : null;
+    const created: { id: string; kind: Placement; status: string; price: number }[] = [];
+    for (const kind of kinds) {
+      const full = perDay(kind) * input.days;
+      const price = free
+        ? 0
+        : Math.round(packId ? (full * (10_000 - settings.packDiscountBps)) / 10_000 : full);
+      const row = await db.query<{ id: string }>(
+        `INSERT INTO billing.promotions (seller_id, kind, offer_id, days, price_minor, status,
+           starts_on, auto_renew, pack_id, renewed_from, starts_at, ends_at, decided_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9, $10,
+           CASE WHEN $6 = 'ACTIVE' THEN clock_timestamp() END,
+           CASE WHEN $6 = 'ACTIVE' THEN clock_timestamp() + make_interval(days => $4) END,
+           CASE WHEN $6 = 'ACTIVE' THEN clock_timestamp() END)
+         RETURNING id`,
+        [
+          sellerId,
+          kind,
+          input.offerId ?? null,
+          input.days,
+          price,
+          status,
+          startsOn,
+          input.autoRenew ?? false,
+          packId,
+          renewedFrom,
+        ],
+      );
+      created.push({ id: row.rows[0]?.id ?? '', kind, status, price });
+    }
+    return created;
+  }
+
+  /** The seller cancels a promotion that has not started (with the rest of its pack). */
   public async cancelPromotion(
     sellerId: string,
     id: string,
@@ -513,10 +614,11 @@ export class BillingService {
     await this.transaction(async (db) => {
       const done = await db.query(
         `UPDATE billing.promotions SET status = 'CANCELLED'
-         WHERE id = $1 AND seller_id = $2 AND status = 'REQUESTED'`,
+         WHERE seller_id = $2 AND status IN ('REQUESTED', 'SCHEDULED')
+           AND (id = $1 OR pack_id = (SELECT pack_id FROM billing.promotions WHERE id = $1))`,
         [id, sellerId],
       );
-      if (done.rowCount !== 1) throw new BillingError('NOT_FOUND');
+      if (!done.rowCount) throw new BillingError('NOT_FOUND');
       await this.audit(
         db,
         'seller_user',
@@ -530,7 +632,51 @@ export class BillingService {
     });
   }
 
-  /** Staff start a requested promotion now, or refuse it. */
+  /** The seller turns renewal at the end on or off (a running or planned promotion). */
+  public async setAutoRenew(sellerId: string, id: string, on: boolean) {
+    const done = await this.pool.query(
+      `UPDATE billing.promotions SET auto_renew = $3
+       WHERE seller_id = $2 AND status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE')
+         AND (id = $1 OR pack_id = (SELECT pack_id FROM billing.promotions WHERE id = $1))`,
+      [id, sellerId, on],
+    );
+    if (!done.rowCount) throw new BillingError('NOT_FOUND');
+  }
+
+  /** "Renouveler": the same promotion (or pack) again, at today's prices. */
+  public async renewPromotion(
+    sellerId: string,
+    id: string,
+    actorId: string,
+    correlationId: string,
+  ) {
+    const old = await this.pool.query<{
+      kind: Placement;
+      offer_id: string | null;
+      days: number;
+      auto_renew: boolean;
+      pack_id: string | null;
+    }>(
+      `SELECT kind, offer_id, days, auto_renew, pack_id FROM billing.promotions
+       WHERE id = $1 AND seller_id = $2 AND status IN ('ENDED', 'REJECTED', 'CANCELLED')`,
+      [id, sellerId],
+    );
+    const row = old.rows[0];
+    if (!row) throw new BillingError('NOT_FOUND');
+    return this.requestPromotion(
+      sellerId,
+      {
+        kind: row.pack_id ? 'PACK' : row.kind,
+        ...(row.offer_id ? { offerId: row.offer_id } : {}),
+        days: row.days,
+        autoRenew: row.auto_renew,
+      },
+      actorId,
+      correlationId,
+    );
+  }
+
+  /** Staff start a requested promotion (or pack) now or on its day, or refuse it. */
   public async decidePromotion(
     id: string,
     approve: boolean,
@@ -539,29 +685,78 @@ export class BillingService {
     correlationId: string,
   ) {
     await this.transaction(async (db) => {
-      const done = await db.query(
+      const done = await db.query<{ id: string; seller_id: string; status: string }>(
         approve
-          ? `UPDATE billing.promotions SET status = 'ACTIVE', starts_at = clock_timestamp(),
-               ends_at = clock_timestamp() + make_interval(days => days), decided_by = $2,
-               decided_at = clock_timestamp() WHERE id = $1 AND status = 'REQUESTED'`
+          ? `UPDATE billing.promotions SET
+               status = CASE WHEN starts_on > ${TODAY} THEN 'SCHEDULED' ELSE 'ACTIVE' END,
+               starts_at = CASE WHEN starts_on > ${TODAY} THEN NULL ELSE clock_timestamp() END,
+               ends_at = CASE WHEN starts_on > ${TODAY} THEN NULL
+                 ELSE clock_timestamp() + make_interval(days => days) END,
+               decided_by = $2, decided_at = clock_timestamp()
+             WHERE status = 'REQUESTED'
+               AND (id = $1 OR pack_id = (SELECT pack_id FROM billing.promotions WHERE id = $1))
+             RETURNING id, seller_id, status`
           : `UPDATE billing.promotions SET status = 'REJECTED', decided_by = $2,
-               decided_at = clock_timestamp(), reason = $3 WHERE id = $1 AND status = 'REQUESTED'`,
+               decided_at = clock_timestamp(), reason = $3
+             WHERE status = 'REQUESTED'
+               AND (id = $1 OR pack_id = (SELECT pack_id FROM billing.promotions WHERE id = $1))
+             RETURNING id, seller_id, status`,
         approve ? [id, actorId] : [id, actorId, reason ?? null],
       );
-      if (done.rowCount !== 1) throw new BillingError('NOT_FOUND');
-      await this.audit(
-        db,
-        'staff',
-        actorId,
-        approve ? 'billing.promotion_started' : 'billing.promotion_refused',
-        'promotion',
-        id,
-        correlationId,
-        {
-          reason: reason ?? null,
-        },
-      );
+      if (!done.rowCount) throw new BillingError('NOT_FOUND');
+      for (const row of done.rows) {
+        await this.audit(
+          db,
+          'staff',
+          actorId,
+          approve ? 'billing.promotion_started' : 'billing.promotion_refused',
+          'promotion',
+          row.id,
+          correlationId,
+          { reason: reason ?? null, status: row.status },
+        );
+        await this.notify(
+          db,
+          row.status === 'ACTIVE'
+            ? 'promotion.started'
+            : row.status === 'SCHEDULED'
+              ? 'promotion.scheduled'
+              : 'promotion.refused',
+          row.id,
+          row.seller_id,
+          { reason: reason ?? null },
+          { type: 'staff', id: actorId },
+          correlationId,
+        );
+      }
     });
+  }
+
+  /** A seller email (started, refused, paused, ending, ended), sent by the outbox dispatcher. */
+  private async notify(
+    db: Pool | PoolClient,
+    type: PromotionEvent,
+    promotionId: string,
+    sellerId: string,
+    data: Record<string, unknown>,
+    actor: { type: 'staff' | 'seller_user' | 'service'; id: string | null },
+    correlationId: string,
+  ) {
+    await db.query(
+      `INSERT INTO platform.outbox_events (event_id, event_type, event_version, producer,
+         aggregate_type, aggregate_id, aggregate_version, payload, actor_type, actor_id,
+         correlation_id)
+       VALUES (gen_random_uuid(), $1, 1, 'atlas-api', 'promotion', $2,
+         (extract(epoch FROM clock_timestamp()) * 1000000)::bigint, $3, $4, $5, $6)`,
+      [
+        type,
+        promotionId,
+        JSON.stringify({ ...data, promotionId, sellerId }),
+        actor.type,
+        actor.id,
+        correlationId,
+      ],
+    );
   }
 
   /**
@@ -577,7 +772,7 @@ export class BillingService {
     await this.transaction(async (db) => {
       const done = await db.query<{ price: string }>(
         `UPDATE billing.promotions SET status = 'ENDED', ends_at = clock_timestamp(),
-           reason = COALESCE($2, reason),
+           paused_at = NULL, reason = COALESCE($2, reason),
            price_minor = CASE
              WHEN date_trunc('month', decided_at AT TIME ZONE ${ALGIERS})
                 = date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS})
@@ -625,7 +820,7 @@ export class BillingService {
       },
       statements,
       requests: await this.promotions(this.pool, `p.status = 'REQUESTED'`, []),
-      active: await this.promotions(this.pool, `p.status = 'ACTIVE'`, []),
+      active: await this.promotions(this.pool, `p.status IN ('ACTIVE', 'SCHEDULED')`, []),
       ended: await this.promotions(
         this.pool,
         `p.status = 'ENDED' AND p.ends_at >= $1 AND p.ends_at < $2`,
@@ -688,10 +883,7 @@ export class BillingService {
    * statements once the month is over, and pauses or reopens shops by their unpaid statements.
    */
   public async tick(): Promise<{ promotionsEnded: number; statements: number; paused: number }> {
-    const ended = await this.pool.query(
-      `UPDATE billing.promotions SET status = 'ENDED'
-       WHERE status = 'ACTIVE' AND ends_at <= clock_timestamp()`,
-    );
+    const promotionsEnded = await this.advancePromotions();
     const statements = await this.transaction(async (db) => {
       const { from } = await this.bounds(db);
       const previous = await db.query<{ from: Date }>(
@@ -707,6 +899,13 @@ export class BillingService {
         [start.toISOString()],
       );
       if (done.rowCount) return 0;
+      const before = await db.query<{ before: boolean }>(
+        `SELECT ($1::timestamptz AT TIME ZONE ${ALGIERS})::date
+           < date_trunc('month', billing_starts_on)::date AS before
+         FROM billing.settings WHERE singleton`,
+        [start.toISOString()],
+      );
+      if (before.rows[0]?.before) return 0;
       const settings = await this.settings();
       let written = 0;
       for (const f of await this.figures(db, start.toISOString(), from.toISOString(), null)) {
@@ -716,7 +915,7 @@ export class BillingService {
              commission_minor, promotions_minor, plan_minor, total_minor, status, due_at)
            VALUES ($1, ($2::timestamptz AT TIME ZONE ${ALGIERS})::date,
              'ATL-' || to_char($2::timestamptz AT TIME ZONE ${ALGIERS}, 'YYYY-MM') || '-'
-               || upper(substr(md5($1::text || $2::text), 1, 6)),
+               || upper(substr(md5($1::uuid::text || $2::timestamptz::text), 1, 6)),
              $3, $4, $5, $6, $7, $8, $9, $10::timestamptz + make_interval(days => $11))
            ON CONFLICT (seller_id, month) DO NOTHING`,
           [
@@ -738,10 +937,95 @@ export class BillingService {
       return written;
     });
     return {
-      promotionsEnded: ended.rowCount ?? 0,
+      promotionsEnded,
       statements,
       paused: await this.refreshPause(this.pool, null),
     };
+  }
+
+  /**
+   * Every minute: planned promotions start on their day; sold-out ones pause (their days stop)
+   * and resume with the stock; the seller is told the day before the end; finished ones end and
+   * renew when asked. Returns how many ended.
+   */
+  private async advancePromotions(): Promise<number> {
+    const correlationId = randomUUID();
+    const service = { type: 'service' as const, id: null };
+    const tell = async (type: PromotionEvent, rows: { id: string; seller_id: string }[]) => {
+      for (const row of rows)
+        await this.notify(this.pool, type, row.id, row.seller_id, {}, service, correlationId);
+    };
+    const started = await this.pool.query<{ id: string; seller_id: string }>(
+      `UPDATE billing.promotions SET status = 'ACTIVE', starts_at = clock_timestamp(),
+         ends_at = clock_timestamp() + make_interval(days => days), decided_at = clock_timestamp()
+       WHERE status = 'SCHEDULED' AND starts_on <= ${TODAY} RETURNING id, seller_id`,
+    );
+    await tell('promotion.started', started.rows);
+    const paused = await this.pool.query<{ id: string; seller_id: string }>(
+      `UPDATE billing.promotions p SET paused_at = clock_timestamp()
+       WHERE p.status = 'ACTIVE' AND p.paused_at IS NULL AND ${STOCK_GONE}
+       RETURNING p.id, p.seller_id`,
+    );
+    await tell('promotion.paused', paused.rows);
+    await this.pool.query(
+      `UPDATE billing.promotions p SET ends_at = p.ends_at + (clock_timestamp() - p.paused_at),
+         paused_at = NULL
+       WHERE p.status = 'ACTIVE' AND p.paused_at IS NOT NULL AND NOT ${STOCK_GONE}`,
+    );
+    const ending = await this.pool.query<{ id: string; seller_id: string }>(
+      `UPDATE billing.promotions SET ending_notified = true
+       WHERE status = 'ACTIVE' AND paused_at IS NULL AND NOT ending_notified AND days > 1
+         AND ends_at > clock_timestamp() AND ends_at <= clock_timestamp() + interval '24 hours'
+       RETURNING id, seller_id`,
+    );
+    await tell('promotion.ending', ending.rows);
+    const ended = await this.pool.query<{
+      id: string;
+      seller_id: string;
+      kind: Placement;
+      offer_id: string | null;
+      days: number;
+      auto_renew: boolean;
+      pack_id: string | null;
+    }>(
+      `UPDATE billing.promotions SET status = 'ENDED'
+       WHERE status = 'ACTIVE' AND paused_at IS NULL AND ends_at <= clock_timestamp()
+       RETURNING id, seller_id, kind, offer_id, days, auto_renew, pack_id`,
+    );
+    const renewedPacks = new Set<string>();
+    for (const row of ended.rows) {
+      let renewal: string | null = null;
+      if (row.auto_renew && !(row.pack_id && renewedPacks.has(row.pack_id))) {
+        if (row.pack_id) renewedPacks.add(row.pack_id);
+        // Not renewed when it cannot be (sold out, shop closed, already running): the seller
+        // is told it ended and can renew by hand.
+        renewal = await this.transaction(async (db) =>
+          this.createPromotion(
+            db,
+            row.seller_id,
+            {
+              kind: row.pack_id ? 'PACK' : row.kind,
+              ...(row.offer_id ? { offerId: row.offer_id } : {}),
+              days: row.days,
+              autoRenew: true,
+            },
+            row.id,
+          ),
+        )
+          .then((rows) => rows[0]?.id ?? null)
+          .catch(() => null);
+      }
+      await this.notify(
+        this.pool,
+        'promotion.ended',
+        row.id,
+        row.seller_id,
+        { renewedAs: renewal },
+        service,
+        correlationId,
+      );
+    }
+    return ended.rowCount ?? 0;
   }
 
   /** Shop: active promotions to show first, counted as seen. Never more than `limit`. */
@@ -832,11 +1116,53 @@ export class BillingService {
     };
   }
 
-  public async click(id: string): Promise<void> {
-    await this.pool.query(
-      `UPDATE billing.promotions SET clicks = clicks + 1 WHERE id = $1 AND status = 'ACTIVE'`,
+  /** A click on a sponsored link: counted, and kept (by id only) so an order can be credited. */
+  public async click(id: string): Promise<string | null> {
+    const counted = await this.pool.query<{ id: string }>(
+      `WITH p AS (UPDATE billing.promotions SET clicks = clicks + 1
+         WHERE id = $1 AND status = 'ACTIVE' RETURNING id)
+       INSERT INTO billing.promotion_clicks (promotion_id) SELECT id FROM p RETURNING id`,
       [id],
     );
+    return counted.rows[0]?.id ?? null;
+  }
+
+  /**
+   * The buyer's new order, and the sponsored clicks the shop kept for them: each click made in
+   * the 7 days before the order credits the promotion with the seller order that holds the
+   * promoted product (or any product of a featured shop). Only the buyer's own order placed in
+   * the last hour; each click counts once.
+   */
+  public async creditOrder(customerId: string, orderId: string, clickIds: readonly string[]) {
+    if (clickIds.length === 0) return 0;
+    const credited = await this.pool.query(
+      `WITH o AS (
+         SELECT id, created_at FROM commerce.orders
+         WHERE id = $1 AND customer_id = $2 AND created_at > clock_timestamp() - interval '1 hour'
+       ), c AS (
+         SELECT pc.id, pc.promotion_id, p.kind, p.offer_id, p.seller_id
+         FROM billing.promotion_clicks pc JOIN billing.promotions p ON p.id = pc.promotion_id, o
+         WHERE pc.id = ANY($3::uuid[]) AND NOT pc.attributed
+           AND pc.clicked_at <= o.created_at AND pc.clicked_at > o.created_at - interval '7 days'
+       ), m AS (
+         SELECT c.id AS click_id, c.promotion_id, so.id AS seller_order_id,
+           CASE WHEN c.kind = 'SHOP' THEN (so.snapshot->>'itemsSubtotalMinor')::bigint
+             ELSE (SELECT COALESCE(sum((i->>'unitPriceMinor')::bigint * (i->>'quantity')::bigint), 0)
+               FROM jsonb_array_elements(so.snapshot->'items') i
+               WHERE i->>'offerId' = c.offer_id::text) END AS amount
+         FROM c JOIN commerce.seller_orders so ON so.order_id = $1 AND so.seller_id = c.seller_id
+         WHERE c.kind = 'SHOP' OR EXISTS (SELECT 1 FROM jsonb_array_elements(so.snapshot->'items') i
+           WHERE i->>'offerId' = c.offer_id::text)
+       ), saved AS (
+         INSERT INTO billing.promotion_orders (promotion_id, seller_order_id, amount_minor)
+         SELECT DISTINCT ON (promotion_id, seller_order_id) promotion_id, seller_order_id, amount
+         FROM m ON CONFLICT DO NOTHING RETURNING promotion_id
+       )
+       UPDATE billing.promotion_clicks SET attributed = true
+       WHERE id IN (SELECT click_id FROM m) RETURNING id`,
+      [orderId, customerId, clickIds],
+    );
+    return credited.rowCount ?? 0;
   }
 
   private async audit(

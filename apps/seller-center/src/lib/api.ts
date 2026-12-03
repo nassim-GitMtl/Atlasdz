@@ -310,8 +310,28 @@ export const setSellerPlan = (token: string, plan: 'FREE' | 'PRO') =>
   request('/api/v1/seller/billing/plan', z.object({ plan: z.string() }), token, { plan });
 export const requestPromotion = (
   token: string,
-  input: { kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP'; offerId?: string; days: number },
+  input: {
+    kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PACK';
+    offerId?: string;
+    days: number;
+    startsOn?: string;
+    autoRenew?: boolean;
+  },
 ) => request('/api/v1/seller/billing/promotions', PromotionSchema, token, input);
+export const renewPromotion = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/billing/promotions/${encodeURIComponent(id)}/renew`,
+    PromotionSchema,
+    token,
+    {},
+  );
+export const setPromotionAutoRenew = (token: string, id: string, on: boolean) =>
+  request(
+    `/api/v1/seller/billing/promotions/${encodeURIComponent(id)}/auto-renew`,
+    z.object({ autoRenew: z.boolean() }),
+    token,
+    { on },
+  );
 export const cancelPromotion = (token: string, id: string) =>
   request(
     `/api/v1/seller/billing/promotions/${encodeURIComponent(id)}/cancel`,

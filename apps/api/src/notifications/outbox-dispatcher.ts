@@ -76,7 +76,50 @@ export class OutboxDispatcher {
     }
   }
 
+  /** A promotion started, was refused, paused (sold out), ends tomorrow or ended. */
+  private async promotionNotice(claim: OutboxClaim): Promise<void> {
+    const { promotionId, sellerId, reason, renewedAs } = claim.data;
+    if (this.notifier === null || typeof promotionId !== 'string' || typeof sellerId !== 'string')
+      return;
+    const found = await this.pool.query<{
+      kind: string;
+      fr: string | null;
+      ar: string | null;
+      en: string | null;
+      starts_on: string | null;
+      views: number;
+      clicks: number;
+      orders: number;
+    }>(
+      `SELECT p.kind, pr.title_fr AS fr, pr.title_ar AS ar, pr.title_en AS en,
+         p.starts_on::text AS starts_on, p.views, p.clicks,
+         (SELECT count(*) FROM billing.promotion_orders po WHERE po.promotion_id = p.id)::int
+           AS orders
+       FROM billing.promotions p
+       LEFT JOIN offers.offers o ON o.id = p.offer_id
+       LEFT JOIN catalog.products pr ON pr.id = o.product_id
+       WHERE p.id = $1`,
+      [promotionId],
+    );
+    const row = found.rows[0];
+    if (!row) return;
+    await this.notifier.promotionNotice(sellerId, claim.eventType, {
+      kind: row.kind,
+      title: row.fr ? { fr: row.fr, ar: row.ar ?? row.fr, en: row.en } : null,
+      startsOn: row.starts_on,
+      reason: typeof reason === 'string' ? reason : null,
+      renewed: typeof renewedAs === 'string',
+      views: row.views,
+      clicks: row.clicks,
+      orders: row.orders,
+    });
+  }
+
   private async handle(claim: OutboxClaim): Promise<void> {
+    if (claim.eventType.startsWith('promotion.')) {
+      await this.promotionNotice(claim);
+      return;
+    }
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.updated')
       await this.backInStock(claim);
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.rejected') {

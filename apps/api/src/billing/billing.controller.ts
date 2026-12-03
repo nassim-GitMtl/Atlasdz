@@ -1,5 +1,8 @@
 import {
   AdminBillingSchema,
+  AutoRenewInputSchema,
+  CreditOrderInputSchema,
+  SponsoredClickSchema,
   BillingSettingsSchema,
   DecidePromotionInputSchema,
   StopPromotionInputSchema,
@@ -123,6 +126,32 @@ export class SellerBillingController {
       this.billing.cancelPromotion(sellerId, id(promotionId), userId, req.correlationId),
     );
     return { promotionId, status: 'CANCELLED' };
+  }
+
+  /** The same promotion (or pack) again, at today's prices. */
+  @Post('promotions/:id/renew')
+  @HttpCode(200)
+  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'billing.seller.promotion')
+  async renew(@Req() req: Request, @Param('id') promotionId: string) {
+    const { sellerId, userId } = seller(req);
+    return PromotionSchema.parse(
+      await mapped(() =>
+        this.billing.renewPromotion(sellerId, id(promotionId), userId, req.correlationId),
+      ),
+    );
+  }
+
+  @Post('promotions/:id/auto-renew')
+  @HttpCode(200)
+  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'billing.seller.promotion')
+  async autoRenew(@Req() req: Request, @Param('id') promotionId: string, @Body() body: unknown) {
+    const { sellerId } = seller(req);
+    const input = AutoRenewInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() => this.billing.setAutoRenew(sellerId, id(promotionId), input.data.on));
+    return { promotionId, autoRenew: input.data.on };
   }
 }
 
@@ -289,9 +318,25 @@ export class PromotionsController {
   }
 
   @Post('sponsored/:id/click')
-  @HttpCode(204)
+  @HttpCode(200)
   @Public()
   async click(@Param('id') promotionId: string) {
-    await this.billing.click(id(promotionId));
+    return SponsoredClickSchema.parse({ clickId: await this.billing.click(id(promotionId)) });
+  }
+
+  /** The buyer's new order with the sponsored clicks the shop kept (credited to sellers). */
+  @Post('sponsored/orders/:orderId')
+  @HttpCode(200)
+  @RequirePermission('order.create')
+  @RateLimited('authenticated', 'billing.sponsored.credit')
+  async credit(@Req() req: Request, @Param('orderId') orderId: string, @Body() body: unknown) {
+    const p = getRequestPrincipal(req);
+    if (p.actorType !== 'customer' || p.scope.type !== 'GLOBAL')
+      throw new SafeApplicationError('FORBIDDEN');
+    const input = CreditOrderInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return {
+      credited: await this.billing.creditOrder(p.userId, id(orderId), input.data.clickIds),
+    };
   }
 }

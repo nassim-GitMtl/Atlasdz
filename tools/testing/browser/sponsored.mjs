@@ -54,7 +54,8 @@ for (const request of [
   { kind: 'SHOP', days: 7 },
 ]) {
   const asked = await call(seller, '/api/v1/seller/billing/promotions', request);
-  if (asked)
+  // With automatic start on, it is already running; otherwise staff start it.
+  if (asked && asked.status === 'REQUESTED')
     await call(admin, `/api/v1/admin/billing/promotions/${asked.promotionId}`, { approve: true });
 }
 const browser = await chromium.launch();

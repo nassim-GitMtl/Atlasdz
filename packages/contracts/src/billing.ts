@@ -17,6 +17,7 @@ export const PromotionKindSchema = z.enum(['SEARCH', 'CATEGORY', 'HOME', 'SHOP']
 export type PromotionKind = z.infer<typeof PromotionKindSchema>;
 export const PromotionStatusSchema = z.enum([
   'REQUESTED',
+  'SCHEDULED',
   'ACTIVE',
   'REJECTED',
   'ENDED',
@@ -35,6 +36,10 @@ export const BillingSettingsSchema = z
     homeDayMinor: Minor,
     featuredWeekMinor: Minor,
     graceDays: z.number().int().min(1).max(90),
+    /** Promotions start by themselves when the shop is approved and the product in stock. */
+    autoStart: z.boolean(),
+    /** Discount on a pack (search + category + home together). */
+    packDiscountBps: Bps,
     paymentDetails: z.string().max(1000),
   })
   .strict();
@@ -92,6 +97,18 @@ export const PromotionSchema = z
     clicks: z.number().int().min(0),
     reason: z.string().max(300).nullable(),
     createdAt: IsoTimestampSchema,
+    /** Requested first day (Algiers, YYYY-MM-DD); null: as soon as possible. */
+    startsOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+    autoRenew: z.boolean(),
+    packId: UuidSchema.nullable(),
+    /** Since when the days are paused (the product is sold out). */
+    pausedAt: IsoTimestampSchema.nullable(),
+    /** Seller orders placed within 7 days of a click, still open or delivered. */
+    orders: z.number().int().min(0),
+    salesMinor: Minor,
   })
   .strict();
 export type Promotion = z.infer<typeof PromotionSchema>;
@@ -120,10 +137,16 @@ export type SellerBilling = z.infer<typeof SellerBillingSchema>;
 export const SetPlanInputSchema = z.object({ plan: SellerPlanSchema }).strict();
 export const RequestPromotionInputSchema = z
   .object({
-    kind: PromotionKindSchema,
+    /** PACK: search, category and home together, at the pack discount. */
+    kind: z.union([PromotionKindSchema, z.literal('PACK')]),
     offerId: UuidSchema.optional(),
     /** Days; a featured shop is sold by the week (7, 14, 21 or 28). */
     days: z.number().int().min(1).max(90),
+    startsOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    autoRenew: z.boolean().optional(),
   })
   .strict()
   .refine((value) => (value.kind === 'SHOP') === (value.offerId === undefined), 'offerId')
@@ -159,6 +182,15 @@ export const MarkPaidInputSchema = z.object({ method: PaymentMethodSchema }).str
 export const DecidePromotionInputSchema = z
   .object({ approve: z.boolean(), reason: z.string().trim().min(1).max(300).optional() })
   .strict();
+/** The seller turns renewal at the end on or off. */
+export const AutoRenewInputSchema = z.object({ on: z.boolean() }).strict();
+/** A sponsored click: its id, kept by the shop so the buyer's next order can be credited. */
+export const SponsoredClickSchema = z.object({ clickId: UuidSchema.nullable() }).strict();
+/** The shop sends the clicks it kept with the buyer's new order. */
+export const CreditOrderInputSchema = z
+  .object({ clickIds: z.array(UuidSchema).min(1).max(10) })
+  .strict();
+
 /** Staff stop a running promotion early; only the days already run stay billed. */
 export const StopPromotionInputSchema = z
   .object({ reason: z.string().trim().min(1).max(300).optional() })

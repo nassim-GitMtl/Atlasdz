@@ -65,6 +65,18 @@ Commission 0 % at launch (owner), editable for all / category / seller.
 - [ ] Follow-up: remember a closed month even when it had no statement (the tick re-checks it each minute)
 - [ ] **[owner]** Payment details (CCP, RIP) and prices in Admin > Revenus; company RC/NIF before billing
 
+## Advertising (approved canvas YEVnbbDVTb8z5Pbt2DvmNk, 2026-12-03)
+
+Owner chose all of 1-8; sold-out promotions pause their days. Prices stay owner-set ([prix]).
+
+- [x] A1 Auto-start (Admin switch), start date, renew/auto-renew, packs; sold-out pause;
+      orders/sales per promotion (click then order within 7 days); seller messages
+      (migration 000063; also fixed: month statements never written, no plan fee before 000063)
+- [ ] A2 New places: product page "Produits similaires", cart "Vous aimerez aussi", weekly
+      category banner (staff-approved); per-place capacity and real remaining slots
+- [ ] A3 Prepaid ad credit: top-up declared by seller, confirmed by staff; spent first
+- [ ] A4 Pro: free promotion days per month, shop banner, results export
+
 ### Seller/Admin page quality pass (2026-12-02)
 
 - Updated page layouts for offers/editing, product submissions/moderation, orders/details, coupons, team, questions, reviews, support, notifications and account settings; Admin categories/staff/questions/reviews use real summary totals.

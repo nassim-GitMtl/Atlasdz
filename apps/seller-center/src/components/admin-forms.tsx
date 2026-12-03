@@ -723,6 +723,8 @@ export function BillingSettingsForm({
     readonly featuredWeekMinor: number;
     readonly graceDays: number;
     readonly paymentDetails: string;
+    readonly autoStart: boolean;
+    readonly packDiscountBps: number;
   };
 }) {
   const [state, action, pending] = useActionState(billingSettingsAction, {});
@@ -773,6 +775,11 @@ export function BillingSettingsForm({
       da(settings.featuredWeekMinor),
     ],
     [
+      'packDiscount',
+      say('Remise pack (%)', 'خصم الباقة (%)', 'Pack discount (%)'),
+      pct(settings.packDiscountBps),
+    ],
+    [
       'graceDays',
       say('Délai de paiement (jours)', 'مهلة الدفع (أيام)', 'Payment delay (days)'),
       String(settings.graceDays),
@@ -795,6 +802,14 @@ export function BillingSettingsForm({
           </div>
         ))}
       </div>
+      <label className="admin-inline__check">
+        <input type="checkbox" name="autoStart" value="yes" defaultChecked={settings.autoStart} />
+        {say(
+          'Démarrer les mises en avant automatiquement (boutique validée, produit en stock)',
+          'بدء الإبراز تلقائيًا (متجر مقبول، منتج متوفر)',
+          'Start promotions automatically (approved shop, product in stock)',
+        )}
+      </label>
       <div className="field">
         <label htmlFor="bs-pay">
           {say(

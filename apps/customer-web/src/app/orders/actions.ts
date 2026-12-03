@@ -5,7 +5,7 @@ import {
   UuidSchema,
   WriteReviewInputSchema,
 } from '@atlas/contracts';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { AuthApiError, registerGuest } from '@/lib/auth-client';
@@ -18,10 +18,12 @@ import {
   confirmDelivery,
   createQuote,
   OrderApiError,
+  creditSponsoredClicks,
   placeOrder,
   type OrderFailure,
 } from '@/lib/orders-api';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
+import { readClicks, SPONSORED_COOKIE } from '@/lib/sponsored-clicks';
 import { ReviewApiError, writeReview, type ReviewFailure } from '@/lib/reviews-api';
 
 export interface OrderActionState {
@@ -29,6 +31,18 @@ export interface OrderActionState {
   readonly cancelled?: boolean;
   readonly confirmed?: boolean;
 }
+/**
+ * After an order: the sponsored clicks kept in the last 7 days credit the sellers' promotions
+ * (the API checks the order is the buyer's and holds the promoted products). Never blocks it.
+ */
+async function creditClicks(token: string, orderId: string) {
+  const jar = await cookies();
+  const clickIds = readClicks(jar.get(SPONSORED_COOKIE)?.value);
+  if (clickIds.length === 0) return;
+  await creditSponsoredClicks(token, orderId, clickIds).catch(() => undefined);
+  jar.delete(SPONSORED_COOKIE);
+}
+
 export async function confirmDeliveryAction(
   _state: OrderActionState,
   form: FormData,
@@ -126,6 +140,7 @@ export async function quoteAction(
       .then((order) => ({ orderId: order.id, error: null }))
       .catch((error: unknown) => ({ orderId: null, error }));
     if (placed.orderId !== null) {
+      await creditClicks(token, placed.orderId);
       revalidatePath('/cart');
       revalidatePath('/orders');
       redirect(`${localizedHref(`/orders/${placed.orderId}`, lang)}&placed=1`);
@@ -152,6 +167,7 @@ export async function placeAction(
   } catch (error) {
     return failure(error);
   }
+  await creditClicks(token, orderId);
   revalidatePath('/cart');
   revalidatePath('/orders');
   redirect(`${localizedHref(`/orders/${orderId}`, resolveLocale(form.get('lang')))}&placed=1`);

@@ -43,6 +43,8 @@ const call = async (token, path, body) => {
   return response.json();
 };
 const before = await call(admin, '/api/v1/admin/billing');
+// Staff review promotions in this test: automatic start off (put back at the end).
+await call(admin, '/api/v1/admin/billing/settings', { ...before.settings, autoStart: false });
 const offer = (await call(seller, '/api/v1/seller/offers')).items.find(
   (o) => o.status === 'APPROVED' && o.availableQuantity > 0,
 );

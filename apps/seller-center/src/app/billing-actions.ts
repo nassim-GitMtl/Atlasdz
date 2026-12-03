@@ -2,7 +2,14 @@
 import { UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { SellerApiError, cancelPromotion, requestPromotion, setSellerPlan } from '@/lib/api';
+import {
+  SellerApiError,
+  cancelPromotion,
+  renewPromotion,
+  requestPromotion,
+  setPromotionAutoRenew,
+  setSellerPlan,
+} from '@/lib/api';
 import { trustedMutationOrigin } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -45,15 +52,25 @@ export async function promoteAction(_s: BillingState, form: FormData): Promise<B
   const kind = form.get('kind');
   const days = Number(form.get('days'));
   const offer = UuidSchema.safeParse(form.get('offerId'));
-  if (kind !== 'SEARCH' && kind !== 'CATEGORY' && kind !== 'HOME' && kind !== 'SHOP')
+  const startsOn = String(form.get('startsOn') ?? '');
+  if (
+    kind !== 'SEARCH' &&
+    kind !== 'CATEGORY' &&
+    kind !== 'HOME' &&
+    kind !== 'SHOP' &&
+    kind !== 'PACK'
+  )
     return { error: 'invalid' };
   if (!Number.isInteger(days) || days < 1 || days > 90) return { error: 'invalid' };
   if (kind !== 'SHOP' && !offer.success) return { error: 'invalid' };
+  if (startsOn && !/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) return { error: 'invalid' };
   return run((token) =>
     requestPromotion(token, {
       kind,
       days,
       ...(kind !== 'SHOP' && offer.success ? { offerId: offer.data } : {}),
+      ...(startsOn ? { startsOn } : {}),
+      autoRenew: form.get('autoRenew') === 'yes',
     }),
   );
 }
@@ -65,4 +82,21 @@ export async function cancelPromotionAction(
   const id = UuidSchema.safeParse(form.get('promotionId'));
   if (!id.success) return { error: 'invalid' };
   return run((token) => cancelPromotion(token, id.data));
+}
+
+/** "Renouveler": the same promotion (or pack) again, at today's prices. */
+export async function renewPromotionAction(
+  _s: BillingState,
+  form: FormData,
+): Promise<BillingState> {
+  const id = UuidSchema.safeParse(form.get('promotionId'));
+  if (!id.success) return { error: 'invalid' };
+  return run((token) => renewPromotion(token, id.data));
+}
+
+/** Renew automatically at the end, on or off. */
+export async function autoRenewAction(_s: BillingState, form: FormData): Promise<BillingState> {
+  const id = UuidSchema.safeParse(form.get('promotionId'));
+  if (!id.success) return { error: 'invalid' };
+  return run((token) => setPromotionAutoRenew(token, id.data, form.get('on') === 'yes'));
 }

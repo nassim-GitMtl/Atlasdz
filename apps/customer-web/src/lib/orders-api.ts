@@ -135,6 +135,14 @@ export const placeOrder = (token: string, id: string) =>
     {},
     id,
   );
+/** The sponsored clicks the shop kept, sent with the buyer's new order (best effort). */
+export const creditSponsoredClicks = (token: string, orderId: string, clickIds: string[]) =>
+  request(
+    `/api/v1/catalog/sponsored/orders/${encodeURIComponent(orderId)}`,
+    z.object({ credited: z.number().int().min(0) }),
+    token,
+    { clickIds },
+  );
 export const listOrders = (token: string, limit?: number) =>
   request(
     limit === undefined ? '/api/v1/orders' : `/api/v1/orders?limit=${limit}`,

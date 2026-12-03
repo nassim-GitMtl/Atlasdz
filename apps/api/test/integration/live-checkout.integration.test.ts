@@ -2441,7 +2441,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await http()
       .post('/api/v1/admin/billing/settings')
       .set(bearer(staff))
-      .send({ ...settings0, commissionBps: 500, paymentDetails: 'CCP 0000000000 clé 00' })
+      // Staff review promotions in this part (automatic start is tested below).
+      .send({
+        ...settings0,
+        commissionBps: 500,
+        paymentDetails: 'CCP 0000000000 clé 00',
+        autoStart: false,
+      })
       .expect(200);
     const billing1 = await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200);
     assert.equal(
@@ -2492,9 +2498,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       shown.body.items.map((i: { promotionId: string }) => i.promotionId),
       [sponsoredOffer.body.promotionId],
     );
-    await http()
+    const click = await http()
       .post(`/api/v1/catalog/sponsored/${sponsoredOffer.body.promotionId}/click`)
-      .expect(204);
+      .expect(200);
+    assert.ok(click.body.clickId, 'the click is kept for the buyer’s next order');
     const counted = await pool.query<{ views: number; clicks: number }>(
       'SELECT views, clicks FROM billing.promotions WHERE id = $1',
       [sponsoredOffer.body.promotionId],
@@ -2518,6 +2525,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         commissionBps: 500,
         paymentDetails: 'CCP 0000000000 clé 00',
         featuredWeekMinor: 700_000,
+        autoStart: false,
       })
       .expect(200);
     const featured = await http()
@@ -2579,6 +2587,164 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(stopped?.priceMinor, 100_000);
     assert.equal(stopped?.reason, 'Demande du vendeur');
     assert.equal(await featuredCard(), undefined, 'stopped: not featured');
+    // An order placed within 7 days of a sponsored click is credited to the promotion, once,
+    // and only by the buyer who placed it.
+    await pool.query(
+      `UPDATE billing.promotion_clicks SET clicked_at =
+         (SELECT created_at FROM commerce.orders WHERE id = $2) - interval '1 minute'
+       WHERE id = $1`,
+      [click.body.clickId, order.body.id],
+    );
+    await http()
+      .post(`/api/v1/catalog/sponsored/orders/${order.body.id}`)
+      .set(bearer(seller))
+      .send({ clickIds: [click.body.clickId] })
+      .expect(403);
+    const credit = await http()
+      .post(`/api/v1/catalog/sponsored/orders/${order.body.id}`)
+      .set(bearer(customer))
+      .send({ clickIds: [click.body.clickId] })
+      .expect(200);
+    assert.equal(credit.body.credited, 1);
+    const creditAgain = await http()
+      .post(`/api/v1/catalog/sponsored/orders/${order.body.id}`)
+      .set(bearer(customer))
+      .send({ clickIds: [click.body.clickId] })
+      .expect(200);
+    assert.equal(creditAgain.body.credited, 0, 'a click counts once');
+    const creditedRow = await pool.query<{ amount: string }>(
+      'SELECT amount_minor AS amount FROM billing.promotion_orders WHERE promotion_id = $1',
+      [sponsoredOffer.body.promotionId],
+    );
+    assert.ok(Number(creditedRow.rows[0]?.amount) > 0, 'credited with the promoted items');
+    // Automatic start (Admin switch): a pack planned for tomorrow waits, the seller can cancel
+    // the whole pack; one for now starts at once, pauses while sold out and renews at its end.
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${sponsoredOffer.body.promotionId}/stop`)
+      .set(bearer(staff))
+      .send({})
+      .expect(200);
+    await http()
+      .post('/api/v1/admin/billing/settings')
+      .set(bearer(staff))
+      .send({ ...settings0, autoStart: true, packDiscountBps: 2000, searchDayMinor: 10_000 })
+      .expect(200);
+    const tomorrow = (
+      await pool.query<{ day: string }>(
+        `SELECT ((now() AT TIME ZONE 'Africa/Algiers')::date + 1)::text AS day`,
+      )
+    ).rows[0]?.day;
+    const planned = await http()
+      .post('/api/v1/seller/billing/promotions')
+      .set(bearer(seller))
+      .send({ kind: 'PACK', offerId: offer.body.id, days: 3, startsOn: tomorrow })
+      .expect(200);
+    assert.equal(planned.body.status, 'SCHEDULED');
+    const pack = await pool.query<{ kind: string; status: string; price: string }>(
+      `SELECT kind, status, price_minor AS price FROM billing.promotions WHERE pack_id = $1
+       ORDER BY kind`,
+      [planned.body.packId],
+    );
+    assert.deepEqual(
+      pack.rows.map((r) => [r.kind, r.status]),
+      [
+        ['CATEGORY', 'SCHEDULED'],
+        ['HOME', 'SCHEDULED'],
+        ['SEARCH', 'SCHEDULED'],
+      ],
+    );
+    assert.equal(
+      Number(pack.rows.find((r) => r.kind === 'SEARCH')?.price),
+      24_000,
+      'pack: 20 % off 3 days at 100 DA',
+    );
+    await app.get<BillingService>(BILLING).tick();
+    assert.equal(
+      (
+        await pool.query('SELECT 1 FROM billing.promotions WHERE pack_id = $1 AND status = $2', [
+          planned.body.packId,
+          'SCHEDULED',
+        ])
+      ).rowCount,
+      3,
+      'not before its day',
+    );
+    await http()
+      .post(`/api/v1/seller/billing/promotions/${planned.body.promotionId}/cancel`)
+      .set(bearer(seller))
+      .expect(200);
+    const live = await http()
+      .post('/api/v1/seller/billing/promotions')
+      .set(bearer(seller))
+      .send({ kind: 'HOME', offerId: offer.body.id, days: 2, autoRenew: true })
+      .expect(200);
+    assert.equal(live.body.status, 'ACTIVE');
+    const liveStock = await pool.query<{ quantity: number }>(
+      'SELECT available_quantity AS quantity FROM offers.offers WHERE id = $1',
+      [offer.body.id],
+    );
+    await pool.query('UPDATE offers.offers SET available_quantity = 0 WHERE id = $1', [
+      offer.body.id,
+    ]);
+    await app.get<BillingService>(BILLING).tick();
+    const pausedRow = await pool.query<{ paused: boolean; ends: Date }>(
+      'SELECT paused_at IS NOT NULL AS paused, ends_at AS ends FROM billing.promotions WHERE id = $1',
+      [live.body.promotionId],
+    );
+    assert.equal(pausedRow.rows[0]?.paused, true, 'sold out: days paused');
+    const pausedMail = await pool.query(
+      `SELECT 1 FROM platform.outbox_events WHERE event_type = 'promotion.paused'
+         AND aggregate_id = $1`,
+      [live.body.promotionId],
+    );
+    assert.equal(pausedMail.rowCount, 1, 'the seller is told');
+    await pool.query('UPDATE offers.offers SET available_quantity = $2 WHERE id = $1', [
+      offer.body.id,
+      liveStock.rows[0]?.quantity ?? 1,
+    ]);
+    await app.get<BillingService>(BILLING).tick();
+    const resumed = await pool.query<{ paused: boolean; ends: Date }>(
+      'SELECT paused_at IS NOT NULL AS paused, ends_at AS ends FROM billing.promotions WHERE id = $1',
+      [live.body.promotionId],
+    );
+    assert.equal(resumed.rows[0]?.paused, false);
+    assert.ok(
+      (resumed.rows[0]?.ends.getTime() ?? 0) > (pausedRow.rows[0]?.ends.getTime() ?? 0),
+      'the paused time is given back',
+    );
+    await pool.query(
+      `UPDATE billing.promotions SET ends_at = clock_timestamp() - interval '1 second',
+         starts_at = clock_timestamp() - interval '2 days' WHERE id = $1`,
+      [live.body.promotionId],
+    );
+    await app.get<BillingService>(BILLING).tick();
+    const renewed = await pool.query<{ id: string; status: string }>(
+      'SELECT id, status FROM billing.promotions WHERE renewed_from = $1',
+      [live.body.promotionId],
+    );
+    assert.equal(renewed.rows[0]?.status, 'ACTIVE', 'renewed at its end');
+    await http()
+      .post(`/api/v1/seller/billing/promotions/${renewed.rows[0]?.id}/auto-renew`)
+      .set(bearer(seller))
+      .send({ on: false })
+      .expect(200);
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${renewed.rows[0]?.id}/stop`)
+      .set(bearer(staff))
+      .send({})
+      .expect(200);
+    const endedMail = await pool.query(
+      `SELECT 1 FROM platform.outbox_events WHERE event_type = 'promotion.ended'
+         AND aggregate_id = $1`,
+      [live.body.promotionId],
+    );
+    assert.equal(endedMail.rowCount, 1);
+    const promoView = (
+      await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200)
+    ).body.promotions.find(
+      (p: { promotionId: string }) => p.promotionId === sponsoredOffer.body.promotionId,
+    );
+    assert.equal(typeof promoView.orders, 'number');
     // An overdue statement pauses the shop (its offers leave the catalogue) until paid.
     const statement = await pool.query<{ id: string }>(
       `INSERT INTO billing.statements (seller_id, month, reference, delivered_orders, sales_minor,
