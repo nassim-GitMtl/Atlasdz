@@ -1,5 +1,11 @@
 # Task progress — Algeria growth features
 
+### Seller workflow polish (2026-12-03)
+
+- Continued offers, orders/detail and notifications. Order action panel and deadline-priority inbox retained; added priority regression coverage. Offers put secondary tools behind a disclosure, reject invalid bulk restock values and preserve centimes in percentage changes; stock steppers have 44px targets and safe bounds.
+- Notifications have all/unread/read page-scoped filters, preserved older-page filtering, compact counters and accurate historical-event copy. No unsupported email-delivery claim.
+- Checks: 52 Seller unit tests, lint and production build passed. Read-only synthetic browser checks covered mobile offers/order detail, notification read/unread filters and desktop order action panel. No order/stock/read-state submissions or deployment. Preview: `/private/tmp/atlas-seller-workflows/order-desktop.png`.
+
 On "continue": do the first unchecked non-owner step, tick it, commit, push.
 **[owner]** items wait for the owner: never fake them.
 

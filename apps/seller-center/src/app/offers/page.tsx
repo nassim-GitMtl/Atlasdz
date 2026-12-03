@@ -152,14 +152,15 @@ export default async function Offers({
             </div>
             <div className="heading-actions">
               {result.offers.length > 0 && (
-                <Link className="button secondary" href={href('/offers/quick', locale)}>
-                  {lang(locale, 'Mise à jour rapide', 'تحديث سريع', 'Quick update')}
-                </Link>
-              )}
-              {result.offers.length > 0 && (
-                <a className="button secondary" href="/offers/export" download>
-                  {lang(locale, 'Exporter (CSV)', 'تصدير (CSV)', 'Export (CSV)')}
-                </a>
+                <details className="offer-tools">
+                  <summary>{lang(locale, 'Outils', 'أدوات', 'Tools')}</summary>
+                  <Link className="button secondary" href={href('/offers/quick', locale)}>
+                    {lang(locale, 'Mise à jour rapide', 'تحديث سريع', 'Quick update')}
+                  </Link>
+                  <a className="button secondary" href="/offers/export" download>
+                    {lang(locale, 'Exporter (CSV)', 'تصدير (CSV)', 'Export (CSV)')}
+                  </a>
+                </details>
               )}
               <Link className="button" href={href('/offers/new', locale)}>
                 <Plus aria-hidden="true" size={18} weight="bold" />

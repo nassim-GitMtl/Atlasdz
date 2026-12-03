@@ -28,7 +28,8 @@ export interface OfferRow {
 
 type Values = Readonly<Record<string, { readonly price: string; readonly stock: string }>>;
 const LOW_STOCK = 5;
-const asStock = (value: string) => (/^\d{1,7}$/.test(value.trim()) ? Number(value.trim()) : 0);
+const asStock = (value: string) =>
+  /^\d{1,7}$/.test(value.trim()) && Number(value.trim()) <= 1_000_000 ? Number(value.trim()) : null;
 /** "1 500,50" → 1500.5; null when it is not a price. */
 const asDinars = (value: string) => {
   const text = value.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
@@ -150,6 +151,7 @@ export function OfferTable({
             <button
               type="button"
               className="button secondary"
+              disabled={pending || asStock(restockTo) === null}
               onClick={() => onSelected(() => ({ stock: String(asStock(restockTo)) }))}
             >
               {lang(locale, 'Remettre en stock :', 'إعادة التخزين:', 'Restock to:')}
@@ -174,7 +176,7 @@ export function OfferTable({
                   const dinars = asDinars(value.price);
                   return dinars === null
                     ? {}
-                    : { price: String(Math.max(1, Math.round(dinars * factor))) };
+                    : { price: (Math.max(1, Math.round(dinars * factor * 100)) / 100).toFixed(2) };
                 });
               }}
             >
@@ -311,8 +313,11 @@ export function OfferTable({
                         <span className="stepper">
                           <button
                             type="button"
+                            disabled={pending || stock === null || stock === 0}
                             aria-label={`${lang(locale, 'Retirer un', 'إنقاص واحد', 'One less')} · ${row.title}`}
-                            onClick={() => set(row, { stock: String(Math.max(0, stock - 1)) })}
+                            onClick={() =>
+                              stock !== null && set(row, { stock: String(Math.max(0, stock - 1)) })
+                            }
                           >
                             <Minus aria-hidden="true" size={14} weight="bold" />
                           </button>
@@ -329,15 +334,17 @@ export function OfferTable({
                           />
                           <button
                             type="button"
+                            disabled={pending || stock === null || stock === 1_000_000}
                             aria-label={`${lang(locale, 'Ajouter un', 'زيادة واحد', 'One more')} · ${row.title}`}
                             onClick={() =>
+                              stock !== null &&
                               set(row, { stock: String(Math.min(1_000_000, stock + 1)) })
                             }
                           >
                             <Plus aria-hidden="true" size={14} weight="bold" />
                           </button>
                         </span>
-                        {stock > 0 && stock <= LOW_STOCK && (
+                        {stock !== null && stock > 0 && stock <= LOW_STOCK && (
                           <small className="stock-low">
                             {lang(locale, 'Stock faible', 'مخزون منخفض', 'Low stock')}
                           </small>

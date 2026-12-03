@@ -82,3 +82,20 @@ test('history pages from the address stay between 1 and 10', () => {
   assert.equal(parsePages('2x'), 1);
   assert.equal(parsePages(['2']), 1);
 });
+
+test('action inbox prioritises awaiting replies by earliest deadline without changing history', () => {
+  const base = order('base', 'AWAITING_SELLER', 'Amina', '0661000000', 'Produit');
+  const preparing = { ...base, id: 'preparing', status: 'PREPARING' as const };
+  const later = { ...base, id: 'later', acceptanceDeadline: '2026-12-05T12:00:00Z' };
+  const earlier = { ...base, id: 'earlier', acceptanceDeadline: '2026-12-04T12:00:00Z' };
+  const source = [preparing, later, earlier];
+  assert.deepEqual(
+    filterOrders(source, 'todo', '').items.map((item) => item.id),
+    ['earlier', 'later', 'preparing'],
+  );
+  assert.deepEqual(
+    filterOrders(source, 'all', '').items.map((item) => item.id),
+    ['preparing', 'later', 'earlier'],
+  );
+  assert.equal(source[0], preparing);
+});
