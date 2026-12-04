@@ -26,6 +26,7 @@ import {
   decidePromotion,
   decideAdTopup,
   stopPromotion,
+  adjustSellerCredit,
   setSellerBilling,
   setCategoryCommission,
   updateCategory,
@@ -391,6 +392,32 @@ export async function promotionDecisionAction(_s: AdminState, form: FormData): P
   if (!UUID.test(id)) return { error: 'invalid' };
   const approve = str(form, 'decision') === 'approve';
   return run((token) => decidePromotion(token, id, approve, str(form, 'reason') || undefined));
+}
+
+/** Add or remove a seller's ad credit by hand, with a reason the seller sees. */
+export async function adjustCreditAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const direction = str(form, 'direction');
+  const reason = str(form, 'reason');
+  const note = str(form, 'note');
+  const amountMinor = parseDinars(str(form, 'amount'));
+  if (
+    !UUID.test(sellerId) ||
+    (direction !== 'ADD' && direction !== 'REMOVE') ||
+    (reason !== 'GOODWILL' &&
+      reason !== 'CORRECTION' &&
+      reason !== 'REFUND' &&
+      reason !== 'OTHER') ||
+    note.length < 3 ||
+    note.length > 200 ||
+    amountMinor === undefined ||
+    amountMinor < 100 ||
+    str(form, 'confirm') !== 'yes'
+  )
+    return { error: 'invalid' };
+  return run((token) =>
+    adjustSellerCredit(token, sellerId, { direction, amountMinor, reason, note }),
+  );
 }
 
 /** Stop a running promotion early; staff confirm first (the form requires it). */

@@ -2824,3 +2824,100 @@ fieldset,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Unpaid bill banner (every seller page) and ad credit history (approved canvas N4YeoSeMT77SwJbGX7eade). */
+.bill-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border: 1px solid #f3d3a5;
+  border-radius: 12px;
+  background: #fdf1e3;
+  color: #6b3a00;
+}
+.bill-banner p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.bill-banner--late {
+  border-color: #f3c7c2;
+  background: #fdecec;
+  color: #8f1c13;
+}
+.credit-panel__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 12px;
+}
+.credit-panel__history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.credit-panel__history-head h3,
+.credit-adjust h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.credit-adjust {
+  display: grid;
+  gap: 12px;
+}
+.credit-adjust label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.credit-adjust input:not([type='radio']):not([type='checkbox']),
+.credit-adjust select {
+  width: 100%;
+  min-height: 44px;
+}
+.credit-adjust__direction {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.credit-adjust .credit-adjust__direction label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d5dbe6;
+  border-radius: 10px;
+}
+.credit-adjust__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+}
+.credit-history small {
+  display: block;
+  color: #5b6779;
+  font-size: 12px;
+}
+.credit-plus {
+  color: #146c2e;
+}
+.credit-minus {
+  color: #b42318;
+}
+@media (max-width: 900px) {
+  .credit-panel__grid,
+  .credit-adjust__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

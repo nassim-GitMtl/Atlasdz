@@ -18,6 +18,8 @@ import {
   offerDecisionMail,
   promotionMail,
   type PromotionNotice,
+  billMail,
+  type BillNotice,
   backInStockMail,
   sellerInvitationMail,
 } from './mail-templates.js';
@@ -199,6 +201,17 @@ export class MarketplaceNotifier {
         reason,
       ),
     );
+  }
+
+  /** A bill is ready, due in 3 days, overdue (offers paused) or paid ("Abonnement et factures"). */
+  public async billNotice(sellerId: string, event: string, notice: BillNotice): Promise<void> {
+    const contact = await this.sellerContact(sellerId);
+    if (!contact) return;
+    const link = this.links.sellerWebOrigin
+      ? `${this.links.sellerWebOrigin}/billing?lang=${contact.locale}`
+      : '/billing';
+    const mail = billMail(contact.email, contact.locale, event, link, notice);
+    if (mail) await this.mailer.send(mail);
   }
 
   /** A promotion started, was refused, paused, ends tomorrow or ended ("Mettre en avant"). */

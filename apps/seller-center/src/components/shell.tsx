@@ -29,7 +29,16 @@ import type { Icon } from '@phosphor-icons/react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { copy, href, lang, languageNames, locales, type Locale } from '@/lib/i18n';
+import {
+  copy,
+  href,
+  intlLocale,
+  lang,
+  languageNames,
+  locales,
+  money,
+  type Locale,
+} from '@/lib/i18n';
 import { staffCopy } from '@/lib/staff-copy';
 import { DocumentLocale } from './document-locale';
 import { orderCopy } from '@/lib/orders-copy';
@@ -40,7 +49,7 @@ import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getQueues } from '@/lib/admin';
-import { listNotifications } from '@/lib/api';
+import { getBillAlert, listNotifications } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 
 const groups = {
@@ -307,6 +316,17 @@ export async function Shell({
           .catch(() => undefined);
       })
     : undefined;
+  // An unpaid bill stays in view on every page until it is paid (sellers only).
+  const bill =
+    signedIn && !isStaff
+      ? await accessToken().then((token) =>
+          token
+            ? getBillAlert(token)
+                .then((r) => r.alert)
+                .catch(() => null)
+            : null,
+        )
+      : null;
   const notificationItem = common[0];
   if (notificationCount !== undefined && notificationItem)
     common[0] = { ...notificationItem, count: notificationCount };
@@ -421,8 +441,68 @@ export async function Shell({
             {t.localBadge}
           </div>
         )}
-        <main id="content">{children}</main>
+        <main id="content">
+          {bill && <BillBanner bill={bill} locale={locale} />}
+          {children}
+        </main>
       </div>
+    </div>
+  );
+}
+
+/** The seller's oldest unpaid bill: due date, or offers paused once it is late. */
+function BillBanner({
+  bill,
+  locale,
+}: {
+  readonly bill: {
+    readonly reference: string;
+    readonly month: string;
+    readonly totalMinor: number;
+    readonly dueAt: string;
+    readonly overdue: boolean;
+  };
+  readonly locale: Locale;
+}) {
+  const month = new Date(`${bill.month}-15T12:00:00Z`).toLocaleDateString(intlLocale(locale), {
+    month: 'long',
+    year: 'numeric',
+  });
+  const due = new Date(bill.dueAt).toLocaleDateString(intlLocale(locale), {
+    day: 'numeric',
+    month: 'long',
+  });
+  const days = Math.max(0, Math.ceil((Date.parse(bill.dueAt) - Date.now()) / 86_400_000));
+  const amount = money(bill.totalMinor, locale);
+  return (
+    <div className={`bill-banner${bill.overdue ? ' bill-banner--late' : ''}`} role="status">
+      <p>
+        {bill.overdue
+          ? lang(
+              locale,
+              `Relevé de ${month} (${amount}) en retard : vos offres sont en pause. Elles réapparaissent dès le paiement enregistré.`,
+              `كشف ${month} (${amount}) متأخر: عروضك متوقفة. تعود فور تسجيل الدفع.`,
+              `${month} statement (${amount}) is overdue: your offers are paused. They come back once the payment is recorded.`,
+            )
+          : `${lang(
+              locale,
+              `Relevé de ${month} (${amount}) à payer avant le ${due}.`,
+              `كشف ${month} (${amount}) للدفع قبل ${due}.`,
+              `${month} statement (${amount}) to pay before ${due}.`,
+            )}${
+              days <= 3
+                ? ` ${lang(
+                    locale,
+                    `Sans paiement, vos offres seront mises en pause dans ${days} jour(s).`,
+                    `بدون دفع ستتوقف عروضك بعد ${days} يوم.`,
+                    `Without payment, your offers will be paused in ${days} day(s).`,
+                  )}`
+                : ''
+            }`}
+      </p>
+      <Link className="button small" href={href('/billing', locale)}>
+        {lang(locale, 'Voir le relevé', 'عرض الكشف', 'View statement')}
+      </Link>
     </div>
   );
 }

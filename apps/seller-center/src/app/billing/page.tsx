@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Statement } from '@atlas/contracts';
 import { PlanButton, AdTopupForm, ProBannerForm } from '@/components/billing-forms';
+import { CreditHistory } from '@/components/credit-history';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { getSellerBilling } from '@/lib/api';
@@ -114,23 +115,36 @@ export default async function Billing({
             </p>
             {b.settings.paymentDetails && <p className="notice">{b.settings.paymentDetails}</p>}
             <AdTopupForm locale={locale} />
-            {b.topups.length > 0 && (
+            {b.creditHistory.length > 0 && (
+              <>
+                <h3>{lang(locale, 'Mouvements du crédit', 'حركات الرصيد', 'Credit movements')}</h3>
+                <CreditHistory entries={b.creditHistory} locale={locale} />
+              </>
+            )}
+            {b.topups.some((topup) => topup.status !== 'CONFIRMED') && (
+              <h3>
+                {lang(locale, 'Versements déclarés', 'الدفعات المصرّح بها', 'Declared payments')}
+              </h3>
+            )}
+            {b.topups.some((topup) => topup.status !== 'CONFIRMED') && (
               <ul className="plain-list ad-credit__history">
-                {b.topups.map((topup) => (
-                  <li key={topup.id}>
-                    <bdi className="mono">{topup.reference}</bdi>
-                    <span>{money(topup.amountMinor, locale)}</span>
-                    <span
-                      className={`badge badge--${topup.status === 'CONFIRMED' ? 'good' : topup.status === 'REQUESTED' ? 'wait' : 'bad'}`}
-                    >
-                      {topup.status === 'REQUESTED'
-                        ? lang(locale, 'À vérifier', 'قيد التحقق', 'Awaiting verification')
-                        : topup.status === 'CONFIRMED'
-                          ? lang(locale, 'Confirmé', 'مؤكد', 'Confirmed')
-                          : lang(locale, 'Refusé', 'مرفوض', 'Rejected')}
-                    </span>
-                  </li>
-                ))}
+                {b.topups
+                  .filter((topup) => topup.status !== 'CONFIRMED')
+                  .map((topup) => (
+                    <li key={topup.id}>
+                      <bdi className="mono">{topup.reference}</bdi>
+                      <span>{money(topup.amountMinor, locale)}</span>
+                      <span
+                        className={`badge badge--${topup.status === 'CONFIRMED' ? 'good' : topup.status === 'REQUESTED' ? 'wait' : 'bad'}`}
+                      >
+                        {topup.status === 'REQUESTED'
+                          ? lang(locale, 'À vérifier', 'قيد التحقق', 'Awaiting verification')
+                          : topup.status === 'CONFIRMED'
+                            ? lang(locale, 'Confirmé', 'مؤكد', 'Confirmed')
+                            : lang(locale, 'Refusé', 'مرفوض', 'Rejected')}
+                      </span>
+                    </li>
+                  ))}
               </ul>
             )}
           </section>

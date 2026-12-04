@@ -1,5 +1,8 @@
 import {
   AdminBillingSchema,
+  AdjustCreditInputSchema,
+  BillAlertSchema,
+  SellerCreditSchema,
   AutoRenewInputSchema,
   CreditOrderInputSchema,
   SponsoredClickSchema,
@@ -104,6 +107,15 @@ export class SellerBillingController {
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
     await mapped(() => this.billing.requestTopup(sellerId, input.data, userId, req.correlationId));
     return { done: true };
+  }
+
+  /** The oldest unpaid bill, for the banner at the top of Seller Center. */
+  @Get('alert')
+  @RequirePermission('offer.read', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'billing.seller.read')
+  async alert(@Req() req: Request) {
+    const { sellerId } = seller(req);
+    return BillAlertSchema.parse(await this.billing.billAlert(sellerId));
   }
 
   @Get()
@@ -276,6 +288,29 @@ export class AdminBillingController {
       this.billing.stopPromotion(id(promotionId), input.data.reason, actor, req.correlationId),
     );
     return { promotionId, status: 'ENDED' };
+  }
+
+  /** A seller's ad credit and every movement of it. */
+  @Get('sellers/:id/credit')
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.read')
+  async credit(@Param('id') sellerId: string) {
+    return SellerCreditSchema.parse(await this.billing.sellerCredit(id(sellerId)));
+  }
+
+  /** Add or remove ad credit by hand, with a reason the seller sees. */
+  @Post('sellers/:id/credit')
+  @HttpCode(200)
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async adjust(@Req() req: Request, @Param('id') sellerId: string, @Body() body: unknown) {
+    const actor = staff(req);
+    const input = AdjustCreditInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() =>
+      this.billing.adjustCredit(id(sellerId), input.data, actor, req.correlationId),
+    );
+    return SellerCreditSchema.parse(await this.billing.sellerCredit(id(sellerId)));
   }
 
   @Get('sellers/:id')

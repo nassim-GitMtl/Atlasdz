@@ -210,4 +210,81 @@ describe('billing placements with isolated PostgreSQL', () => {
     assert.equal((await catalog.getSeller(seller.slug))?.proBanner, null);
     await assert.rejects(service.setProBanner(offer.seller_id, 'Not allowed', actor, randomUUID()));
   });
+  it('emails a bill: reminder 3 days before, overdue on the pause, paid with reopening', async () => {
+    const events = async (type: string, id: string) =>
+      (
+        await pool.query(
+          'SELECT 1 FROM platform.outbox_events WHERE event_type = $1 AND aggregate_id = $2',
+          [type, id],
+        )
+      ).rowCount;
+    const bill = await pool.query<{ id: string }>(
+      `INSERT INTO billing.statements (seller_id, month, reference, delivered_orders, sales_minor,
+         commission_minor, promotions_minor, plan_minor, total_minor, status, due_at)
+       VALUES ($1, date_trunc('month', now() - interval '3 months')::date,
+         'ATL-' || to_char(now() - interval '3 months', 'YYYY-MM') || '-BILL01', 0, 0,
+         0, 120000, 0, 120000, 'DUE', now() + interval '2 days') RETURNING id`,
+      [offer.seller_id],
+    );
+    const id = bill.rows[0]?.id ?? '';
+    assert.match((await service.billAlert(offer.seller_id)).alert?.reference ?? '', /-BILL01$/);
+    await service.tick();
+    await service.tick();
+    assert.equal(await events('statement.reminder', id), 1, 'one reminder, 3 days before');
+    await pool.query(
+      "UPDATE billing.statements SET due_at = now() - interval '1 minute' WHERE id = $1",
+      [id],
+    );
+    await service.tick();
+    await service.tick();
+    assert.equal(await events('statement.overdue', id), 1, 'one overdue notice');
+    const paused = await pool.query('SELECT billing_paused FROM sellers.sellers WHERE id = $1', [
+      offer.seller_id,
+    ]);
+    assert.equal(paused.rows[0]?.billing_paused, true);
+    assert.equal((await service.billAlert(offer.seller_id)).alert?.overdue, true);
+    await service.markPaid(id, 'CCP', actor, randomUUID());
+    const paid = await pool.query<{ payload: { reopened: boolean } }>(
+      "SELECT payload FROM platform.outbox_events WHERE event_type = 'statement.paid' AND aggregate_id = $1",
+      [id],
+    );
+    assert.equal(paid.rows[0]?.payload.reopened, true, 'the shop is visible again');
+    // The banner moves on: this bill is paid (another test's bill may still be due).
+    assert.notEqual((await service.billAlert(offer.seller_id)).alert?.statementId, id);
+  });
+
+  it('staff adjust ad credit with a reason; never below zero; history and total held', async () => {
+    const before = await service.sellerCredit(offer.seller_id);
+    await service.adjustCredit(
+      offer.seller_id,
+      { direction: 'ADD', amountMinor: 100_000, reason: 'GOODWILL', note: 'Panne du 2 déc.' },
+      actor,
+      randomUUID(),
+    );
+    const after = await service.sellerCredit(offer.seller_id);
+    assert.equal(after.balanceMinor, before.balanceMinor + 100_000);
+    assert.deepEqual(
+      [after.history[0]?.kind, after.history[0]?.reason, after.history[0]?.note],
+      ['ADJUSTMENT', 'GOODWILL', 'Panne du 2 déc.'],
+    );
+    assert.equal(after.history[0]?.afterMinor, after.balanceMinor);
+    await assert.rejects(
+      service.adjustCredit(
+        offer.seller_id,
+        {
+          direction: 'REMOVE',
+          amountMinor: after.balanceMinor + 100,
+          reason: 'CORRECTION',
+          note: 'Trop',
+        },
+        actor,
+        randomUUID(),
+      ),
+      (error: unknown) => error instanceof BillingError && error.code === 'INVALID',
+    );
+    assert.equal((await service.sellerCredit(offer.seller_id)).balanceMinor, after.balanceMinor);
+    const seen = (await service.sellerOverview(offer.seller_id)).creditHistory[0];
+    assert.equal(seen?.note, 'Panne du 2 déc.', 'the seller sees the explanation');
+    assert.ok((await service.adminOverview()).totals.creditHeldMinor >= after.balanceMinor);
+  });
 });

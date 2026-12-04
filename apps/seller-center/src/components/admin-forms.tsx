@@ -19,6 +19,7 @@ import {
   markPaidAction,
   promotionDecisionAction,
   stopPromotionAction,
+  adjustCreditAction,
   sellerBillingAction,
   categoryCommissionAction,
   type AdminState,
@@ -959,6 +960,79 @@ export function PromotionDecisionForm({
       >
         {say('Refuser', 'رفض', 'Refuse')}
       </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+/** Add or remove a seller's ad credit (vendor page): reason, explanation, confirmation. */
+export function AdjustCreditForm({
+  locale,
+  sellerId,
+}: {
+  readonly locale: Locale;
+  readonly sellerId: string;
+}) {
+  const [state, action, pending] = useActionState(adjustCreditAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action} className="credit-adjust">
+      <input type="hidden" name="sellerId" value={sellerId} />
+      <h3>{say('Ajuster le crédit', 'تعديل الرصيد', 'Adjust credit')}</h3>
+      <fieldset className="credit-adjust__direction">
+        <legend className="sr-only">{say('Sens', 'الاتجاه', 'Direction')}</legend>
+        <label>
+          <input type="radio" name="direction" value="ADD" defaultChecked />
+          {say('Ajouter', 'إضافة', 'Add')}
+        </label>
+        <label>
+          <input type="radio" name="direction" value="REMOVE" />
+          {say('Retirer', 'سحب', 'Remove')}
+        </label>
+      </fieldset>
+      <div className="credit-adjust__row">
+        <label>
+          {say('Montant (DA)', 'المبلغ (دج)', 'Amount (DA)')}
+          <input name="amount" inputMode="decimal" dir="ltr" required />
+        </label>
+        <label>
+          {say('Motif', 'السبب', 'Reason')}
+          <select name="reason" defaultValue="GOODWILL">
+            <option value="GOODWILL">{say('Geste commercial', 'بادرة تجارية', 'Goodwill')}</option>
+            <option value="CORRECTION">
+              {say('Correction d’une erreur', 'تصحيح خطأ', 'Correcting a mistake')}
+            </option>
+            <option value="REFUND">{say('Remboursement', 'استرداد', 'Refund')}</option>
+            <option value="OTHER">{say('Autre', 'آخر', 'Other')}</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        {say(
+          'Explication (vue par le vendeur)',
+          'التوضيح (يراه البائع)',
+          'Explanation (the seller sees it)',
+        )}
+        <input name="note" minLength={3} maxLength={200} required />
+      </label>
+      <label className="admin-inline__check">
+        <input type="checkbox" name="confirm" value="yes" required />
+        {say(
+          'Je confirme cet ajustement du crédit publicitaire.',
+          'أؤكد تعديل الرصيد الإعلاني هذا.',
+          'I confirm this advertising credit change.',
+        )}
+      </label>
+      <button className="button" type="submit" disabled={pending}>
+        {say('Enregistrer l’ajustement', 'حفظ التعديل', 'Save adjustment')}
+      </button>
+      <p className="muted">
+        {say(
+          'Le solde ne peut pas passer sous 0. Chaque ajustement est inscrit dans l’historique et le journal d’audit.',
+          'لا يمكن أن يقل الرصيد عن 0. يُسجَّل كل تعديل في السجل وفي سجل التدقيق.',
+          'The balance cannot go below 0. Each change is kept in the history and the audit log.',
+        )}
+      </p>
       <Saved state={state} locale={locale} />
     </form>
   );

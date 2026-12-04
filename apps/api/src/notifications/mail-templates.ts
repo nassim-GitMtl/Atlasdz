@@ -484,3 +484,154 @@ export function promotionMail(
       return null;
   }
 }
+
+/** What a bill email is about (Abonnement et factures). */
+export interface BillNotice {
+  readonly reference: string;
+  readonly month: string;
+  readonly totalMinor: number;
+  readonly commissionMinor: number;
+  readonly promotionsMinor: number;
+  readonly planMinor: number;
+  readonly creditMinor: number;
+  readonly dueAt: string;
+  readonly paymentDetails: string;
+  readonly method: string | null;
+  readonly reopened: boolean;
+}
+
+/** A bill is ready, due in 3 days, overdue (offers paused) or paid. */
+export function billMail(
+  to: string,
+  locale: Locale,
+  event: string,
+  link: string,
+  n: BillNotice,
+): MailMessage | null {
+  const i = locale === 'ar' ? 1 : locale === 'en' ? 2 : 0;
+  const t = (fr: string, ar: string, en: string) => [fr, ar, en][i] ?? fr;
+  const intl = locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-GB' : 'fr-DZ';
+  const da = (minor: number) =>
+    `${new Intl.NumberFormat(intl, { maximumFractionDigits: 2 }).format(minor / 100)} ${t('DA', 'دج', 'DA')}`;
+  const day = new Intl.DateTimeFormat(intl, {
+    dateStyle: 'long',
+    timeZone: 'Africa/Algiers',
+  }).format(new Date(n.dueAt));
+  const month = new Intl.DateTimeFormat(intl, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${n.month}-15T12:00:00Z`));
+  const sign = t('Atlas DZ', 'أطلس دي زد', 'Atlas DZ');
+  const hello = t('Bonjour,', 'مرحبًا،', 'Hello,');
+  const pay = n.paymentDetails.trim()
+    ? `${t('Pour payer', 'للدفع', 'To pay')} :\n${n.paymentDetails.trim()}`
+    : '';
+  const body = (subject: string, lines: string[]) => ({
+    to,
+    subject: `${sign} — ${subject}`,
+    text: `${hello}\n\n${lines.filter(Boolean).join('\n')}\n\n${link}\n\n${sign}`,
+  });
+  switch (event) {
+    case 'statement.ready':
+      return body(
+        t(
+          `Votre relevé de ${month} : ${da(n.totalMinor)}`,
+          `كشفك لشهر ${month}: ${da(n.totalMinor)}`,
+          `Your ${month} statement: ${da(n.totalMinor)}`,
+        ),
+        [
+          t(
+            `Mises en avant ${da(n.promotionsMinor)} · Formule ${da(n.planMinor)} · Commission ${da(n.commissionMinor)}.`,
+            `الإبراز ${da(n.promotionsMinor)} · الباقة ${da(n.planMinor)} · العمولة ${da(n.commissionMinor)}.`,
+            `Promotions ${da(n.promotionsMinor)} · Plan ${da(n.planMinor)} · Commission ${da(n.commissionMinor)}.`,
+          ),
+          n.creditMinor > 0
+            ? t(
+                `Crédit publicitaire utilisé : ${da(n.creditMinor)}.`,
+                `الرصيد الإعلاني المستعمل: ${da(n.creditMinor)}.`,
+                `Advertising credit used: ${da(n.creditMinor)}.`,
+              )
+            : '',
+          t(
+            `Référence ${n.reference}, à payer avant le ${day} par CCP, BaridiMob ou virement.`,
+            `المرجع ${n.reference}، للدفع قبل ${day} عبر CCP أو بريدي موب أو تحويل.`,
+            `Reference ${n.reference}, to pay before ${day} by CCP, BaridiMob or transfer.`,
+          ),
+          pay,
+        ],
+      );
+    case 'statement.reminder':
+      return body(
+        t(
+          `Rappel : ${da(n.totalMinor)} à payer avant le ${day}`,
+          `تذكير: ${da(n.totalMinor)} للدفع قبل ${day}`,
+          `Reminder: ${da(n.totalMinor)} to pay before ${day}`,
+        ),
+        [
+          t(
+            `Votre relevé ${n.reference} n’est pas encore payé.`,
+            `كشفك ${n.reference} لم يُدفع بعد.`,
+            `Your statement ${n.reference} is not paid yet.`,
+          ),
+          t(
+            `Sans paiement le ${day}, vos offres seront mises en pause : elles restent enregistrées et reviennent dès le paiement reçu.`,
+            `بدون دفع يوم ${day} ستتوقف عروضك مؤقتًا: تبقى محفوظة وتعود فور استلام الدفع.`,
+            `Without payment on ${day}, your offers will be paused: they stay saved and come back once payment is received.`,
+          ),
+          t(
+            'Déjà payé ? Répondez avec la référence du versement.',
+            'دفعت بالفعل؟ ردّ بمرجع الدفع.',
+            'Already paid? Reply with the payment reference.',
+          ),
+          pay,
+        ],
+      );
+    case 'statement.overdue':
+      return body(
+        t(
+          'Relevé en retard : vos offres sont en pause',
+          'كشف متأخر: عروضك متوقفة',
+          'Overdue statement: your offers are paused',
+        ),
+        [
+          t(
+            `Le relevé ${n.reference} (${da(n.totalMinor)}) n’a pas été payé à temps.`,
+            `لم يُدفع الكشف ${n.reference} (${da(n.totalMinor)}) في الوقت.`,
+            `Statement ${n.reference} (${da(n.totalMinor)}) was not paid on time.`,
+          ),
+          t(
+            'Vos offres et mises en avant ne sont plus montrées aux clients. Vos commandes en cours continuent.',
+            'عروضك وإبرازاتك لم تعد تظهر للزبائن. طلباتك الجارية تستمر.',
+            'Your offers and promotions are no longer shown to customers. Your current orders continue.',
+          ),
+          t(
+            'Dès le paiement enregistré par notre équipe, tout réapparaît.',
+            'فور تسجيل فريقنا للدفع يعود كل شيء.',
+            'As soon as our team records the payment, everything comes back.',
+          ),
+          pay,
+        ],
+      );
+    case 'statement.paid':
+      return body(
+        t('Paiement reçu : merci', 'تم استلام الدفع: شكرًا', 'Payment received: thank you'),
+        [
+          t(
+            `Nous avons reçu ${da(n.totalMinor)}${n.method ? ` (${n.method})` : ''} pour le relevé ${n.reference}.`,
+            `استلمنا ${da(n.totalMinor)}${n.method ? ` (${n.method})` : ''} للكشف ${n.reference}.`,
+            `We received ${da(n.totalMinor)}${n.method ? ` (${n.method})` : ''} for statement ${n.reference}.`,
+          ),
+          n.reopened
+            ? t(
+                'Vos offres sont de nouveau visibles.',
+                'عروضك ظاهرة من جديد.',
+                'Your offers are visible again.',
+              )
+            : '',
+        ],
+      );
+    default:
+      return null;
+  }
+}

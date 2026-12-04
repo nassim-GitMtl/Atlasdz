@@ -407,6 +407,7 @@ export class BillingService {
         ).rows[0]?.balance_minor ?? 0,
       ),
       topups: await this.topups(sellerId),
+      creditHistory: (await this.creditHistory(this.pool, sellerId)).slice(0, 20),
       capacity: CAPACITY,
       taken: (
         await this.pool.query<{ kind: Placement; categorySlug: string | null; count: number }>(
@@ -1014,6 +1015,13 @@ export class BillingService {
         paidMinor: sum((s) => (s.status === 'PAID' ? s.totalMinor : 0)),
         overdueSellers: statements.filter((s) => s.status === 'OVERDUE').length,
         salesMinor: sum((s) => s.salesMinor),
+        creditHeldMinor: Number(
+          (
+            await this.pool.query<{ held: string }>(
+              'SELECT COALESCE(sum(balance_minor), 0) AS held FROM billing.ad_wallets',
+            )
+          ).rows[0]?.held ?? 0,
+        ),
       },
       statements,
       requests: await this.promotions(this.pool, `p.status = 'REQUESTED'`, []),
@@ -1040,14 +1048,20 @@ export class BillingService {
     correlationId: string,
   ) {
     await this.transaction(async (db) => {
-      const done = await db.query<{ seller_id: string }>(
-        `UPDATE billing.statements SET status = 'PAID', paid_at = clock_timestamp(),
-           paid_method = $2, recorded_by = $3 WHERE id = $1 AND status = 'DUE' RETURNING seller_id`,
+      const done = await db.query<{ seller_id: string; paused: boolean }>(
+        `UPDATE billing.statements st SET status = 'PAID', paid_at = clock_timestamp(),
+           paid_method = $2, recorded_by = $3
+         FROM sellers.sellers s
+         WHERE st.id = $1 AND st.status = 'DUE' AND s.id = st.seller_id
+         RETURNING st.seller_id, s.billing_paused AS paused`,
         [statementId, method, actorId],
       );
       const sellerId = done.rows[0]?.seller_id;
       if (!sellerId) throw new BillingError('NOT_FOUND');
-      await this.refreshPause(db, sellerId);
+      // Reopened: it was paused, and this was its only late bill.
+      const changed = await this.refreshPause(db, sellerId);
+      const reopened = done.rows[0]?.paused === true && changed > 0;
+      await this.tellBill(db, 'statement.paid', statementId, sellerId, { method, reopened });
       await this.audit(
         db,
         'staff',
@@ -1147,15 +1161,198 @@ export class BillingService {
             [f.sellerId, -credit, inserted.rows[0].id],
           );
         }
+        if (inserted.rowCount && total > 0)
+          await this.tellBill(db, 'statement.ready', inserted.rows[0].id, f.sellerId, {});
         written += inserted.rowCount ?? 0;
       }
       return written;
     });
+    const paused = await this.refreshPause(this.pool, null);
+    await this.billReminders();
+    return { promotionsEnded, statements, paused };
+  }
+
+  /**
+   * Bill emails, each sent once: a reminder 3 days before a bill is due, and the overdue
+   * notice the day it pauses the shop (refreshPause runs first, in the same tick).
+   */
+  private async billReminders() {
+    const soon = await this.pool.query<{ id: string; seller_id: string }>(
+      `UPDATE billing.statements SET reminded_at = clock_timestamp()
+       WHERE status = 'DUE' AND reminded_at IS NULL AND due_at > clock_timestamp()
+         AND due_at <= clock_timestamp() + interval '3 days'
+       RETURNING id, seller_id`,
+    );
+    for (const row of soon.rows)
+      await this.tellBill(this.pool, 'statement.reminder', row.id, row.seller_id, {});
+    const late = await this.pool.query<{ id: string; seller_id: string }>(
+      `UPDATE billing.statements SET overdue_notified_at = clock_timestamp()
+       WHERE status = 'DUE' AND overdue_notified_at IS NULL AND due_at < clock_timestamp()
+       RETURNING id, seller_id`,
+    );
+    for (const row of late.rows)
+      await this.tellBill(this.pool, 'statement.overdue', row.id, row.seller_id, {});
+  }
+
+  /** A seller email about a bill (ready, reminder, overdue, paid), sent by the outbox. */
+  private async tellBill(
+    db: Pool | PoolClient,
+    type: 'statement.ready' | 'statement.reminder' | 'statement.overdue' | 'statement.paid',
+    statementId: string,
+    sellerId: string,
+    data: Record<string, unknown>,
+  ) {
+    await db.query(
+      `INSERT INTO platform.outbox_events (event_id, event_type, event_version, producer,
+         aggregate_type, aggregate_id, aggregate_version, payload, actor_type, actor_id,
+         correlation_id)
+       VALUES (gen_random_uuid(), $1, 1, 'atlas-api', 'statement', $2,
+         (extract(epoch FROM clock_timestamp()) * 1000000)::bigint, $3, 'service', NULL, $4)`,
+      [type, statementId, JSON.stringify({ ...data, statementId, sellerId }), randomUUID()],
+    );
+  }
+
+  /** The seller's oldest unpaid bill, for the banner at the top of Seller Center. */
+  public async billAlert(sellerId: string) {
+    const row = (
+      await this.pool.query<{
+        id: string;
+        reference: string;
+        month: string;
+        total: string;
+        due_at: Date;
+        overdue: boolean;
+      }>(
+        `SELECT id, reference, to_char(month, 'YYYY-MM') AS month, total_minor AS total, due_at,
+           due_at < clock_timestamp() AS overdue
+         FROM billing.statements WHERE seller_id = $1 AND status = 'DUE'
+         ORDER BY due_at LIMIT 1`,
+        [sellerId],
+      )
+    ).rows[0];
     return {
-      promotionsEnded,
-      statements,
-      paused: await this.refreshPause(this.pool, null),
+      alert: row
+        ? {
+            statementId: row.id,
+            reference: row.reference,
+            month: row.month,
+            totalMinor: Number(row.total),
+            dueAt: row.due_at.toISOString(),
+            overdue: row.overdue,
+          }
+        : null,
     };
+  }
+
+  /**
+   * Every movement of a seller's ad credit, newest first, with the balance after each one (the
+   * ledger holds all of them: confirmed top-ups, bills paid with credit, staff changes).
+   */
+  private async creditHistory(db: Pool | PoolClient, sellerId: string) {
+    const rows = await db.query<{
+      at: Date;
+      amount: string;
+      after: string;
+      reason: 'GOODWILL' | 'CORRECTION' | 'REFUND' | 'OTHER' | null;
+      note: string | null;
+      topup_ref: string | null;
+      method: string | null;
+      bill_ref: string | null;
+      topup_id: string | null;
+      statement_id: string | null;
+    }>(
+      `SELECT l.created_at AS at, l.amount_minor AS amount,
+         sum(l.amount_minor) OVER (ORDER BY l.created_at, l.id) AS after, l.reason, l.note,
+         t.reference AS topup_ref, t.method, st.reference AS bill_ref, l.topup_id, l.statement_id
+       FROM billing.ad_credit_ledger l
+       LEFT JOIN billing.ad_topups t ON t.id = l.topup_id
+       LEFT JOIN billing.statements st ON st.id = l.statement_id
+       WHERE l.seller_id = $1 ORDER BY l.created_at DESC, l.id DESC LIMIT 500`,
+      [sellerId],
+    );
+    return rows.rows.map((r) => ({
+      at: r.at.toISOString(),
+      kind: r.topup_id ? 'TOPUP' : r.statement_id ? 'BILL' : 'ADJUSTMENT',
+      amountMinor: Number(r.amount),
+      afterMinor: Math.max(0, Number(r.after)),
+      reason: r.reason,
+      note: r.note,
+      reference: r.topup_ref ?? r.bill_ref,
+      method: r.method,
+    })) as {
+      at: string;
+      kind: 'TOPUP' | 'BILL' | 'ADJUSTMENT';
+      amountMinor: number;
+      afterMinor: number;
+      reason: 'GOODWILL' | 'CORRECTION' | 'REFUND' | 'OTHER' | null;
+      note: string | null;
+      reference: string | null;
+      method: string | null;
+    }[];
+  }
+
+  /** Staff: a seller's ad credit and its full history. */
+  public async sellerCredit(sellerId: string) {
+    const balance = await this.pool.query<{ balance: string }>(
+      'SELECT balance_minor AS balance FROM billing.ad_wallets WHERE seller_id = $1',
+      [sellerId],
+    );
+    return {
+      balanceMinor: Number(balance.rows[0]?.balance ?? 0),
+      history: await this.creditHistory(this.pool, sellerId),
+    };
+  }
+
+  /**
+   * Staff add or remove ad credit by hand, with a reason and an explanation the seller sees.
+   * The balance never goes below zero; each change is in the ledger and the audit log.
+   */
+  public async adjustCredit(
+    sellerId: string,
+    input: {
+      direction: 'ADD' | 'REMOVE';
+      amountMinor: number;
+      reason: 'GOODWILL' | 'CORRECTION' | 'REFUND' | 'OTHER';
+      note: string;
+    },
+    actorId: string,
+    correlationId: string,
+  ) {
+    await this.transaction(async (db) => {
+      const seller = await db.query('SELECT 1 FROM sellers.sellers WHERE id = $1', [sellerId]);
+      if (!seller.rowCount) throw new BillingError('NOT_FOUND');
+      await db.query(
+        `INSERT INTO billing.ad_wallets (seller_id, balance_minor) VALUES ($1, 0)
+         ON CONFLICT (seller_id) DO NOTHING`,
+        [sellerId],
+      );
+      const wallet = await db.query<{ balance: string }>(
+        'SELECT balance_minor AS balance FROM billing.ad_wallets WHERE seller_id = $1 FOR UPDATE',
+        [sellerId],
+      );
+      const change = input.direction === 'ADD' ? input.amountMinor : -input.amountMinor;
+      const after = Number(wallet.rows[0]?.balance ?? 0) + change;
+      if (after < 0) throw new BillingError('INVALID');
+      await db.query('UPDATE billing.ad_wallets SET balance_minor = $2 WHERE seller_id = $1', [
+        sellerId,
+        after,
+      ]);
+      await db.query(
+        `INSERT INTO billing.ad_credit_ledger (seller_id, amount_minor, reason, note, actor_id)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [sellerId, change, input.reason, input.note, actorId],
+      );
+      await this.audit(
+        db,
+        'staff',
+        actorId,
+        'billing.credit_adjusted',
+        'seller',
+        sellerId,
+        correlationId,
+        { amountMinor: change, reason: input.reason, note: input.note, balanceMinor: after },
+      );
+    });
   }
 
   /**

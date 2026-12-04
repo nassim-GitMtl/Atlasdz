@@ -5,6 +5,7 @@ import {
   AutoApproveForm,
   DeliveryRateForm,
   SellerBillingForm,
+  AdjustCreditForm,
   OfferTermsForm,
   SellerProfileForm,
   SellerStatusForm,
@@ -17,7 +18,8 @@ import { statusLabel } from '@/lib/status-labels';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getSellerDetail, getSellerPerformance } from '@/lib/admin';
 import { getModerationSettings } from '@/lib/api';
-import { getSellerBillingAdmin } from '@/lib/admin';
+import { getSellerBillingAdmin, getSellerCredit } from '@/lib/admin';
+import { CreditHistory } from '@/components/credit-history';
 import { PerformanceTable } from '@/components/performance-table';
 import { performanceCopy } from '@/lib/performance-copy';
 import { accountsCopy } from '@/lib/accounts-copy';
@@ -51,6 +53,7 @@ export default async function AdminSeller({
   const performance = await getSellerPerformance(token, id).catch(() => null);
   const settings = await getModerationSettings(token).catch(() => null);
   const billing = await getSellerBillingAdmin(token, id).catch(() => null);
+  const credit = admin ? await getSellerCredit(token, id).catch(() => null) : null;
   const result = await getSellerDetail(token, id)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
@@ -98,6 +101,33 @@ export default async function AdminSeller({
                 plan={billing.plan}
                 commissionBps={billing.sellerCommissionBps ?? null}
               />
+            </section>
+          )}
+          {credit && (
+            <section className="panel panel--pad credit-panel" aria-labelledby="credit">
+              <div className="ad-credit__head">
+                <h2 id="credit" className="panel-title">
+                  {lang(locale, 'Crédit publicitaire', 'الرصيد الإعلاني', 'Advertising credit')}
+                </h2>
+                <p className="ad-credit__balance">
+                  <span>{lang(locale, 'Solde', 'الرصيد', 'Balance')}</span>
+                  <strong>{money(credit.balanceMinor, locale)}</strong>
+                </p>
+              </div>
+              <div className="credit-panel__grid">
+                <AdjustCreditForm locale={locale} sellerId={id} />
+                <div>
+                  <div className="credit-panel__history-head">
+                    <h3>{lang(locale, 'Historique', 'السجل', 'History')}</h3>
+                    {credit.history.length > 0 && (
+                      <a href={`/admin/sellers/${id}/credit`} download>
+                        {lang(locale, 'Exporter (CSV)', 'تصدير CSV', 'Export (CSV)')}
+                      </a>
+                    )}
+                  </div>
+                  <CreditHistory entries={credit.history} locale={locale} />
+                </div>
+              </div>
             </section>
           )}
           {settings && (

@@ -1,4 +1,5 @@
 import {
+  BillAlertSchema,
   SellerReviewPageSchema,
   SellerReviewSchema,
   CatalogProductListSchema,
@@ -314,6 +315,9 @@ export const declareAdTopup = (
 ) => request('/api/v1/seller/billing/topups', z.object({ done: z.boolean() }), token, input);
 export const saveProBanner = (token: string, text: string) =>
   request('/api/v1/seller/billing/banner', z.object({ done: z.boolean() }), token, { text });
+/** The oldest unpaid bill, for the banner at the top of every page. */
+export const getBillAlert = (token: string) =>
+  request('/api/v1/seller/billing/alert', BillAlertSchema, token);
 export const requestPromotion = (
   token: string,
   input: {

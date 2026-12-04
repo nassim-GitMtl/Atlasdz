@@ -149,6 +149,50 @@ export const ProBannerInputSchema = z
       .refine((value) => value.length === 0 || value.length >= 3),
   })
   .strict();
+/** One movement of a seller's ad credit: a confirmed top-up, a bill it paid, or a staff change. */
+export const CreditEntrySchema = z
+  .object({
+    at: IsoTimestampSchema,
+    kind: z.enum(['TOPUP', 'BILL', 'ADJUSTMENT']),
+    /** Positive: credit added; negative: credit used or removed. */
+    amountMinor: z.number().int().min(-100_000_000_000).max(100_000_000_000),
+    afterMinor: z.number().int().min(0).max(100_000_000_000),
+    reason: z.enum(['GOODWILL', 'CORRECTION', 'REFUND', 'OTHER']).nullable(),
+    note: z.string().max(200).nullable(),
+    /** The top-up's payment reference or the bill's reference. */
+    reference: z.string().max(120).nullable(),
+    method: z.string().max(20).nullable(),
+  })
+  .strict();
+export type CreditEntry = z.infer<typeof CreditEntrySchema>;
+export const SellerCreditSchema = z
+  .object({ balanceMinor: Minor, history: z.array(CreditEntrySchema).max(500) })
+  .strict();
+export const AdjustCreditInputSchema = z
+  .object({
+    direction: z.enum(['ADD', 'REMOVE']),
+    amountMinor: z.number().int().min(100).max(100_000_000),
+    reason: z.enum(['GOODWILL', 'CORRECTION', 'REFUND', 'OTHER']),
+    note: z.string().trim().min(3).max(200),
+  })
+  .strict();
+/** The seller's oldest unpaid bill, for the banner at the top of Seller Center. */
+export const BillAlertSchema = z
+  .object({
+    alert: z
+      .object({
+        statementId: UuidSchema,
+        reference: z.string().max(40),
+        month: z.string().regex(/^\d{4}-\d{2}$/),
+        totalMinor: Minor,
+        dueAt: IsoTimestampSchema,
+        overdue: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
 export const AdTopupSchema = z
   .object({
     id: UuidSchema,
@@ -181,6 +225,8 @@ export const SellerBillingSchema = z
     sellerCommissionBps: Bps.nullable().optional(),
     adCreditMinor: Minor,
     topups: z.array(AdTopupSchema).max(100),
+    /** The latest movements of the seller's ad credit (staff changes show their explanation). */
+    creditHistory: z.array(CreditEntrySchema).max(20),
     proBanner: z.string().max(160).nullable(),
     /** How many promotions each place takes at once (per category where it applies). */
     capacity: z.record(PromotionKindSchema, z.number().int().min(0).max(1000).nullable()),
@@ -232,6 +278,8 @@ export const AdminBillingSchema = z
         dueMinor: Minor,
         paidMinor: Minor,
         overdueSellers: z.number().int().min(0),
+        /** Ad credit sellers paid in advance and have not spent yet. */
+        creditHeldMinor: Minor,
         salesMinor: Minor,
       })
       .strict(),

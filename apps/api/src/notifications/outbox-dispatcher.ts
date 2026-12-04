@@ -115,9 +115,60 @@ export class OutboxDispatcher {
     });
   }
 
+  /** A bill is ready, due in 3 days, overdue (shop paused) or paid. */
+  private async billNotice(claim: OutboxClaim): Promise<void> {
+    const { statementId, sellerId, method, reopened } = claim.data;
+    if (this.notifier === null || typeof statementId !== 'string' || typeof sellerId !== 'string')
+      return;
+    const found = await this.pool.query<{
+      reference: string;
+      month: string;
+      total: string;
+      commission: string;
+      promotions: string;
+      plan: string;
+      credit: string;
+      due_at: Date;
+      status: string;
+      details: string;
+    }>(
+      `SELECT st.reference, to_char(st.month, 'YYYY-MM') AS month, st.total_minor AS total,
+         st.commission_minor AS commission, st.promotions_minor AS promotions,
+         st.plan_minor AS plan, st.ad_credit_minor AS credit, st.due_at, st.status,
+         (SELECT payment_details FROM billing.settings WHERE singleton) AS details
+       FROM billing.statements st WHERE st.id = $1 AND st.seller_id = $2`,
+      [statementId, sellerId],
+    );
+    const row = found.rows[0];
+    if (!row) return;
+    // A reminder or overdue notice for a bill paid meanwhile is not sent.
+    if (
+      (claim.eventType === 'statement.reminder' || claim.eventType === 'statement.overdue') &&
+      row.status !== 'DUE'
+    )
+      return;
+    await this.notifier.billNotice(sellerId, claim.eventType, {
+      reference: row.reference,
+      month: row.month,
+      totalMinor: Number(row.total),
+      commissionMinor: Number(row.commission),
+      promotionsMinor: Number(row.promotions),
+      planMinor: Number(row.plan),
+      creditMinor: Number(row.credit),
+      dueAt: row.due_at.toISOString(),
+      paymentDetails: row.details,
+      method: typeof method === 'string' ? method : null,
+      reopened: reopened === true,
+    });
+  }
+
   private async handle(claim: OutboxClaim): Promise<void> {
     if (claim.eventType.startsWith('promotion.')) {
       await this.promotionNotice(claim);
+      return;
+    }
+    if (claim.eventType.startsWith('statement.')) {
+      await this.billNotice(claim);
       return;
     }
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.updated')

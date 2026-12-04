@@ -1,4 +1,5 @@
 import {
+  SellerCreditSchema,
   AdminBillingSchema,
   SellerBillingSchema,
   SellerOrderSchema,
@@ -303,6 +304,19 @@ export const decidePromotion = (token: string, id: string, approve: boolean, rea
   });
 export const stopPromotion = (token: string, id: string, reason?: string) =>
   call(`/api/v1/admin/billing/promotions/${path(id)}/stop`, Done, token, reason ? { reason } : {});
+export const getSellerCredit = (token: string, sellerId: string) =>
+  call(`/api/v1/admin/billing/sellers/${path(sellerId)}/credit`, SellerCreditSchema, token);
+export const adjustSellerCredit = (
+  token: string,
+  sellerId: string,
+  input: {
+    direction: 'ADD' | 'REMOVE';
+    amountMinor: number;
+    reason: 'GOODWILL' | 'CORRECTION' | 'REFUND' | 'OTHER';
+    note: string;
+  },
+) =>
+  call(`/api/v1/admin/billing/sellers/${path(sellerId)}/credit`, SellerCreditSchema, token, input);
 export const getSellerBillingAdmin = (token: string, sellerId: string) =>
   call(`/api/v1/admin/billing/sellers/${path(sellerId)}`, SellerBillingSchema, token);
 export const setSellerBilling = (
