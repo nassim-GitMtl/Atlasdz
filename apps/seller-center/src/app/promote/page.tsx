@@ -29,6 +29,9 @@ const PLACES = {
   CATEGORY: ['Catégorie', 'الفئة', 'Category'],
   HOME: ['Accueil', 'الرئيسية', 'Home page'],
   SHOP: ['Boutique à la une', 'متجر مميّز', 'Featured shop'],
+  PRODUCT: ['Produits similaires', 'منتجات مشابهة', 'Similar products'],
+  CART: ['Panier', 'السلة', 'Cart'],
+  BANNER: ['Bannière de catégorie', 'لافتة الفئة', 'Category banner'],
 } as const;
 const STATES = {
   REQUESTED: ['À valider', 'قيد المراجعة', 'Waiting', 'wait'],
@@ -102,6 +105,7 @@ export default async function Promote({
         id: o.id,
         title: withVariant(localized(product?.title, locale) ?? o.productId, o.variantLabel),
         category: product ? (localized(product.category.title, locale) ?? '') : '',
+        categorySlug: product?.category.slug ?? null,
       };
     });
   return (
@@ -132,7 +136,12 @@ export default async function Promote({
                 CATEGORY: b.settings.categoryDayMinor,
                 HOME: b.settings.homeDayMinor,
                 SHOP: b.settings.featuredWeekMinor,
+                PRODUCT: b.settings.productDayMinor,
+                CART: b.settings.cartDayMinor,
+                BANNER: b.settings.bannerWeekMinor,
               }}
+              capacity={b.capacity}
+              taken={b.taken}
               packDiscountBps={b.settings.packDiscountBps}
               autoStart={b.settings.autoStart}
               today={new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(

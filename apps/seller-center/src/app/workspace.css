@@ -2751,3 +2751,76 @@ fieldset,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.promote-place small.promote-full {
+  color: #8a4b00;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  /* The price goes under the text, so the description keeps the width. */
+  .promote-place {
+    flex-wrap: wrap;
+  }
+  .promote-place > strong:last-child {
+    flex-basis: 100%;
+    padding-inline-start: 28px;
+  }
+}
+
+/* Advertising credit (Abonnement et factures). */
+.ad-credit__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ad-credit__head h2 {
+  margin: 0;
+}
+.ad-credit__balance {
+  display: grid;
+  margin: 0;
+  text-align: end;
+}
+.ad-credit__balance span {
+  color: #5b6779;
+  font-size: 13px;
+}
+.ad-credit__balance strong {
+  font-size: 26px;
+}
+.ad-topup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 12px;
+}
+.ad-topup label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ad-topup input,
+.ad-topup select {
+  width: 100%;
+  min-height: 44px;
+}
+.ad-topup > [role='status'],
+.ad-topup > [role='alert'] {
+  grid-column: 1 / -1;
+}
+.plain-list.ad-credit__history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  .ad-topup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

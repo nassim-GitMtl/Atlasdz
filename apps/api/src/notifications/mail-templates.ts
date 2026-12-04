@@ -378,6 +378,17 @@ const PLACE: Record<string, readonly [string, string, string]> = {
   CATEGORY: ['la catégorie', 'الفئة', 'the category'],
   HOME: ['l’accueil', 'الصفحة الرئيسية', 'the home page'],
   SHOP: ['Boutiques à la une', 'متاجر مميّزة', 'Featured shops'],
+  PRODUCT: [
+    'les fiches produit (« Produits similaires »)',
+    'صفحات المنتجات («منتجات مشابهة»)',
+    'product pages (“Similar products”)',
+  ],
+  CART: [
+    'le panier (« Vous aimerez aussi »)',
+    'السلة («قد يعجبك أيضًا»)',
+    'the cart (“You may also like”)',
+  ],
+  BANNER: ['la bannière de catégorie', 'لافتة الفئة', 'the category banner'],
 };
 
 /** A promotion started, was planned, refused, paused (sold out), ends tomorrow or ended. */

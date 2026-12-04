@@ -1,8 +1,13 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { CatalogResults } from '@/components/catalog-results';
 import { SiteChrome } from '@/components/site-chrome';
-import { getCategories, getProductPage, getSponsoredProducts } from '@/lib/catalog-api';
-import { SponsoredProducts } from '@/components/sponsored';
+import {
+  getCategories,
+  getProductPage,
+  getSponsoredProducts,
+  getCategoryBanner,
+} from '@/lib/catalog-api';
+import { SponsoredProducts, CategoryBanner } from '@/components/sponsored';
 import { parseCommune, parsePriceBound, parseSort } from '@/lib/catalog-view';
 import { firstParam, lang, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 import type { Metadata } from 'next';
@@ -58,7 +63,7 @@ export default async function CategoryPage({
   const maxPrice = parsePriceBound(firstParam(queryParams.max));
   const commune = parseCommune(firstParam(queryParams.commune));
   const pageNumber = Math.min(1000, Math.max(1, Number(firstParam(queryParams.page)) || 1));
-  const [results, categories, sponsored] = await Promise.all([
+  const [results, categories, sponsored, banner] = await Promise.all([
     getProductPage({
       category: slug,
       query,
@@ -72,6 +77,7 @@ export default async function CategoryPage({
     getCategories().catch(() => []),
     // Paid placements (at most 2, marked "Sponsorisé") on the category's first page.
     pageNumber === 1 ? getSponsoredProducts('CATEGORY', { category: slug }) : Promise.resolve([]),
+    pageNumber === 1 ? getCategoryBanner(slug) : Promise.resolve(null),
   ]);
   const category = categories.find((item) => item.slug === slug);
   const title = category ? text(category.title, locale) : slug.replaceAll('-', ' ');
@@ -85,6 +91,7 @@ export default async function CategoryPage({
     >
       <div className="page-shell">
         <Breadcrumbs locale={locale} items={[{ label: title }]} />
+        <CategoryBanner banner={banner} locale={locale} />
         <SponsoredProducts items={sponsored} locale={locale} />
         <CatalogResults
           results={results}

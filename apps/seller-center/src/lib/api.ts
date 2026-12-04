@@ -308,14 +308,21 @@ export const getSellerBilling = (token: string) =>
   request('/api/v1/seller/billing', SellerBillingSchema, token);
 export const setSellerPlan = (token: string, plan: 'FREE' | 'PRO') =>
   request('/api/v1/seller/billing/plan', z.object({ plan: z.string() }), token, { plan });
+export const declareAdTopup = (
+  token: string,
+  input: { amountMinor: number; method: 'CCP' | 'BARIDIMOB' | 'TRANSFER'; reference: string },
+) => request('/api/v1/seller/billing/topups', z.object({ done: z.boolean() }), token, input);
+export const saveProBanner = (token: string, text: string) =>
+  request('/api/v1/seller/billing/banner', z.object({ done: z.boolean() }), token, { text });
 export const requestPromotion = (
   token: string,
   input: {
-    kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PACK';
-    offerId?: string;
+    kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PACK' | 'PRODUCT' | 'CART' | 'BANNER';
+    offerId?: string | undefined;
     days: number;
-    startsOn?: string;
-    autoRenew?: boolean;
+    startsOn?: string | undefined;
+    autoRenew?: boolean | undefined;
+    headline?: string | undefined;
   },
 ) => request('/api/v1/seller/billing/promotions', PromotionSchema, token, input);
 export const renewPromotion = (token: string, id: string) =>

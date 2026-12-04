@@ -2,6 +2,8 @@
 import { useActionState, useState } from 'react';
 import {
   autoRenewAction,
+  adTopupAction,
+  proBannerAction,
   cancelPromotionAction,
   planAction,
   promoteAction,
@@ -19,26 +21,33 @@ function Feedback({ state, locale }: { readonly state: BillingState; readonly lo
     );
   if (!state.error) return null;
   const text =
-    state.error === 'promoted'
+    state.error === 'full'
       ? lang(
           locale,
-          'Ce produit est déjà mis en avant ici (ou en attente).',
-          'هذا المنتج مُبرز هنا بالفعل (أو قيد الانتظار).',
-          'This product is already promoted here (or waiting).',
+          'Cet emplacement vient d’être réservé. Actualisez les disponibilités.',
+          'تم حجز هذا الموضع للتو. حدّث التوفر.',
+          'This placement was just reserved. Refresh availability.',
         )
-      : state.error === 'outOfStock'
+      : state.error === 'promoted'
         ? lang(
             locale,
-            'Produit en rupture : remettez du stock d’abord.',
-            'المنتج نافد: أضف مخزونًا أولًا.',
-            'Out of stock: restock it first.',
+            'Ce produit est déjà mis en avant ici (ou en attente).',
+            'هذا المنتج مُبرز هنا بالفعل (أو قيد الانتظار).',
+            'This product is already promoted here (or waiting).',
           )
-        : lang(
-            locale,
-            'Non enregistré, réessayez dans un instant.',
-            'لم يُحفظ، أعد المحاولة بعد قليل.',
-            'Not saved, try again in a moment.',
-          );
+        : state.error === 'outOfStock'
+          ? lang(
+              locale,
+              'Produit en rupture : remettez du stock d’abord.',
+              'المنتج نافد: أضف مخزونًا أولًا.',
+              'Out of stock: restock it first.',
+            )
+          : lang(
+              locale,
+              'Non enregistré, réessayez dans un instant.',
+              'لم يُحفظ، أعد المحاولة بعد قليل.',
+              'Not saved, try again in a moment.',
+            );
   return (
     <p role="alert" className="notice error">
       {text}
@@ -89,8 +98,73 @@ export function CancelPromotionButton({
   );
 }
 
-type Kind = 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PACK';
+type Kind = 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PRODUCT' | 'CART' | 'BANNER' | 'PACK';
 type Placement = Exclude<Kind, 'PACK'>;
+const PLACE_ORDER: readonly Kind[] = [
+  'PACK',
+  'SEARCH',
+  'CATEGORY',
+  'HOME',
+  'PRODUCT',
+  'CART',
+  'BANNER',
+  'SHOP',
+];
+
+export function AdTopupForm({ locale }: { readonly locale: Locale }) {
+  const [state, action, pending] = useActionState(adTopupAction, {});
+  return (
+    <form action={action} className="ad-topup">
+      <label>
+        {lang(locale, 'Montant versé (DA)', 'المبلغ المدفوع (دج)', 'Amount sent (DA)')}
+        <input name="amount" inputMode="decimal" required dir="ltr" />
+      </label>
+      <label>
+        {lang(locale, 'Mode de paiement', 'طريقة الدفع', 'Payment method')}
+        <select name="method">
+          <option value="CCP">CCP</option>
+          <option value="BARIDIMOB">BaridiMob</option>
+          <option value="TRANSFER">{lang(locale, 'Virement', 'تحويل', 'Transfer')}</option>
+        </select>
+      </label>
+      <label>
+        {lang(locale, 'Référence du versement', 'مرجع الدفع', 'Payment reference')}
+        <input name="reference" minLength={3} maxLength={120} required />
+      </label>
+      <button className="button secondary" disabled={pending}>
+        {lang(locale, 'Déclarer le versement', 'التصريح بالدفع', 'Declare payment')}
+      </button>
+      <Feedback state={state} locale={locale} />
+    </form>
+  );
+}
+
+export function ProBannerForm({
+  locale,
+  text,
+}: {
+  readonly locale: Locale;
+  readonly text: string | null;
+}) {
+  const [state, action, pending] = useActionState(proBannerAction, {});
+  return (
+    <form action={action} className="form-grid">
+      <label htmlFor="pro-banner">
+        {lang(
+          locale,
+          'Bannière de votre boutique (3–160 caractères, vide pour retirer)',
+          'لافتة متجرك (3–160 حرفًا، اتركه فارغًا للإزالة)',
+          'Your shop banner (3–160 characters, blank to remove)',
+        )}
+      </label>
+      <textarea id="pro-banner" name="text" maxLength={160} defaultValue={text ?? ''} />
+      <button className="button secondary" disabled={pending}>
+        {lang(locale, 'Enregistrer la bannière', 'حفظ اللافتة', 'Save banner')}
+      </button>
+      <Feedback state={state} locale={locale} />
+    </form>
+  );
+}
 
 /** "Renouveler" an ended promotion (or pack), at today's prices. */
 export function RenewButton({
@@ -146,12 +220,15 @@ export function PromoteForm({
   autoStart,
   today,
   freeAvailable,
+  capacity,
+  taken,
 }: {
   readonly locale: Locale;
   readonly offers: readonly {
     readonly id: string;
     readonly title: string;
     readonly category: string;
+    readonly categorySlug: string | null;
   }[];
   readonly prices: Readonly<Record<Placement, number>>;
   readonly packDiscountBps: number;
@@ -159,19 +236,45 @@ export function PromoteForm({
   /** Today in Algiers (YYYY-MM-DD): the earliest start. */
   readonly today: string;
   readonly freeAvailable: boolean;
+  readonly capacity: Readonly<Record<Placement, number | null>>;
+  readonly taken: readonly { kind: Placement; categorySlug: string | null; count: number }[];
 }) {
   const [state, action, pending] = useActionState(promoteAction, {});
   const [kind, setKind] = useState<Kind>(offers.length ? 'PACK' : 'SHOP');
   const [offerId, setOfferId] = useState(offers[0]?.id ?? '');
   const [days, setDays] = useState(7);
   const category = offers.find((o) => o.id === offerId)?.category ?? '';
-  const choices = kind === 'SHOP' ? [7, 14, 28] : [3, 7, 14, 30];
+  const choices = kind === 'SHOP' || kind === 'BANNER' ? [7, 14, 28] : [3, 7, 14, 30];
   const chosenDays = choices.includes(days) ? days : 7;
-  const free = freeAvailable && kind !== 'SHOP' && kind !== 'PACK' && chosenDays <= 7;
+  const free =
+    freeAvailable && kind !== 'SHOP' && kind !== 'BANNER' && kind !== 'PACK' && chosenDays <= 7;
   const packDay = Math.round(
     ((prices.SEARCH + prices.CATEGORY + prices.HOME) * (10_000 - packDiscountBps)) / 10_000,
   );
-  const perDay = kind === 'PACK' ? packDay : kind === 'SHOP' ? prices.SHOP / 7 : prices[kind];
+  const perDay =
+    kind === 'PACK'
+      ? packDay
+      : kind === 'SHOP' || kind === 'BANNER'
+        ? prices[kind] / 7
+        : prices[kind];
+  const selectedCategory = offers.find((o) => o.id === offerId)?.categorySlug;
+  const remaining = (place: Placement) => {
+    const limit = capacity[place];
+    if (limit === null) return null;
+    const count = taken
+      .filter(
+        (item) =>
+          item.kind === place &&
+          (!['CATEGORY', 'PRODUCT', 'BANNER'].includes(place) ||
+            item.categorySlug === selectedCategory),
+      )
+      .reduce((sum, item) => sum + item.count, 0);
+    return Math.max(0, limit - count);
+  };
+  const full =
+    kind === 'PACK'
+      ? ['CATEGORY', 'HOME'].some((place) => remaining(place as Placement) === 0)
+      : remaining(kind) === 0;
   const total = free ? 0 : Math.round(perDay * chosenDays);
   const day = lang(locale, 'jour', 'يوم', 'day');
   const latest = new Date(Date.parse(`${today}T12:00:00Z`) + 60 * 86_400_000)
@@ -184,6 +287,39 @@ export function PromoteForm({
     price: string;
     tag?: string;
   }[] = [
+    {
+      kind: 'PRODUCT',
+      title: lang(locale, 'Produits similaires', 'منتجات مشابهة', 'Similar products'),
+      hint: lang(
+        locale,
+        'Sur les fiches de la même catégorie',
+        'على صفحات منتجات الفئة نفسها',
+        'On product pages in the same category',
+      ),
+      price: `${money(prices.PRODUCT, locale)} / ${day}`,
+    },
+    {
+      kind: 'CART',
+      title: lang(locale, 'Panier', 'السلة', 'Cart'),
+      hint: lang(
+        locale,
+        'Suggestions sous le panier, sans interrompre la commande',
+        'اقتراحات أسفل السلة دون مقاطعة الطلب',
+        'Suggestions below the cart, without interrupting checkout',
+      ),
+      price: `${money(prices.CART, locale)} / ${day}`,
+    },
+    {
+      kind: 'BANNER',
+      title: lang(locale, 'Bannière de catégorie', 'لافتة الفئة', 'Category banner'),
+      hint: lang(
+        locale,
+        'Un texte court, toujours validé par notre équipe',
+        'نص قصير يراجعه فريقنا دائمًا',
+        'A short headline, always reviewed by our team',
+      ),
+      price: `${money(prices.BANNER, locale)} / ${lang(locale, 'semaine', 'أسبوع', 'week')}`,
+    },
     {
       kind: 'PACK',
       title: lang(locale, 'Pack visibilité', 'باقة الظهور', 'Visibility pack'),
@@ -274,7 +410,9 @@ export function PromoteForm({
       )}
       <fieldset className="promote-places">
         <legend>{lang(locale, 'Où le montrer', 'أين يظهر', 'Where to show it')}</legend>
-        {places
+        {[...places]
+          // The pack first (best price), then each place from the most seen.
+          .sort((a, b) => PLACE_ORDER.indexOf(a.kind) - PLACE_ORDER.indexOf(b.kind))
           .filter((p) => p.kind === 'SHOP' || offers.length > 0)
           .map((p) => (
             <label key={p.kind} className={`promote-place${kind === p.kind ? ' is-on' : ''}`}>
@@ -290,11 +428,31 @@ export function PromoteForm({
                   {p.tag && <span className="promote-tag">{p.tag}</span>}
                 </strong>
                 <small>{p.hint}</small>
+                {p.kind !== 'PACK' && remaining(p.kind) !== null && (
+                  <small className={remaining(p.kind) === 0 ? 'promote-full' : undefined}>
+                    {remaining(p.kind) === 0
+                      ? lang(locale, 'Complet pour le moment', 'مكتمل حاليًا', 'Full for now')
+                      : lang(
+                          locale,
+                          `${remaining(p.kind)} place(s) disponible(s) maintenant`,
+                          `${remaining(p.kind)} موضع متاح الآن`,
+                          `${remaining(p.kind)} slot(s) available now`,
+                        )}
+                  </small>
+                )}
               </span>
               <strong>{p.price}</strong>
             </label>
           ))}
       </fieldset>
+      {kind === 'BANNER' && (
+        <div className="field">
+          <label htmlFor="promote-headline">
+            {lang(locale, 'Texte de la bannière', 'نص اللافتة', 'Banner headline')}
+          </label>
+          <input id="promote-headline" name="headline" minLength={3} maxLength={80} required />
+        </div>
+      )}
       <fieldset className="promote-days">
         <legend>{lang(locale, 'Durée', 'المدة', 'Duration')}</legend>
         {choices.map((d) => (
@@ -305,7 +463,7 @@ export function PromoteForm({
               checked={chosenDays === d}
               onChange={() => setDays(d)}
             />
-            {kind === 'SHOP'
+            {kind === 'SHOP' || kind === 'BANNER'
               ? lang(
                   locale,
                   `${d / 7} semaine${d > 7 ? 's' : ''}`,
@@ -352,7 +510,17 @@ export function PromoteForm({
           )}
         </strong>
       </div>
-      <button className="button" type="submit" disabled={pending}>
+      {full && (
+        <p role="status">
+          {lang(
+            locale,
+            'Cet emplacement est complet. Choisissez-en un autre.',
+            'هذا الموضع ممتلئ. اختر موضعًا آخر.',
+            'This placement is full. Choose another.',
+          )}
+        </p>
+      )}
+      <button className="button" type="submit" disabled={pending || full}>
         {lang(locale, 'Lancer la mise en avant', 'إطلاق الإبراز', 'Start the promotion')}
       </button>
       <p className="muted">

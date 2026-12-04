@@ -78,10 +78,12 @@ Owner chose all of 1-8; sold-out promotions pause their days. Prices stay owner-
 - [x] A1 Auto-start (Admin switch), start date, renew/auto-renew, packs; sold-out pause;
       orders/sales per promotion (click then order within 7 days); seller messages
       (migration 000063; also fixed: month statements never written, no plan fee before 000063)
-- [ ] A2 New places: product page "Produits similaires", cart "Vous aimerez aussi", weekly
+- [x] A2 New places: product page "Produits similaires", cart "Vous aimerez aussi", weekly
       category banner (staff-approved); per-place capacity and real remaining slots
-- [ ] A3 Prepaid ad credit: top-up declared by seller, confirmed by staff; spent first
-- [ ] A4 Pro: free promotion days per month, shop banner, results export
+- [x] A3 Prepaid ad credit: top-up declared by seller, confirmed by staff; spent first
+- [x] A4 Pro: free promotion days per month, shop banner, results export
+      (A2-A4 begun by Codex, finished by Claude; migrations 000064-000066; browser ads-places
+      4/4, promote 4/4, admin-revenue 7/7, sponsored 6/6)
 
 ### Seller/Admin page quality pass (2026-12-02)
 

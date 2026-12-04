@@ -1,5 +1,7 @@
 import { PromoPrice } from '@/components/promo-price';
 import { ProductPhoto } from '@/components/product-photo';
+import { SponsoredProducts } from '@/components/sponsored';
+import { getSponsoredProducts } from '@/lib/catalog-api';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
@@ -63,6 +65,7 @@ export default async function CartPage({
     : await guestCart(await readGuestCart())
         .then((cart) => ({ cart, error: undefined }))
         .catch((error: unknown) => ({ cart: undefined, error }));
+  const sponsored = result.cart ? await getSponsoredProducts('CART') : [];
   return (
     <SiteChrome locale={locale} pathname="/cart" searchParams={params}>
       <section className="page-container cart-page">
@@ -227,6 +230,18 @@ export default async function CartPage({
             )}
           </div>
         )}
+        <SponsoredProducts
+          items={sponsored.filter(
+            (item) => !result.cart?.items.some((line) => line.product?.slug === item.product.slug),
+          )}
+          locale={locale}
+          title={lang(
+            locale,
+            'Vous aimerez aussi · sponsorisés',
+            'قد يعجبك أيضًا · مموّل',
+            'You may also like · sponsored',
+          )}
+        />
       </section>
     </SiteChrome>
   );

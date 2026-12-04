@@ -286,6 +286,11 @@ export const getAdminBilling = (token: string, month?: string) =>
   );
 export const saveBillingSettings = (token: string, settings: BillingSettings) =>
   call('/api/v1/admin/billing/settings', Done, token, settings);
+export const decideAdTopup = (token: string, id: string, approved: boolean) =>
+  call(`/api/v1/admin/billing/topups/${path(id)}/decision`, Done, token, {
+    approved,
+    confirmed: true,
+  });
 export const markStatementPaid = (
   token: string,
   id: string,

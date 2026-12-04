@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import {
   accountAction,
+  adTopupDecisionAction,
   createCategoryAction,
   moderateReviewAction,
   removePhotoAction,
@@ -707,6 +708,47 @@ const sayIn = (locale: Locale) => (fr: string, ar: string, en: string) =>
   locale === 'ar' ? ar : locale === 'en' ? en : fr;
 
 /** Revenue prices and rates (Admin > Revenus). */
+export function AdTopupDecisionForm({
+  locale,
+  id,
+}: {
+  readonly locale: Locale;
+  readonly id: string;
+}) {
+  const [state, action, pending] = useActionState(adTopupDecisionAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={id} />
+      <label>
+        {say('Décision', 'القرار', 'Decision')}
+        <select name="approved">
+          <option value="yes">
+            {say(
+              'Paiement reçu : créditer',
+              'تم استلام الدفع: إضافة الرصيد',
+              'Payment received: add credit',
+            )}
+          </option>
+          <option value="no">{say('Refuser', 'رفض', 'Reject')}</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" name="confirmed" value="yes" required />
+        {say(
+          'J’ai vérifié le versement et cette décision.',
+          'تحققت من الدفع ومن هذا القرار.',
+          'I verified the payment and this decision.',
+        )}
+      </label>
+      <button className="button secondary" disabled={pending}>
+        {say('Enregistrer la décision', 'حفظ القرار', 'Record decision')}
+      </button>
+      <Feedback state={state} locale={locale} />
+    </form>
+  );
+}
+
 export function BillingSettingsForm({
   locale,
   settings,
@@ -721,6 +763,9 @@ export function BillingSettingsForm({
     readonly categoryDayMinor: number;
     readonly homeDayMinor: number;
     readonly featuredWeekMinor: number;
+    readonly productDayMinor: number;
+    readonly cartDayMinor: number;
+    readonly bannerWeekMinor: number;
     readonly graceDays: number;
     readonly paymentDetails: string;
     readonly autoStart: boolean;
@@ -730,6 +775,25 @@ export function BillingSettingsForm({
   const [state, action, pending] = useActionState(billingSettingsAction, {});
   const say = sayIn(locale);
   const fields: readonly [string, string, string][] = [
+    [
+      'productDay',
+      say(
+        'Produits similaires / jour (DA)',
+        'منتجات مشابهة / يوم (دج)',
+        'Similar products / day (DA)',
+      ),
+      da(settings.productDayMinor),
+    ],
+    [
+      'cartDay',
+      say('Panier / jour (DA)', 'السلة / يوم (دج)', 'Cart / day (DA)'),
+      da(settings.cartDayMinor),
+    ],
+    [
+      'bannerWeek',
+      say('Bannière / semaine (DA)', 'لافتة / أسبوع (دج)', 'Banner / week (DA)'),
+      da(settings.bannerWeekMinor),
+    ],
     [
       'commission',
       say('Commission (tous, %)', 'العمولة (الكل، %)', 'Commission (all, %)'),

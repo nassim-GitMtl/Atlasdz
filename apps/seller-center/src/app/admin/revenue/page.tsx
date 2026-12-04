@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import type { Promotion, Statement } from '@atlas/contracts';
 import {
   BillingSettingsForm,
+  AdTopupDecisionForm,
   CategoryCommissionForm,
   MarkPaidForm,
   PromotionDecisionForm,
@@ -30,6 +31,9 @@ const KIND = {
   CATEGORY: ['Catégorie', 'الفئة', 'Category'],
   HOME: ['Accueil', 'الرئيسية', 'Home page'],
   SHOP: ['Boutique à la une', 'متجر مميّز', 'Featured shop'],
+  PRODUCT: ['Produits similaires', 'منتجات مشابهة', 'Similar products'],
+  CART: ['Panier', 'السلة', 'Cart'],
+  BANNER: ['Bannière de catégorie', 'لافتة الفئة', 'Category banner'],
 } as const;
 
 /** Why shoppers don't see a promotion now (approved canvas 3aACCQeZwK9xED3GoxDK39). */
@@ -216,6 +220,29 @@ export default async function Revenue({
   return (
     <Shell locale={locale} currentPath="/admin/revenue" signedIn local={local}>
       <div className="revenue-page">
+        {b.topups.length > 0 && (
+          <section className="panel panel--pad">
+            <h2>
+              {lang(
+                locale,
+                'Versements publicitaires à vérifier',
+                'دفعات إعلانية للتحقق',
+                'Advertising payments to verify',
+              )}
+            </h2>
+            {b.topups.map((topup) => (
+              <article key={topup.id}>
+                <h3>
+                  {topup.sellerName} · {money(topup.amountMinor, locale)}
+                </h3>
+                <p>
+                  <bdi>{topup.reference}</bdi> · {topup.method}
+                </p>
+                <AdTopupDecisionForm locale={locale} id={topup.id} />
+              </article>
+            ))}
+          </section>
+        )}
         <div className="page-heading">
           <div>
             <h1>{lang(locale, 'Revenus', 'الإيرادات', 'Revenue')}</h1>
@@ -347,6 +374,11 @@ export default async function Revenue({
                       </span>
                       <div>
                         <span className="promo-kind">{say(KIND[p.kind])}</span>
+                        {p.headline && (
+                          <p>
+                            <strong>{p.headline}</strong>
+                          </p>
+                        )}
                         <h3>{target}</h3>
                         <p>
                           {lang(locale, 'Vendeur', 'البائع', 'Seller')} :{' '}

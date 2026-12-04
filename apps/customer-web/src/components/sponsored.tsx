@@ -7,6 +7,30 @@ const sponsoredLabel = (locale: Locale) => lang(locale, 'Sponsorisé', 'مموّ
 const track = (promotionId: string, slug: string, locale: Locale, shop = false) =>
   `${localizedHref(`/s/${promotionId}`, locale)}&to=${encodeURIComponent(slug)}${shop ? '&shop=1' : ''}`;
 
+export function CategoryBanner({
+  banner,
+  locale,
+}: {
+  readonly banner: {
+    promotionId: string;
+    productSlug: string;
+    headline?: string | undefined;
+    shopName?: string | undefined;
+  } | null;
+  readonly locale: Locale;
+}) {
+  if (!banner?.headline) return null;
+  return (
+    <aside className="category-sponsor">
+      <span className="sponsored-note">{sponsoredLabel(locale)}</span>
+      <h2>
+        <a href={track(banner.promotionId, banner.productSlug, locale)}>{banner.headline}</a>
+      </h2>
+      <p>{banner.shopName}</p>
+    </aside>
+  );
+}
+
 /**
  * Products a seller paid to show first (approved canvas EDjqPJg5qiN7FN6SWesqmN): each card
  * carries the word "Sponsorisé", and a click is counted for the seller's statistics.

@@ -80,6 +80,11 @@ export default async function StorePage({
     <SiteChrome locale={locale} pathname={`/store/${slug}`} searchParams={query}>
       <div className="page-shell">
         <Breadcrumbs locale={locale} items={[{ label: seller.name }]} />
+        {seller.proBanner && (
+          <aside className="category-sponsor">
+            <p>{seller.proBanner}</p>
+          </aside>
+        )}
         <section className="store-hero">
           <div className="store-avatar">
             {seller.logoUrl ? (

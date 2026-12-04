@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { before, after, describe, it } from 'node:test';
+import { Client, Pool } from 'pg';
+import { runMigrations, seedSyntheticData } from '@atlas/database';
+import { seedSyntheticCatalog, SYNTHETIC_CATALOG_IDS } from '@atlas/catalog';
+import { BillingError, BillingService, CAPACITY } from '../../src/billing/billing.js';
+
+describe('billing placements with isolated PostgreSQL', () => {
+  const source = process.env['DATABASE_URL'];
+  if (!source) throw new Error('DATABASE_URL is required');
+  const name = `atlas_billing_it_${randomBytes(8).toString('hex')}`;
+  const adminUrl = new URL(source);
+  adminUrl.pathname = '/postgres';
+  const testUrl = new URL(source);
+  testUrl.pathname = `/${name}`;
+  const admin = new Client({ connectionString: adminUrl.toString() });
+  let created = false;
+  let pool: Pool;
+  let service: BillingService;
+  let offer: { id: string; seller_id: string; slug: string; category: string };
+  const actor = SYNTHETIC_CATALOG_IDS.adminUserId;
+  before(async () => {
+    await admin.connect();
+    await admin.query(`CREATE DATABASE "${name}"`);
+    created = true;
+    await runMigrations(testUrl.toString());
+    await seedSyntheticData(testUrl.toString(), 'test');
+    pool = new Pool({ connectionString: testUrl.toString(), max: 6 });
+    await seedSyntheticCatalog(pool, 'test');
+    service = new BillingService(pool);
+    const result = await pool.query(`SELECT o.id, o.seller_id, p.slug, c.slug AS category
+      FROM offers.offers o JOIN catalog.products p ON p.id=o.product_id
+      JOIN catalog.categories c ON c.id=p.category_id
+      WHERE o.status='APPROVED' AND o.available_quantity>0
+      AND p.status='ACTIVE' AND p.moderation_status='APPROVED' LIMIT 1`);
+    offer = result.rows[0];
+    assert.ok(offer);
+  });
+  after(async () => {
+    await pool?.end();
+    if (created) await admin.query(`DROP DATABASE "${name}"`);
+    await admin.end();
+  });
+  it('starts product and cart ads, excludes the viewed product and pauses sold-out ads', async () => {
+    for (const kind of ['PRODUCT', 'CART'] as const) {
+      const promotion = await service.requestPromotion(
+        offer.seller_id,
+        { kind, offerId: offer.id, days: 7 },
+        actor,
+        randomUUID(),
+      );
+      assert.equal(promotion?.status, 'ACTIVE');
+      const filter = kind === 'PRODUCT' ? { categorySlug: offer.category } : {};
+      assert.equal((await service.sponsored(kind, filter, 4)).items.length, 1);
+      if (kind === 'PRODUCT') {
+        assert.equal(
+          (await service.sponsored(kind, { ...filter, exceptProductSlug: offer.slug }, 4)).items
+            .length,
+          0,
+        );
+        assert.equal(
+          (await service.sponsored(kind, { categorySlug: 'not-the-category' }, 4)).items.length,
+          0,
+        );
+      }
+      await pool.query('UPDATE billing.promotions SET paused_at=now() WHERE id=$1', [
+        promotion?.promotionId,
+      ]);
+      assert.equal((await service.sponsored(kind, filter, 4)).items.length, 0);
+    }
+  });
+  it('always requires staff review for banner headlines, including renewals', async () => {
+    const banner = await service.requestPromotion(
+      offer.seller_id,
+      { kind: 'BANNER', offerId: offer.id, days: 7, headline: 'Découvrez notre sélection' },
+      actor,
+      randomUUID(),
+    );
+    assert.equal(banner?.status, 'REQUESTED');
+    assert.equal(banner.headline, 'Découvrez notre sélection');
+    assert.equal(
+      (await service.sponsored('BANNER', { categorySlug: offer.category }, 1)).items.length,
+      0,
+    );
+    await service.cancelPromotion(offer.seller_id, banner.promotionId, actor, randomUUID());
+    const renewed = await service.renewPromotion(
+      offer.seller_id,
+      banner.promotionId,
+      actor,
+      randomUUID(),
+    );
+    assert.equal(renewed?.status, 'REQUESTED');
+    assert.equal(renewed.headline, banner.headline);
+  });
+  it('enforces capacity on the server and reports reserved slots', async () => {
+    await pool.query(
+      `INSERT INTO billing.promotions(seller_id,kind,offer_id,days,price_minor)
+      SELECT $1,'HOME',$2,7,100 FROM generate_series(1,$3)`,
+      [offer.seller_id, offer.id, CAPACITY.HOME],
+    );
+    // Use SHOP to check its independent global reservation limit without duplicate-offer conflicts.
+    await pool.query(
+      `INSERT INTO billing.promotions(seller_id,kind,days,price_minor)
+      SELECT $1,'SHOP',7,100 FROM generate_series(1,$2)`,
+      [offer.seller_id, CAPACITY.SHOP],
+    );
+    const another = await pool.query(
+      "SELECT id FROM sellers.sellers WHERE id <> $1 AND status='APPROVED' LIMIT 1",
+      [offer.seller_id],
+    );
+    await assert.rejects(
+      service.requestPromotion(another.rows[0].id, { kind: 'SHOP', days: 7 }, actor, randomUUID()),
+      (error) => error instanceof BillingError && error.code === 'FULL',
+    );
+    const overview = await service.sellerOverview(offer.seller_id);
+    assert.equal(overview.taken.find((item) => item.kind === 'SHOP')?.count, CAPACITY.SHOP);
+  });
+  it('closes an empty month once, including concurrent workers', async () => {
+    await pool.query(
+      `UPDATE billing.settings SET billing_starts_on=(now() AT TIME ZONE 'Africa/Algiers')::date - interval '2 months'`,
+    );
+    await Promise.all([service.tick(), service.tick()]);
+    const markers = await pool.query('SELECT count(*)::int AS n FROM billing.closed_months');
+    assert.equal(markers.rows[0].n, 1);
+    await service.tick();
+    assert.equal(
+      (await pool.query('SELECT count(*)::int AS n FROM billing.closed_months')).rows[0].n,
+      1,
+    );
+  });
+  it('only confirmed topups create credit, with no duplicate credit or cross-seller access', async () => {
+    const input = { amountMinor: 10000, method: 'CCP' as const, reference: 'TEST-CREDIT-001' };
+    await service.requestTopup(offer.seller_id, input, actor, randomUUID());
+    const [topup] = await service.topups(offer.seller_id);
+    assert.ok(topup);
+    assert.equal((await service.sellerOverview(offer.seller_id)).adCreditMinor, 0);
+    await assert.rejects(service.requestTopup(offer.seller_id, input, actor, randomUUID()));
+    await service.decideTopup(topup.id, true, actor, randomUUID());
+    await assert.rejects(service.decideTopup(topup.id, true, actor, randomUUID()));
+    assert.equal((await service.sellerOverview(offer.seller_id)).adCreditMinor, 10000);
+    assert.equal(
+      (await pool.query('SELECT count(*)::int AS n FROM billing.ad_credit_ledger')).rows[0].n,
+      1,
+    );
+    assert.equal((await service.topups(randomUUID())).length, 0);
+    await service.requestTopup(
+      offer.seller_id,
+      { ...input, reference: 'TEST-REJECT' },
+      actor,
+      randomUUID(),
+    );
+    const rejected = (await service.topups(offer.seller_id)).find(
+      (item) => item.reference === 'TEST-REJECT',
+    );
+    await service.decideTopup(rejected.id, false, actor, randomUUID());
+    assert.equal((await service.sellerOverview(offer.seller_id)).adCreditMinor, 10000);
+  });
+  it('spends ad credit once on ads only when a bill closes; leaves subscription payable', async () => {
+    await pool.query('DELETE FROM billing.closed_months');
+    await pool.query("UPDATE sellers.sellers SET is_synthetic=false, plan='PRO' WHERE id=$1", [
+      offer.seller_id,
+    ]);
+    await pool.query(
+      `INSERT INTO billing.promotions(seller_id,kind,offer_id,days,price_minor,status,starts_at,ends_at,decided_at)
+      VALUES($1,'SEARCH',$2,7,6000,'ENDED', date_trunc('month',now())-interval '15 days', date_trunc('month',now())-interval '8 days', date_trunc('month',now())-interval '15 days')`,
+      [offer.seller_id, offer.id],
+    );
+    await Promise.all([service.tick(), service.tick()]);
+    const bill = (await service.sellerOverview(offer.seller_id)).statements[0];
+    assert.ok(bill);
+    assert.equal(bill.adCreditMinor, 6000);
+    assert.equal(bill.totalMinor, bill.planMinor + bill.commissionMinor);
+    assert.equal((await service.sellerOverview(offer.seller_id)).adCreditMinor, 4000);
+    await service.tick();
+    assert.equal((await service.sellerOverview(offer.seller_id)).adCreditMinor, 4000);
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT count(*)::int AS n FROM billing.ad_credit_ledger WHERE amount_minor<0',
+        )
+      ).rows[0].n,
+      1,
+    );
+  });
+  it('Pro gets one free promotion per month; its optional banner disappears on downgrade', async () => {
+    const promo = await service.requestPromotion(
+      offer.seller_id,
+      { kind: 'SEARCH', offerId: offer.id, days: 7 },
+      actor,
+      randomUUID(),
+    );
+    assert.equal(promo?.priceMinor, 0);
+    assert.equal((await service.sellerOverview(offer.seller_id)).freePromotionAvailable, false);
+    const next = await service.requestPromotion(
+      offer.seller_id,
+      { kind: 'CATEGORY', offerId: offer.id, days: 7 },
+      actor,
+      randomUUID(),
+    );
+    assert.ok(next && next.priceMinor > 0);
+    await service.setProBanner(offer.seller_id, 'Notre sélection du mois', actor, randomUUID());
+    const { PostgresCatalogRepository } = await import('@atlas/catalog');
+    const catalog = new PostgresCatalogRepository(pool);
+    const seller = (
+      await pool.query('SELECT slug FROM sellers.sellers WHERE id=$1', [offer.seller_id])
+    ).rows[0];
+    assert.equal((await catalog.getSeller(seller.slug))?.proBanner, 'Notre sélection du mois');
+    await service.setPlan(offer.seller_id, 'FREE', { type: 'staff', id: actor }, randomUUID());
+    assert.equal((await catalog.getSeller(seller.slug))?.proBanner, null);
+    await assert.rejects(service.setProBanner(offer.seller_id, 'Not allowed', actor, randomUUID()));
+  });
+});

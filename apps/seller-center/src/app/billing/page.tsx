@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Statement } from '@atlas/contracts';
-import { PlanButton } from '@/components/billing-forms';
+import { PlanButton, AdTopupForm, ProBannerForm } from '@/components/billing-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { getSellerBilling } from '@/lib/api';
@@ -95,6 +95,66 @@ export default async function Billing({
                 'Your offers are paused: a statement is unpaid. They come back once the payment is recorded.',
               )}
             </p>
+          )}
+          <section className="panel panel--pad">
+            <div className="ad-credit__head">
+              <h2>{lang(locale, 'Crédit publicitaire', 'رصيد الإعلانات', 'Advertising credit')}</h2>
+              <p className="ad-credit__balance">
+                <span>{lang(locale, 'Solde', 'الرصيد', 'Balance')}</span>
+                <strong>{money(b.adCreditMinor, locale)}</strong>
+              </p>
+            </div>
+            <p>
+              {lang(
+                locale,
+                'Déclarez un versement déjà effectué. Le crédit est disponible après vérification par notre équipe et déduit des publicités à la clôture du mois, avant tout nouveau paiement. Il ne couvre ni commission ni abonnement. Aucun paiement en ligne ici.',
+                'صرّح بدفع أتممته. يصبح الرصيد متاحًا بعد تحقق فريقنا ويخصم من الإعلانات عند إغلاق الشهر قبل أي دفع جديد. لا يغطي العمولة أو الاشتراك. لا يوجد دفع إلكتروني هنا.',
+                'Declare a payment already made. Credit becomes available after staff verification and is deducted from advertising when the month closes, before any new payment. It does not cover commission or subscriptions. No online payment here.',
+              )}
+            </p>
+            {b.settings.paymentDetails && <p className="notice">{b.settings.paymentDetails}</p>}
+            <AdTopupForm locale={locale} />
+            {b.topups.length > 0 && (
+              <ul className="plain-list ad-credit__history">
+                {b.topups.map((topup) => (
+                  <li key={topup.id}>
+                    <bdi className="mono">{topup.reference}</bdi>
+                    <span>{money(topup.amountMinor, locale)}</span>
+                    <span
+                      className={`badge badge--${topup.status === 'CONFIRMED' ? 'good' : topup.status === 'REQUESTED' ? 'wait' : 'bad'}`}
+                    >
+                      {topup.status === 'REQUESTED'
+                        ? lang(locale, 'À vérifier', 'قيد التحقق', 'Awaiting verification')
+                        : topup.status === 'CONFIRMED'
+                          ? lang(locale, 'Confirmé', 'مؤكد', 'Confirmed')
+                          : lang(locale, 'Refusé', 'مرفوض', 'Rejected')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {b.plan === 'PRO' && (
+            <section className="panel panel--pad">
+              <h2>Pro</h2>
+              <p>
+                {lang(
+                  locale,
+                  'Une mise en avant de 7 jours maximum offerte chaque mois (hors pack, boutique et bannière payante).',
+                  'إبراز واحد حتى 7 أيام مجانًا كل شهر (عدا الباقات والمتجر واللافتة المدفوعة).',
+                  'One promotion of up to 7 days free each month (excluding packs, featured shops and paid banners).',
+                )}
+              </p>
+              <ProBannerForm locale={locale} text={b.proBanner} />
+              <Link className="button secondary" href="/promote/export">
+                {lang(
+                  locale,
+                  'Exporter les résultats publicitaires (CSV)',
+                  'تصدير نتائج الإعلانات (CSV)',
+                  'Export advertising results (CSV)',
+                )}
+              </Link>
+            </section>
           )}
           <section className="plan-grid" aria-label={lang(locale, 'Formules', 'الباقات', 'Plans')}>
             <article className={`plan-card${b.plan === 'FREE' ? ' is-current' : ''}`}>
@@ -281,7 +341,20 @@ export default async function Billing({
                         {monthName(s.month, locale)} · <span className="mono">{s.reference}</span>
                       </span>
                       <span className="bill__state">
-                        <strong>{money(s.totalMinor, locale)}</strong>
+                        <strong>
+                          {money(s.totalMinor, locale)}
+                          {s.adCreditMinor > 0 && (
+                            <small>
+                              {' '}
+                              · {lang(
+                                locale,
+                                'crédit déduit',
+                                'الرصيد المخصوم',
+                                'credit applied',
+                              )}: {money(s.adCreditMinor, locale)}
+                            </small>
+                          )}
+                        </strong>
                         <span className={`badge badge--${st.tone}`}>{st.text}</span>
                       </span>
                     </li>

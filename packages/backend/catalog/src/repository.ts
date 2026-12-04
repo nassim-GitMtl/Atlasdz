@@ -1108,7 +1108,7 @@ export class PostgresCatalogRepository {
           THEN jsonb_build_object('legalName', legal_name, 'registerKind', register_kind,
             'registerNumber', register_number, 'taxId', tax_id, 'address', legal_address,
             'phone', contact_phone, 'email', contact_email) END,
-        'logoUrl', logo_url)
+        'logoUrl', logo_url, 'proBanner', CASE WHEN plan='PRO' THEN pro_banner END)
         || jsonb_strip_nulls(jsonb_build_object('verifiedAt', ${VERIFIED_AT('s')})) AS seller
       FROM sellers.sellers s WHERE slug = $1 AND status = 'APPROVED'
     `,

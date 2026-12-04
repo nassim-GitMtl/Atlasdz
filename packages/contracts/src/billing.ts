@@ -13,7 +13,15 @@ const Bps = z.number().int().min(0).max(5000);
 
 export const SellerPlanSchema = z.enum(['FREE', 'PRO']);
 export type SellerPlan = z.infer<typeof SellerPlanSchema>;
-export const PromotionKindSchema = z.enum(['SEARCH', 'CATEGORY', 'HOME', 'SHOP']);
+export const PromotionKindSchema = z.enum([
+  'SEARCH',
+  'CATEGORY',
+  'HOME',
+  'SHOP',
+  'PRODUCT',
+  'CART',
+  'BANNER',
+]);
 export type PromotionKind = z.infer<typeof PromotionKindSchema>;
 export const PromotionStatusSchema = z.enum([
   'REQUESTED',
@@ -35,6 +43,12 @@ export const BillingSettingsSchema = z
     categoryDayMinor: Minor,
     homeDayMinor: Minor,
     featuredWeekMinor: Minor,
+    /** "Produits similaires" on product pages of the same category. */
+    productDayMinor: Minor,
+    /** "Vous aimerez aussi" in the cart. */
+    cartDayMinor: Minor,
+    /** One category banner per category, by the week. */
+    bannerWeekMinor: Minor,
     graceDays: z.number().int().min(1).max(90),
     /** Promotions start by themselves when the shop is approved and the product in stock. */
     autoStart: z.boolean(),
@@ -57,6 +71,7 @@ export const StatementSchema = z
     salesMinor: Minor,
     commissionMinor: Minor,
     promotionsMinor: Minor,
+    adCreditMinor: Minor,
     planMinor: Minor,
     totalMinor: Minor,
     status: z.enum(['IN_PROGRESS', 'DUE', 'OVERDUE', 'PAID', 'NOTHING_DUE']),
@@ -86,6 +101,8 @@ export const PromotionSchema = z
     offerId: UuidSchema.nullable(),
     productTitle: z.string().max(500).nullable(),
     productSlug: z.string().max(200).nullable(),
+    /** A category banner's line of text (checked by staff). */
+    headline: z.string().max(80).nullable(),
     /** Why shoppers don't see it right now (null: shown, or would be once started). */
     notShownReason: PromotionNotShownSchema.nullable(),
     days: z.number().int().min(1).max(90),
@@ -113,6 +130,38 @@ export const PromotionSchema = z
   .strict();
 export type Promotion = z.infer<typeof PromotionSchema>;
 
+export const AdTopupInputSchema = z
+  .object({
+    amountMinor: z.number().int().min(100).max(100_000_000),
+    method: z.enum(['CCP', 'BARIDIMOB', 'TRANSFER']),
+    reference: z.string().trim().min(3).max(120),
+  })
+  .strict();
+export const AdTopupDecisionSchema = z
+  .object({ approved: z.boolean(), confirmed: z.literal(true) })
+  .strict();
+export const ProBannerInputSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .max(160)
+      .refine((value) => value.length === 0 || value.length >= 3),
+  })
+  .strict();
+export const AdTopupSchema = z
+  .object({
+    id: UuidSchema,
+    sellerId: UuidSchema,
+    sellerName: z.string().max(160),
+    amountMinor: Minor,
+    method: z.enum(['CCP', 'BARIDIMOB', 'TRANSFER']),
+    reference: z.string().max(120),
+    status: z.enum(['REQUESTED', 'CONFIRMED', 'REJECTED']),
+    createdAt: IsoTimestampSchema,
+  })
+  .strict();
+
 /** What a seller sees on "Abonnement et factures" and "Mettre en avant". */
 export const SellerBillingSchema = z
   .object({
@@ -130,6 +179,23 @@ export const SellerBillingSchema = z
     freePromotionAvailable: z.boolean(),
     /** Staff only: the seller's own rate (null: the category's or the plan's). */
     sellerCommissionBps: Bps.nullable().optional(),
+    adCreditMinor: Minor,
+    topups: z.array(AdTopupSchema).max(100),
+    proBanner: z.string().max(160).nullable(),
+    /** How many promotions each place takes at once (per category where it applies). */
+    capacity: z.record(PromotionKindSchema, z.number().int().min(0).max(1000).nullable()),
+    /** Places taken now (waiting, planned or running), by kind and category. */
+    taken: z
+      .array(
+        z
+          .object({
+            kind: PromotionKindSchema,
+            categorySlug: z.string().max(200).nullable(),
+            count: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .max(2000),
   })
   .strict();
 export type SellerBilling = z.infer<typeof SellerBillingSchema>;
@@ -147,8 +213,12 @@ export const RequestPromotionInputSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
     autoRenew: z.boolean().optional(),
+    /** BANNER only: its line of text. */
+    headline: z.string().trim().min(3).max(80).optional(),
   })
   .strict()
+  .refine((value) => (value.kind === 'BANNER') === (value.headline !== undefined), 'headline')
+  .refine((value) => value.kind !== 'BANNER' || value.days % 7 === 0, 'days')
   .refine((value) => (value.kind === 'SHOP') === (value.offerId === undefined), 'offerId')
   .refine((value) => value.kind !== 'SHOP' || value.days % 7 === 0, 'days');
 
@@ -170,6 +240,7 @@ export const AdminBillingSchema = z
     active: z.array(PromotionSchema).max(500),
     /** Promotions that ended in the month shown (their time ran out or staff stopped them). */
     ended: z.array(PromotionSchema).max(500),
+    topups: z.array(AdTopupSchema).max(100),
     /** Categories with their own commission rate. */
     categoryRates: z
       .array(z.object({ categoryId: UuidSchema, commissionBps: Bps }).strict())
@@ -206,7 +277,18 @@ export const SetCategoryCommissionInputSchema = z
 export const SponsoredListSchema = z
   .object({
     items: z
-      .array(z.object({ promotionId: UuidSchema, productSlug: z.string().max(200) }).strict())
+      .array(
+        z
+          .object({
+            promotionId: UuidSchema,
+            productSlug: z.string().max(200),
+            /** BANNER: its line of text and the shop it opens. */
+            headline: z.string().max(80).optional(),
+            shopSlug: z.string().max(200).optional(),
+            shopName: z.string().max(160).optional(),
+          })
+          .strict(),
+      )
       .max(12),
   })
   .strict();

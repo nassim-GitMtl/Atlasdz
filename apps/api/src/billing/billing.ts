@@ -6,6 +6,7 @@ import {
   type PromotionKind,
   type SellerPlan,
   type Statement,
+  AdTopupInputSchema,
 } from '@atlas/contracts';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -27,6 +28,20 @@ const STOCK_GONE = `(CASE WHEN p.kind = 'SHOP' THEN NOT EXISTS (SELECT 1 FROM of
     WHERE go.id = p.offer_id AND go.status = 'APPROVED' AND go.available_quantity > 0
       AND gp.status = 'ACTIVE' AND gp.moderation_status = 'APPROVED') END)`;
 const TODAY = `(clock_timestamp() AT TIME ZONE 'Africa/Algiers')::date`;
+/**
+ * How many promotions a place takes at once (waiting, planned or running), so each keeps its
+ * value; per category for the category-bound places. Search has no limit (2 shown per search).
+ */
+export const CAPACITY = {
+  SEARCH: null,
+  CATEGORY: 4,
+  HOME: 12,
+  SHOP: 6,
+  PRODUCT: 4,
+  CART: 8,
+  BANNER: 1,
+} as const;
+const PER_CATEGORY = new Set(['CATEGORY', 'PRODUCT', 'BANNER']);
 type Placement = PromotionKind;
 export type PromotionEvent =
   | 'promotion.started'
@@ -43,7 +58,9 @@ const IN_STOCK = `SELECT 1 FROM offers.offers io JOIN catalog.products ip ON ip.
 const MONTH_START = `date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS}) AT TIME ZONE ${ALGIERS}`;
 
 export class BillingError extends Error {
-  public constructor(public readonly code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'OUT_OF_STOCK') {
+  public constructor(
+    public readonly code: 'NOT_FOUND' | 'INVALID' | 'CONFLICT' | 'OUT_OF_STOCK' | 'FULL',
+  ) {
     super(code);
   }
 }
@@ -83,7 +100,9 @@ export class BillingService {
          search_day_minor::int AS "searchDayMinor", category_day_minor::int AS "categoryDayMinor",
          home_day_minor::int AS "homeDayMinor", featured_week_minor::int AS "featuredWeekMinor",
          grace_days AS "graceDays", payment_details AS "paymentDetails",
-         auto_start AS "autoStart", pack_discount_bps AS "packDiscountBps"
+         auto_start AS "autoStart", pack_discount_bps AS "packDiscountBps",
+         product_day_minor::int AS "productDayMinor", cart_day_minor::int AS "cartDayMinor",
+         banner_week_minor::int AS "bannerWeekMinor"
        FROM billing.settings WHERE singleton`,
     );
     return BillingSettingsSchema.parse(row.rows[0]);
@@ -96,7 +115,8 @@ export class BillingService {
         `UPDATE billing.settings SET commission_bps=$1, pro_commission_bps=$2, pro_price_minor=$3,
            free_offer_limit=$4, search_day_minor=$5, category_day_minor=$6, home_day_minor=$7,
            featured_week_minor=$8, grace_days=$9, payment_details=$10, updated_by=$11,
-           auto_start=$12, pack_discount_bps=$13, updated_at=clock_timestamp() WHERE singleton`,
+           auto_start=$12, pack_discount_bps=$13, product_day_minor=$14, cart_day_minor=$15,
+           banner_week_minor=$16, updated_at=clock_timestamp() WHERE singleton`,
         [
           s.commissionBps,
           s.proCommissionBps,
@@ -111,6 +131,9 @@ export class BillingService {
           actorId,
           s.autoStart,
           s.packDiscountBps,
+          s.productDayMinor,
+          s.cartDayMinor,
+          s.bannerWeekMinor,
         ],
       );
       await this.audit(
@@ -224,6 +247,7 @@ export class BillingService {
       salesMinor: f.salesMinor,
       commissionMinor: f.commissionMinor,
       promotionsMinor: f.promotionsMinor,
+      adCreditMinor: 0,
       planMinor: f.planMinor,
       totalMinor: total,
       status: 'IN_PROGRESS',
@@ -248,6 +272,7 @@ export class BillingService {
       sales_minor: string;
       commission_minor: string;
       promotions_minor: string;
+      ad_credit_minor: string;
       plan_minor: string;
       total_minor: string;
       status: 'DUE' | 'PAID' | 'NOTHING_DUE';
@@ -271,6 +296,7 @@ export class BillingService {
       salesMinor: Number(r.sales_minor),
       commissionMinor: Number(r.commission_minor),
       promotionsMinor: Number(r.promotions_minor),
+      adCreditMinor: Number(r.ad_credit_minor),
       planMinor: Number(r.plan_minor),
       totalMinor: Number(r.total_minor),
       status: r.overdue ? 'OVERDUE' : r.status,
@@ -289,6 +315,7 @@ export class BillingService {
       `SELECT p.id AS "promotionId", p.seller_id AS "sellerId", s.name AS "sellerName",
          s.slug AS "sellerSlug", s.plan AS "sellerPlan", p.kind,
          p.offer_id AS "offerId", pr.title_fr AS "productTitle", pr.slug AS "productSlug",
+         p.headline,
          CASE
            WHEN s.status <> 'APPROVED' THEN 'SHOP_NOT_APPROVED'
            WHEN s.billing_paused THEN 'SHOP_PAUSED'
@@ -334,7 +361,7 @@ export class BillingService {
       `SELECT s.plan, s.commission_bps, s.billing_paused,
          (SELECT count(*) FROM offers.offers o WHERE o.seller_id = s.id
             AND o.status IN ('APPROVED', 'PENDING_REVIEW')) AS offers,
-         EXISTS (SELECT 1 FROM billing.promotions p WHERE p.seller_id = s.id AND p.price_minor = 0
+         EXISTS (SELECT 1 FROM billing.promotions p WHERE p.seller_id = s.id AND p.pro_free_days > 0
             AND p.status NOT IN ('REJECTED', 'CANCELLED') AND p.created_at >= ${MONTH_START}) AS free_used
        FROM sellers.sellers s WHERE s.id = $1`,
       [sellerId],
@@ -369,7 +396,137 @@ export class BillingService {
       promotions: await this.promotions(this.pool, 'p.seller_id = $1', [sellerId]),
       freePromotionAvailable: row.plan === 'PRO' && !row.free_used,
       sellerCommissionBps: row.commission_bps,
+      proBanner:
+        (await this.pool.query('SELECT pro_banner FROM sellers.sellers WHERE id=$1', [sellerId]))
+          .rows[0]?.pro_banner ?? null,
+      adCreditMinor: Number(
+        (
+          await this.pool.query('SELECT balance_minor FROM billing.ad_wallets WHERE seller_id=$1', [
+            sellerId,
+          ])
+        ).rows[0]?.balance_minor ?? 0,
+      ),
+      topups: await this.topups(sellerId),
+      capacity: CAPACITY,
+      taken: (
+        await this.pool.query<{ kind: Placement; categorySlug: string | null; count: number }>(
+          `SELECT p.kind, CASE WHEN p.kind IN ('CATEGORY', 'PRODUCT', 'BANNER')
+               THEN c.slug END AS "categorySlug", count(*)::int AS count
+           FROM billing.promotions p
+           LEFT JOIN offers.offers o ON o.id = p.offer_id
+           LEFT JOIN catalog.products pr ON pr.id = o.product_id
+           LEFT JOIN catalog.categories c ON c.id = pr.category_id
+           WHERE p.status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE') GROUP BY 1, 2`,
+        )
+      ).rows,
     };
+  }
+
+  public async topups(sellerId: string | null) {
+    return (
+      await this.pool.query(
+        `SELECT t.id, t.seller_id AS "sellerId", s.name AS "sellerName",
+      t.amount_minor::float8 AS "amountMinor", t.method, t.reference, t.status,
+      to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
+      FROM billing.ad_topups t JOIN sellers.sellers s ON s.id=t.seller_id
+      WHERE ($1::uuid IS NULL AND t.status='REQUESTED') OR t.seller_id=$1
+      ORDER BY t.created_at DESC LIMIT 100`,
+        [sellerId],
+      )
+    ).rows;
+  }
+
+  public async setProBanner(sellerId: string, text: string, actor: string, correlation: string) {
+    if (text.length > 160 || (text.length > 0 && text.length < 3))
+      throw new BillingError('INVALID');
+    await this.transaction(async (db) => {
+      const result = await db.query(
+        "UPDATE sellers.sellers SET pro_banner=$2 WHERE id=$1 AND plan='PRO' AND status='APPROVED' RETURNING id",
+        [sellerId, text || null],
+      );
+      if (!result.rowCount) throw new BillingError('NOT_FOUND');
+      await this.audit(
+        db,
+        'seller_user',
+        actor,
+        'billing.pro_banner_updated',
+        'seller',
+        sellerId,
+        correlation,
+        {},
+      );
+    });
+  }
+
+  public async requestTopup(
+    sellerId: string,
+    input: { amountMinor: number; method: 'CCP' | 'BARIDIMOB' | 'TRANSFER'; reference: string },
+    actor: string,
+    correlation: string,
+  ) {
+    const parsed = AdTopupInputSchema.safeParse(input);
+    if (!parsed.success) throw new BillingError('INVALID');
+    await this.transaction(async (db) => {
+      const seller = await db.query(
+        "SELECT id FROM sellers.sellers WHERE id=$1 AND status='APPROVED' FOR UPDATE",
+        [sellerId],
+      );
+      if (!seller.rowCount) throw new BillingError('NOT_FOUND');
+      const pending = await db.query(
+        "SELECT count(*)::int AS n FROM billing.ad_topups WHERE seller_id=$1 AND status='REQUESTED'",
+        [sellerId],
+      );
+      if (pending.rows[0].n >= 10) throw new BillingError('INVALID');
+      const result = await db.query(
+        `INSERT INTO billing.ad_topups(seller_id,amount_minor,method,reference)
+        VALUES ($1,$2,$3,$4) ON CONFLICT(seller_id,method,reference) DO NOTHING RETURNING id`,
+        [sellerId, parsed.data.amountMinor, parsed.data.method, parsed.data.reference],
+      );
+      if (!result.rowCount) throw new BillingError('INVALID');
+      await this.audit(
+        db,
+        'seller_user',
+        actor,
+        'billing.topup_requested',
+        'ad_topup',
+        result.rows[0].id,
+        correlation,
+        { amountMinor: input.amountMinor },
+      );
+    });
+  }
+
+  public async decideTopup(id: string, approved: boolean, actor: string, correlation: string) {
+    await this.transaction(async (db) => {
+      const result = await db.query(
+        `UPDATE billing.ad_topups SET status=$2,decided_at=clock_timestamp(),decided_by=$3
+        WHERE id=$1 AND status='REQUESTED' RETURNING seller_id,amount_minor`,
+        [id, approved ? 'CONFIRMED' : 'REJECTED', actor],
+      );
+      const topup = result.rows[0];
+      if (!topup) throw new BillingError('NOT_FOUND');
+      if (approved) {
+        await db.query(
+          `INSERT INTO billing.ad_wallets(seller_id,balance_minor) VALUES ($1,$2)
+          ON CONFLICT(seller_id) DO UPDATE SET balance_minor=billing.ad_wallets.balance_minor+EXCLUDED.balance_minor`,
+          [topup.seller_id, topup.amount_minor],
+        );
+        await db.query(
+          'INSERT INTO billing.ad_credit_ledger(seller_id,amount_minor,topup_id) VALUES ($1,$2,$3)',
+          [topup.seller_id, topup.amount_minor, id],
+        );
+      }
+      await this.audit(
+        db,
+        'staff',
+        actor,
+        approved ? 'billing.topup_confirmed' : 'billing.topup_rejected',
+        'ad_topup',
+        id,
+        correlation,
+        {},
+      );
+    });
   }
 
   public async setPlan(
@@ -477,6 +634,7 @@ export class BillingService {
       days: number;
       startsOn?: string | undefined;
       autoRenew?: boolean | undefined;
+      headline?: string | undefined;
     },
     actorId: string,
     correlationId: string,
@@ -512,6 +670,7 @@ export class BillingService {
       days: number;
       startsOn?: string | undefined;
       autoRenew?: boolean | undefined;
+      headline?: string | undefined;
     },
     renewedFrom: string | null,
   ): Promise<{ id: string; kind: Placement; status: string; price: number }[]> {
@@ -523,7 +682,7 @@ export class BillingService {
       today: string;
     }>(
       `SELECT s.plan, EXISTS (SELECT 1 FROM billing.promotions p WHERE p.seller_id = s.id
-         AND p.price_minor = 0 AND p.status NOT IN ('REJECTED', 'CANCELLED')
+         AND p.pro_free_days > 0 AND p.status NOT IN ('REJECTED', 'CANCELLED')
          AND p.created_at >= ${MONTH_START}) AS free_used,
          (NOT s.billing_paused AND (s.holiday_until IS NULL OR s.holiday_until <= now())) AS open,
          ${TODAY}::text AS today
@@ -532,15 +691,24 @@ export class BillingService {
     );
     const shop = seller.rows[0];
     if (!shop) throw new BillingError('NOT_FOUND');
+    let categoryId: string | null = null;
     if (input.offerId !== undefined) {
-      const offer = await db.query<{ status: string; available_quantity: number }>(
-        'SELECT status, available_quantity FROM offers.offers WHERE id = $1 AND seller_id = $2',
+      const offer = await db.query<{
+        status: string;
+        available_quantity: number;
+        category_id: string;
+      }>(
+        `SELECT o.status, o.available_quantity, p.category_id FROM offers.offers o
+         JOIN catalog.products p ON p.id = o.product_id WHERE o.id = $1 AND o.seller_id = $2`,
         [input.offerId, sellerId],
       );
       const found = offer.rows[0];
       if (!found || found.status !== 'APPROVED') throw new BillingError('NOT_FOUND');
       if (found.available_quantity <= 0) throw new BillingError('OUT_OF_STOCK');
+      categoryId = found.category_id;
     }
+    if ((input.kind === 'BANNER') !== (input.headline !== undefined))
+      throw new BillingError('INVALID');
     // A start day from today up to two months ahead.
     const startsOn = input.startsOn && input.startsOn > shop.today ? input.startsOn : null;
     if (startsOn && Date.parse(startsOn) - Date.parse(shop.today) > 62 * 86_400_000)
@@ -554,6 +722,22 @@ export class BillingService {
         [sellerId, kind, input.offerId ?? null],
       );
       if (waiting.rowCount) throw new BillingError('CONFLICT');
+      const limit = CAPACITY[kind];
+      if (limit !== null) {
+        // One place at a time: the count is taken under a lock on the place.
+        await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          `promotion:${kind}:${PER_CATEGORY.has(kind) ? categoryId : ''}`,
+        ]);
+        const taken = await db.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM billing.promotions p
+           LEFT JOIN offers.offers o ON o.id = p.offer_id
+           LEFT JOIN catalog.products pr ON pr.id = o.product_id
+           WHERE p.kind = $1 AND p.status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE')
+             AND ($2::uuid IS NULL OR pr.category_id = $2)`,
+          [kind, PER_CATEGORY.has(kind) ? categoryId : null],
+        );
+        if ((taken.rows[0]?.n ?? 0) >= limit) throw new BillingError('FULL');
+      }
     }
     const perDay = (kind: Placement) =>
       kind === 'SEARCH'
@@ -562,14 +746,22 @@ export class BillingService {
           ? settings.categoryDayMinor
           : kind === 'HOME'
             ? settings.homeDayMinor
-            : settings.featuredWeekMinor / 7;
+            : kind === 'PRODUCT'
+              ? settings.productDayMinor
+              : kind === 'CART'
+                ? settings.cartDayMinor
+                : kind === 'BANNER'
+                  ? settings.bannerWeekMinor / 7
+                  : settings.featuredWeekMinor / 7;
     const free =
       input.kind !== 'PACK' &&
       shop.plan === 'PRO' &&
       !shop.free_used &&
       input.kind !== 'SHOP' &&
+      input.kind !== 'BANNER' &&
       input.days <= 7;
-    const automatic = settings.autoStart && shop.open;
+    // A banner's text is always read by staff first.
+    const automatic = settings.autoStart && shop.open && input.kind !== 'BANNER';
     const status = !automatic ? 'REQUESTED' : startsOn ? 'SCHEDULED' : 'ACTIVE';
     const packId = input.kind === 'PACK' ? randomUUID() : null;
     const created: { id: string; kind: Placement; status: string; price: number }[] = [];
@@ -580,8 +772,8 @@ export class BillingService {
         : Math.round(packId ? (full * (10_000 - settings.packDiscountBps)) / 10_000 : full);
       const row = await db.query<{ id: string }>(
         `INSERT INTO billing.promotions (seller_id, kind, offer_id, days, price_minor, status,
-           starts_on, auto_renew, pack_id, renewed_from, starts_at, ends_at, decided_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9, $10,
+           starts_on, auto_renew, pack_id, renewed_from, headline, pro_free_days, starts_at, ends_at, decided_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9, $10, $11, $12,
            CASE WHEN $6 = 'ACTIVE' THEN clock_timestamp() END,
            CASE WHEN $6 = 'ACTIVE' THEN clock_timestamp() + make_interval(days => $4) END,
            CASE WHEN $6 = 'ACTIVE' THEN clock_timestamp() END)
@@ -597,6 +789,8 @@ export class BillingService {
           input.autoRenew ?? false,
           packId,
           renewedFrom,
+          kind === 'BANNER' ? (input.headline ?? null) : null,
+          free ? input.days : 0,
         ],
       );
       created.push({ id: row.rows[0]?.id ?? '', kind, status, price });
@@ -656,8 +850,9 @@ export class BillingService {
       days: number;
       auto_renew: boolean;
       pack_id: string | null;
+      headline: string | null;
     }>(
-      `SELECT kind, offer_id, days, auto_renew, pack_id FROM billing.promotions
+      `SELECT kind, offer_id, days, auto_renew, pack_id, headline FROM billing.promotions
        WHERE id = $1 AND seller_id = $2 AND status IN ('ENDED', 'REJECTED', 'CANCELLED')`,
       [id, sellerId],
     );
@@ -670,6 +865,7 @@ export class BillingService {
         ...(row.offer_id ? { offerId: row.offer_id } : {}),
         days: row.days,
         autoRenew: row.auto_renew,
+        ...(row.headline ? { headline: row.headline } : {}),
       },
       actorId,
       correlationId,
@@ -812,6 +1008,7 @@ export class BillingService {
     return {
       month: monthLabel(from),
       settings: await this.settings(),
+      topups: await this.topups(null),
       totals: {
         dueMinor: sum((s) => (s.status === 'PAID' ? 0 : s.totalMinor)),
         paidMinor: sum((s) => (s.status === 'PAID' ? s.totalMinor : 0)),
@@ -892,13 +1089,6 @@ export class BillingService {
       );
       const start = previous.rows[0]?.from;
       if (!start) return 0;
-      // Written once, in one transaction, as soon as the month is over.
-      const done = await db.query(
-        `SELECT 1 FROM billing.statements
-         WHERE month = ($1::timestamptz AT TIME ZONE ${ALGIERS})::date LIMIT 1`,
-        [start.toISOString()],
-      );
-      if (done.rowCount) return 0;
       const before = await db.query<{ before: boolean }>(
         `SELECT ($1::timestamptz AT TIME ZONE ${ALGIERS})::date
            < date_trunc('month', billing_starts_on)::date AS before
@@ -906,18 +1096,32 @@ export class BillingService {
         [start.toISOString()],
       );
       if (before.rows[0]?.before) return 0;
+      // Claim the month in this transaction. Conflicting workers wait; a failed close rolls
+      // back the marker as well as the statements, and an empty month stays closed.
+      const claimed = await db.query(
+        `INSERT INTO billing.closed_months (month)
+         VALUES (($1::timestamptz AT TIME ZONE ${ALGIERS})::date)
+         ON CONFLICT DO NOTHING RETURNING month`,
+        [start.toISOString()],
+      );
+      if (!claimed.rowCount) return 0;
       const settings = await this.settings();
       let written = 0;
       for (const f of await this.figures(db, start.toISOString(), from.toISOString(), null)) {
-        const total = f.commissionMinor + f.promotionsMinor + f.planMinor;
+        const wallet = await db.query(
+          'SELECT balance_minor FROM billing.ad_wallets WHERE seller_id=$1 FOR UPDATE',
+          [f.sellerId],
+        );
+        const credit = Math.min(Number(wallet.rows[0]?.balance_minor ?? 0), f.promotionsMinor);
+        const total = f.commissionMinor + f.promotionsMinor + f.planMinor - credit;
         const inserted = await db.query(
           `INSERT INTO billing.statements (seller_id, month, reference, delivered_orders, sales_minor,
-             commission_minor, promotions_minor, plan_minor, total_minor, status, due_at)
+             commission_minor, promotions_minor, plan_minor, total_minor, status, due_at, ad_credit_minor)
            VALUES ($1, ($2::timestamptz AT TIME ZONE ${ALGIERS})::date,
              'ATL-' || to_char($2::timestamptz AT TIME ZONE ${ALGIERS}, 'YYYY-MM') || '-'
                || upper(substr(md5($1::uuid::text || $2::timestamptz::text), 1, 6)),
-             $3, $4, $5, $6, $7, $8, $9, $10::timestamptz + make_interval(days => $11))
-           ON CONFLICT (seller_id, month) DO NOTHING`,
+             $3, $4, $5, $6, $7, $8, $9, $10::timestamptz + make_interval(days => $11), $12)
+           ON CONFLICT (seller_id, month) DO NOTHING RETURNING id`,
           [
             f.sellerId,
             start.toISOString(),
@@ -930,8 +1134,19 @@ export class BillingService {
             total === 0 ? 'NOTHING_DUE' : 'DUE',
             from.toISOString(),
             settings.graceDays,
+            credit,
           ],
         );
+        if (inserted.rowCount && credit > 0) {
+          await db.query(
+            'UPDATE billing.ad_wallets SET balance_minor=balance_minor-$2 WHERE seller_id=$1',
+            [f.sellerId, credit],
+          );
+          await db.query(
+            'INSERT INTO billing.ad_credit_ledger(seller_id,amount_minor,statement_id) VALUES ($1,$2,$3)',
+            [f.sellerId, -credit, inserted.rows[0].id],
+          );
+        }
         written += inserted.rowCount ?? 0;
       }
       return written;
@@ -987,10 +1202,11 @@ export class BillingService {
       days: number;
       auto_renew: boolean;
       pack_id: string | null;
+      headline: string | null;
     }>(
       `UPDATE billing.promotions SET status = 'ENDED'
        WHERE status = 'ACTIVE' AND paused_at IS NULL AND ends_at <= clock_timestamp()
-       RETURNING id, seller_id, kind, offer_id, days, auto_renew, pack_id`,
+       RETURNING id, seller_id, kind, offer_id, days, auto_renew, pack_id, headline`,
     );
     const renewedPacks = new Set<string>();
     for (const row of ended.rows) {
@@ -1008,6 +1224,7 @@ export class BillingService {
               ...(row.offer_id ? { offerId: row.offer_id } : {}),
               days: row.days,
               autoRenew: true,
+              ...(row.headline ? { headline: row.headline } : {}),
             },
             row.id,
           ),
@@ -1030,18 +1247,26 @@ export class BillingService {
 
   /** Shop: active promotions to show first, counted as seen. Never more than `limit`. */
   public async sponsored(
-    kind: 'SEARCH' | 'CATEGORY' | 'HOME',
-    filter: { query?: string; categorySlug?: string },
+    kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'PRODUCT' | 'CART' | 'BANNER',
+    filter: { query?: string; categorySlug?: string; exceptProductSlug?: string },
     limit: number,
   ) {
-    const result = await this.pool.query<{ id: string; slug: string }>(
+    const result = await this.pool.query<{
+      id: string;
+      slug: string;
+      headline: string | null;
+      shop_slug: string;
+      shop_name: string;
+    }>(
       `WITH picked AS (
-         SELECT p.id, pr.slug FROM billing.promotions p
+         SELECT p.id, pr.slug, p.headline, s.slug AS shop_slug, s.name AS shop_name
+         FROM billing.promotions p
          JOIN offers.offers o ON o.id = p.offer_id
          JOIN catalog.products pr ON pr.id = o.product_id
          JOIN catalog.categories c ON c.id = pr.category_id
          JOIN sellers.sellers s ON s.id = p.seller_id
          WHERE p.kind = $1 AND p.status = 'ACTIVE' AND p.ends_at > clock_timestamp()
+           AND p.paused_at IS NULL
            AND o.status = 'APPROVED' AND o.available_quantity > 0
            AND pr.status = 'ACTIVE' AND pr.moderation_status = 'APPROVED'
            AND s.status = 'APPROVED' AND NOT s.billing_paused
@@ -1049,18 +1274,29 @@ export class BillingService {
            AND ($2::text IS NULL OR pr.title_fr ILIKE '%' || $2 || '%' OR pr.title_ar ILIKE '%' || $2 || '%'
                 OR pr.title_en ILIKE '%' || $2 || '%')
            AND ($3::text IS NULL OR c.slug = $3)
+           AND ($5::text IS NULL OR pr.slug <> $5)
          ORDER BY random() LIMIT $4
        )
        UPDATE billing.promotions p SET views = p.views + 1 FROM picked
-       WHERE p.id = picked.id RETURNING p.id, picked.slug`,
+       WHERE p.id = picked.id
+       RETURNING p.id, picked.slug, picked.headline, picked.shop_slug, picked.shop_name`,
       [
         kind,
         filter.query ? filter.query.replace(/[\\%_]/g, (c) => `\\${c}`) : null,
         filter.categorySlug ?? null,
         limit,
+        filter.exceptProductSlug ?? null,
       ],
     );
-    return { items: result.rows.map((r) => ({ promotionId: r.id, productSlug: r.slug })) };
+    return {
+      items: result.rows.map((r) => ({
+        promotionId: r.id,
+        productSlug: r.slug,
+        ...(kind === 'BANNER' && r.headline
+          ? { headline: r.headline, shopSlug: r.shop_slug, shopName: r.shop_name }
+          : {}),
+      })),
+    };
   }
 
   public async featuredShops() {

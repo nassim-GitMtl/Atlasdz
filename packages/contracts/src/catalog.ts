@@ -53,6 +53,7 @@ export const CatalogSellerSchema = z
     legal: SellerLegalSchema.nullish(),
     /** Square store logo uploaded by the seller (`/media/<id>.webp`), or null. */
     logoUrl: SellerLogoUrlSchema.nullish(),
+    proBanner: z.string().max(160).nullish(),
     /**
      * When staff checked the seller's register document and NIF against its declared identity.
      * Absent when never checked, or when the identity changed since (migration 000056).

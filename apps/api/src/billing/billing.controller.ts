@@ -17,6 +17,9 @@ import {
   SetSellerBillingInputSchema,
   SponsoredListSchema,
   UuidSchema,
+  AdTopupInputSchema,
+  AdTopupDecisionSchema,
+  ProBannerInputSchema,
 } from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import {
@@ -60,7 +63,12 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
       fields: [
         {
           path: 'promotion',
-          reason: error.code === 'OUT_OF_STOCK' ? 'OUT_OF_STOCK' : 'ALREADY_PROMOTED',
+          reason:
+            error.code === 'OUT_OF_STOCK'
+              ? 'OUT_OF_STOCK'
+              : error.code === 'FULL'
+                ? 'PLACE_FULL'
+                : 'ALREADY_PROMOTED',
         },
       ],
     });
@@ -71,6 +79,32 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
 @Controller('api/v1/seller/billing')
 export class SellerBillingController {
   constructor(@Inject(BILLING) private readonly billing: BillingService) {}
+
+  @Post('banner')
+  @HttpCode(200)
+  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'billing.seller.write')
+  async banner(@Req() req: Request, @Body() body: unknown) {
+    const { sellerId, userId } = seller(req);
+    const input = ProBannerInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() =>
+      this.billing.setProBanner(sellerId, input.data.text, userId, req.correlationId),
+    );
+    return { done: true };
+  }
+
+  @Post('topups')
+  @HttpCode(200)
+  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'billing.seller.write')
+  async topup(@Req() req: Request, @Body() body: unknown) {
+    const { sellerId, userId } = seller(req);
+    const input = AdTopupInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() => this.billing.requestTopup(sellerId, input.data, userId, req.correlationId));
+    return { done: true };
+  }
 
   @Get()
   @RequirePermission('offer.read', { minimumAssurance: 'MFA' })
@@ -159,6 +193,19 @@ export class SellerBillingController {
 @Controller('api/v1/admin/billing')
 export class AdminBillingController {
   constructor(@Inject(BILLING) private readonly billing: BillingService) {}
+
+  @Post('topups/:id/decision')
+  @HttpCode(200)
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async topupDecision(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    const actor = staff(req);
+    const input = AdTopupDecisionSchema.safeParse(body);
+    if (!UuidSchema.safeParse(id).success || !input.success)
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() => this.billing.decideTopup(id, input.data.approved, actor, req.correlationId));
+    return { done: true };
+  }
 
   @Get()
   @RequirePermission('account.manage', GLOBAL)
@@ -292,21 +339,29 @@ export class PromotionsController {
     @Query('placement') placement?: string,
     @Query('q') query?: string,
     @Query('category') category?: string,
+    @Query('except') except?: string,
   ) {
-    if (placement !== 'SEARCH' && placement !== 'CATEGORY' && placement !== 'HOME')
+    const LIMIT = { SEARCH: 2, CATEGORY: 2, HOME: 6, PRODUCT: 3, CART: 4, BANNER: 1 } as const;
+    if (!placement || !Object.hasOwn(LIMIT, placement))
       throw new SafeApplicationError('VALIDATION_FAILED');
+    const kind = placement as keyof typeof LIMIT;
     const q = typeof query === 'string' ? query.trim().slice(0, 100) : '';
     const slug = typeof category === 'string' ? category.trim().slice(0, 100) : '';
-    if (placement === 'SEARCH' && q.length < 2) return SponsoredListSchema.parse({ items: [] });
-    if (placement === 'CATEGORY' && !slug) return SponsoredListSchema.parse({ items: [] });
+    const other = typeof except === 'string' ? except.trim().slice(0, 200) : '';
+    const empty = SponsoredListSchema.parse({ items: [] });
+    if (kind === 'SEARCH' && q.length < 2) return empty;
+    if ((kind === 'CATEGORY' || kind === 'PRODUCT' || kind === 'BANNER') && !slug) return empty;
     return SponsoredListSchema.parse(
       await this.billing.sponsored(
-        placement,
+        kind,
         {
-          ...(placement === 'SEARCH' ? { query: q } : {}),
-          ...(placement === 'CATEGORY' ? { categorySlug: slug } : {}),
+          ...(kind === 'SEARCH' ? { query: q } : {}),
+          ...(kind === 'CATEGORY' || kind === 'PRODUCT' || kind === 'BANNER'
+            ? { categorySlug: slug }
+            : {}),
+          ...(kind === 'PRODUCT' && other ? { exceptProductSlug: other } : {}),
         },
-        placement === 'HOME' ? 6 : 2,
+        LIMIT[kind],
       ),
     );
   }

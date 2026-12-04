@@ -15,12 +15,14 @@ import type { Metadata } from 'next';
 import { ReviewsSection } from '@/components/reviews-section';
 import { Money, Truck } from '@phosphor-icons/react/dist/ssr';
 import { ProductGrid } from '@/components/product-card';
+import { SponsoredProducts } from '@/components/sponsored';
 import {
   CatalogNotFoundError,
   getProduct,
   getProductPage,
   getQuestions,
   getReviews,
+  getSponsoredProducts,
 } from '@/lib/catalog-api';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
@@ -119,7 +121,7 @@ export default async function ProductPage({
     throw error;
   }
   // Reviews are optional on the page: an outage there must not hide the product.
-  const [reviews, related, questions, viewerToken] = await Promise.all([
+  const [reviews, related, questions, viewerToken, sponsored] = await Promise.all([
     getReviews('products', slug).catch(() => null),
     // Real products from the same category; nothing is shown when there are none.
     getProductPage({ category: product.category.slug, limit: 5 })
@@ -128,6 +130,7 @@ export default async function ProductPage({
     // Questions are optional too: an outage hides the section.
     getQuestions(slug).catch(() => null),
     customerToken(),
+    getSponsoredProducts('PRODUCT', { category: product.category.slug, except: slug }),
   ]);
   // Sold out at every seller: offer the back-in-stock alert instead of a dead end.
   const soldOut = product.offers.every((offer) => offer.availableQuantity === 0);
@@ -281,6 +284,16 @@ export default async function ProductPage({
           )}
           <ReportProduct slug={product.slug} locale={locale} signedIn={Boolean(viewerToken)} />
         </div>
+        <SponsoredProducts
+          items={sponsored}
+          locale={locale}
+          title={lang(
+            locale,
+            'Produits similaires · sponsorisés',
+            'منتجات مشابهة · مموّلة',
+            'Similar products · sponsored',
+          )}
+        />
         {related.length > 0 && (
           <section className="related-products" aria-labelledby="related-title">
             <h2 id="related-title">{facts.related}</h2>

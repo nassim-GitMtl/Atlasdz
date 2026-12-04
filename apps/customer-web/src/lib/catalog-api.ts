@@ -236,12 +236,17 @@ export async function getDeliveryFees(destinationId: string, sellerIds: readonly
  * without them the page simply shows its usual results).
  */
 export async function getSponsoredProducts(
-  placement: 'SEARCH' | 'CATEGORY' | 'HOME',
-  filter: { readonly query?: string | undefined; readonly category?: string | undefined } = {},
+  placement: 'SEARCH' | 'CATEGORY' | 'HOME' | 'PRODUCT' | 'CART',
+  filter: {
+    readonly query?: string | undefined;
+    readonly category?: string | undefined;
+    readonly except?: string | undefined;
+  } = {},
 ): Promise<{ readonly promotionId: string; readonly product: CatalogProduct }[]> {
   const params = new URLSearchParams({ placement });
   if (filter.query) params.set('q', filter.query);
   if (filter.category) params.set('category', filter.category);
+  if (filter.except) params.set('except', filter.except);
   const list = await requestJson(
     `/api/v1/catalog/sponsored?${params.toString()}`,
     SponsoredListSchema,
@@ -261,6 +266,15 @@ export async function getFeaturedShops() {
   return requestJson('/api/v1/catalog/featured-shops', FeaturedShopsSchema, 'featured shops')
     .then((list) => list.items)
     .catch(() => []);
+}
+
+export async function getCategoryBanner(category: string) {
+  const list = await requestJson(
+    `/api/v1/catalog/sponsored?placement=BANNER&category=${encodeURIComponent(category)}`,
+    SponsoredListSchema,
+    'category banner',
+  ).catch(() => ({ items: [] }));
+  return list.items.find((item) => item.headline && item.shopName) ?? null;
 }
 
 /** Counts a click on a sponsored product or shop (best effort). */

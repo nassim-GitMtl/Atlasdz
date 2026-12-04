@@ -24,6 +24,7 @@ import {
   saveBillingSettings,
   markStatementPaid,
   decidePromotion,
+  decideAdTopup,
   stopPromotion,
   setSellerBilling,
   setCategoryCommission,
@@ -299,6 +300,17 @@ function bps(value: string): number | null | undefined {
 }
 
 /** Revenue settings (Admin > Revenus): rates in %, prices in dinars. */
+export async function adTopupDecisionAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const id = str(form, 'id');
+  if (
+    !/^[0-9a-f-]{36}$/.test(id) ||
+    str(form, 'confirmed') !== 'yes' ||
+    !['yes', 'no'].includes(str(form, 'approved'))
+  )
+    return { error: 'invalid' };
+  return run((token) => decideAdTopup(token, id, str(form, 'approved') === 'yes'));
+}
+
 export async function billingSettingsAction(_s: AdminState, form: FormData): Promise<AdminState> {
   const dinars = (key: string) => {
     const text = str(form, key);
@@ -313,6 +325,9 @@ export async function billingSettingsAction(_s: AdminState, form: FormData): Pro
     categoryDayMinor: dinars('categoryDay'),
     homeDayMinor: dinars('homeDay'),
     featuredWeekMinor: dinars('featuredWeek'),
+    productDayMinor: dinars('productDay'),
+    cartDayMinor: dinars('cartDay'),
+    bannerWeekMinor: dinars('bannerWeek'),
     graceDays: Number(str(form, 'graceDays')),
     autoStart: str(form, 'autoStart') === 'yes',
     packDiscountBps: bps(str(form, 'packDiscount')),
@@ -330,6 +345,9 @@ export async function billingSettingsAction(_s: AdminState, form: FormData): Pro
       values.categoryDayMinor,
       values.homeDayMinor,
       values.featuredWeekMinor,
+      values.productDayMinor,
+      values.cartDayMinor,
+      values.bannerWeekMinor,
     ].some((v) => v === undefined) ||
     !Number.isInteger(values.freeOfferLimit) ||
     values.freeOfferLimit < 1 ||
@@ -351,6 +369,9 @@ export async function billingSettingsAction(_s: AdminState, form: FormData): Pro
       categoryDayMinor: settings.categoryDayMinor ?? 0,
       homeDayMinor: settings.homeDayMinor ?? 0,
       featuredWeekMinor: settings.featuredWeekMinor ?? 0,
+      productDayMinor: settings.productDayMinor ?? 0,
+      cartDayMinor: settings.cartDayMinor ?? 0,
+      bannerWeekMinor: settings.bannerWeekMinor ?? 0,
     }),
   );
 }
