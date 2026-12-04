@@ -27,6 +27,7 @@ import {
   decideAdTopup,
   stopPromotion,
   adjustSellerCredit,
+  savePlaceLimits,
   setSellerBilling,
   setCategoryCommission,
   updateCategory,
@@ -392,6 +393,24 @@ export async function promotionDecisionAction(_s: AdminState, form: FormData): P
   if (!UUID.test(id)) return { error: 'invalid' };
   const approve = str(form, 'decision') === 'approve';
   return run((token) => decidePromotion(token, id, approve, str(form, 'reason') || undefined));
+}
+
+/** How many promotions each place takes at once; empty: no limit (search only). */
+export async function placeLimitsAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const kinds = ['SEARCH', 'CATEGORY', 'HOME', 'SHOP', 'PRODUCT', 'CART', 'BANNER'] as const;
+  const limits: Partial<Record<(typeof kinds)[number], number | null>> = {};
+  for (const kind of kinds) {
+    const text = str(form, `limit-${kind}`);
+    if (text === '') {
+      if (kind !== 'SEARCH') return { error: 'invalid' };
+      limits[kind] = null;
+      continue;
+    }
+    const value = Number(text);
+    if (!Number.isInteger(value) || value < 0 || value > 1000) return { error: 'invalid' };
+    limits[kind] = value;
+  }
+  return run((token) => savePlaceLimits(token, limits));
 }
 
 /** Add or remove a seller's ad credit by hand, with a reason the seller sees. */

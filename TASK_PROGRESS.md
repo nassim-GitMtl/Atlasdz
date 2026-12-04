@@ -85,6 +85,13 @@ Owner chose all of 1-8; sold-out promotions pause their days. Prices stay owner-
       (A2-A4 begun by Codex, finished by Claude; migrations 000064-000066; browser ads-places
       4/4, promote 4/4, admin-revenue 7/7, sponsored 6/6)
 
+## Revenue management (approved canvas N4YeoSeMT77SwJbGX7eade, 2026-12-04)
+
+- [x] M1 Bill emails (ready, reminder 3 days before, overdue on pause, paid) + Seller Center
+      banner; ad credit adjustments with reason, history, CSV, total held (000067)
+- [x] M2 Revenus > Rapports (monthly chart by source, places fill/results, top advertisers, CSV)
+      and Places (editable limits, 6-week banner calendar) (000068)
+
 ### Seller/Admin page quality pass (2026-12-02)
 
 - Updated page layouts for offers/editing, product submissions/moderation, orders/details, coupons, team, questions, reviews, support, notifications and account settings; Admin categories/staff/questions/reviews use real summary totals.

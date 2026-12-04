@@ -287,4 +287,60 @@ describe('billing placements with isolated PostgreSQL', () => {
     assert.equal(seen?.note, 'Panne du 2 déc.', 'the seller sees the explanation');
     assert.ok((await service.adminOverview()).totals.creditHeldMinor >= after.balanceMinor);
   });
+  it('staff limits decide what the API accepts; report and banner calendar', async () => {
+    // Two products of one category (a banner each), so the limit is what decides.
+    const pair = (
+      await pool.query<{ category: string; a: string; b: string; sa: string; sb: string }>(
+        `WITH o AS (
+           SELECT p.category_id, o.id, o.seller_id
+           FROM offers.offers o JOIN catalog.products p ON p.id = o.product_id
+           JOIN sellers.sellers s ON s.id = o.seller_id
+           WHERE o.status = 'APPROVED' AND o.available_quantity > 0 AND p.status = 'ACTIVE'
+             AND p.moderation_status = 'APPROVED' AND s.status = 'APPROVED'
+         )
+         SELECT x.category_id AS category, x.id AS a, y.id AS b, x.seller_id AS sa, y.seller_id AS sb
+         FROM o x JOIN o y ON y.category_id = x.category_id AND y.id > x.id LIMIT 1`,
+      )
+    ).rows[0];
+    assert.ok(pair, 'a category with two products');
+    await pool.query(
+      `UPDATE billing.promotions p SET status = 'CANCELLED', paused_at = NULL FROM offers.offers o, catalog.products pr
+       WHERE p.offer_id = o.id AND pr.id = o.product_id AND pr.category_id = $1 AND p.kind = 'BANNER'
+         AND p.status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE')`,
+      [pair.category],
+    );
+    const ask = (sellerId: string, offerId: string) =>
+      service.requestPromotion(
+        sellerId,
+        { kind: 'BANNER', offerId, days: 7, headline: 'Bannière de test' },
+        actor,
+        randomUUID(),
+      );
+    const first = await ask(pair.sa, pair.a);
+    await assert.rejects(
+      ask(pair.sb, pair.b),
+      (e: unknown) => e instanceof BillingError && e.code === 'FULL',
+    );
+    await service.setPlaceLimits({ BANNER: 2 }, actor, randomUUID());
+    assert.equal((await service.placeLimits()).BANNER, 2);
+    assert.equal((await service.sellerOverview(pair.sb)).capacity.BANNER, 2);
+    const second = await ask(pair.sb, pair.b);
+    assert.equal(second?.status, 'REQUESTED');
+    await service.decidePromotion(first?.promotionId ?? '', true, undefined, actor, randomUUID());
+    const places = await service.places();
+    assert.equal(places.weeks.length, 6);
+    const row = places.banners.find((r) => r.categoryId === pair.category);
+    assert.equal(row?.cells[0]?.status, 'ACTIVE', 'the running banner first, this week');
+    assert.equal(row?.cells[0]?.sellerId, pair.sa);
+    const report = await service.report(6);
+    assert.equal(report.months.length, 6);
+    assert.equal(report.months.at(-1)?.estimate, true);
+    const banner = report.places.find((p) => p.kind === 'BANNER');
+    assert.ok(banner && banner.perCategory && banner.limit === 2 && banner.taken >= 2);
+    assert.equal(report.places.find((p) => p.kind === 'SEARCH')?.capacity, null);
+    // Back to one banner per category; nothing running is stopped by the lower limit.
+    await service.setPlaceLimits({ BANNER: 1 }, actor, randomUUID());
+    await service.cancelPromotion(pair.sb, second?.promotionId ?? '', actor, randomUUID());
+    await service.stopPromotion(first?.promotionId ?? '', 'Fin du test', actor, randomUUID());
+  });
 });

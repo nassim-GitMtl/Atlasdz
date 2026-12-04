@@ -20,6 +20,7 @@ import {
   promotionDecisionAction,
   stopPromotionAction,
   adjustCreditAction,
+  placeLimitsAction,
   sellerBillingAction,
   categoryCommissionAction,
   type AdminState,
@@ -959,6 +960,86 @@ export function PromotionDecisionForm({
         disabled={pending}
       >
         {say('Refuser', 'رفض', 'Refuse')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+/** Admin > Revenus > Places: how many promotions each place takes at once. */
+export function PlaceLimitsForm({
+  locale,
+  rows,
+}: {
+  readonly locale: Locale;
+  readonly rows: readonly {
+    readonly kind: string;
+    readonly name: string;
+    readonly limit: number | null;
+    readonly scope: string;
+    readonly taken: string;
+    readonly shown: string;
+  }[];
+}) {
+  const [state, action, pending] = useActionState(placeLimitsAction, {});
+  const say = sayIn(locale);
+  return (
+    <form action={action} className="place-limits">
+      <div
+        className="table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={say('Limites des places', 'حدود المواضع', 'Place limits')}
+      >
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{say('Place', 'الموضع', 'Place')}</th>
+              <th scope="col">{say('Limite', 'الحد', 'Limit')}</th>
+              <th scope="col">{say('Compté', 'يُحسب', 'Counted')}</th>
+              <th scope="col">{say('Occupées maintenant', 'مشغولة الآن', 'Taken now')}</th>
+              <th scope="col">
+                {say('Montrées aux clients', 'تُعرض للزبائن', 'Shown to customers')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.kind}>
+                <th scope="row">{r.name}</th>
+                <td>
+                  <label className="sr-only" htmlFor={`limit-${r.kind}`}>
+                    {say('Limite', 'الحد', 'Limit')} {r.name}
+                  </label>
+                  <input
+                    id={`limit-${r.kind}`}
+                    name={`limit-${r.kind}`}
+                    inputMode="numeric"
+                    dir="ltr"
+                    defaultValue={r.limit ?? ''}
+                    required={r.kind !== 'SEARCH'}
+                    placeholder={
+                      r.kind === 'SEARCH' ? say('sans limite', 'بلا حد', 'no limit') : undefined
+                    }
+                  />
+                </td>
+                <td>{r.scope}</td>
+                <td>{r.taken}</td>
+                <td>{r.shown}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">
+        {say(
+          'Baisser une limite n’arrête rien : les nouvelles demandes attendent une place libre. Recherche vide : sans limite.',
+          'خفض الحد لا يوقف شيئًا: الطلبات الجديدة تنتظر موضعًا شاغرًا. البحث فارغ: بلا حد.',
+          'Lowering a limit stops nothing: new requests wait for a free place. Search empty: no limit.',
+        )}
+      </p>
+      <button className="button" type="submit" disabled={pending}>
+        {say('Enregistrer les limites', 'حفظ الحدود', 'Save limits')}
       </button>
       <Saved state={state} locale={locale} />
     </form>

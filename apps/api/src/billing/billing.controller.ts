@@ -1,5 +1,8 @@
 import {
   AdminBillingSchema,
+  PlacesSchema,
+  RevenueReportSchema,
+  SetPlaceLimitsInputSchema,
   AdjustCreditInputSchema,
   BillAlertSchema,
   SellerCreditSchema,
@@ -288,6 +291,34 @@ export class AdminBillingController {
       this.billing.stopPromotion(id(promotionId), input.data.reason, actor, req.correlationId),
     );
     return { promotionId, status: 'ENDED' };
+  }
+
+  /** Revenue month by month by source, how places fill and perform, top advertisers. */
+  @Get('report')
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.read')
+  async report(@Query('months') months?: string) {
+    return RevenueReportSchema.parse(await this.billing.report(months === '12' ? 12 : 6));
+  }
+
+  /** Place limits and the category banner calendar. */
+  @Get('places')
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.read')
+  async places() {
+    return PlacesSchema.parse(await this.billing.places());
+  }
+
+  @Post('places')
+  @HttpCode(200)
+  @RequirePermission('account.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async setPlaces(@Req() req: Request, @Body() body: unknown) {
+    const actor = staff(req);
+    const input = SetPlaceLimitsInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await this.billing.setPlaceLimits(input.data.limits, actor, req.correlationId);
+    return PlacesSchema.parse(await this.billing.places());
   }
 
   /** A seller's ad credit and every movement of it. */

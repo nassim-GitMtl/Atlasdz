@@ -1,4 +1,6 @@
 import {
+  PlacesSchema,
+  RevenueReportSchema,
   SellerCreditSchema,
   AdminBillingSchema,
   SellerBillingSchema,
@@ -304,6 +306,16 @@ export const decidePromotion = (token: string, id: string, approve: boolean, rea
   });
 export const stopPromotion = (token: string, id: string, reason?: string) =>
   call(`/api/v1/admin/billing/promotions/${path(id)}/stop`, Done, token, reason ? { reason } : {});
+export const getRevenueReport = (token: string, months: 6 | 12) =>
+  call(`/api/v1/admin/billing/report?months=${months}`, RevenueReportSchema, token);
+export const getPlaces = (token: string) =>
+  call('/api/v1/admin/billing/places', PlacesSchema, token);
+export const savePlaceLimits = (
+  token: string,
+  limits: Partial<
+    Record<'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PRODUCT' | 'CART' | 'BANNER', number | null>
+  >,
+) => call('/api/v1/admin/billing/places', PlacesSchema, token, { limits });
 export const getSellerCredit = (token: string, sellerId: string) =>
   call(`/api/v1/admin/billing/sellers/${path(sellerId)}/credit`, SellerCreditSchema, token);
 export const adjustSellerCredit = (

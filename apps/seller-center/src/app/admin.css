@@ -1100,3 +1100,281 @@
   background: #eef1f6;
   color: #465163;
 }
+
+/* Revenus tabs, reports, places and banner calendar (approved canvas N4YeoSeMT77SwJbGX7eade). */
+.revenue-tabs {
+  margin-top: 12px;
+}
+.revenue-chart {
+  margin: 0;
+}
+.revenue-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  color: #465163;
+  font-size: 13px;
+}
+.revenue-chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.revenue-chart__legend span {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.revenue-chart__plot {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+.revenue-chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 240px;
+  color: #5b6779;
+  font-size: 12px;
+  text-align: end;
+}
+.revenue-chart__axis span {
+  line-height: 1;
+  transform: translateY(-50%);
+}
+.revenue-chart__axis span:first-child {
+  transform: none;
+}
+.revenue-chart__axis span:last-child {
+  transform: translateY(-100%);
+}
+.revenue-chart__bars {
+  display: grid;
+  gap: 12px;
+  height: 240px;
+  padding: 0 8px;
+  border-bottom: 1px solid #c9d0dc;
+  background: linear-gradient(#eef0f5 1px, transparent 1px) 0 0 / 100% 25%;
+}
+.revenue-chart__col {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  outline-offset: 2px;
+}
+.revenue-chart__stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  width: min(100%, 48px);
+  height: 100%;
+}
+.revenue-chart__stack span {
+  display: block;
+  min-height: 2px;
+}
+.revenue-chart__stack span.is-top {
+  border-radius: 4px 4px 0 0;
+}
+.revenue-chart__tip {
+  position: absolute;
+  bottom: calc(100% - 40px);
+  left: 50%;
+  z-index: 2;
+  display: none;
+  min-width: 180px;
+  padding: 10px 12px;
+  border: 1px solid #e3e7ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #171c24;
+  box-shadow: 0 6px 20px rgba(23, 28, 36, 0.12);
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+.revenue-chart__tip span,
+.revenue-chart__tip strong {
+  display: block;
+}
+.revenue-chart__col:hover .revenue-chart__tip,
+.revenue-chart__col:focus-visible .revenue-chart__tip {
+  display: block;
+}
+.revenue-chart__months {
+  display: grid;
+  gap: 12px;
+  padding: 6px 8px 0;
+  color: #5b6779;
+  font-size: 12px;
+  text-align: center;
+}
+.revenue-chart__table {
+  margin-top: 12px;
+}
+.revenue-chart__table summary {
+  color: #1e40c8;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+.place-fill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+.place-fill__bar {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #eceff5;
+}
+.place-fill__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #2957f5;
+}
+.place-fill > span:last-child {
+  color: #465163;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.plain-list.top-advertisers li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) repeat(3, minmax(90px, 140px)) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 18px;
+  font-weight: 400;
+}
+.top-advertisers__rank {
+  color: #5b6779;
+  font-weight: 800;
+}
+.top-advertisers small {
+  display: block;
+  color: #5b6779;
+  font-size: 12px;
+}
+.place-limits {
+  display: grid;
+  gap: 12px;
+}
+.place-limits input {
+  width: 80px;
+  min-height: 40px;
+}
+.banner-calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #465163;
+  font-size: 13px;
+}
+.banner-calendar__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.banner-calendar__legend span {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.banner-calendar {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 4px;
+  padding: 8px 14px 14px;
+  font-size: 13px;
+}
+.banner-calendar th {
+  padding: 8px;
+  color: #5b6779;
+  font-weight: 600;
+  text-align: start;
+}
+.banner-calendar tbody th {
+  color: #171c24;
+  font-weight: 700;
+}
+.banner-calendar__cell,
+.banner-calendar__free {
+  display: block;
+  overflow: hidden;
+  padding: 10px 8px;
+  border-radius: 8px;
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.banner-calendar__free {
+  background: #f6f8fc;
+  color: #5b6779;
+  font-weight: 400;
+}
+.is-active.banner-calendar__cell,
+.banner-calendar__legend .is-active {
+  border: 1px solid #2957f5;
+  background: #2957f5;
+  color: #fff;
+}
+.is-scheduled.banner-calendar__cell,
+.banner-calendar__legend .is-scheduled {
+  border: 2px dashed #2957f5;
+  background: #fff;
+  color: #1e40c8;
+}
+.is-requested.banner-calendar__cell,
+.banner-calendar__legend .is-requested {
+  border: 1px solid #8a4b00;
+  background: #fdf1e3;
+  color: #8a4b00;
+}
+@media (max-width: 760px) {
+  .revenue-chart__plot {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .plain-list.top-advertisers li {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+}
+.revenue-page .data-table tbody th {
+  color: #171c24;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+}
+.place-limits .button {
+  justify-self: start;
+}
+.revenue-chart__empty {
+  margin: 0 0 8px;
+  color: #5b6779;
+  font-size: 14px;
+}
+/* Keep the edge months' tooltips inside the chart. */
+.revenue-chart__col:nth-last-child(-n + 2) .revenue-chart__tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.revenue-chart__col:nth-child(-n + 2) .revenue-chart__tip {
+  left: 0;
+  transform: none;
+}

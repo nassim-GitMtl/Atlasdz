@@ -408,7 +408,7 @@ export class BillingService {
       ),
       topups: await this.topups(sellerId),
       creditHistory: (await this.creditHistory(this.pool, sellerId)).slice(0, 20),
-      capacity: CAPACITY,
+      capacity: await this.placeLimits(this.pool),
       taken: (
         await this.pool.query<{ kind: Placement; categorySlug: string | null; count: number }>(
           `SELECT p.kind, CASE WHEN p.kind IN ('CATEGORY', 'PRODUCT', 'BANNER')
@@ -716,6 +716,7 @@ export class BillingService {
       throw new BillingError('INVALID');
     const kinds: Placement[] =
       input.kind === 'PACK' ? ['SEARCH', 'CATEGORY', 'HOME'] : [input.kind];
+    const limits = await this.placeLimits(db);
     for (const kind of kinds) {
       const waiting = await db.query(
         `SELECT 1 FROM billing.promotions WHERE seller_id = $1 AND kind = $2
@@ -723,7 +724,7 @@ export class BillingService {
         [sellerId, kind, input.offerId ?? null],
       );
       if (waiting.rowCount) throw new BillingError('CONFLICT');
-      const limit = CAPACITY[kind];
+      const limit = limits[kind];
       if (limit !== null) {
         // One place at a time: the count is taken under a lock on the place.
         await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
@@ -1289,6 +1290,242 @@ export class BillingService {
       reference: string | null;
       method: string | null;
     }[];
+  }
+
+  /** How many promotions each place takes at once (Admin > Revenus > Places). */
+  public async placeLimits(
+    db: Pool | PoolClient = this.pool,
+  ): Promise<Record<Placement, number | null>> {
+    const rows = await db.query<{ kind: Placement; max_active: number | null }>(
+      'SELECT kind, max_active FROM billing.place_limits',
+    );
+    const limits: Record<Placement, number | null> = { ...CAPACITY };
+    for (const row of rows.rows) limits[row.kind] = row.max_active;
+    return limits;
+  }
+
+  /** Staff change the limits; running promotions are never stopped by a lower one. */
+  public async setPlaceLimits(
+    limits: Partial<Record<Placement, number | null>>,
+    actorId: string,
+    correlationId: string,
+  ) {
+    await this.transaction(async (db) => {
+      for (const [kind, max] of Object.entries(limits))
+        await db.query(
+          `UPDATE billing.place_limits SET max_active = $2, updated_by = $3,
+             updated_at = clock_timestamp() WHERE kind = $1`,
+          [kind, max, actorId],
+        );
+      await this.audit(
+        db,
+        'staff',
+        actorId,
+        'billing.place_limits_changed',
+        'billing',
+        null,
+        correlationId,
+        {
+          limits,
+        },
+      );
+    });
+  }
+
+  /**
+   * Staff: revenue month by month by source (closed months from their bills, this month an
+   * estimate), how each place fills and performs this month, and the top advertisers.
+   */
+  public async report(count: 6 | 12) {
+    const { from, to } = await this.bounds(this.pool);
+    const span = await this.pool.query<{
+      month: string;
+      commission: string;
+      promotions: string;
+      plan: string;
+      credit: string;
+    }>(
+      `WITH m AS (
+         SELECT g::date AS month FROM generate_series(
+           date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS}) - make_interval(months => $1),
+           date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS}), interval '1 month') g
+       )
+       SELECT to_char(m.month, 'YYYY-MM') AS month,
+         COALESCE(sum(st.commission_minor), 0) AS commission,
+         COALESCE(sum(st.promotions_minor), 0) AS promotions,
+         COALESCE(sum(st.plan_minor), 0) AS plan, COALESCE(sum(st.ad_credit_minor), 0) AS credit
+       FROM m LEFT JOIN billing.statements st ON st.month = m.month
+       GROUP BY m.month ORDER BY m.month`,
+      [count - 1],
+    );
+    const current = await this.figures(this.pool, from.toISOString(), to.toISOString(), null);
+    const sum = (pick: (f: (typeof current)[number]) => number) =>
+      current.reduce((total, f) => total + pick(f), 0);
+    const months = span.rows.map((r, i) => {
+      const estimate = i === span.rows.length - 1;
+      return {
+        month: r.month,
+        commissionMinor: estimate ? sum((f) => f.commissionMinor) : Number(r.commission),
+        promotionsMinor: estimate ? sum((f) => f.promotionsMinor) : Number(r.promotions),
+        planMinor: estimate ? sum((f) => f.planMinor) : Number(r.plan),
+        creditMinor: estimate ? 0 : Number(r.credit),
+        estimate,
+      };
+    });
+    const limits = await this.placeLimits(this.pool);
+    const categories = Number(
+      (
+        await this.pool.query<{ n: string }>(
+          `SELECT count(*) AS n FROM catalog.categories WHERE status = 'ACTIVE'`,
+        )
+      ).rows[0]?.n ?? 0,
+    );
+    const stats = await this.pool.query<{
+      kind: Placement;
+      taken: string;
+      views: string;
+      clicks: string;
+      revenue: string;
+      orders: string;
+    }>(
+      `SELECT p.kind,
+         count(*) FILTER (WHERE p.status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE')) AS taken,
+         COALESCE(sum(p.views) FILTER (WHERE p.starts_at < $2 AND COALESCE(p.ends_at, now()) > $1), 0) AS views,
+         COALESCE(sum(p.clicks) FILTER (WHERE p.starts_at < $2 AND COALESCE(p.ends_at, now()) > $1), 0) AS clicks,
+         COALESCE(sum(p.price_minor) FILTER (WHERE p.status IN ('ACTIVE', 'ENDED')
+           AND p.decided_at >= $1 AND p.decided_at < $2), 0) AS revenue,
+         (SELECT count(*) FROM ${CREDITED} JOIN billing.promotions pk ON pk.id = po.promotion_id
+           WHERE pk.kind = p.kind AND po.created_at >= $1 AND po.created_at < $2) AS orders
+       FROM billing.promotions p GROUP BY p.kind`,
+      [from.toISOString(), to.toISOString()],
+    );
+    const places = (Object.keys(CAPACITY) as Placement[]).map((kind) => {
+      const row = stats.rows.find((r) => r.kind === kind);
+      const limit = limits[kind];
+      const perCategory = PER_CATEGORY.has(kind);
+      return {
+        kind,
+        limit,
+        perCategory,
+        taken: Number(row?.taken ?? 0),
+        capacity: limit === null ? null : perCategory ? limit * categories : limit,
+        views: Number(row?.views ?? 0),
+        clicks: Number(row?.clicks ?? 0),
+        orders: Number(row?.orders ?? 0),
+        revenueMinor: Number(row?.revenue ?? 0),
+      };
+    });
+    const start = await this.pool.query<{ start: Date }>(
+      `SELECT (date_trunc('month', clock_timestamp() AT TIME ZONE ${ALGIERS})
+         - make_interval(months => $1)) AT TIME ZONE ${ALGIERS} AS start`,
+      [count - 1],
+    );
+    const top = await this.pool.query<{
+      id: string;
+      name: string;
+      plan: SellerPlan;
+      spent: string;
+      orders: string;
+      sales: string;
+    }>(
+      `SELECT s.id, s.name, s.plan, sum(p.price_minor) AS spent,
+         (SELECT count(*) FROM ${CREDITED} JOIN billing.promotions pk ON pk.id = po.promotion_id
+           WHERE pk.seller_id = s.id AND po.created_at >= $1) AS orders,
+         (SELECT COALESCE(sum(po.amount_minor), 0) FROM ${CREDITED}
+           JOIN billing.promotions pk ON pk.id = po.promotion_id
+           WHERE pk.seller_id = s.id AND po.created_at >= $1) AS sales
+       FROM billing.promotions p JOIN sellers.sellers s ON s.id = p.seller_id
+       WHERE p.status IN ('ACTIVE', 'ENDED') AND p.decided_at >= $1 AND p.decided_at < $2
+       GROUP BY s.id ORDER BY sum(p.price_minor) DESC, s.name LIMIT 5`,
+      [start.rows[0]?.start ?? from, to.toISOString()],
+    );
+    return {
+      months,
+      places,
+      top: top.rows.map((r) => ({
+        sellerId: r.id,
+        name: r.name,
+        plan: r.plan,
+        spentMinor: Number(r.spent),
+        orders: Number(r.orders),
+        salesMinor: Number(r.sales),
+      })),
+      creditHeldMinor: Number(
+        (
+          await this.pool.query<{ held: string }>(
+            'SELECT COALESCE(sum(balance_minor), 0) AS held FROM billing.ad_wallets',
+          )
+        ).rows[0]?.held ?? 0,
+      ),
+    };
+  }
+
+  /**
+   * Staff: the limits, and who holds each category banner over the next six weeks (from this
+   * Monday): running first, then planned, then waiting for review.
+   */
+  public async places() {
+    const weeks = (
+      await this.pool.query<{ day: string }>(
+        `SELECT to_char(g, 'YYYY-MM-DD') AS day FROM generate_series(
+           date_trunc('week', clock_timestamp() AT TIME ZONE ${ALGIERS}),
+           date_trunc('week', clock_timestamp() AT TIME ZONE ${ALGIERS}) + interval '35 days',
+           interval '7 days') g`,
+      )
+    ).rows.map((r) => r.day);
+    const categories = await this.pool.query<{
+      id: string;
+      fr: string;
+      ar: string;
+      en: string | null;
+    }>(
+      `SELECT id, title_fr AS fr, title_ar AS ar, title_en AS en FROM catalog.categories
+       WHERE status = 'ACTIVE' ORDER BY title_fr`,
+    );
+    const banners = await this.pool.query<{
+      id: string;
+      seller_id: string;
+      name: string;
+      status: 'REQUESTED' | 'SCHEDULED' | 'ACTIVE';
+      category_id: string;
+      first: string;
+      last: string;
+    }>(
+      `SELECT p.id, p.seller_id, s.name, p.status, pr.category_id,
+         to_char(COALESCE((p.starts_at AT TIME ZONE ${ALGIERS})::date, p.starts_on,
+           (p.created_at AT TIME ZONE ${ALGIERS})::date), 'YYYY-MM-DD') AS first,
+         to_char(COALESCE((p.ends_at AT TIME ZONE ${ALGIERS})::date,
+           COALESCE(p.starts_on, (p.created_at AT TIME ZONE ${ALGIERS})::date) + p.days),
+           'YYYY-MM-DD') AS last
+       FROM billing.promotions p JOIN sellers.sellers s ON s.id = p.seller_id
+       JOIN offers.offers o ON o.id = p.offer_id JOIN catalog.products pr ON pr.id = o.product_id
+       WHERE p.kind = 'BANNER' AND p.status IN ('REQUESTED', 'SCHEDULED', 'ACTIVE')`,
+    );
+    const rank = { ACTIVE: 0, SCHEDULED: 1, REQUESTED: 2 } as const;
+    const addDays = (day: string, n: number) =>
+      new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    return {
+      limits: await this.placeLimits(this.pool),
+      weeks,
+      banners: categories.rows.map((c) => ({
+        categoryId: c.id,
+        category: { fr: c.fr, ar: c.ar, ...(c.en ? { en: c.en } : {}) },
+        cells: weeks.map((week) => {
+          const end = addDays(week, 7);
+          const held = banners.rows
+            .filter((b) => b.category_id === c.id && b.first < end && b.last > week)
+            .sort((a, b) => rank[a.status] - rank[b.status])[0];
+          return held
+            ? {
+                promotionId: held.id,
+                sellerId: held.seller_id,
+                sellerName: held.name,
+                status: held.status,
+              }
+            : null;
+        }),
+      })),
+    };
   }
 
   /** Staff: a seller's ad credit and its full history. */

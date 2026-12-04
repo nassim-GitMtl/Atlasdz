@@ -10,6 +10,7 @@ import {
   PromotionDecisionForm,
   StopPromotionForm,
 } from '@/components/admin-forms';
+import { RevenueTabs } from '@/components/revenue-tabs';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { getAdminBilling, getCategories } from '@/lib/admin';
@@ -246,6 +247,7 @@ export default async function Revenue({
         <div className="page-heading">
           <div>
             <h1>{lang(locale, 'Revenus', 'الإيرادات', 'Revenue')}</h1>
+            <RevenueTabs locale={locale} current="bills" />
             <p>
               {lang(
                 locale,

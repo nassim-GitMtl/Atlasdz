@@ -370,3 +370,95 @@ export const FeaturedShopsSchema = z
       .max(12),
   })
   .strict();
+
+/** Staff: revenue month by month by source, how each place fills and performs, top advertisers. */
+export const RevenueReportSchema = z
+  .object({
+    months: z
+      .array(
+        z
+          .object({
+            month: z.string().regex(/^\d{4}-\d{2}$/),
+            commissionMinor: Minor,
+            promotionsMinor: Minor,
+            planMinor: Minor,
+            /** Ad credit used on the month's bills (already paid in advance). */
+            creditMinor: Minor,
+            /** The month in progress: an estimate until its bills are written. */
+            estimate: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(12),
+    places: z
+      .array(
+        z
+          .object({
+            kind: PromotionKindSchema,
+            limit: z.number().int().min(0).nullable(),
+            perCategory: z.boolean(),
+            /** Waiting, planned or running now. */
+            taken: z.number().int().min(0),
+            /** Places available now (limit × categories for category places); null: no limit. */
+            capacity: z.number().int().min(0).nullable(),
+            views: z.number().int().min(0),
+            clicks: z.number().int().min(0),
+            orders: z.number().int().min(0),
+            revenueMinor: Minor,
+          })
+          .strict(),
+      )
+      .max(7),
+    top: z
+      .array(
+        z
+          .object({
+            sellerId: UuidSchema,
+            name: z.string().max(160),
+            plan: SellerPlanSchema,
+            spentMinor: Minor,
+            orders: z.number().int().min(0),
+            salesMinor: Minor,
+          })
+          .strict(),
+      )
+      .max(10),
+    creditHeldMinor: Minor,
+  })
+  .strict();
+export type RevenueReport = z.infer<typeof RevenueReportSchema>;
+
+/** Staff: place limits, and who holds each category banner week by week. */
+export const PlacesSchema = z
+  .object({
+    limits: z.record(PromotionKindSchema, z.number().int().min(0).max(1000).nullable()),
+    /** Mondays (Algiers) of the weeks shown. */
+    weeks: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(12),
+    banners: z
+      .array(
+        z
+          .object({
+            categoryId: UuidSchema,
+            category: CatalogLocalizedTextSchema,
+            cells: z.array(
+              z
+                .object({
+                  promotionId: UuidSchema,
+                  sellerId: UuidSchema,
+                  sellerName: z.string().max(160),
+                  status: PromotionStatusSchema,
+                })
+                .strict()
+                .nullable(),
+            ),
+          })
+          .strict(),
+      )
+      .max(500),
+  })
+  .strict();
+export const SetPlaceLimitsInputSchema = z
+  .object({
+    limits: z.record(PromotionKindSchema, z.number().int().min(0).max(1000).nullable()),
+  })
+  .strict();
