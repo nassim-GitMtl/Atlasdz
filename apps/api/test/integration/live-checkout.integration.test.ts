@@ -395,6 +395,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .expect('content-type', 'image/webp')
         .expect('cache-control', 'public, max-age=31536000, immutable');
     await http().get(`/media/${randomUUID()}-1080.webp`).expect(404);
+    // Thumbnails get a 320 px copy, smaller than the 640 px one.
+    const thumb = await http()
+      .get(photo.body.imageUrl.replace('.webp', '-320.webp'))
+      .expect(200)
+      .expect('content-type', 'image/webp');
+    const small = await http().get(variant(photo.body.imageUrl)).expect(200);
+    assert.ok((thumb.body as Buffer).length <= (small.body as Buffer).length);
     // Link previews get a JPEG copy (WhatsApp and Facebook do not all read WebP).
     const shared = await http()
       .get(photo.body.imageUrl.replace('.webp', '-share.jpg'))
@@ -489,6 +496,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await http().get(photo.body.imageUrl).expect(404).expect('cache-control', 'no-store');
     await http().get(variant(photo.body.imageUrl)).expect(404);
     await http().get(phone(photo.body.imageUrl)).expect(404);
+    await http().get(photo.body.imageUrl.replace('.webp', '-320.webp')).expect(404);
     await http().get(replaced.body.imageUrl).expect(200);
     // Removing a photo deletes both sizes for good.
     await http()
