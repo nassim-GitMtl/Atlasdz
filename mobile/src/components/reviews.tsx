@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
+import { ContentMenu, HiddenNote } from '@/components/content-menu';
 import { Badge, Card, text } from '@/components/ui';
 import { fill, formatDate, localized } from '@/lib/format';
+import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
 import { formatRating, sharePercent, starIcons } from '@/lib/reviews';
 import { colors, radius } from '@/lib/theme';
@@ -116,10 +118,13 @@ export function RatingLine({ summary }: { readonly summary: ReviewSummary }) {
 export function ReviewItem({
   review,
   showProduct = false,
+  menu,
   children,
 }: {
   readonly review: PublicReview;
   readonly showProduct?: boolean;
+  /** "⋯" (report, hide the author) on reviews other people read. */
+  readonly menu?: ReactNode;
   readonly children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -127,7 +132,10 @@ export function ReviewItem({
     <Card>
       <View style={styles.head}>
         <Stars value={review.rating} />
-        <Text style={text.muted}>{formatDate(review.createdAt, locale)}</Text>
+        <View style={styles.headEnd}>
+          <Text style={text.muted}>{formatDate(review.createdAt, locale)}</Text>
+          {menu}
+        </View>
       </View>
       <View style={styles.badges}>
         <Badge label={t.reviews.verified} tone="good" />
@@ -151,8 +159,33 @@ export function ReviewItem({
   );
 }
 
+/**
+ * A review as shoppers see it: with "⋯" to report it or hide its author, and replaced by a
+ * short note when this customer reported it or hid its author.
+ */
+export function PublicReviewItem({
+  review,
+  showProduct = false,
+}: {
+  readonly review: PublicReview;
+  readonly showProduct?: boolean;
+}) {
+  const hidden = useHidden();
+  const [shown, setShown] = useState(false);
+  if (hidden.isHidden('REVIEW', review.id) && !shown)
+    return <HiddenNote id={review.id} onShow={() => setShown(true)} />;
+  return (
+    <ReviewItem
+      review={review}
+      showProduct={showProduct}
+      menu={<ContentMenu kind="REVIEW" targetId={review.id} />}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   stars: { flexDirection: 'row', gap: 2, alignItems: 'center' },
+  headEnd: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   mirror: { transform: [{ scaleX: -1 }] },
   picker: { flexDirection: 'row', gap: 4 },
   pick: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },

@@ -1,4 +1,10 @@
-import { CustomerCartSchema, SessionListSchema } from '@atlas/contracts';
+import {
+  CustomerCartSchema,
+  HiddenContentSchema,
+  SessionListSchema,
+  type BlockInput,
+  type ReportContentInput,
+} from '@atlas/contracts';
 import { z } from 'zod';
 import { customerApiOrigin } from './customer-security.ts';
 
@@ -92,3 +98,14 @@ export async function revokeCustomerSession(token: string) {
     true,
   );
 }
+
+// Report and block (App Store guideline 1.2): what this customer chose not to see.
+const Done = z.object({}).passthrough();
+export const getHiddenContent = (token: string) =>
+  call('/api/v1/account/hidden', HiddenContentSchema, token);
+export const reportContent = (token: string, input: ReportContentInput) =>
+  call('/api/v1/catalog/content-reports', Done, token, input);
+export const blockContent = (token: string, input: BlockInput) =>
+  call('/api/v1/account/blocks', Done, token, input);
+export const unblockContent = (token: string, blockId: string) =>
+  call(`/api/v1/account/blocks/${encodeURIComponent(blockId)}/remove`, Done, token, {});

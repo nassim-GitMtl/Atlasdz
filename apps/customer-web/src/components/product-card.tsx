@@ -3,6 +3,7 @@ import type { CatalogProduct } from '@atlas/contracts';
 import { ProductPhoto } from './product-photo';
 import { FavoriteToggle } from './favorite-toggle';
 import { PromoPrice } from './promo-price';
+import { UnlessBlocked } from './hidden-context';
 import { bestOffer, formatMoney } from '@/lib/catalog-view';
 import { copy, localizedHref, text, type Locale, lang } from '@/lib/i18n';
 
@@ -84,7 +85,9 @@ export function ProductGrid({
   return (
     <div className="product-grid">
       {products.map((product) => (
-        <ProductCard key={product.id} product={product} locale={locale} />
+        <UnlessBlocked key={product.id} sellerIds={product.offers.map((o) => o.seller.id)}>
+          <ProductCard product={product} locale={locale} />
+        </UnlessBlocked>
       ))}
     </div>
   );

@@ -1393,3 +1393,43 @@
 .speed-goals {
   margin-top: 16px;
 }
+
+/* Admin > Contenus signalés */
+.content-report {
+  display: grid;
+  gap: 4px;
+  font-weight: 400;
+  max-width: 520px;
+}
+.content-report .badge {
+  justify-self: start;
+}
+.content-reports td .review-actions {
+  justify-content: flex-end;
+}
+.content-reports__note {
+  margin: 12px 16px 16px;
+}
+.content-reports tbody th {
+  background: none;
+  color: #171c24;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+}
+.content-report small {
+  color: #465163;
+  font-size: 12px;
+  font-weight: 700;
+}
+.content-reports .button.danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+}
+.content-reports .button.danger:hover {
+  background: #8f1c13;
+  border-color: #8f1c13;
+}

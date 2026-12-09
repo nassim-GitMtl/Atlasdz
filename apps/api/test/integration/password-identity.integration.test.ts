@@ -92,15 +92,21 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
   it('registers a customer, enforces password policy and logs in with a PRIMARY session', async () => {
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'Amina@Example.dz', password: 'short' })
+      .send({ email: 'Amina@Example.dz', password: 'short', acceptedTerms: true })
       .expect(422);
+    // The terms and community rules must be accepted.
+    for (const acceptedTerms of [undefined, false])
+      await http()
+        .post('/api/v1/auth/register/customer')
+        .send({ email: 'Amina@Example.dz', password, locale: 'ar', acceptedTerms })
+        .expect(422);
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'Amina@Example.dz', password, locale: 'ar' })
+      .send({ email: 'Amina@Example.dz', password, locale: 'ar', acceptedTerms: true })
       .expect(201);
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'amina@example.dz', password })
+      .send({ email: 'amina@example.dz', password, acceptedTerms: true })
       .expect(409);
     await http()
       .post('/api/v1/auth/login')
@@ -351,7 +357,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     const first = 'river stone compass 31';
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'change@example.dz', password: first })
+      .send({ email: 'change@example.dz', password: first, acceptedTerms: true })
       .expect(201);
     const signIn = async (secret: string) =>
       (
@@ -394,7 +400,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     const secret = 'harbor lantern meadow 64';
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'guess@example.dz', password: secret })
+      .send({ email: 'guess@example.dz', password: secret, acceptedTerms: true })
       .expect(201);
     const token = (
       await http()
@@ -426,7 +432,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     const privacyPassword = 'quiet harbor lantern 26';
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'privacy@example.dz', password: privacyPassword })
+      .send({ email: 'privacy@example.dz', password: privacyPassword, acceptedTerms: true })
       .expect(201);
     const token = (
       await http()
@@ -461,14 +467,14 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       .expect(401);
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'privacy@example.dz', password: privacyPassword })
+      .send({ email: 'privacy@example.dz', password: privacyPassword, acceptedTerms: true })
       .expect(201);
   });
 
   it('locks an account after repeated failures without revealing the lock', async () => {
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'lock@example.dz', password })
+      .send({ email: 'lock@example.dz', password, acceptedTerms: true })
       .expect(201);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await http()

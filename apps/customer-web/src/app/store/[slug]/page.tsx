@@ -11,6 +11,7 @@ import { CatalogNotFoundError, getProductPage, getReviews, getSeller } from '@/l
 import { copy, intlLocale, lang, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 import type { Metadata } from 'next';
 import { shareImage, shareLocale, sharePath } from '@/lib/share-meta';
+import { StoreBlock } from '@/components/content-menu';
 import { ShareButton } from '@/components/share-button';
 import { VerifiedBadge } from '@/components/verified-badge';
 
@@ -105,6 +106,7 @@ export default async function StorePage({
               path={sharePath(`/store/${seller.slug}`, locale)}
               origin={process.env['CUSTOMER_WEB_ORIGIN']}
             />
+            <StoreBlock sellerId={seller.id} name={seller.name} locale={locale} />
             <p>{text(seller.description, locale)}</p>
             {seller.legal && (
               <details className="seller-legal">

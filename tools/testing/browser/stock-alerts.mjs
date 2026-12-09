@@ -43,7 +43,7 @@ const password = 'correct horse battery 42';
 await fetch(`${API}/api/v1/auth/register/customer`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ email, password, origin: SHOP }),
+  body: JSON.stringify({ email, password, origin: SHOP, acceptedTerms: true }),
 });
 const login = await fetch(`${API}/api/v1/auth/login`, {
   method: 'POST',

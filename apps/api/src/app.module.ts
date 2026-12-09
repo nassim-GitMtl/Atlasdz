@@ -1,6 +1,12 @@
 import { BILLING, BillingService } from './billing/billing.js';
 import { SPEED, SpeedService } from './speed/speed.js';
 import { SpeedController } from './speed/speed.controller.js';
+import { MODERATION, ModerationService } from './moderation/moderation.js';
+import {
+  AccountBlocksController,
+  AdminContentReportsController,
+  ContentReportsController,
+} from './moderation/moderation.controller.js';
 import {
   AdminBillingController,
   PromotionsController,
@@ -381,6 +387,9 @@ export class AppModule {
               AdminBillingController,
               PromotionsController,
               SpeedController,
+              ContentReportsController,
+              AccountBlocksController,
+              AdminContentReportsController,
               // Couriers seal credentials with a key derived from the identity key.
               ...(options.config.identitySecretKey === null && options.couriers === undefined
                 ? []
@@ -584,6 +593,11 @@ export class AppModule {
                 provide: SPEED,
                 inject: [SharedDatabasePool],
                 useFactory: (database: SharedDatabasePool) => new SpeedService(database.pool),
+              },
+              {
+                provide: MODERATION,
+                inject: [SharedDatabasePool],
+                useFactory: (database: SharedDatabasePool) => new ModerationService(database.pool),
               },
               {
                 provide: COD_RISK,

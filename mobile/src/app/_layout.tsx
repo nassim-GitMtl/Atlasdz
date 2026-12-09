@@ -9,6 +9,7 @@ import { PushNotifications } from '@/components/push-notifications';
 import { CartProvider } from '@/lib/cart';
 import { fontFiles, fontFor } from '@/lib/fonts';
 import { I18nProvider, useI18n } from '@/lib/i18n';
+import { HiddenProvider } from '@/lib/hidden';
 import { LibraryProvider } from '@/lib/library';
 import { SessionProvider, useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
@@ -75,6 +76,7 @@ function Navigator() {
         <Stack.Screen name="support/new" options={{ title: t.support.newTitle }} />
         <Stack.Screen name="support/[caseId]" options={{ title: t.support.title }} />
         <Stack.Screen name="sessions" options={{ title: t.sessions.title }} />
+        <Stack.Screen name="blocked" options={{ title: t.moderation.listTitle }} />
         <Stack.Screen name="change-password" options={{ title: t.changePassword.title }} />
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>
@@ -88,11 +90,13 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <I18nProvider>
         <SessionProvider>
-          <LibraryProvider>
-            <CartProvider>
-              <Navigator />
-            </CartProvider>
-          </LibraryProvider>
+          <HiddenProvider>
+            <LibraryProvider>
+              <CartProvider>
+                <Navigator />
+              </CartProvider>
+            </LibraryProvider>
+          </HiddenProvider>
         </SessionProvider>
       </I18nProvider>
     </SafeAreaProvider>

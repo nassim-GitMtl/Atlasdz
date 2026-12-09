@@ -248,6 +248,11 @@ export class PasswordIdentityRepository {
     try {
       return await inTransaction(this.pool, async (client) => {
         const userId = await this.createUser(client, input.email, passwordHash, input.locale);
+        // The controller refuses a sign-up without the terms and community rules accepted.
+        await client.query(
+          'UPDATE identity.users SET terms_accepted_at = clock_timestamp() WHERE id = $1',
+          [userId],
+        );
         await this.assignRole(
           client,
           userId,

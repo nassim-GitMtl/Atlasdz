@@ -136,7 +136,9 @@ export class AuthController {
   @HttpCode(201)
   public async registerCustomer(@Req() request: Request, @Body() body: unknown) {
     this.throttle('register', request.ip ?? 'unknown');
-    const raw = object(body, ['email', 'password', 'locale', 'origin']);
+    const raw = object(body, ['email', 'password', 'locale', 'origin', 'acceptedTerms']);
+    // Terms and community rules (no offensive content: App Store guideline 1.2).
+    if (raw['acceptedTerms'] !== true) throw new SafeApplicationError('VALIDATION_FAILED');
     const input = { email: email(raw), password: password(raw), locale: locale(raw) };
     const origin = this.allowedOrigin(raw['origin']);
     const violation = passwordPolicyViolation(input.password, input.email);

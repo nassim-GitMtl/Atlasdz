@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { RatingSummary, ReviewItem } from '@/components/reviews';
+import { RatingSummary, PublicReviewItem } from '@/components/reviews';
 import { Button, Card, LoadState, Notice } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -28,7 +28,7 @@ export default function ReviewsScreen() {
       contentContainerStyle={styles.content}
       data={reviews.items}
       keyExtractor={(review) => review.id}
-      renderItem={({ item }) => <ReviewItem review={item} showProduct={seller} />}
+      renderItem={({ item }) => <PublicReviewItem review={item} showProduct={seller} />}
       refreshControl={
         <RefreshControl
           refreshing={reviews.loading && !!reviews.data}

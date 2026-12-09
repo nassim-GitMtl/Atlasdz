@@ -245,7 +245,10 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
 
   const register = useCallback(
     async (email: string, password: string, locale: Locale) => {
-      await api('/api/v1/auth/register/customer', { body: { email, password, locale } });
+      // The sign-up screen only allows this once the terms and community rules are accepted.
+      await api('/api/v1/auth/register/customer', {
+        body: { email, password, locale, acceptedTerms: true },
+      });
       await signIn(email, password);
     },
     [signIn],

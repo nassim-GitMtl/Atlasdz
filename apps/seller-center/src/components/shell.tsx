@@ -5,6 +5,7 @@ import {
   Flag,
   FolderSimple,
   Gauge,
+  ChatCenteredText,
   Speedometer,
   IdentificationCard,
   Lifebuoy,
@@ -243,6 +244,11 @@ export async function Shell({
         // Sellers already reach support from their own menu.
         ...(kind === 'staff' ? [{ path: '/support', label: g.escalations, Icon: Lifebuoy }] : []),
         { path: '/admin/reports', label: g.reports, Icon: Flag },
+        {
+          path: '/admin/content-reports',
+          label: lang(locale, 'Contenus signalés', 'محتوى مُبلَّغ عنه', 'Reported content'),
+          Icon: ChatCenteredText,
+        },
         { path: '/admin/questions', label: g.questions, Icon: ChatCircleText },
         { path: '/admin/reviews', label: g.reviews, Icon: Star },
       ],

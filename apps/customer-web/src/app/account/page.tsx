@@ -58,6 +58,11 @@ export default async function Account({
             <p>
               <Link href={localizedHref('/orders', locale)}>{t.orders}</Link>
             </p>
+            <p>
+              <Link href={localizedHref('/account/blocked', locale)}>
+                {lang(locale, 'Bloqués et masqués', 'المحظورون والمخفيون', 'Blocked and hidden')}
+              </Link>
+            </p>
             <CustomerSessionForm locale={locale} logout />
           </div>
           {!noEmail && (

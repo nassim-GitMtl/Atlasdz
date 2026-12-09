@@ -3,6 +3,7 @@
 import { CheckCircle, Clock, Storefront, Truck } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { useHidden } from './hidden-context';
 import { PromoPrice } from './promo-price';
 import { VerifiedBadge } from './verified-badge';
 
@@ -36,7 +37,12 @@ export function OfferSelector({
   readonly variantKind?: CatalogProduct['variantKind'];
   readonly initialVariantId?: string | null;
 }) {
-  const all = useMemo(() => [...offers].sort(compareOffers), [offers]);
+  const hidden = useHidden();
+  // Offers from shops this customer blocked are left out.
+  const all = useMemo(
+    () => offers.filter((offer) => !hidden.sellerBlocked(offer.seller.id)).sort(compareOffers),
+    [offers, hidden],
+  );
   const hasOptions = variants.length > 0 && variantKind;
   // Start on the asked option, else the first one some seller has in stock.
   const firstVariant =

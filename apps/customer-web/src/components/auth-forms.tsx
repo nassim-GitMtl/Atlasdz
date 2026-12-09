@@ -66,6 +66,18 @@ export function AuthForm({
           {t.passwordHint}
         </p>
       )}
+      {mode === 'register' && (
+        <div className="auth-terms">
+          <label htmlFor={id('terms')}>
+            <input id={id('terms')} name="acceptedTerms" type="checkbox" required />
+            <span>{t.termsLabel}</span>
+          </label>
+          <p>{t.termsRule}</p>
+          <Link href={localizedHref('/legal/conditions', locale)} target="_blank">
+            {t.termsLink}
+          </Link>
+        </div>
+      )}
       {state.error && (
         <p className="cart-feedback" role="alert">
           {mode === 'guest' && state.error === 'exists' ? t.guestExists : t[state.error]}

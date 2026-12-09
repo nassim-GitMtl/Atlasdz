@@ -10,6 +10,9 @@ import { headers } from 'next/headers';
 
 import { ServiceWorker } from '@/components/pwa';
 import { SpeedReporter } from '@/components/speed-reporter';
+import { HiddenProvider } from '@/components/hidden-context';
+import { customerToken } from '@/lib/cart-api';
+import { getHiddenContent } from '@/lib/cart-client';
 import { pilotCheckoutEnabled } from '@/lib/customer-security';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/share-meta';
 
@@ -55,6 +58,9 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
   const locale = resolveLocale((await headers()).get('x-atlas-locale'));
+  // Report and block: what this customer chose not to see (nothing when signed out).
+  const token = await customerToken();
+  const hidden = token ? await getHiddenContent(token).catch(() => null) : null;
   return (
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} suppressHydrationWarning>
       <body>
@@ -67,7 +73,9 @@ export default async function RootLayout({ children }: { readonly children: Reac
                 : 'Site de test : les commandes sont des essais, rien n’est payé ni livré. Utilisez des coordonnées fictives.'}
           </p>
         )}
-        {children}
+        <HiddenProvider data={hidden} signedIn={Boolean(token)}>
+          {children}
+        </HiddenProvider>
         <ServiceWorker />
         <SpeedReporter app="SHOP" />
       </body>

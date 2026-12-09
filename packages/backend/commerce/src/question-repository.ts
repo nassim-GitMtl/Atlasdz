@@ -14,10 +14,11 @@ export const QUESTIONS_PER_DAY = 10;
 const ISO = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const PUBLIC_PRODUCT = `p.status = 'ACTIVE' AND p.moderation_status = 'APPROVED'`;
-const ANSWERS = `COALESCE((SELECT jsonb_agg(jsonb_build_object('sellerName', s.name, 'body', a.body,
-    'createdAt', ${ISO('a.created_at')}) ORDER BY a.created_at)
+// Answers staff removed (reports, 000071) stay out.
+const ANSWERS = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'sellerId', s.id,
+    'sellerName', s.name, 'body', a.body, 'createdAt', ${ISO('a.created_at')}) ORDER BY a.created_at)
   FROM catalog.product_answers a JOIN sellers.sellers s ON s.id = a.seller_id
-  WHERE a.question_id = q.id AND s.status = 'APPROVED'), '[]'::jsonb)`;
+  WHERE a.question_id = q.id AND s.status = 'APPROVED' AND a.status = 'PUBLISHED'), '[]'::jsonb)`;
 
 export class PostgresQuestionRepository {
   public constructor(private readonly pool: Pool) {}

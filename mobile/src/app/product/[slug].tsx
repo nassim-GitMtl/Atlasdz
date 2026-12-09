@@ -10,7 +10,7 @@ import { StockAlertCard } from '@/components/stock-alert';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
 import { VerifiedBadge } from '@/components/verified-badge';
-import { RatingLine, RatingSummary, ReviewItem } from '@/components/reviews';
+import { RatingLine, RatingSummary, PublicReviewItem } from '@/components/reviews';
 import { SummaryCard } from '@/components/product-card';
 import { Stepper } from '@/components/stepper';
 import { Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -20,6 +20,7 @@ import { OptionChips } from '@/components/option-chips';
 import { defaultVariant, offersFor, summarize } from '@/lib/collections';
 import { shareLink } from '@/lib/config';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
+import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
 import { discountPercent } from '@/lib/promotion';
 import { useLibrary } from '@/lib/library';
@@ -58,7 +59,11 @@ export default function ProductScreen() {
   // Options (sizes, colours, styles): chosen first, then the sellers of that option.
   const [picked, setPicked] = useState<string | null>(null);
   const variantId = item ? (picked ?? defaultVariant(item, option)) : null;
-  const shown = item ? offersFor(item, variantId) : [];
+  const hidden = useHidden();
+  // Offers from shops this customer blocked are left out.
+  const shown = item
+    ? offersFor(item, variantId).filter((offer) => !hidden.sellerBlocked(offer.seller.id))
+    : [];
   const chosenVariant = item?.variants?.find((variant) => variant.id === variantId);
   // Recently viewed: once per loaded product.
   useEffect(() => {
@@ -257,7 +262,7 @@ export default function ProductScreen() {
                 <RatingSummary summary={reviews.data.summary} />
               </Card>
               {reviews.data.items.slice(0, 3).map((review) => (
-                <ReviewItem key={review.id} review={review} />
+                <PublicReviewItem key={review.id} review={review} />
               ))}
               {reviews.data.summary.count > 3 ? (
                 <Button

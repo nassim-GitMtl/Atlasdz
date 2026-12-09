@@ -511,7 +511,13 @@ export const ProductQuestionSchema = z
     answers: z
       .array(
         z
-          .object({ sellerName: z.string(), body: z.string(), createdAt: IsoTimestampSchema })
+          .object({
+            id: UuidSchema,
+            sellerId: UuidSchema,
+            sellerName: z.string(),
+            body: z.string(),
+            createdAt: IsoTimestampSchema,
+          })
           .strict(),
       )
       .max(50),

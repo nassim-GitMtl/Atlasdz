@@ -91,7 +91,7 @@ const signIn = async (space) => {
 };
 try {
   await check('a shop account becomes administrator with its own password', async () => {
-    const shop = await post('/auth/register/customer', { email, password });
+    const shop = await post('/auth/register/customer', { email, password, acceptedTerms: true });
     expect(shop.status === 201, `register ${shop.status}`);
     const wrong = spawnSync(
       process.execPath,

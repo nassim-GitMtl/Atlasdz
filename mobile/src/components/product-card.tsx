@@ -7,6 +7,7 @@ import { Photo } from '@/components/photo';
 import { summarize, type ProductSummary } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { fill, formatMoney, localized } from '@/lib/format';
+import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
 import { discountPercent } from '@/lib/promotion';
 import { colors } from '@/lib/theme';
@@ -14,6 +15,14 @@ import type { CatalogProduct } from '@/lib/types';
 
 /** Catalogue card: lowest price, number of sellers, stock, favorite heart. */
 export function ProductCard({ product }: { readonly product: CatalogProduct }) {
+  const hidden = useHidden();
+  // Every offer from a shop this customer blocked: the product does not show.
+  if (product.offers.length > 0 && product.offers.every((o) => hidden.sellerBlocked(o.seller.id)))
+    return null;
+  return <VisibleProductCard product={product} />;
+}
+
+function VisibleProductCard({ product }: { readonly product: CatalogProduct }) {
   const { t } = useI18n();
   const inStock = product.offers.some((offer) => offer.availableQuantity > 0);
   const sellers = new Set(product.offers.map((offer) => offer.seller.id)).size;

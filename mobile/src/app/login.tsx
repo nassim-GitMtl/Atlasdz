@@ -1,12 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { MfaStep } from '@/components/mfa-step';
 import { Button, Field, Notice, Screen, Segmented, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
-import { SHOP_URL } from '@/lib/config';
+import { SHOP_URL, shareLink } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
 import { useSession, type Actor, type AppSpace, type SignInStep } from '@/lib/session';
 import { afterSignIn } from '@/lib/navigation';
@@ -19,6 +20,7 @@ export default function LoginScreen() {
   const [mode, setMode] = useState<'signIn' | 'register' | 'guest'>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [step, setStep] = useState<SignInStep | null>(null);
   // The space chosen by an account that can both shop and sell (kept for the code step).
   const [space, setSpace] = useState<AppSpace | undefined>(undefined);
@@ -149,6 +151,29 @@ export default function LoginScreen() {
           textContentType={mode === 'register' ? 'newPassword' : 'password'}
         />
       )}
+      {mode === 'register' ? (
+        <View style={styles.terms}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: accepted }}
+            onPress={() => setAccepted(!accepted)}
+            style={styles.termsRow}
+          >
+            <View style={[styles.box, accepted && styles.boxOn]}>
+              {accepted ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
+            </View>
+            <Text style={[text.body, styles.termsText]}>{t.moderation.terms}</Text>
+          </Pressable>
+          <Text style={text.muted}>{t.moderation.termsRule}</Text>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(shareLink('/legal/conditions', locale))}
+            style={styles.termsLink}
+          >
+            <Text style={styles.linkText}>{t.moderation.termsLink}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {failure ? (
         <Notice tone="error">
           {mode === 'guest' && failure === 'ACCOUNT_CONFLICT'
@@ -166,7 +191,9 @@ export default function LoginScreen() {
               : t.login.submitRegister
         }
         busy={busy}
-        disabled={!email.trim() || (mode !== 'guest' && !password)}
+        disabled={
+          !email.trim() || (mode !== 'guest' && !password) || (mode === 'register' && !accepted)
+        }
         onPress={() => void submit()}
       />
       {mode === 'signIn' ? (
@@ -211,4 +238,27 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  terms: {
+    gap: 8,
+    padding: 14,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: colors.soft,
+    borderRadius: 12,
+  },
+  termsRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 },
+  termsText: { flex: 1 },
+  box: {
+    width: 24,
+    height: 24,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  termsLink: { minHeight: 44, justifyContent: 'center' },
+  linkText: { color: colors.primary, fontWeight: '700' },
 });

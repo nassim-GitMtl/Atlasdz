@@ -25,6 +25,7 @@ import {
   revokeSellerSession,
   SellerApiError,
 } from '@/lib/api';
+import { decideContentReport } from '@/lib/admin';
 import { href, localeFrom } from '@/lib/i18n';
 import {
   parseOfferValues,
@@ -485,6 +486,33 @@ export async function resolveReportsAction(
     return { error: 'unavailable' };
   }
   revalidatePath('/admin/reports');
+  return { done: true };
+}
+
+/** Reported reviews, questions, answers and shops: keep, or remove for everyone. */
+export async function decideContentAction(
+  _state: QuestionAnswerState,
+  form: FormData,
+): Promise<QuestionAnswerState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const id = UuidSchema.safeParse(form.get('targetId'));
+  const kind = form.get('kind');
+  const decision = form.get('decision');
+  if (
+    !id.success ||
+    !['REVIEW', 'QUESTION', 'ANSWER', 'SELLER'].includes(String(kind)) ||
+    (decision !== 'KEEP' && decision !== 'REMOVE') ||
+    (kind === 'SELLER' && decision === 'REMOVE')
+  )
+    return { error: 'invalid' };
+  try {
+    await decideContentReport(token, { kind: String(kind), targetId: id.data, decision });
+  } catch {
+    return { error: 'unavailable' };
+  }
+  revalidatePath('/admin/content-reports');
   return { done: true };
 }
 

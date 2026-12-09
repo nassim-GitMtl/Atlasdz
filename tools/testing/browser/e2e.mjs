@@ -89,6 +89,7 @@ await check('customer registers through the form', async () => {
   await audit(page, 'shop /login');
   await page.fill('#register-email', customerEmail);
   await page.fill('#register-password', password);
+  await page.check('#register-terms');
   await page.click('form:has(#register-email) button[type=submit]');
   await page.waitForURL(/\/cart/, { timeout: 15000 });
 });

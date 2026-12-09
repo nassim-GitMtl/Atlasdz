@@ -68,6 +68,7 @@ export async function registerAction(_state: AuthActionState, form: FormData) {
   if (!(await trusted())) return { error: 'csrf' } satisfies AuthActionState;
   const input = fields(form);
   if (!input.email || !input.password) return { error: 'format' } satisfies AuthActionState;
+  if (form.get('acceptedTerms') !== 'on') return { error: 'terms' } satisfies AuthActionState;
   try {
     await registerCustomer(input.email, input.password, input.locale, await clientIp());
     await startSession(input.email, input.password);

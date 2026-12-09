@@ -1,3 +1,4 @@
+import { ContentMenu, HiddenItem } from './content-menu';
 import type { ReviewPage } from '@atlas/contracts';
 import { text, type Locale } from '@/lib/i18n';
 
@@ -70,29 +71,34 @@ export function ReviewsSection({
           <ul className="review-list">
             {page.items.slice(0, 10).map((review) => (
               <li key={review.id} className="review">
-                <p className="review-head">
-                  <span
-                    className="rating-stars"
-                    role="img"
-                    aria-label={t.outOf(rating(review.rating))}
-                  >
-                    {stars(review.rating)}
-                  </span>
-                  <span className="review-verified">{t.verified}</span>
-                  <time dateTime={review.createdAt}>{day.format(new Date(review.createdAt))}</time>
-                </p>
-                {showProduct && (
-                  <p className="review-product">{text(review.productTitle, locale)}</p>
-                )}
-                {review.body && <p className="review-body">{review.body}</p>}
-                {review.reply && (
-                  <div className="review-reply">
-                    <strong>
-                      {t.sellerReply} · {review.sellerName}
-                    </strong>
-                    <p>{review.reply}</p>
-                  </div>
-                )}
+                <HiddenItem kind="REVIEW" id={review.id} locale={locale}>
+                  <p className="review-head">
+                    <span
+                      className="rating-stars"
+                      role="img"
+                      aria-label={t.outOf(rating(review.rating))}
+                    >
+                      {stars(review.rating)}
+                    </span>
+                    <span className="review-verified">{t.verified}</span>
+                    <time dateTime={review.createdAt}>
+                      {day.format(new Date(review.createdAt))}
+                    </time>
+                    <ContentMenu kind="REVIEW" targetId={review.id} locale={locale} />
+                  </p>
+                  {showProduct && (
+                    <p className="review-product">{text(review.productTitle, locale)}</p>
+                  )}
+                  {review.body && <p className="review-body">{review.body}</p>}
+                  {review.reply && (
+                    <div className="review-reply">
+                      <strong>
+                        {t.sellerReply} · {review.sellerName}
+                      </strong>
+                      <p>{review.reply}</p>
+                    </div>
+                  )}
+                </HiddenItem>
               </li>
             ))}
           </ul>

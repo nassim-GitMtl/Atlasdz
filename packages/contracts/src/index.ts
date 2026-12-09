@@ -14,3 +14,4 @@ export * from './couriers.js';
 export * from './order-confirmation.js';
 export * from './billing.js';
 export * from './speed.js';
+export * from './moderation.js';

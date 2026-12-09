@@ -100,7 +100,8 @@ export async function registerCustomer(
 ) {
   await post(
     '/api/v1/auth/register/customer',
-    { email, password, locale, origin: process.env['CUSTOMER_WEB_ORIGIN'] },
+    // Only called once the form's terms box is ticked (app/login/actions.ts).
+    { email, password, locale, origin: process.env['CUSTOMER_WEB_ORIGIN'], acceptedTerms: true },
     clientIp,
   );
 }

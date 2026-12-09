@@ -122,6 +122,11 @@ export default function AccountScreen() {
             onPress={() => router.push('/support')}
           />
           <ListRow
+            icon="eye-off-outline"
+            label={t.moderation.listTitle}
+            onPress={() => router.push('/blocked')}
+          />
+          <ListRow
             icon="phone-portrait-outline"
             label={t.account.devices}
             onPress={() => router.push('/sessions')}

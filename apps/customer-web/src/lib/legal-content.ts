@@ -113,7 +113,14 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           ],
         },
         {
-          heading: '8. Droit applicable',
+          heading: '8. Contenus publiés et charte de la communauté',
+          paragraphs: [
+            'Avis, questions, réponses et fiches produits doivent rester respectueux, exacts et utiles. Atlas DZ ne tolère aucun contenu insultant, haineux, discriminatoire, violent, sexuel, trompeur, ni aucune information privée d’autrui (numéro, adresse). Un compte ou un vendeur qui en publie est suspendu.',
+            'Chacun peut signaler un contenu ou une boutique depuis le bouton « ⋯ », masquer les avis et questions d’une personne, et bloquer une boutique. L’équipe Atlas DZ examine les signalements sous 24 heures et retire les contenus contraires à ces règles.',
+          ],
+        },
+        {
+          heading: '9. Droit applicable',
           paragraphs: [
             'Les présentes conditions sont soumises au droit algérien, notamment à la loi n° 18-05 relative au commerce électronique.',
           ],
@@ -232,7 +239,14 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           ],
         },
         {
-          heading: '8. القانون المطبق',
+          heading: '8. المحتوى المنشور وميثاق المجتمع',
+          paragraphs: [
+            'يجب أن تبقى التقييمات والأسئلة والإجابات وبطاقات المنتجات محترمة وصحيحة ومفيدة. لا تقبل Atlas DZ أي محتوى مسيء أو يحض على الكراهية أو تمييزي أو عنيف أو جنسي أو مضلل، ولا أي معلومة خاصة عن الغير (رقم، عنوان). يُعلَّق الحساب أو البائع الذي ينشر ذلك.',
+            'يمكن لكل مستخدم الإبلاغ عن محتوى أو متجر عبر زر «⋯»، وإخفاء تقييمات وأسئلة شخص ما، وحظر متجر. يراجع فريق Atlas DZ البلاغات خلال 24 ساعة ويحذف المحتوى المخالف لهذه القواعد.',
+          ],
+        },
+        {
+          heading: '9. القانون المطبق',
           paragraphs: [
             'تخضع هذه الشروط للقانون الجزائري، لا سيما القانون رقم 18-05 المتعلق بالتجارة الإلكترونية.',
           ],

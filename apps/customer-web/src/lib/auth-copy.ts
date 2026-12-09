@@ -23,6 +23,11 @@ export const authCopy = {
     exists: 'Un compte existe déjà avec cet e-mail. Connectez-vous.',
     weak: 'Mot de passe trop faible : au moins 10 caractères variés, sans votre e-mail.',
     format: 'Vérifiez l’adresse e-mail et le mot de passe.',
+    terms: 'Acceptez les conditions pour créer votre compte.',
+    termsLabel: 'J’accepte les conditions d’utilisation et la charte de la communauté.',
+    termsRule:
+      'Atlas DZ ne tolère aucun contenu insultant, haineux, choquant ou trompeur. Un compte qui en publie est suspendu.',
+    termsLink: 'Lire les conditions',
     seller: 'Ce compte est un compte vendeur. Connectez-vous depuis l’Espace vendeur.',
     limited: 'Trop de tentatives. Réessayez dans quelques minutes.',
     unavailable: 'Service momentanément indisponible. Réessayez.',
@@ -70,6 +75,11 @@ export const authCopy = {
     exists: 'An account already exists with this email. Sign in.',
     weak: 'Password too weak: at least 10 varied characters, without your email.',
     format: 'Check the email address and the password.',
+    terms: 'Accept the terms to create your account.',
+    termsLabel: 'I accept the terms of use and the community rules.',
+    termsRule:
+      'Atlas DZ does not tolerate insulting, hateful, shocking or misleading content. Accounts that post it are suspended.',
+    termsLink: 'Read the terms',
     seller: 'This is a seller account. Sign in from the Seller Center.',
     limited: 'Too many attempts. Try again in a few minutes.',
     unavailable: 'Service briefly unavailable. Try again.',
@@ -113,6 +123,11 @@ export const authCopy = {
     exists: 'يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول.',
     weak: 'كلمة المرور ضعيفة: 10 أحرف متنوعة على الأقل ودون بريدك الإلكتروني.',
     format: 'تحقق من البريد الإلكتروني وكلمة المرور.',
+    terms: 'وافق على الشروط لإنشاء حسابك.',
+    termsLabel: 'أوافق على شروط الاستخدام وميثاق المجتمع.',
+    termsRule:
+      'لا تقبل Atlas DZ أي محتوى مسيء أو يحض على الكراهية أو صادم أو مضلل. يُعلَّق الحساب الذي ينشره.',
+    termsLink: 'قراءة الشروط',
     seller: 'هذا حساب بائع. سجّل الدخول من فضاء البائع.',
     limited: 'محاولات كثيرة. أعد المحاولة بعد بضع دقائق.',
     unavailable: 'الخدمة غير متاحة مؤقتًا. أعد المحاولة.',
@@ -139,6 +154,7 @@ export const authCopy = {
 } as const;
 
 export type AuthError =
+  | 'terms'
   | 'invalid'
   | 'exists'
   | 'weak'
