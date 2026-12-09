@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Star,
   SquaresFour,
+  List,
   Storefront,
   Tag,
   Ticket,
@@ -174,6 +175,68 @@ function NavGroup({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Phones: a bottom bar with the most used sections and « Menu », which opens every section as a
+ * grouped list, like an app. No script: a <details> element, remounted on each page so it
+ * starts closed. The side menu stays for wider screens.
+ */
+function MobileNav({
+  tabs,
+  groups,
+  currentPath,
+  locale,
+}: {
+  readonly tabs: readonly NavItem[];
+  readonly groups: readonly { readonly title: string; readonly items: readonly NavItem[] }[];
+  readonly currentPath: string;
+  readonly locale: Locale;
+}) {
+  const label = lang(locale, 'Menu', 'القائمة', 'Menu');
+  return (
+    <nav className="mobile-tabs" aria-label={lang(locale, 'Navigation', 'التنقل', 'Navigation')}>
+      {tabs.map(({ path, label: name, Icon, prefix, count }) => {
+        const active = prefix ? currentPath.startsWith(path) : currentPath === path;
+        return (
+          <Link
+            key={path}
+            className={active ? 'mobile-tab active' : 'mobile-tab'}
+            href={href(path, locale)}
+            aria-current={active ? 'page' : undefined}
+          >
+            <span className="mobile-tab__icon">
+              <Icon aria-hidden="true" size={24} weight={active ? 'fill' : 'regular'} />
+              {count !== undefined && count > 0 && (
+                <span className="mobile-tab__count">{count > 99 ? '99+' : count}</span>
+              )}
+            </span>
+            <span className="mobile-tab__label">{name}</span>
+          </Link>
+        );
+      })}
+      <details className="mobile-menu" key={currentPath}>
+        <summary className="mobile-tab">
+          <span className="mobile-tab__icon">
+            <List aria-hidden="true" size={24} />
+          </span>
+          <span className="mobile-tab__label">{label}</span>
+        </summary>
+        <div className="mobile-menu__sheet">
+          <p className="mobile-menu__title">{label}</p>
+          {groups.map((group, index) => (
+            <NavGroup
+              key={group.title || `group-${index}`}
+              title={group.title}
+              items={group.items}
+              currentPath={currentPath}
+              locale={locale}
+            />
+          ))}
+        </div>
+      </details>
+    </nav>
   );
 }
 
@@ -390,6 +453,30 @@ export async function Shell({
         )}
         <InstallApp locale={locale} />
       </aside>
+      {signedIn && (
+        <MobileNav
+          tabs={
+            isStaff
+              ? [
+                  staffGroups.flatMap((g2) => g2.items).find((i) => i.path === '/admin'),
+                  staffGroups
+                    .flatMap((g2) => g2.items)
+                    .find((i) => i.path === '/moderation/sellers'),
+                  staffGroups
+                    .flatMap((g2) => g2.items)
+                    .find((i) => i.path === '/moderation/products'),
+                ].filter((item): item is NavItem => item !== undefined)
+              : shop.filter((item) => ['/', '/orders', '/products'].includes(item.path))
+          }
+          groups={[
+            ...(kind !== 'staff' ? [{ title: g.shop, items: shop }] : []),
+            ...(kind !== 'seller' ? staffGroups : []),
+            { title: '', items: common },
+          ]}
+          currentPath={currentPath}
+          locale={locale}
+        />
+      )}
       <div className="main-column">
         <header className="topbar">
           {crumbGroup && crumb ? (
