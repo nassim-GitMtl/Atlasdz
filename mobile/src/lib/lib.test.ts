@@ -98,12 +98,11 @@ describe('delivery contact', () => {
       city: 'Tlemcen',
     };
     assert.equal(contactErrors(good).size, 0);
-    assert.deepEqual([...contactErrors(emptyContact)].sort(), [
-      'addressLine',
-      'city',
-      'phone',
-      'recipientName',
-    ]);
+    // Address and town are optional (simple checkout), but checked when given.
+    assert.deepEqual([...contactErrors(emptyContact)].sort(), ['phone', 'recipientName']);
+    assert.ok(contactErrors({ ...good, addressLine: 'ab' }).has('addressLine'));
+    assert.ok(contactErrors({ ...good, city: 'x' }).has('city'));
+    assert.equal(contactErrors({ ...good, addressLine: '', city: '' }).size, 0);
     assert.ok(contactErrors({ ...good, phone: '12-34' }).has('phone'));
     // The courier note is optional, short and on one line.
     assert.equal(contactErrors({ ...good, note: '' }).size, 0);

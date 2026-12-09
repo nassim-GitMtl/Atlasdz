@@ -57,7 +57,7 @@ export const addressKey = (address: SavedAddress) =>
   [
     address.contact.recipientName.trim().toLowerCase(),
     address.contact.phone,
-    address.contact.addressLine.trim().toLowerCase(),
+    (address.contact.addressLine ?? '').trim().toLowerCase(),
     address.destinationId,
   ].join('|');
 

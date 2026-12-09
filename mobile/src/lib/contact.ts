@@ -15,8 +15,11 @@ export function contactErrors(contact: DeliveryContact): Set<keyof DeliveryConta
     value.trim().length >= min && value.trim().length <= max;
   if (!length(contact.recipientName, 2, 120)) bad.add('recipientName');
   if (!/^\+?[0-9]{7,15}$/.test(normalizePhone(contact.phone))) bad.add('phone');
-  if (!length(contact.addressLine, 5, 240)) bad.add('addressLine');
-  if (!length(contact.city, 2, 120)) bad.add('city');
+  // Optional since the simple checkout (the courier calls for the exact place): checked when given.
+  const address = contact.addressLine?.trim() ?? '';
+  if (address !== '' && !length(address, 5, 240)) bad.add('addressLine');
+  const city = contact.city?.trim() ?? '';
+  if (city !== '' && !length(city, 2, 120)) bad.add('city');
   // The courier note is optional: empty is fine, otherwise 2–200 characters on one line.
   const note = contact.note?.trim() ?? '';
   if (note !== '' && (!length(note, 2, 200) || /[\r\n]/.test(note))) bad.add('note');

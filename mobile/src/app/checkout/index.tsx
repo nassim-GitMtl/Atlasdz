@@ -179,8 +179,8 @@ export default function CheckoutScreen() {
       const deliveryContact = {
         recipientName: contact.recipientName.trim(),
         phone: normalizePhone(contact.phone),
-        addressLine: contact.addressLine.trim(),
-        city: contact.city.trim(),
+        ...(contact.addressLine?.trim() ? { addressLine: contact.addressLine.trim() } : {}),
+        ...(contact.city?.trim() ? { city: contact.city.trim() } : {}),
         ...(contact.note?.trim() ? { note: contact.note.trim() } : {}),
       };
       const code = coupon.trim().toUpperCase();
@@ -238,7 +238,9 @@ export default function CheckoutScreen() {
                       {address.contact.recipientName}
                     </Text>
                     <Text style={styles.chipText} numberOfLines={1}>
-                      {address.contact.addressLine}, {address.destinationLabel}
+                      {address.contact.addressLine
+                        ? `${address.contact.addressLine}, ${address.destinationLabel}`
+                        : address.destinationLabel}
                     </Text>
                   </Pressable>
                 ))}
