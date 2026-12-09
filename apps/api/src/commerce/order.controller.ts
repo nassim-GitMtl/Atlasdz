@@ -97,6 +97,7 @@ export class CheckoutController {
           input.data.acceptPreorder === true,
           input.data.couponCodes ?? [],
           input.data.deliveryMode ?? 'HOME',
+          input.data.courierChoices ?? [],
         ),
       ),
     );

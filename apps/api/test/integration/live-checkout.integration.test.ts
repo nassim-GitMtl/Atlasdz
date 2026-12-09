@@ -1257,6 +1257,94 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       })
       .expect(409);
     assert.equal(noStopDesk.body.code, 'DELIVERY_UNAVAILABLE');
+    // Atlas DZ's couriers: the customer picks one per shop's parcel, priced from the shop's
+    // pickup wilaya plus the Atlas DZ fee; the office must be one of the courier's.
+    {
+      const sellerId = offer.body.sellerId as string;
+      const commune = await pool.query<{ code: string; wilaya_code: string }>(
+        `SELECT c.code, w.code AS wilaya_code FROM locations.communes c
+           JOIN locations.wilayas w ON w.id = c.wilaya_id WHERE c.id = $1`,
+        [destination.id],
+      );
+      const row = commune.rows[0];
+      assert.ok(row);
+      const wilaya = Number(/^ons2021-(\d{2})\d{2}/.exec(row.code)?.[1] ?? row.wilaya_code);
+      await pool.query('UPDATE sellers.sellers SET pickup_commune_id = $1 WHERE id = $2', [
+        destination.id,
+        sellerId,
+      ]);
+      const owner = await pool.query<{ id: string }>(
+        'SELECT user_id AS id FROM identity.password_credentials LIMIT 1',
+      );
+      const account = await pool.query<{ id: string }>(
+        `INSERT INTO platform.courier_accounts
+           (provider, name, credentials, enabled, status, synced_at, connected_by)
+         VALUES ('yalidine', 'Yalidine', $1, true, 'OK', clock_timestamp(), $2) RETURNING id`,
+        [Buffer.alloc(40, 1), owner.rows[0]?.id],
+      );
+      const accountId = account.rows[0]?.id;
+      await pool.query(
+        `INSERT INTO platform.courier_rates
+           (account_id, from_wilaya, to_wilaya, commune_id, home_minor, desk_minor)
+         VALUES ($1, $2, $2, $3, 65000, 40000)`,
+        [accountId, wilaya, destination.id],
+      );
+      await pool.query(
+        `INSERT INTO platform.courier_desks (account_id, desk_key, to_wilaya, commune_id, name, address)
+         VALUES ($1, '77', $2, $3, 'Bureau test', '1 rue')`,
+        [accountId, wilaya, destination.id],
+      );
+      await pool.query(
+        'UPDATE platform.delivery_fee_settings SET fee_minor = 5000, fee_bps = 0, round_to_minor = 1000',
+      );
+      const options = await http()
+        .get(
+          `/api/v1/catalog/delivery/options?destinationId=${destination.id}&sellerIds=${sellerId}`,
+        )
+        .expect(200);
+      assert.deepEqual(
+        options.body.sellers[sellerId].map((o: { mode: string; priceMinor: number }) => [
+          o.mode,
+          o.priceMinor,
+        ]),
+        [
+          ['DESK', 45000],
+          ['HOME', 70000],
+        ],
+      );
+      const contact = { recipientName: 'Amina B.', phone: '+213555000000' };
+      const ask = (choice: object) =>
+        http()
+          .post('/api/v1/checkout/quotes')
+          .set(bearer(customer))
+          .send({
+            expectedCartVersion: filled.body.version,
+            destinationId: destination.id,
+            deliveryContact: contact,
+            courierChoices: [{ sellerId, accountId, ...choice }],
+          });
+      // Another courier's office, or a mode the courier does not offer, is refused.
+      await ask({ mode: 'DESK', deskId: '99' }).expect(409);
+      const byCourier = await ask({ mode: 'DESK', deskId: '77' }).expect(201);
+      const parcel = byCourier.body.sellers[0];
+      assert.equal(parcel.shippingFeeMinor, 45000);
+      assert.deepEqual(parcel.courier, {
+        accountId,
+        name: 'Yalidine',
+        mode: 'DESK',
+        desk: { id: '77', name: 'Bureau test', address: '1 rue' },
+        courierMinor: 40000,
+        feeMinor: 5000,
+      });
+      assert.equal(parcel.deliveryRate.mode, 'STOP_DESK');
+      await pool.query(
+        'UPDATE platform.delivery_fee_settings SET fee_minor = 0, round_to_minor = 1000',
+      );
+      await pool.query('DELETE FROM platform.courier_accounts WHERE id = $1', [accountId]);
+      await pool.query('UPDATE sellers.sellers SET pickup_commune_id = NULL WHERE id = $1', [
+        sellerId,
+      ]);
+    }
     const quote = await http()
       .post('/api/v1/checkout/quotes')
       .set(bearer(customer))

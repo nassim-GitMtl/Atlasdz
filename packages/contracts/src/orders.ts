@@ -47,6 +47,23 @@ export const DeliveryContactSchema = z
   })
   .strict();
 export type DeliveryContact = z.infer<typeof DeliveryContactSchema>;
+/** One shop's parcel sent with one of Atlas DZ's couriers (checkout). */
+export const CourierChoiceSchema = z
+  .object({
+    sellerId: UuidSchema,
+    accountId: UuidSchema,
+    mode: z.enum(['HOME', 'DESK']),
+    /** Required for DESK: the courier office (from /catalog/delivery/desks). */
+    deskId: z
+      .string()
+      .regex(/^[0-9A-Za-z_-]{1,40}$/)
+      .optional(),
+  })
+  .strict()
+  .refine((choice) => (choice.mode === 'DESK') === (choice.deskId !== undefined), {
+    message: 'An office needs a desk, home delivery none',
+  });
+export type CourierChoice = z.infer<typeof CourierChoiceSchema>;
 export const CreateCheckoutQuoteInputSchema = z
   .object({
     expectedCartVersion: z.number().int().min(1).max(2_147_483_646),
@@ -58,6 +75,8 @@ export const CreateCheckoutQuoteInputSchema = z
     couponCodes: z.array(CouponCodeSchema).min(1).max(10).optional(),
     /** Omitted: home delivery. STOP_DESK only where every seller of the cart offers it. */
     deliveryMode: DeliveryModeSchema.optional(),
+    /** Per shop: one of Atlas DZ's couriers instead of the shop's own delivery. */
+    courierChoices: z.array(CourierChoiceSchema).max(20).optional(),
   })
   .strict();
 export const CloseSellerOrderInputSchema = z
@@ -146,6 +165,29 @@ export const SellerOrderSnapshotSchema = z
       })
       .strict()
       .nullish(),
+    /**
+     * The courier the customer chose for this shop's parcel (Atlas DZ's account): its price is
+     * shippingFeeMinor, made of the courier's price and the Atlas DZ fee. Absent: the shop's
+     * own delivery.
+     */
+    courier: z
+      .object({
+        accountId: UuidSchema,
+        name: z.string().min(1).max(60),
+        mode: z.enum(['HOME', 'DESK']),
+        desk: z
+          .object({
+            id: z.string().regex(/^[0-9A-Za-z_-]{1,40}$/),
+            name: z.string().min(1).max(120),
+            address: z.string().max(300).nullable(),
+          })
+          .strict()
+          .nullable(),
+        courierMinor: z.number().int().min(0).max(100_000_000),
+        feeMinor: z.number().int().min(0).max(100_000_000),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export const CheckoutQuoteSchema = z

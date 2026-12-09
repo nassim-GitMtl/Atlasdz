@@ -12,6 +12,8 @@ import {
   ProcessSellerOrderInputSchema,
   UuidSchema,
   type CheckoutQuote,
+  type CourierChoice,
+  type DeliveryDestination,
   type CustomerOrder,
   type DeliveryContact,
   type DeliveryMode,
@@ -28,6 +30,7 @@ import {
   PostgresDeliveryRepository,
   type RatePlanSource,
   type SellerRatePlan,
+  readDeliveryDestinations,
   resolveSellerDeliveryRate,
   resolveSellerStopDesk,
 } from './delivery-repository.js';
@@ -131,6 +134,36 @@ async function clock(client: PoolClient): Promise<Date> {
 }
 // All checkout mutations lock cart -> ordered sellers -> ordered offers; offer administration
 // also acquires seller before offer. No stock is reserved by quote creation.
+/** One shop's parcel with one of Atlas DZ's couriers, as the API prices it now. */
+export interface CourierPriceRequest {
+  readonly sellerId: string;
+  readonly destinationId: string;
+  readonly accountId: string;
+  readonly mode: 'HOME' | 'DESK';
+  readonly deskId: string | null;
+}
+export interface CourierPrice {
+  readonly name: string;
+  /** What the customer pays: courierMinor + feeMinor. */
+  readonly priceMinor: number;
+  readonly courierMinor: number;
+  readonly feeMinor: number;
+  readonly desk: {
+    readonly id: string;
+    readonly name: string;
+    readonly address: string | null;
+  } | null;
+}
+/** Prices a courier choice (null: not offered for this parcel any more). */
+export type CourierPricer = (request: CourierPriceRequest) => Promise<CourierPrice | null>;
+/** How each shop's parcel travels: shop rates (one mode, or per shop) or a chosen courier. */
+interface DeliveryPlan {
+  readonly mode: DeliveryMode;
+  readonly sellerModes?: ReadonlyMap<string, DeliveryMode>;
+  readonly couriers: readonly CourierChoice[];
+  readonly pricer: CourierPricer | null;
+}
+
 async function lockedTerms(
   client: PoolClient,
   customerId: string,
@@ -138,7 +171,7 @@ async function lockedTerms(
   destinationId: string,
   live: boolean,
   couponCodes: readonly string[] = [],
-  mode: DeliveryMode = 'HOME',
+  plan: DeliveryPlan = { mode: 'HOME', couriers: [], pricer: null },
 ): Promise<SellerOrderSnapshot[]> {
   const cart = await client.query<{ row_version: number }>(
     'SELECT row_version FROM commerce.carts WHERE customer_id=$1 FOR UPDATE',
@@ -210,7 +243,46 @@ async function lockedTerms(
     });
     group.itemsSubtotalMinor += offer.priceMinor * line.quantity;
   }
+  const couriers = new Map<string, NonNullable<SellerOrderSnapshot['courier']>>();
+  let destination: DeliveryDestination | undefined;
   for (const group of groups.values()) {
+    const choice = plan.couriers.find((c) => c.sellerId === group.sellerId);
+    if (choice) {
+      // Priced by the API now (Atlas DZ's courier price + fee), never by the browser.
+      const priced = plan.pricer
+        ? await plan.pricer({
+            sellerId: group.sellerId,
+            destinationId,
+            accountId: choice.accountId,
+            mode: choice.mode,
+            deskId: choice.deskId ?? null,
+          })
+        : null;
+      destination ??= (await readDeliveryDestinations(client)).find((d) => d.id === destinationId);
+      if (!priced || !destination || (choice.mode === 'DESK') !== (priced.desk !== null))
+        throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
+      group.shippingFeeMinor = priced.priceMinor;
+      group.totalMinor = group.itemsSubtotalMinor + priced.priceMinor;
+      // The courier stands in for the shop's rate: it delivers and collects the cash.
+      group.deliveryRate = {
+        id: choice.accountId,
+        version: 1,
+        destination,
+        codCollector: 'SELLER_COURIER',
+        deliveryDays: null,
+        ...(choice.mode === 'DESK' ? { mode: 'STOP_DESK' as const } : {}),
+      };
+      couriers.set(group.sellerId, {
+        accountId: choice.accountId,
+        name: priced.name,
+        mode: choice.mode,
+        desk: priced.desk,
+        courierMinor: priced.courierMinor,
+        feeMinor: priced.feeMinor,
+      });
+      continue;
+    }
+    const mode = plan.sellerModes?.get(group.sellerId) ?? plan.mode;
     // Stop desk only if every seller of the cart offers it in the buyer's wilaya.
     const rate =
       mode === 'STOP_DESK'
@@ -280,10 +352,15 @@ async function lockedTerms(
   }
   return [...groups.values()]
     .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
-    .map((group) => ({
-      ...group,
-      items: group.items.sort((a, b) => a.offerId.localeCompare(b.offerId)),
-    }));
+    .map((group) => {
+      const courier = couriers.get(group.sellerId);
+      // Last, as in the snapshot schema (quotes compare as JSON).
+      return {
+        ...group,
+        items: group.items.sort((a, b) => a.offerId.localeCompare(b.offerId)),
+        ...(courier ? { courier } : {}),
+      };
+    });
 }
 async function evidence(
   client: PoolClient,
@@ -363,6 +440,7 @@ async function evidence(
 export class PostgresOrderRepository {
   private readonly policy: CheckoutPolicy | null;
   private readonly delivery: PostgresDeliveryRepository;
+  private readonly courierPricer: CourierPricer | null;
   constructor(
     private readonly pool: Pool,
     policy: CheckoutPolicy | null = null,
@@ -370,8 +448,13 @@ export class PostgresOrderRepository {
      * Delivery settings with checkout off (the online test copy): sellers set rates and shoppers
      * see fees, while quotes and orders stay refused (no policy).
      */
-    options: { readonly deliveryWithoutCheckout?: boolean } = {},
+    options: {
+      readonly deliveryWithoutCheckout?: boolean;
+      /** Prices Atlas DZ's courier choices (the API's platform couriers); none: refused. */
+      readonly courierPricer?: CourierPricer;
+    } = {},
   ) {
+    this.courierPricer = options.courierPricer ?? null;
     if (policy) {
       validateCheckoutPolicy(policy);
       if (policy.environment === 'local' || policy.environment === 'test')
@@ -449,6 +532,7 @@ export class PostgresOrderRepository {
     acceptPreorder = false,
     couponCodes: readonly string[] = [],
     deliveryMode: DeliveryMode = 'HOME',
+    courierChoices: readonly CourierChoice[] = [],
   ): Promise<CheckoutQuote> {
     const policy = this.enabled(customerId);
     UuidSchema.parse(destinationId);
@@ -463,7 +547,11 @@ export class PostgresOrderRepository {
         destinationId,
         realInventory(policy),
         couponCodes,
-        DeliveryModeSchema.parse(deliveryMode),
+        {
+          mode: DeliveryModeSchema.parse(deliveryMode),
+          couriers: courierChoices,
+          pricer: this.courierPricer,
+        },
       );
       // Pre-order items need the buyer's explicit acceptance of the estimated delay.
       const preorder = sellers.some((seller) => seller.items.some((item) => item.preorder));
@@ -549,8 +637,26 @@ export class PostgresOrderRepository {
         quote.destination.id,
         realInventory(policy),
         quote.couponCodes ?? [],
-        // The quoted mode, priced again: a stop desk fee change makes the quote stale.
-        quote.sellers[0]?.deliveryRate?.mode ?? 'HOME',
+        // Each shop's quoted delivery, priced again: a fee change makes the quote stale.
+        {
+          mode: 'HOME',
+          sellerModes: new Map(
+            quote.sellers.map((seller) => [seller.sellerId, seller.deliveryRate?.mode ?? 'HOME']),
+          ),
+          couriers: quote.sellers.flatMap((seller) =>
+            seller.courier
+              ? [
+                  {
+                    sellerId: seller.sellerId,
+                    accountId: seller.courier.accountId,
+                    mode: seller.courier.mode,
+                    ...(seller.courier.desk ? { deskId: seller.courier.desk.id } : {}),
+                  },
+                ]
+              : [],
+          ),
+          pricer: this.courierPricer,
+        },
       );
       const now = await clock(client);
       if (new Date(quote.expiresAt).getTime() <= now.getTime())

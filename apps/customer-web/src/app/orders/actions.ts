@@ -2,6 +2,8 @@
 import {
   CloseSellerOrderInputSchema,
   CreateCheckoutQuoteInputSchema,
+  CourierChoiceSchema,
+  type CourierChoice,
   UuidSchema,
   WriteReviewInputSchema,
 } from '@atlas/contracts';
@@ -99,6 +101,20 @@ export async function quoteAction(
     .trim()
     .toUpperCase();
   if (coupon && !/^[A-Z0-9]{4,20}$/.test(coupon)) return { error: 'coupon' };
+  // Atlas DZ's couriers chosen per shop (sellerId|accountId|HOME or DESK|office); the API
+  // prices each again and checks the office.
+  const couriers: CourierChoice[] = [];
+  for (const value of form.getAll('courier')) {
+    const [sellerId, accountId, mode, deskId] = String(value).split('|');
+    const choice = CourierChoiceSchema.safeParse({
+      sellerId,
+      accountId,
+      mode,
+      ...(mode === 'DESK' ? { deskId } : {}),
+    });
+    if (!choice.success) return { error: 'invalid' };
+    couriers.push(choice.data);
+  }
   let expectedCartVersion = input.data.expectedCartVersion;
   if (!token) {
     // Checkout without an account: the account is created now and the cookie cart moves into
@@ -128,6 +144,7 @@ export async function quoteAction(
         coupon,
         // The API prices it again and refuses it where a seller does not offer it.
         form.get('deliveryMode') === 'STOP_DESK' ? 'STOP_DESK' : 'HOME',
+        couriers,
       )
     ).id;
   } catch (error) {

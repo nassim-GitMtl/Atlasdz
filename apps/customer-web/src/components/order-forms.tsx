@@ -1,4 +1,5 @@
 'use client';
+import { CourierPicker, type ParcelChoice } from './courier-picker';
 import { useActionState, useEffect, useState } from 'react';
 import type { DeliveryContact, DeliveryDestination } from '@atlas/contracts';
 import {
@@ -174,12 +175,36 @@ export function OrderForm({
     sellers.every((seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor === 'number');
   const chosenMode =
     stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
-  const blocked = chosenMode === 'HOME' && homeBlocked;
+  // Each shop's parcel: its own delivery (home or office mode above) or an Atlas DZ courier.
+  const [parcels, setParcels] = useState<Readonly<Record<string, ParcelChoice>>>({});
+  const shopFee = (sellerId: string): number | null => {
+    const fee = feeOf(sellerId);
+    if (!fee) return null;
+    if (chosenMode === 'STOP_DESK') return fee.stopDeskFeeMinor ?? null;
+    return fee.available ? fee.shippingFeeMinor : null;
+  };
+  const byCourier = (sellerId: string) => {
+    const choice = parcels[sellerId];
+    return choice?.kind === 'COURIER' ? choice : null;
+  };
+  // Blocked: a parcel with no way to travel, or an office chosen without a desk.
+  const blocked =
+    Array.isArray(fees) &&
+    sellers.some((seller) => {
+      const courier = byCourier(seller.id);
+      if (courier) return courier.option.mode === 'DESK' && courier.deskId === null;
+      return shopFee(seller.id) === null;
+    });
+  // The "no delivery" message only when a parcel truly has no way (not a desk still to pick).
+  const noWay =
+    Array.isArray(fees) &&
+    sellers.some((seller) => !byCourier(seller.id) && shopFee(seller.id) === null);
   const total = (pick: (fee: Fee | undefined) => number | null | undefined) =>
     sellers.reduce((sum, seller) => sum + (pick(feeOf(seller.id)) ?? 0), 0);
-  // Delivery for the chosen way (home or the courier's office), shown with the total.
-  const chosenDelivery = total((fee) =>
-    chosenMode === 'STOP_DESK' ? fee?.stopDeskFeeMinor : fee?.shippingFeeMinor,
+  // Delivery for the chosen ways (shop delivery or courier per parcel), shown with the total.
+  const chosenDelivery = sellers.reduce(
+    (sum, seller) => sum + (byCourier(seller.id)?.option.priceMinor ?? shopFee(seller.id) ?? 0),
+    0,
   );
   const wilayas = [
     ...new Map(
@@ -270,6 +295,18 @@ export function OrderForm({
                 <ul>
                   {sellers.map((seller) => {
                     const fee = fees.find((item) => item.sellerId === seller.id);
+                    const courier = byCourier(seller.id);
+                    if (courier)
+                      return (
+                        <li key={seller.id}>
+                          <span>
+                            {seller.name} · {courier.option.courier}
+                          </span>
+                          <strong>
+                            <bdi>{formatMoney(courier.option.priceMinor, locale)}</bdi>
+                          </strong>
+                        </li>
+                      );
                     return (
                       <li key={seller.id} className={fee?.available ? undefined : 'is-unavailable'}>
                         <span>{seller.name}</span>
@@ -295,12 +332,21 @@ export function OrderForm({
                 fees.some((f) => f.available && f.deliveryDays) && (
                   <p>{deliveryDaysNote(locale)}</p>
                 )}
-              {blocked && (
+              {noWay && (
                 <p role="alert" className="cart-feedback">
                   {c.blocked}
                 </p>
               )}
             </div>
+          )}
+          {destinationId && (
+            <CourierPicker
+              sellers={sellers}
+              destinationId={destinationId}
+              shopFee={shopFee}
+              locale={locale}
+              onChange={setParcels}
+            />
           )}
           {stopDeskOffered && (
             <fieldset className="delivery-mode">

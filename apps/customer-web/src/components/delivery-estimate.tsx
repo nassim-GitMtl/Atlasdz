@@ -1,9 +1,10 @@
 'use client';
+import type { DeliveryOption } from '@atlas/contracts';
 import { useEffect, useState } from 'react';
 import { rememberCommune, savedCommune } from '@/lib/commune-cookie';
 import { formatMoney } from '@/lib/catalog-view';
 import { deliveryDaysLabel, deliveryDaysNote, type DeliveryDays } from '@/lib/delivery-days';
-import { contentLocale, type Locale } from '@/lib/i18n';
+import { contentLocale, lang, type Locale } from '@/lib/i18n';
 
 type Place = {
   id: string;
@@ -66,10 +67,19 @@ export function DeliveryEstimate({
   const [wilaya, setWilaya] = useState('');
   const [commune, setCommune] = useState('');
   const [fees, setFees] = useState<Fee[] | 'loading' | 'error' | null>(null);
+  // Atlas DZ's couriers per shop for the commune (approved canvas MoS7GT6tssXtYbMmMePeVo).
+  const [couriers, setCouriers] = useState<Record<string, DeliveryOption[]>>({});
 
   const loadFees = (id: string, name?: string) => {
     setCommune(id);
+    setCouriers({});
     if (!id) return setFees(null);
+    fetch(
+      `/delivery-options?${new URLSearchParams({ destinationId: id, sellerIds: sellers.map((s) => s.id).join(',') }).toString()}`,
+    )
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('options'))))
+      .then((data: { sellers: Record<string, DeliveryOption[]> }) => setCouriers(data.sellers))
+      .catch(() => setCouriers({}));
     // Remembered site-wide (header, other products, checkout).
     if (name) rememberCommune(id, name);
     setFees('loading');
@@ -203,6 +213,23 @@ export function DeliveryEstimate({
                       <small className="fee-days">
                         {deliveryDaysLabel(fee.deliveryDays, locale)}
                       </small>
+                    )}
+                    {(couriers[seller.id] ?? []).length > 0 && (
+                      <ul className="courier-prices">
+                        {(couriers[seller.id] ?? []).map((option, index) => (
+                          <li key={`${option.accountId}-${option.mode}`}>
+                            <span>
+                              {option.courier} ·{' '}
+                              {option.mode === 'DESK'
+                                ? lang(locale, 'au bureau', 'في المكتب', 'office')
+                                : lang(locale, 'à domicile', 'إلى المنزل', 'home')}
+                            </span>
+                            <strong className={index === 0 ? 'is-cheapest' : undefined}>
+                              <bdi>{formatMoney(option.priceMinor, locale)}</bdi>
+                            </strong>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </li>
                 );

@@ -55,15 +55,33 @@ export function SellerSummary({
           <p>
             {t.destination}: {snapshot.deliveryRate.destination.name[contentLocale(locale)]}
           </p>
-          {snapshot.deliveryRate.mode === 'STOP_DESK' && (
+          {snapshot.courier ? (
             <p className="stop-desk-mode">
-              {lang(
-                locale,
-                'Retrait au bureau du transporteur dans votre wilaya (stop desk) : le vendeur vous indique le bureau.',
-                'الاستلام من مكتب شركة التوصيل في ولايتك (stop desk): يُعلمك البائع بالمكتب.',
-                'Pickup at the courier office in your wilaya (stop desk): the seller tells you which office.',
-              )}
+              {snapshot.courier.desk
+                ? lang(
+                    locale,
+                    `Livré par ${snapshot.courier.name}, à retirer au bureau : ${snapshot.courier.desk.name}${snapshot.courier.desk.address ? `, ${snapshot.courier.desk.address}` : ''}.`,
+                    `يوصله ${snapshot.courier.name}، الاستلام من المكتب: ${snapshot.courier.desk.name}${snapshot.courier.desk.address ? `، ${snapshot.courier.desk.address}` : ''}.`,
+                    `Delivered by ${snapshot.courier.name}, to collect at the office: ${snapshot.courier.desk.name}${snapshot.courier.desk.address ? `, ${snapshot.courier.desk.address}` : ''}.`,
+                  )
+                : lang(
+                    locale,
+                    `Livré à domicile par ${snapshot.courier.name}.`,
+                    `يوصله ${snapshot.courier.name} إلى المنزل.`,
+                    `Delivered to your door by ${snapshot.courier.name}.`,
+                  )}
             </p>
+          ) : (
+            snapshot.deliveryRate.mode === 'STOP_DESK' && (
+              <p className="stop-desk-mode">
+                {lang(
+                  locale,
+                  'Retrait au bureau du transporteur dans votre wilaya (stop desk) : le vendeur vous indique le bureau.',
+                  'الاستلام من مكتب شركة التوصيل في ولايتك (stop desk): يُعلمك البائع بالمكتب.',
+                  'Pickup at the courier office in your wilaya (stop desk): the seller tells you which office.',
+                )}
+              </p>
+            )
           )}
           <p>
             {t.codCollector}:{' '}

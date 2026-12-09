@@ -163,7 +163,14 @@ export default function OrderScreen() {
                   </Text>
                 </View>
                 <DiscountRow discount={sellerOrder.snapshot.discount} />
-                {sellerOrder.snapshot.deliveryRate?.mode === 'STOP_DESK' ? (
+                {sellerOrder.snapshot.courier ? (
+                  <Text style={text.muted}>
+                    {sellerOrder.snapshot.courier.name} ·{' '}
+                    {sellerOrder.snapshot.courier.desk
+                      ? `${t.couriers.office} : ${sellerOrder.snapshot.courier.desk.name}${sellerOrder.snapshot.courier.desk.address ? `, ${sellerOrder.snapshot.courier.desk.address}` : ''}`
+                      : t.couriers.home}
+                  </Text>
+                ) : sellerOrder.snapshot.deliveryRate?.mode === 'STOP_DESK' ? (
                   <Text style={text.muted}>{t.checkout.stopDeskChosen}</Text>
                 ) : null}
                 {sellerOrder.shipment ? (

@@ -130,6 +130,8 @@ describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
         ['HOME', 65000, 70000, 5000],
       ],
     );
+    // The commune becomes reachable for the shop although it set no rate there.
+    assert.ok((await service.coverage([seller])).get(seller)?.includes(destination.id));
     const overview = await service.overview();
     assert.equal(overview.accounts[0]?.status, 'OK');
     assert.equal(overview.accounts[0]?.communes, 1);

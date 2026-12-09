@@ -1917,3 +1917,111 @@ select {
   font-size: 14px;
   color: #2c3442;
 }
+
+/* Checkout: choose the courier per shop's parcel (canvas MoS7GT6tssXtYbMmMePeVo) */
+.courier-picker {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+}
+.courier-picker__parcel {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.courier-picker__parcel legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.courier-picker__parcel legend strong {
+  color: var(--ink);
+}
+.courier-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.courier-option:has(input:checked) {
+  border: 2px solid var(--blue);
+  background: #eef2ff;
+}
+.courier-option input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--blue);
+}
+.courier-option__body {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.courier-option__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.courier-option__mode {
+  color: var(--muted);
+  font-size: 13px;
+}
+.courier-option__badge {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #e6f4ea;
+  color: #146c2e;
+  font-size: 11px;
+  font-weight: 700;
+}
+.courier-option__price {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.courier-desk {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.courier-desk select {
+  min-height: 46px;
+  padding: 0 10px;
+  border: 1px solid #8792a6;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+.courier-picker__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.courier-prices {
+  display: grid;
+  gap: 4px;
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.courier-prices li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.courier-prices .is-cheapest {
+  color: #146c2e;
+}

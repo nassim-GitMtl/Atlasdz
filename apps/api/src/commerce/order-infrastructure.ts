@@ -10,7 +10,8 @@ import {
   PostgresCouponRepository,
   type CheckoutPolicy,
 } from '@atlas/commerce';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { PLATFORM_COURIERS, type PlatformCourierService } from '../couriers/platform-couriers.js';
 import { SharedDatabasePool } from '../shared-database-pool.js';
 export const ORDER_REPOSITORY = Symbol('atlas.order.repository');
 export const LOCAL_CHECKOUT_POLICY = Symbol('atlas.local-checkout-policy');
@@ -52,9 +53,14 @@ export class OrderInfrastructure {
     @Inject(SharedDatabasePool) database: SharedDatabasePool,
     @Inject(LOCAL_CHECKOUT_POLICY) policy: CheckoutPolicy | null,
     @Inject(DELIVERY_WITHOUT_CHECKOUT) deliveryWithoutCheckout: boolean,
+    // Atlas DZ's couriers (absent without the identity key: courier choices are refused).
+    @Optional() @Inject(PLATFORM_COURIERS) couriers: PlatformCourierService | null = null,
   ) {
     const pool = database.pool;
-    this.repository = new PostgresOrderRepository(pool, policy, { deliveryWithoutCheckout });
+    this.repository = new PostgresOrderRepository(pool, policy, {
+      deliveryWithoutCheckout,
+      ...(couriers ? { courierPricer: (request) => couriers.price(request) } : {}),
+    });
     this.notifications = new PostgresOrderNotificationRepository(pool);
     this.support = new PostgresSupportRepository(pool);
     this.reviews = new PostgresReviewRepository(pool);

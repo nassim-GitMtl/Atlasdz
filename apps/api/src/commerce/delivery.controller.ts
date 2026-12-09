@@ -8,7 +8,19 @@ import {
   SetSellerDeliveryRateInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Optional,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { PLATFORM_COURIERS, type PlatformCourierService } from '../couriers/platform-couriers.js';
 import {
   Public,
   getRequestPrincipal,
@@ -35,7 +47,13 @@ function seller(req: Request) {
 }
 @Controller('api/v1/delivery')
 export class DeliveryDestinationsController {
-  constructor(@Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort) {}
+  constructor(
+    @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort,
+    // Atlas DZ's couriers (absent without the identity key).
+    @Optional()
+    @Inject(PLATFORM_COURIERS)
+    private readonly couriers: PlatformCourierService | null = null,
+  ) {}
   /** Public reference data: shoppers pick their commune before any account exists. */
   @Get('destinations')
   @Public()
@@ -69,7 +87,22 @@ export class DeliveryDestinationsController {
       (ids.length === 0 || ids.length > 20 || !ids.every((id) => UuidSchema.safeParse(id).success))
     )
       throw new SafeApplicationError('VALIDATION_FAILED');
-    return mapped(async () => ({ items: await this.orders.deliveryCoverage(ids) }));
+    return mapped(async () => {
+      const items = await this.orders.deliveryCoverage(ids);
+      if (!this.couriers) return { items };
+      // Atlas DZ's couriers also reach communes from each shop's pickup wilaya.
+      const byCourier = await this.couriers.coverage(ids);
+      const merged = items.map((item) => ({
+        ...item,
+        destinationIds: [
+          ...new Set([...item.destinationIds, ...(byCourier.get(item.sellerId) ?? [])]),
+        ],
+      }));
+      for (const [sellerId, destinationIds] of byCourier)
+        if (!merged.some((item) => item.sellerId === sellerId))
+          merged.push({ sellerId, destinationIds });
+      return { items: merged };
+    });
   }
 }
 @Controller('api/v1/seller/delivery')

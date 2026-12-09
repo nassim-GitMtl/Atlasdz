@@ -282,6 +282,58 @@ export class PlatformCourierService {
     await this.audit(staffId, 'courier.platform_removed', id, {}, correlationId);
   }
 
+  /**
+   * Communes each shop's parcels can reach with Atlas DZ's couriers (from its pickup wilaya), so
+   * pickers offer them although the shop does not deliver there itself. All approved shops
+   * without `sellerIds`.
+   */
+  public async coverage(sellerIds?: readonly string[]): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const { rows: sellers } = await this.pool.query<{
+      id: string;
+      code: string;
+      wilaya_code: string;
+    }>(
+      `SELECT s.id, c.code, w.code AS wilaya_code FROM sellers.sellers s
+         JOIN locations.communes c ON c.id = s.pickup_commune_id
+         JOIN locations.wilayas w ON w.id = c.wilaya_id
+        WHERE s.status = 'APPROVED' AND ($1::uuid[] IS NULL OR s.id = ANY($1::uuid[]))`,
+      [sellerIds ?? null],
+    );
+    if (sellers.length === 0) return result;
+    const fees = await this.fees();
+    let communes: CommuneRow[] | null = null;
+    const byOrigin = new Map<number, string[]>();
+    for (const seller of sellers) {
+      const origin = courierWilaya(seller);
+      let reached = byOrigin.get(origin);
+      if (!reached) {
+        const { rows } = await this.pool.query<{ commune_id: string | null; to_wilaya: number }>(
+          `SELECT DISTINCT r.commune_id, r.to_wilaya FROM platform.courier_rates r
+             JOIN platform.courier_accounts a ON a.id = r.account_id
+            WHERE a.enabled AND a.status = 'OK'
+              AND a.synced_at > clock_timestamp() - make_interval(days => $2)
+              AND r.from_wilaya IN ($1, 0)
+              AND (r.home_minor IS NOT NULL OR (r.desk_minor IS NOT NULL AND a.provider <> 'ecotrack'))`,
+          [origin, fees.staleDays],
+        );
+        const ids = new Set(rows.flatMap((row) => (row.commune_id ? [row.commune_id] : [])));
+        const wholeWilayas = new Set(
+          rows.filter((row) => !row.commune_id).map((row) => row.to_wilaya),
+        );
+        if (wholeWilayas.size > 0) {
+          communes ??= await this.communes();
+          for (const commune of communes)
+            if (wholeWilayas.has(courierWilaya(commune))) ids.add(commune.id);
+        }
+        reached = [...ids];
+        byOrigin.set(origin, reached);
+      }
+      result.set(seller.id, reached);
+    }
+    return result;
+  }
+
   /** The shop's pickup commune (couriers' prices are counted from its wilaya), or null. */
   public async pickup(sellerId: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ pickup_commune_id: string | null }>(
@@ -597,6 +649,48 @@ export class PlatformCourierService {
       result[seller.id] = options.sort((a, b) => a.priceMinor - b.priceMinor);
     }
     return result;
+  }
+
+  /**
+   * Checkout: the current price of one choice (same rule as `options`), with the chosen office
+   * for DESK (it must be one of the courier's offices in the customer's wilaya). Null: not
+   * offered for this parcel any more.
+   */
+  public async price(request: {
+    sellerId: string;
+    destinationId: string;
+    accountId: string;
+    mode: 'HOME' | 'DESK';
+    deskId: string | null;
+  }) {
+    const option = (await this.options(request.destinationId, [request.sellerId]))[
+      request.sellerId
+    ]?.find((o) => o.accountId === request.accountId && o.mode === request.mode);
+    if (!option) return null;
+    let desk: { id: string; name: string; address: string | null } | null = null;
+    if (request.mode === 'DESK') {
+      const destination = await this.destination(request.destinationId);
+      if (!destination || !request.deskId) return null;
+      const { rows } = await this.pool.query<{
+        desk_key: string;
+        name: string;
+        address: string | null;
+      }>(
+        `SELECT desk_key, name, address FROM platform.courier_desks
+          WHERE account_id = $1 AND desk_key = $2 AND to_wilaya = $3`,
+        [request.accountId, request.deskId, courierWilaya(destination)],
+      );
+      const row = rows[0];
+      if (!row) return null;
+      desk = { id: row.desk_key, name: row.name, address: row.address };
+    }
+    return {
+      name: option.courier,
+      priceMinor: option.priceMinor,
+      courierMinor: option.courierMinor,
+      feeMinor: option.feeMinor,
+      desk,
+    };
   }
 
   /**

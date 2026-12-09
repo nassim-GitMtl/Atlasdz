@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
@@ -23,6 +23,7 @@ import type {
   DeliveryDestination,
 } from '@/lib/types';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
+import { CourierPicker, courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
 import { OptionChips } from '@/components/option-chips';
 import { useRequest } from '@/lib/use-request';
 
@@ -137,7 +138,26 @@ export default function CheckoutScreen() {
     sellerIds.every((id) => typeof feeOf(id)?.stopDeskFeeMinor === 'number');
   const chosenMode =
     stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
-  const blocked = chosenMode === 'HOME' && homeBlocked;
+  // Each shop's parcel: its own delivery (mode above) or one of Atlas DZ's couriers.
+  const [parcels, setParcels] = useState<Readonly<Record<string, ParcelChoice>>>({});
+  const shopFee = useCallback(
+    (sellerId: string): number | null => {
+      const fee = currentFees?.find((item) => item.sellerId === sellerId);
+      if (!fee) return null;
+      if (chosenMode === 'STOP_DESK') return fee.stopDeskFeeMinor ?? null;
+      return fee.available ? fee.shippingFeeMinor : null;
+    },
+    [currentFees, chosenMode],
+  );
+  // Blocked: a parcel with no way to travel, or an office chosen without a desk.
+  const blocked =
+    currentFees !== undefined &&
+    sellerIds.some((id) => {
+      const choice = parcels[id];
+      if (choice?.kind === 'COURIER')
+        return choice.option.mode === 'DESK' && choice.deskId === null;
+      return shopFee(id) === null;
+    });
   const feeTotal = (pick: 'shippingFeeMinor' | 'stopDeskFeeMinor') =>
     sellerIds.reduce((sum, id) => sum + (feeOf(id)?.[pick] ?? 0), 0);
 
@@ -193,6 +213,10 @@ export default function CheckoutScreen() {
           ...(acceptPreorder ? { acceptPreorder: true } : {}),
           // The API prices it again and refuses it where a seller does not offer it.
           ...(chosenMode === 'STOP_DESK' ? { deliveryMode: 'STOP_DESK' } : {}),
+          // Atlas DZ's couriers, priced again by the API (office checked there too).
+          ...(courierChoicesOf(parcels).length > 0
+            ? { courierChoices: courierChoicesOf(parcels) }
+            : {}),
         },
       });
       library.rememberAddress({
@@ -311,6 +335,14 @@ export default function CheckoutScreen() {
                 </>
               ) : null}
             </Card>
+          ) : null}
+          {commune && currentFees ? (
+            <CourierPicker
+              sellers={sellerList.data ?? []}
+              destinationId={commune.id}
+              shopFee={shopFee}
+              onChange={setParcels}
+            />
           ) : null}
           <Text style={text.heading}>{t.checkout.contact}</Text>
           {guest ? (

@@ -164,7 +164,7 @@ Atlas DZ fee on top of courier prices; one courier choice per shop's parcel.
 - [x] D1 Platform courier accounts (sealed keys), nightly sync of communes, offices, prices;
       fee settings; Admin › Livraison › Transporteurs + Grille des prix
 - [x] D2 Shop pickup commune (Seller Center › Livraison; required for courier prices)
-- [ ] D3 Checkout: per-shop courier choice (home/office + office picker), price = courier
+- [x] D3 Checkout: per-shop courier choice (home/office + office picker), price = courier
       price from pickup wilaya + Atlas fee; recorded on the order; product page price table
       (shop + app)
 - [ ] D4 Parcel creation with the chosen courier on the Atlas DZ account

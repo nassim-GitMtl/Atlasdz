@@ -228,18 +228,37 @@ export default async function OrderDetail({
           {result.order.snapshot.deliveryRate && (
             <div className="notice">
               <p>{localized(result.order.snapshot.deliveryRate.destination.name, locale)}</p>
-              {result.order.snapshot.deliveryRate.mode === 'STOP_DESK' && (
+              {result.order.snapshot.courier && (
                 <p>
                   <strong>
                     {lang(
                       locale,
-                      'Le client a choisi le retrait au bureau du transporteur (stop desk) dans sa wilaya.',
-                      'اختار الزبون الاستلام من مكتب شركة التوصيل (stop desk) في ولايته.',
-                      'The customer chose to collect at the courier office (stop desk) in their wilaya.',
+                      `Transporteur choisi par le client : ${result.order.snapshot.courier.name} (compte Atlas DZ), ${result.order.snapshot.courier.desk ? `au bureau ${result.order.snapshot.courier.desk.name}` : 'à domicile'}.`,
+                      `الناقل الذي اختاره الزبون: ${result.order.snapshot.courier.name} (حساب Atlas DZ)، ${result.order.snapshot.courier.desk ? `في المكتب ${result.order.snapshot.courier.desk.name}` : 'إلى المنزل'}.`,
+                      `Courier chosen by the customer: ${result.order.snapshot.courier.name} (Atlas DZ account), ${result.order.snapshot.courier.desk ? `at the office ${result.order.snapshot.courier.desk.name}` : 'to the door'}.`,
                     )}
-                  </strong>
+                  </strong>{' '}
+                  {lang(
+                    locale,
+                    `Prix du transporteur ${money(result.order.snapshot.courier.courierMinor, locale)} + frais Atlas DZ ${money(result.order.snapshot.courier.feeMinor, locale)}.`,
+                    `سعر الناقل ${money(result.order.snapshot.courier.courierMinor, locale)} + رسوم Atlas DZ ${money(result.order.snapshot.courier.feeMinor, locale)}.`,
+                    `Courier price ${money(result.order.snapshot.courier.courierMinor, locale)} + Atlas DZ fee ${money(result.order.snapshot.courier.feeMinor, locale)}.`,
+                  )}
                 </p>
               )}
+              {!result.order.snapshot.courier &&
+                result.order.snapshot.deliveryRate.mode === 'STOP_DESK' && (
+                  <p>
+                    <strong>
+                      {lang(
+                        locale,
+                        'Le client a choisi le retrait au bureau du transporteur (stop desk) dans sa wilaya.',
+                        'اختار الزبون الاستلام من مكتب شركة التوصيل (stop desk) في ولايته.',
+                        'The customer chose to collect at the courier office (stop desk) in their wilaya.',
+                      )}
+                    </strong>
+                  </p>
+                )}
               <p>
                 {deliveryCopy[locale].collector}{' '}
                 {deliveryCopy[locale][result.order.snapshot.deliveryRate.codCollector]}

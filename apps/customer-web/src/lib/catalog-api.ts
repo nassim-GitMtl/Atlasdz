@@ -3,6 +3,8 @@ import {
   SponsoredClickSchema,
   SponsoredListSchema,
   DeliveryFeesSchema,
+  DeliveryOptionsSchema,
+  CourierDeskListSchema,
   CatalogProductListSchema,
   CatalogProductSchema,
   CatalogCategoryListSchema,
@@ -227,6 +229,30 @@ export async function getDeliveryFees(destinationId: string, sellerIds: readonly
       `/api/v1/delivery/fees?${params.toString()}`,
       DeliveryFeesSchema,
       'delivery fees',
+    )
+  ).items;
+}
+
+/** Atlas DZ's couriers that reach the commune, per shop (price includes the Atlas DZ fee). */
+export async function getDeliveryOptions(destinationId: string, sellerIds: readonly string[]) {
+  const params = new URLSearchParams({ destinationId, sellerIds: sellerIds.join(',') });
+  return (
+    await requestJson(
+      `/api/v1/catalog/delivery/options?${params.toString()}`,
+      DeliveryOptionsSchema,
+      'delivery options',
+    )
+  ).sellers;
+}
+
+/** A courier's offices in the customer's wilaya, their commune first. */
+export async function getCourierDesks(accountId: string, destinationId: string) {
+  const params = new URLSearchParams({ accountId, destinationId });
+  return (
+    await requestJson(
+      `/api/v1/catalog/delivery/desks?${params.toString()}`,
+      CourierDeskListSchema,
+      'courier offices',
     )
   ).items;
 }
