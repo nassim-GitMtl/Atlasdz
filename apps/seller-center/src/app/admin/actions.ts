@@ -33,6 +33,11 @@ import {
   updateCategory,
   inviteStaff,
   removeStaff,
+  connectPlatformCourier,
+  updatePlatformCourier,
+  refreshPlatformCourier,
+  removePlatformCourier,
+  saveDeliveryFees,
 } from '@/lib/admin';
 import { setAutoApprove } from '@/lib/api';
 import { parseDinars, parseStock } from '@/lib/quick-edit';
@@ -466,4 +471,70 @@ export async function categoryCommissionAction(
   const rate = bps(str(form, 'commission'));
   if (!UUID.test(id) || rate === undefined) return { error: 'invalid' };
   return run((token) => setCategoryCommission(token, id, rate));
+}
+
+// Admin › Livraison: Atlas DZ's courier accounts (keys go straight to the API, sealed there).
+const PROVIDERS = new Set(['yalidine', 'guepex', 'ecotrack']);
+export async function connectCourierAction(_s: AdminState, form: FormData) {
+  const provider = str(form, 'provider');
+  const name = str(form, 'name');
+  const host = str(form, 'host').toLowerCase();
+  const apiId = str(form, 'apiId');
+  const key = str(form, 'token');
+  if (!PROVIDERS.has(provider) || name.length < 2 || key.length < 8)
+    return { error: 'invalid' as const };
+  if (provider === 'ecotrack' ? !/^[a-z0-9][a-z0-9-]{1,38}\.ecotrack\.dz$/.test(host) : !apiId)
+    return { error: 'invalid' as const };
+  return run((token) =>
+    connectPlatformCourier(token, {
+      provider,
+      name,
+      token: key,
+      ...(provider === 'ecotrack' ? { host } : { apiId }),
+    }),
+  );
+}
+export async function courierEnabledAction(_s: AdminState, form: FormData) {
+  const id = str(form, 'id');
+  if (!UUID.test(id)) return { error: 'invalid' as const };
+  return run((token) =>
+    updatePlatformCourier(token, id, { enabled: str(form, 'enabled') === 'yes' }),
+  );
+}
+export async function courierRefreshAction(_s: AdminState, form: FormData) {
+  const id = str(form, 'id');
+  if (!UUID.test(id)) return { error: 'invalid' as const };
+  return run((token) => refreshPlatformCourier(token, id));
+}
+export async function courierRemoveAction(_s: AdminState, form: FormData) {
+  const id = str(form, 'id');
+  if (!UUID.test(id) || str(form, 'confirm') !== 'yes') return { error: 'invalid' as const };
+  return run((token) => removePlatformCourier(token, id));
+}
+export async function deliveryFeesAction(_s: AdminState, form: FormData) {
+  const feeDzd = Number(str(form, 'feeDzd').replace(',', '.'));
+  const percent = Number(str(form, 'feePercent').replace(',', '.') || '0');
+  const roundToMinor = Number(str(form, 'roundToMinor'));
+  const staleDays = Number(str(form, 'staleDays'));
+  if (
+    !Number.isFinite(feeDzd) ||
+    feeDzd < 0 ||
+    feeDzd > 100_000 ||
+    !Number.isFinite(percent) ||
+    percent < 0 ||
+    percent > 50 ||
+    ![0, 100, 1000, 5000, 10000].includes(roundToMinor) ||
+    !Number.isInteger(staleDays) ||
+    staleDays < 1 ||
+    staleDays > 60
+  )
+    return { error: 'invalid' as const };
+  return run((token) =>
+    saveDeliveryFees(token, {
+      feeMinor: Math.round(feeDzd * 100),
+      feeBps: Math.round(percent * 100),
+      roundToMinor,
+      staleDays,
+    }),
+  );
 }

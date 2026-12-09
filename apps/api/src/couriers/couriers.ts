@@ -210,9 +210,16 @@ export function readStatus(provider: CourierProvider, status: string): ParcelSta
   return { status: status.slice(0, 120), stage, final: FINAL_STAGES.has(stage) || abandoned };
 }
 
-/** Yalidine: `api.yalidine.app/v1`, headers X-API-ID / X-API-TOKEN. */
-export function yalidine(fetcher: HttpFetch = fetch) {
-  const base = 'https://api.yalidine.app/v1';
+/** Yalidine's API address. */
+export const YALIDINE_BASE = 'https://api.yalidine.app/v1';
+/**
+ * Guepex (same group, same API). Not yet confirmed with a real account: connecting checks the
+ * key, so a wrong address fails visibly (CREDENTIALS_REFUSED or UNAVAILABLE).
+ */
+export const GUEPEX_BASE = 'https://api.guepex.app/v1';
+
+/** Yalidine and Guepex: `<base>/…`, headers X-API-ID / X-API-TOKEN. */
+export function yalidine(fetcher: HttpFetch = fetch, base: string = YALIDINE_BASE) {
   const headers = (credentials: CourierCredentials) => ({
     'X-API-ID': credentials.apiId ?? '',
     'X-API-TOKEN': credentials.token,

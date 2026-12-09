@@ -17,6 +17,7 @@ import { OutboxDispatcher } from './notifications/outbox-dispatcher.js';
 import { pushNotifierFromEnv } from './notifications/push.js';
 import { InMemoryRateLimiter } from './rate-limit/in-memory-rate-limiter.js';
 import { SharedDatabasePool } from './shared-database-pool.js';
+import { PLATFORM_COURIERS, type PlatformCourierService } from './couriers/platform-couriers.js';
 
 /**
  * The API as one serverless function (the Vercel test copy). The Nest application is built once
@@ -98,6 +99,12 @@ async function build(): Promise<Ready> {
       reminders: await dispatcher.remind(),
       expired: live || pilot ? await orders.expireDue() : 0,
       parcels: (await couriers.syncStatuses()).read,
+      // Atlas DZ's courier prices: a few seconds of reading per tick (couriers limit the pace).
+      courierPrices: await app
+        .get<PlatformCourierService>(PLATFORM_COURIERS, { strict: false })
+        .step()
+        .then((r) => r.read)
+        .catch(() => 0),
       ...(await app.get<BillingService>(BILLING).tick()),
     }),
   };

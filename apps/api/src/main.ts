@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import { createApiApplication } from './bootstrap/http.js';
 import { ORDER_REPOSITORY, type OrderRepositoryPort } from './commerce/order-infrastructure.js';
 import { COURIER_SERVICE, type CourierService } from './couriers/courier-service.js';
+import { PLATFORM_COURIERS, type PlatformCourierService } from './couriers/platform-couriers.js';
 import { ReadinessState } from './health/readiness-state.js';
 import { InMemoryRateLimiter } from './rate-limit/in-memory-rate-limiter.js';
 import { HttpSmsSender } from './commerce/cod-risk.js';
@@ -110,6 +111,19 @@ const parcelTimer = setInterval(() => {
     });
 }, 60_000);
 parcelTimer.unref();
+// Atlas DZ's courier prices: read in short steps (couriers limit how fast they answer).
+let priceRun: Promise<unknown> | undefined;
+const priceTimer = setInterval(() => {
+  if (priceRun) return;
+  priceRun = app
+    .get<PlatformCourierService>(PLATFORM_COURIERS, { strict: false })
+    .step()
+    .catch(() => logger.warn({ code: 'COURIER_PRICES_FAILED' }, 'courier price read failed'))
+    .finally(() => {
+      priceRun = undefined;
+    });
+}, 60_000);
+priceTimer.unref();
 // Billing: ends promotions, writes last month's statements, pauses shops with unpaid ones.
 let billingRun: Promise<unknown> | undefined;
 const billingTimer = setInterval(() => {

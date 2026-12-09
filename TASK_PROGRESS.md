@@ -155,3 +155,17 @@ Owner chose all of 1-8; sold-out promotions pause their days. Prices stay owner-
 - Couriers: docs/implementation/COURIERS.md; launch status: LAUNCH-READINESS.md.
 - Test copy: shop auto-deploys; API + Seller Center (f708366) by hand; Supabase at 000059.
 - `eas.json` preview/testflight builds point at the test copy.
+
+## Delivery: customer chooses the courier (approved canvas MoS7GT6tssXtYbMmMePeVo, 2026-12-09)
+
+Owner choices: Atlas DZ's own courier accounts; Yalidine + Guepex and Ecotrack couriers first;
+Atlas DZ fee on top of courier prices; one courier choice per shop's parcel.
+
+- [x] D1 Platform courier accounts (sealed keys), nightly sync of communes, offices, prices;
+      fee settings; Admin › Livraison › Transporteurs + Grille des prix
+- [ ] D2 Shop pickup commune (Seller Center › Livraison; required for courier prices)
+- [ ] D3 Checkout: per-shop courier choice (home/office + office picker), price = courier
+      price from pickup wilaya + Atlas fee; recorded on the order; product page price table
+      (shop + app)
+- [ ] D4 Parcel creation with the chosen courier on the Atlas DZ account
+- [ ] [owner] Open Atlas DZ accounts at Yalidine, Guepex, Ecotrack couriers; type the API keys

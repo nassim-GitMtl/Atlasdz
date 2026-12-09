@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { UuidSchema } from './primitives.js';
+import { IsoTimestampSchema, UuidSchema } from './primitives.js';
 
 /** Couriers a seller can connect (docs/implementation/COURIERS.md). */
 export const COURIER_PROVIDERS = ['yalidine', 'ecotrack'] as const;
@@ -156,3 +156,186 @@ export const CourierParcelSchema = z
   })
   .strict();
 export type CourierParcel = z.infer<typeof CourierParcelSchema>;
+
+// Atlas DZ's own courier accounts: customers choose the courier (canvas MoS7GT6tssXtYbMmMePeVo).
+export const PlatformCourierProviderSchema = z.enum(['yalidine', 'guepex', 'ecotrack']);
+export const ConnectPlatformCourierInputSchema = z
+  .object({
+    provider: PlatformCourierProviderSchema,
+    name: z.string().trim().min(2).max(60),
+    host: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9-]{1,38}\.ecotrack\.dz$/)
+      .optional(),
+    apiId: z.string().trim().min(1).max(200).optional(),
+    token: z.string().trim().min(8).max(400),
+  })
+  .strict();
+export const UpdatePlatformCourierInputSchema = z
+  .object({ enabled: z.boolean().optional(), name: z.string().trim().min(2).max(60).optional() })
+  .strict();
+export const DeliveryFeeSettingsSchema = z
+  .object({
+    feeMinor: z.number().int().min(0).max(10_000_000),
+    feeBps: z.number().int().min(0).max(5000),
+    roundToMinor: z.union([
+      z.literal(0),
+      z.literal(100),
+      z.literal(1000),
+      z.literal(5000),
+      z.literal(10000),
+    ]),
+    staleDays: z.number().int().min(1).max(60),
+  })
+  .strict();
+export type DeliveryFeeSettings = z.infer<typeof DeliveryFeeSettingsSchema>;
+export const PlatformCouriersSchema = z
+  .object({
+    accounts: z.array(
+      z
+        .object({
+          id: UuidSchema,
+          provider: PlatformCourierProviderSchema,
+          host: z.string().nullable(),
+          name: z.string(),
+          enabled: z.boolean(),
+          status: z.enum(['NEW', 'OK', 'FAILED']),
+          failure: z.string().nullable(),
+          reading: z.boolean(),
+          syncedAt: IsoTimestampSchema.nullable(),
+          connectedAt: IsoTimestampSchema,
+          communes: z.number().int(),
+          wilayas: z.number().int(),
+          desks: z.number().int(),
+        })
+        .strict(),
+    ),
+    fees: DeliveryFeeSettingsSchema,
+    /** Wilayas where approved shops hand over parcels (prices are read from each). */
+    pickupWilayas: z.number().int(),
+  })
+  .strict();
+export type PlatformCouriers = z.infer<typeof PlatformCouriersSchema>;
+export const CourierPriceGridSchema = z
+  .object({
+    fees: DeliveryFeeSettingsSchema,
+    couriers: z.array(
+      z.object({ id: UuidSchema, name: z.string(), offices: z.boolean() }).strict(),
+    ),
+    communes: z.array(
+      z
+        .object({
+          id: UuidSchema,
+          name: z.string(),
+          prices: z.array(
+            z
+              .object({
+                accountId: UuidSchema,
+                homeMinor: z.number().int().nullable(),
+                deskMinor: z.number().int().nullable(),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type CourierPriceGrid = z.infer<typeof CourierPriceGridSchema>;
+export const DeliveryOptionSchema = z
+  .object({
+    accountId: UuidSchema,
+    courier: z.string(),
+    mode: z.enum(['HOME', 'DESK']),
+    priceMinor: z.number().int().min(0),
+    courierMinor: z.number().int().min(0),
+    feeMinor: z.number().int().min(0),
+  })
+  .strict();
+export type DeliveryOption = z.infer<typeof DeliveryOptionSchema>;
+/** Per shop of the cart: the couriers that reach the customer's commune. */
+export const DeliveryOptionsSchema = z
+  .object({ sellers: z.record(UuidSchema, z.array(DeliveryOptionSchema).max(20)) })
+  .strict();
+export type DeliveryOptions = z.infer<typeof DeliveryOptionsSchema>;
+export const CourierDeskListSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            id: z.string(),
+            name: z.string(),
+            address: z.string().nullable(),
+            communeName: z.string().nullable(),
+            inCommune: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(300),
+  })
+  .strict();
+export type CourierDeskList = z.infer<typeof CourierDeskListSchema>;
+
+/** The 58 wilayas as couriers number them (before the 2026 reform), official French names. */
+export const COURIER_WILAYAS: readonly string[] = [
+  'Adrar',
+  'Chlef',
+  'Laghouat',
+  'Oum El Bouaghi',
+  'Batna',
+  'Béjaïa',
+  'Biskra',
+  'Béchar',
+  'Blida',
+  'Bouira',
+  'Tamanrasset',
+  'Tébessa',
+  'Tlemcen',
+  'Tiaret',
+  'Tizi Ouzou',
+  'Alger',
+  'Djelfa',
+  'Jijel',
+  'Sétif',
+  'Saïda',
+  'Skikda',
+  'Sidi Bel Abbès',
+  'Annaba',
+  'Guelma',
+  'Constantine',
+  'Médéa',
+  'Mostaganem',
+  "M'Sila",
+  'Mascara',
+  'Ouargla',
+  'Oran',
+  'El Bayadh',
+  'Illizi',
+  'Bordj Bou Arréridj',
+  'Boumerdès',
+  'El Tarf',
+  'Tindouf',
+  'Tissemsilt',
+  'El Oued',
+  'Khenchela',
+  'Souk Ahras',
+  'Tipaza',
+  'Mila',
+  'Aïn Defla',
+  'Naâma',
+  'Aïn Témouchent',
+  'Ghardaïa',
+  'Relizane',
+  'Timimoun',
+  'Bordj Badji Mokhtar',
+  'Ouled Djellal',
+  'Béni Abbès',
+  'In Salah',
+  'In Guezzam',
+  'Touggourt',
+  'Djanet',
+  "El M'Ghair",
+  'El Meniaa',
+];

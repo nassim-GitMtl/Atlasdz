@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import { Client, Pool } from 'pg';
+import { runMigrations, seedSyntheticData } from '@atlas/database';
+import { seedSyntheticCatalog, SYNTHETIC_CATALOG_IDS } from '@atlas/catalog';
+import { seedReferenceDeliveryDestinations } from '@atlas/commerce';
+import {
+  courierWilaya,
+  finalPrice,
+  PlatformCourierService,
+} from '../../src/couriers/platform-couriers.js';
+
+describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
+  const source = process.env['DATABASE_URL'];
+  if (!source) throw new Error('DATABASE_URL is required');
+  const name = `atlas_couriers_it_${randomBytes(8).toString('hex')}`;
+  const adminUrl = new URL(source);
+  adminUrl.pathname = '/postgres';
+  const testUrl = new URL(source);
+  testUrl.pathname = `/${name}`;
+  const admin = new Client({ connectionString: adminUrl.toString() });
+  let created = false;
+  let pool: Pool;
+  let service: PlatformCourierService;
+  const staff = SYNTHETIC_CATALOG_IDS.adminUserId;
+  const seller = SYNTHETIC_CATALOG_IDS.sellers[0] as string;
+  let pickup: { id: string; wilaya: number };
+  let destination: { id: string; name: string; wilaya: number };
+  const calls: string[] = [];
+
+  /** A courier that answers like Yalidine (and EcoTrack on *.ecotrack.dz). */
+  const fakeFetch = async (url: string): Promise<Response> => {
+    calls.push(url);
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    if (url.endsWith('/wilayas/'))
+      return json({ data: [{ id: destination.wilaya, is_deliverable: 1 }] });
+    if (url.includes('/fees/'))
+      return json({
+        per_commune: {
+          1: { commune_name: destination.name.toUpperCase(), express_home: 650, express_desk: 400 },
+          2: { commune_name: 'Commune Inconnue', express_home: 900, express_desk: null },
+        },
+      });
+    if (url.includes('/centers/'))
+      return json({
+        data: [
+          { center_id: 77, name: 'Bureau test', address: '1 rue', commune_name: destination.name },
+        ],
+      });
+    if (url.endsWith('/get/wilayas')) return json([{ wilaya_id: 1 }]);
+    if (url.endsWith('/get/fees'))
+      return json({
+        livraison: [{ wilaya_id: destination.wilaya, tarif: 700, tarif_stopdesk: 450 }],
+      });
+    return new Response('{}', { status: 404 });
+  };
+  const fetcher = (url: string) => fakeFetch(url);
+
+  before(async () => {
+    await admin.connect();
+    await admin.query(`CREATE DATABASE "${name}"`);
+    created = true;
+    await runMigrations(testUrl.toString());
+    await seedSyntheticData(testUrl.toString(), 'test');
+    pool = new Pool({ connectionString: testUrl.toString(), max: 4 });
+    await seedSyntheticCatalog(pool, 'test');
+    await seedReferenceDeliveryDestinations(pool, 'test');
+    service = new PlatformCourierService(pool, randomBytes(32), fetcher);
+    const { rows } = await pool.query<{
+      id: string;
+      code: string;
+      name: string;
+      wilaya_code: string;
+    }>(
+      `SELECT c.id, c.code, c.name_fr AS name, w.code AS wilaya_code FROM locations.communes c
+         JOIN locations.wilayas w ON w.id = c.wilaya_id
+        WHERE c.is_active AND w.is_active ORDER BY w.code, c.code LIMIT 400`,
+    );
+    const first = rows[0];
+    const other = rows.find((r) => courierWilaya(r) !== courierWilaya(first ?? r)) ?? rows[1];
+    assert.ok(first && other);
+    pickup = { id: first.id, wilaya: courierWilaya(first) };
+    destination = { id: other.id, name: other.name, wilaya: courierWilaya(other) };
+    await pool.query('UPDATE sellers.sellers SET pickup_commune_id = $1 WHERE id = $2', [
+      pickup.id,
+      seller,
+    ]);
+  });
+  after(async () => {
+    await pool?.end();
+    if (created) await admin.query(`DROP DATABASE "${name}"`);
+    await admin.end();
+  });
+
+  it('rounds the customer price up after the Atlas DZ fee', () => {
+    const fees = { feeMinor: 5000, feeBps: 1000, roundToMinor: 1000, staleDays: 7 };
+    // 650 DA + 50 DA + 10 % (65 DA) = 765 DA, rounded up to 770 DA.
+    assert.deepEqual(finalPrice(65000, fees), { priceMinor: 77000, feeMinor: 12000 });
+  });
+
+  it('reads prices per commune from each pickup wilaya and offers them per shop', async () => {
+    const id = await service.connect(
+      { provider: 'yalidine', name: 'Yalidine', apiId: 'id', token: 'token-123456' },
+      staff,
+      randomUUID(),
+    );
+    // Stored sealed: the key is not readable in the table.
+    const stored = await pool.query<{ credentials: Buffer }>(
+      'SELECT credentials FROM platform.courier_accounts WHERE id = $1',
+      [id],
+    );
+    assert.ok(!stored.rows[0]?.credentials.toString('utf8').includes('token-123456'));
+    assert.deepEqual((await service.options(destination.id, [seller]))[seller], []);
+    await service.step(Date.now() + 5000);
+    assert.ok(calls.some((u) => u.includes(`from_wilaya_id=${pickup.wilaya}`)));
+    // Not offered until staff switch it on.
+    assert.deepEqual((await service.options(destination.id, [seller]))[seller], []);
+    await service.update(id, { enabled: true }, staff, randomUUID());
+    await service.setFees({ feeMinor: 5000, feeBps: 0, roundToMinor: 1000, staleDays: 7 }, staff);
+    const options = (await service.options(destination.id, [seller]))[seller] ?? [];
+    assert.deepEqual(
+      options.map((o) => [o.mode, o.courierMinor, o.priceMinor, o.feeMinor]),
+      [
+        ['DESK', 40000, 45000, 5000],
+        ['HOME', 65000, 70000, 5000],
+      ],
+    );
+    const overview = await service.overview();
+    assert.equal(overview.accounts[0]?.status, 'OK');
+    assert.equal(overview.accounts[0]?.communes, 1);
+    // Offices: read once from the courier, then kept.
+    const desks = await service.desks(id, destination.id);
+    assert.equal(desks[0]?.name, 'Bureau test');
+    assert.equal(desks[0]?.inCommune, true);
+    const before = calls.length;
+    await service.desks(id, destination.id);
+    assert.equal(calls.length, before);
+  });
+
+  it('adds an EcoTrack courier with one price per wilaya, home delivery only', async () => {
+    const id = await service.connect(
+      { provider: 'ecotrack', name: 'DHD', host: 'dhd.ecotrack.dz', token: 'token-abcdef' },
+      staff,
+      randomUUID(),
+    );
+    await service.update(id, { enabled: true }, staff, randomUUID());
+    await service.step(Date.now() + 5000);
+    const options = (await service.options(destination.id, [seller]))[seller] ?? [];
+    const dhd = options.filter((o) => o.courier === 'DHD');
+    assert.deepEqual(
+      dhd.map((o) => [o.mode, o.courierMinor]),
+      [['HOME', 70000]],
+    );
+    const grid = await service.grid(pickup.wilaya, destination.wilaya);
+    const row = grid.communes.find((c) => c.id === destination.id);
+    assert.equal(row?.prices.length, 2);
+    assert.ok(row?.prices.every((p) => p.homeMinor !== null));
+  });
+
+  it('marks a courier that refuses the key as failed, with nothing offered', async () => {
+    const refusing = new PlatformCourierService(
+      pool,
+      randomBytes(32),
+      async () => new Response('{}', { status: 401 }),
+    );
+    await assert.rejects(
+      refusing.connect(
+        { provider: 'guepex', name: 'Guepex', apiId: 'x', token: 'token-zzzzzz' },
+        staff,
+        randomUUID(),
+      ),
+    );
+    const count = await pool.query(
+      "SELECT 1 FROM platform.courier_accounts WHERE provider = 'guepex'",
+    );
+    assert.equal(count.rowCount, 0);
+  });
+});

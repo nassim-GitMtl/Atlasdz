@@ -3,6 +3,9 @@ import {
   RevenueReportSchema,
   SpeedReportSchema,
   AdminContentReportListSchema,
+  CourierPriceGridSchema,
+  DeliveryFeeSettingsSchema,
+  PlatformCouriersSchema,
   SellerCreditSchema,
   AdminBillingSchema,
   SellerBillingSchema,
@@ -310,6 +313,28 @@ export const stopPromotion = (token: string, id: string, reason?: string) =>
   call(`/api/v1/admin/billing/promotions/${path(id)}/stop`, Done, token, reason ? { reason } : {});
 export const getRevenueReport = (token: string, months: 6 | 12) =>
   call(`/api/v1/admin/billing/report?months=${months}`, RevenueReportSchema, token);
+// Admin › Livraison: Atlas DZ's courier accounts, fee and price grid.
+export const getPlatformCouriers = (token: string) =>
+  call('/api/v1/admin/delivery/couriers', PlatformCouriersSchema, token);
+export const connectPlatformCourier = (
+  token: string,
+  input: { provider: string; name: string; host?: string; apiId?: string; token: string },
+) => call('/api/v1/admin/delivery/couriers', Done, token, input);
+export const updatePlatformCourier = (
+  token: string,
+  id: string,
+  change: { enabled?: boolean; name?: string },
+) => call(`/api/v1/admin/delivery/couriers/${path(id)}`, Done, token, change);
+export const refreshPlatformCourier = (token: string, id: string) =>
+  call(`/api/v1/admin/delivery/couriers/${path(id)}/refresh`, Done, token, {});
+export const removePlatformCourier = (token: string, id: string) =>
+  call(`/api/v1/admin/delivery/couriers/${path(id)}/remove`, Done, token, {});
+export const saveDeliveryFees = (
+  token: string,
+  fees: { feeMinor: number; feeBps: number; roundToMinor: number; staleDays: number },
+) => call('/api/v1/admin/delivery/fees', DeliveryFeeSettingsSchema, token, fees);
+export const getCourierPriceGrid = (token: string, from: number, to: number) =>
+  call(`/api/v1/admin/delivery/prices?from=${from}&to=${to}`, CourierPriceGridSchema, token);
 export const getContentReports = (token: string, status: 'OPEN' | 'KEPT' | 'REMOVED') =>
   call(`/api/v1/admin/content-reports?status=${status}`, AdminContentReportListSchema, token);
 export const decideContentReport = (

@@ -122,6 +122,11 @@ import {
 } from './notifications/mailer.js';
 import type { Pool } from 'pg';
 import { COURIER_SERVICE, CourierService } from './couriers/courier-service.js';
+import { PLATFORM_COURIERS, PlatformCourierService } from './couriers/platform-couriers.js';
+import {
+  AdminCourierAccountsController,
+  DeliveryOptionsController,
+} from './couriers/platform-couriers.controller.js';
 import { SELLER_LEGAL_REQUIRED, sellerLegalRequiredFromEnv } from './seller-legal.js';
 import {
   SellerCourierRatesController,
@@ -398,6 +403,10 @@ export class AppModule {
                     SellerCourierRatesController,
                     SellerOrderParcelController,
                   ]),
+              // Atlas DZ's own courier accounts: keys sealed with the identity key too.
+              ...(options.config.identitySecretKey === null
+                ? []
+                : [AdminCourierAccountsController, DeliveryOptionsController]),
               // Buyer confirmation links are signed with a key derived from the identity key.
               ...(options.config.identitySecretKey === null ? [] : [OrderConfirmationController]),
             ]),
@@ -584,6 +593,19 @@ export class AppModule {
                           ),
                       },
                     ]),
+              ...(options.config.identitySecretKey === null
+                ? []
+                : [
+                    {
+                      provide: PLATFORM_COURIERS,
+                      inject: [SharedDatabasePool],
+                      useFactory: (database: SharedDatabasePool) =>
+                        new PlatformCourierService(
+                          database.pool,
+                          options.config.identitySecretKey as Buffer,
+                        ),
+                    },
+                  ]),
               {
                 provide: BILLING,
                 inject: [SharedDatabasePool],

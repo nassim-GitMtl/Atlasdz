@@ -276,6 +276,11 @@ export async function Shell({
                 Icon: Coins,
               },
               {
+                path: '/admin/delivery',
+                label: lang(locale, 'Livraison', 'التوصيل', 'Delivery'),
+                Icon: Truck,
+              },
+              {
                 path: '/admin/speed',
                 label: lang(locale, 'Vitesse', 'السرعة', 'Speed'),
                 Icon: Speedometer,
