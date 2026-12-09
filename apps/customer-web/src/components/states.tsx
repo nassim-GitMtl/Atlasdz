@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import {
   ArrowClockwise,
   MagnifyingGlass,
@@ -46,7 +47,8 @@ export function NotFoundState({ locale }: { readonly locale: Locale }) {
 function LoadingTop() {
   return (
     <div className="loading-top" aria-hidden="true">
-      <img src="/assets/atlas-loop-mark.png" alt="" width={48} height={42} />
+      {/* Same size as the header logo: the same small, cached file. */}
+      <Image src="/assets/atlas-loop-mark.png" alt="" width={48} height={42} />
       <span />
     </div>
   );
