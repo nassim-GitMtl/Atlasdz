@@ -54,7 +54,12 @@ const post = (path, body, token) =>
   });
 const customer = async (name) => {
   const email = `${name}-${tag}@example.dz`;
-  await post('/api/v1/auth/register/customer', { email, password: first, origin: SHOP, acceptedTerms: true });
+  await post('/api/v1/auth/register/customer', {
+    email,
+    password: first,
+    origin: SHOP,
+    acceptedTerms: true,
+  });
   const token = (await (await post('/api/v1/auth/login', { email, password: first })).json())
     .accessToken;
   return { email, token };

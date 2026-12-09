@@ -25,12 +25,20 @@ describe('report and block with isolated PostgreSQL', () => {
   const seller = SYNTHETIC_CATALOG_IDS.sellers[0] as string;
   const staff = SYNTHETIC_CATALOG_IDS.adminUserId;
 
+  /** The first row, which the test needs to exist. */
+  const first = <T>(rows: T[]): T => {
+    const row = rows[0];
+    assert.ok(row);
+    return row;
+  };
   const user = async () =>
-    (
-      await pool.query<{ id: string }>(
-        "INSERT INTO identity.users (status, preferred_locale) VALUES ('ACTIVE', 'fr') RETURNING id",
-      )
-    ).rows[0]!.id;
+    first(
+      (
+        await pool.query<{ id: string }>(
+          "INSERT INTO identity.users (status, preferred_locale) VALUES ('ACTIVE', 'fr') RETURNING id",
+        )
+      ).rows,
+    ).id;
 
   before(async () => {
     await admin.connect();
@@ -43,26 +51,32 @@ describe('report and block with isolated PostgreSQL', () => {
     service = new ModerationService(pool);
     asker = await user();
     reader = await user();
-    const product = (
-      await pool.query<{ product_id: string }>(
-        'SELECT product_id FROM offers.offers WHERE seller_id = $1 LIMIT 1',
-        [seller],
-      )
-    ).rows[0]!.product_id;
-    question = (
-      await pool.query<{ id: string }>(
-        `INSERT INTO catalog.product_questions (product_id, customer_id, body)
+    const product = first(
+      (
+        await pool.query<{ product_id: string }>(
+          'SELECT product_id FROM offers.offers WHERE seller_id = $1 LIMIT 1',
+          [seller],
+        )
+      ).rows,
+    ).product_id;
+    question = first(
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO catalog.product_questions (product_id, customer_id, body)
          VALUES ($1, $2, 'Une question de test ?') RETURNING id`,
-        [product, asker],
-      )
-    ).rows[0]!.id;
-    answer = (
-      await pool.query<{ id: string }>(
-        `INSERT INTO catalog.product_answers (question_id, seller_id, author_user_id, body)
+          [product, asker],
+        )
+      ).rows,
+    ).id;
+    answer = first(
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO catalog.product_answers (question_id, seller_id, author_user_id, body)
          VALUES ($1, $2, $3, 'Une réponse') RETURNING id`,
-        [question, seller, staff],
-      )
-    ).rows[0]!.id;
+          [question, seller, staff],
+        )
+      ).rows,
+    ).id;
   });
   after(async () => {
     await pool?.end();
@@ -87,8 +101,8 @@ describe('report and block with isolated PostgreSQL', () => {
     assert.ok(!JSON.stringify(hidden).includes(asker));
     assert.equal(hidden.reports[0]?.status, 'OPEN');
     assert.equal((await service.hidden(asker)).hidden.questions.length, 0);
-    assert.equal(await service.unblock(reader, hidden.authors[0]!.blockId), true);
-    assert.equal(await service.unblock(asker, hidden.sellers[0]!.blockId), false);
+    assert.equal(await service.unblock(reader, first(hidden.authors).blockId), true);
+    assert.equal(await service.unblock(asker, first(hidden.sellers).blockId), false);
   });
 
   it('lets staff remove content for everyone and closes the reports', async () => {

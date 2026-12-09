@@ -701,7 +701,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // Customer registers, fills the cart and places a cash-on-delivery order.
     await http()
       .post('/api/v1/auth/register/customer')
-      .send({ email: 'client@example.dz', password, origin: 'http://localhost:3001', acceptedTerms: true })
+      .send({
+        email: 'client@example.dz',
+        password,
+        origin: 'http://localhost:3001',
+        acceptedTerms: true,
+      })
       .expect(201);
     const customer = (
       await http()
@@ -1318,7 +1323,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .send({ phone: victim })
         .expect(status);
     const anotherCustomer = async (email: string) => {
-      await http().post('/api/v1/auth/register/customer').send({ email, password, acceptedTerms: true }).expect(201);
+      await http()
+        .post('/api/v1/auth/register/customer')
+        .send({ email, password, acceptedTerms: true })
+        .expect(201);
       return (await http().post('/api/v1/auth/login').send({ email, password }).expect(200)).body
         .accessToken as string;
     };
