@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
 import { ServiceWorker } from '@/components/pwa';
+import { SpeedReporter } from '@/components/speed-reporter';
 import { pilotCheckoutEnabled } from '@/lib/customer-security';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/share-meta';
 
@@ -68,6 +69,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
         )}
         {children}
         <ServiceWorker />
+        <SpeedReporter app="SHOP" />
       </body>
     </html>
   );

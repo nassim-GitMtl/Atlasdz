@@ -31,10 +31,15 @@ export function detectImage(bytes: Buffer): ImageType | null {
   return null;
 }
 
-/** A photo (`<uuid>.webp`, max 1600 px) or its small variant (`<uuid>-640.webp`). */
+/**
+ * A photo (`<uuid>.webp`, max 1600 px), its small variant (`<uuid>-640.webp`) or its phone-screen
+ * variant (`<uuid>-1080.webp`, made on first request).
+ */
 export const MEDIA_FILE_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-640)?\.(jpg|png|webp)$/;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:-640|-1080)?\.(jpg|png|webp)$/;
 const SMALL_SUFFIX = '-640';
+export const PHONE_SUFFIX = '-1080';
+const isVariant = (file: string) => file.includes(SMALL_SUFFIX) || file.includes(PHONE_SUFFIX);
 
 export const contentTypeFor = (file: string) =>
   file.endsWith('.png') ? 'image/png' : file.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
@@ -42,15 +47,19 @@ export const contentTypeFor = (file: string) =>
 /** Files stored for a photo URL: `/media/<id>.webp` → the photo and its small variant. */
 export function mediaFilesFor(imageUrl: string | null | undefined): string[] {
   const file = /^\/media\/([^/]+)$/.exec(imageUrl ?? '')?.[1];
-  if (file === undefined || !MEDIA_FILE_PATTERN.test(file) || file.includes(SMALL_SUFFIX)) {
+  if (file === undefined || !MEDIA_FILE_PATTERN.test(file) || isVariant(file)) {
     return [];
   }
-  return [file, file.replace(/\.(\w+)$/, `${SMALL_SUFFIX}.$1`)];
+  return [
+    file,
+    file.replace(/\.(\w+)$/, `${SMALL_SUFFIX}.$1`),
+    file.replace(/\.(\w+)$/, `${PHONE_SUFFIX}.webp`),
+  ];
 }
 
 /** Small variant name for a photo file, or null when the file already is one. */
 export const smallVariantOf = (file: string) =>
-  file.includes(SMALL_SUFFIX) ? null : file.replace(/\.(\w+)$/, `${SMALL_SUFFIX}.$1`);
+  isVariant(file) ? null : file.replace(/\.(\w+)$/, `${SMALL_SUFFIX}.$1`);
 
 /**
  * Where photo files live: a disk directory (the VPS) or the database (serverless deployments
@@ -187,6 +196,18 @@ export async function normalizeImage(
         .toBuffer(),
     ]);
     return { large, small };
+  } catch {
+    return null;
+  }
+}
+
+/** The 1080 px WebP made from a stored photo for phone screens, or null when undecodable. */
+export async function phoneImage(bytes: Buffer): Promise<Buffer | null> {
+  try {
+    return await sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' })
+      .resize({ width: 1080, height: 1080, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
   } catch {
     return null;
   }
@@ -501,6 +522,37 @@ export class ProductMediaService {
   /** A stored photo's bytes, or null (unknown name or no such file). */
   public read(file: string): Promise<Buffer | null> {
     return MEDIA_FILE_PATTERN.test(file) ? this.store.read(file) : Promise.resolve(null);
+  }
+
+  /**
+   * `<uuid>-1080.webp`: phones download this instead of the 1600 px photo. Made from the photo on
+   * first request and kept; deleting the photo deletes it too (mediaFilesFor). If the photo was
+   * deleted while it was being made, the copy is removed again.
+   */
+  public async phonePhoto(file: string): Promise<Buffer | null> {
+    const stored = await this.read(file);
+    if (stored !== null) return stored;
+    const id = file.slice(0, -`${PHONE_SUFFIX}.webp`.length);
+    let source: Buffer | null = null;
+    for (const ext of ['webp', 'png', 'jpg']) {
+      source = await this.read(`${id}.${ext}`);
+      if (source !== null) break;
+    }
+    const bytes = source === null ? null : await phoneImage(source);
+    if (bytes === null) return null;
+    try {
+      await this.store.put(file, bytes);
+      const still = await Promise.all(
+        ['webp', 'png', 'jpg'].map((ext) => this.read(`${id}.${ext}`)),
+      );
+      if (still.every((found) => found === null)) {
+        await this.store.remove(file);
+        return null;
+      }
+    } catch {
+      // Serving the copy matters more than keeping it.
+    }
+    return bytes;
   }
 
   /**

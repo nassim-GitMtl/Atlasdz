@@ -9,6 +9,9 @@ export interface HttpMetrics {
   readonly httpDuration: Histogram<'method' | 'route' | 'status_code'>;
 }
 
+/** Requests slower than this are logged as warnings, so they can be found in the logs. */
+export const SLOW_REQUEST_MS = 1_000;
+
 export function requestObservabilityMiddleware(logger: Logger, metrics: HttpMetrics) {
   return (request: Request, response: Response, next: NextFunction): void => {
     const startedAt = process.hrtime.bigint();
@@ -23,7 +26,9 @@ export function requestObservabilityMiddleware(logger: Logger, metrics: HttpMetr
       metrics.httpDuration.observe(labels, durationSeconds);
 
       if (!request.path.startsWith('/health/')) {
-        logger.info(
+        const durationMs = Math.round(durationSeconds * 1000);
+        const slow = durationMs >= SLOW_REQUEST_MS;
+        logger[slow ? 'warn' : 'info'](
           {
             correlationId: correlatedRequest.correlationId,
             requestId: correlatedRequest.requestId,
@@ -31,10 +36,11 @@ export function requestObservabilityMiddleware(logger: Logger, metrics: HttpMetr
               method: request.method,
               route,
               statusCode: response.statusCode,
-              durationMs: Math.round(durationSeconds * 1000),
+              durationMs,
             },
+            ...(slow ? { slow: true } : {}),
           },
-          'request completed',
+          slow ? 'slow request' : 'request completed',
         );
       }
     });

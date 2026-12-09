@@ -158,8 +158,10 @@ export function FeaturedShops({
         <span className="sponsored-note">{sponsoredLabel(locale)}</span>
       </div>
       <div className="featured-shops__row">
-        {shops.map((shop) => {
+        {shops.map((shop, index) => {
           const [first, ...rest] = shop.previews;
+          // The first shop's photos are the largest thing on a phone's first screen.
+          const priority = index === 0;
           return (
             <article className="featured-shop" key={shop.promotionId}>
               <div className="featured-shop__photos" aria-hidden="true">
@@ -170,6 +172,7 @@ export function FeaturedShops({
                     width={420}
                     height={420}
                     sizes="(max-width: 760px) 70vw, 22vw"
+                    priority={priority}
                   />
                 ) : (
                   <span />
@@ -184,6 +187,7 @@ export function FeaturedShops({
                       width={200}
                       height={200}
                       sizes="(max-width: 760px) 35vw, 11vw"
+                      priority={priority}
                     />
                   ) : (
                     <span key={i} />

@@ -20,6 +20,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // Bundled pictures (logo, categories). Their names do not change with their content, so
+        // 30 days rather than a year; the image optimizer passes this on to its resized copies.
+        source: '/assets/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' },
+        ],
+      },
     ];
   },
 };

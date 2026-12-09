@@ -42,9 +42,20 @@ export function NotFoundState({ locale }: { readonly locale: Locale }) {
   );
 }
 
+/** The header's shape (logo and search bar) while the real one, which reads the cart, loads. */
+function LoadingTop() {
+  return (
+    <div className="loading-top" aria-hidden="true">
+      <img src="/assets/atlas-loop-mark.png" alt="" width={48} height={42} />
+      <span />
+    </div>
+  );
+}
+
 export function LoadingState() {
   return (
     <section className="loading-shell" aria-busy="true" aria-label="Chargement · جارٍ التحميل">
+      <LoadingTop />
       <div className="loading-heading" />
       <div className="loading-grid">
         {Array.from({ length: 4 }, (_, index) => (
@@ -54,6 +65,51 @@ export function LoadingState() {
             <i />
           </div>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/** Product page while it loads: photo, title, price and button where they will appear. */
+export function ProductLoading() {
+  return (
+    <section
+      className="loading-shell loading-product"
+      aria-busy="true"
+      aria-label="Chargement · جارٍ التحميل"
+    >
+      <LoadingTop />
+      <span className="loading-product__photo" />
+      <div className="loading-product__info">
+        <i className="loading-line loading-line--short" />
+        <i className="loading-line loading-line--title" />
+        <i className="loading-line" />
+        <i className="loading-line loading-line--price" />
+        <i className="loading-line loading-line--button" />
+      </div>
+    </section>
+  );
+}
+
+/** Cart while it loads: a few lines and the summary. */
+export function CartLoading() {
+  return (
+    <section className="loading-shell" aria-busy="true" aria-label="Chargement · جارٍ التحميل">
+      <LoadingTop />
+      <div className="loading-heading" />
+      <div className="loading-cart">
+        <div className="loading-cart__lines">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div className="loading-cart__line" key={index}>
+              <span />
+              <div>
+                <i className="loading-line" />
+                <i className="loading-line loading-line--short" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <span className="loading-cart__summary" />
       </div>
     </section>
   );

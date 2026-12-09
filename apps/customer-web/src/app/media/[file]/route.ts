@@ -1,7 +1,7 @@
 import { customerApiOrigin } from '@/lib/customer-security';
 
 const FILE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:(?:-640)?\.(jpg|png|webp)|-share\.jpg)$/;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:(?:-640|-1080)?\.(jpg|png|webp)|-share\.jpg)$/;
 
 /** Streams seller product photos from the internal API (the API is never public). */
 export async function GET(_request: Request, context: { params: Promise<{ file: string }> }) {

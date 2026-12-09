@@ -21,6 +21,7 @@ import {
   WEBP,
   type ProductMediaService,
   SHARE_FILE_PATTERN,
+  PHONE_SUFFIX,
   shareJpeg,
 } from './media.js';
 
@@ -312,9 +313,10 @@ export class MediaController {
     if (!MEDIA_FILE_PATTERN.test(file)) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     // Photos uploaded before small variants existed are served at full size instead.
     const variantOf = /^(.+)-640(\.\w+)$/.exec(file);
-    const bytes =
-      (await this.media.read(file)) ??
-      (variantOf ? await this.media.read(`${variantOf[1]}${variantOf[2]}`) : null);
+    const bytes = file.endsWith(`${PHONE_SUFFIX}.webp`)
+      ? await this.media.phonePhoto(file)
+      : ((await this.media.read(file)) ??
+        (variantOf ? await this.media.read(`${variantOf[1]}${variantOf[2]}`) : null));
     if (bytes === null) {
       response.setHeader('Cache-Control', 'no-store');
       response.status(404).json({ code: 'RESOURCE_NOT_FOUND' });

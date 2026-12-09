@@ -1378,3 +1378,18 @@
   left: 0;
   transform: none;
 }
+
+/* Admin > Vitesse */
+.speed-page .panel {
+  margin-top: 20px;
+}
+.speed-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.speed-goals {
+  margin-top: 16px;
+}

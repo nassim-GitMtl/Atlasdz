@@ -2921,3 +2921,12 @@ fieldset,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Long lists (hundreds of orders or products): cards out of view are not drawn until scrolled
+   near, so phones stay quick. The reserved height only keeps the scroll bar steady. */
+.order-inbox-card,
+.review-card.product-submission,
+.seller-products .product-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}

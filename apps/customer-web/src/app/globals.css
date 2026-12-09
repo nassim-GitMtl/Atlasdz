@@ -705,7 +705,7 @@ select {
 .loading-heading {
   width: 40%;
   height: 40px;
-  background: #f5f7fa;
+  background: #edf0f4;
   margin-bottom: 30px;
   border-radius: 8px;
 }
@@ -720,14 +720,121 @@ select {
 }
 .loading-card span {
   height: 240px;
-  background: #f5f7fa;
+  background: #edf0f4;
   border-radius: 12px;
 }
 .loading-card i {
   width: 80%;
   height: 20px;
-  background: #f5f7fa;
+  background: #edf0f4;
   border-radius: 5px;
+}
+.loading-top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.loading-top span {
+  flex: 1;
+  max-width: 640px;
+  height: 48px;
+  border: 1px solid #e2e7ee;
+  border-radius: 12px;
+}
+.loading-product {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 40px;
+}
+.loading-product__photo {
+  aspect-ratio: 1;
+  background: #edf0f4;
+  border-radius: 16px;
+}
+.loading-product__info,
+.loading-cart__lines,
+.loading-cart__line > div {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.loading-line {
+  display: block;
+  width: 90%;
+  height: 18px;
+  background: #edf0f4;
+  border-radius: 5px;
+}
+.loading-line--short {
+  width: 40%;
+}
+.loading-line--title {
+  width: 75%;
+  height: 34px;
+}
+.loading-line--price {
+  width: 30%;
+  height: 30px;
+  margin-top: 12px;
+}
+.loading-line--button {
+  width: 100%;
+  height: 52px;
+  border-radius: 12px;
+  margin-top: 12px;
+}
+.loading-cart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+}
+.loading-cart__line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #eef1f5;
+  border-radius: 14px;
+}
+.loading-cart__line > span {
+  height: 96px;
+  background: #edf0f4;
+  border-radius: 10px;
+}
+.loading-cart__summary {
+  height: 240px;
+  background: #edf0f4;
+  border-radius: 14px;
+}
+/* A slow pulse so a waiting page looks alive; still for visitors who turn motion off. */
+@media (prefers-reduced-motion: no-preference) {
+  .loading-heading,
+  .loading-card span,
+  .loading-card i,
+  .loading-product__photo,
+  .loading-line,
+  .loading-cart__line > span,
+  .loading-cart__summary {
+    animation: loading-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes loading-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (max-width: 760px) {
+  .loading-shell {
+    margin: 16px auto;
+    padding: 16px;
+  }
+  .loading-product,
+  .loading-cart {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
 }
 /* Arabic letters are joined: any tracking pulls the words apart. */
 [dir='rtl'] * {

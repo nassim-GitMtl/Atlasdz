@@ -29,6 +29,12 @@ services:
       - password_encryption=scram-sha-256
       - -c
       - max_connections=60
+      # Queries slower than half a second go to the database log: statement text only, never the
+      # values (emails, phone numbers) bound to it.
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_parameter_max_length=0
     secrets: [postgres_owner_password, postgres_app_password]
     volumes:
       - postgres_data:/var/lib/postgresql/data

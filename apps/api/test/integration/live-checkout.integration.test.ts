@@ -386,6 +386,15 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // A 640 px variant is stored for cards and thumbnails.
     const variant = (url: string) => url.replace('.webp', '-640.webp');
     await http().get(variant(photo.body.imageUrl)).expect(200).expect('content-type', 'image/webp');
+    // Phones get a 1080 px copy, made on first request and kept.
+    const phone = (url: string) => url.replace('.webp', '-1080.webp');
+    for (let i = 0; i < 2; i++)
+      await http()
+        .get(phone(photo.body.imageUrl))
+        .expect(200)
+        .expect('content-type', 'image/webp')
+        .expect('cache-control', 'public, max-age=31536000, immutable');
+    await http().get(`/media/${randomUUID()}-1080.webp`).expect(404);
     // Link previews get a JPEG copy (WhatsApp and Facebook do not all read WebP).
     const shared = await http()
       .get(photo.body.imageUrl.replace('.webp', '-share.jpg'))
@@ -479,6 +488,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(201);
     await http().get(photo.body.imageUrl).expect(404).expect('cache-control', 'no-store');
     await http().get(variant(photo.body.imageUrl)).expect(404);
+    await http().get(phone(photo.body.imageUrl)).expect(404);
     await http().get(replaced.body.imageUrl).expect(200);
     // Removing a photo deletes both sizes for good.
     await http()

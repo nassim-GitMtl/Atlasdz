@@ -80,12 +80,10 @@ export async function addCartAction(
     const cart = await getCart(token);
     const quantity = (cart.items.find((item) => item.offerId === id.data)?.quantity ?? 0) + 1;
     if (quantity > 99) return { error: 'invalid' };
-    await setCartItem(token, id.data, quantity, cart.version);
+    // The API answers with the updated cart: no second read.
+    const next = await setCartItem(token, id.data, quantity, cart.version);
     revalidatePath('/cart');
-    const summary = await getCart(token)
-      .then((next) => summarize(next, id.data))
-      .catch(() => undefined);
-    return { added: true, ...(summary ? { cart: summary } : {}) };
+    return { added: true, cart: summarize(next, id.data) };
   } catch (error) {
     return failure(error);
   }

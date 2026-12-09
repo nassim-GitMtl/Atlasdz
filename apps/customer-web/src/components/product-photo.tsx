@@ -1,6 +1,7 @@
 import Image from 'next/image';
 
-// Seller photos stored by the API: /media/<uuid>.webp (max 1600 px) plus a 640 px variant.
+// Seller photos stored by the API: /media/<uuid>.webp (max 1600 px) plus 640 px and 1080 px
+// variants (the 1080 px one, for phone screens, is made on first request).
 const SELLER_PHOTO =
   /^\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$/;
 
@@ -43,7 +44,7 @@ export function ProductPhoto({
   return (
     <img
       src={src}
-      srcSet={`/media/${id}-640.webp 640w, ${src} 1600w`}
+      srcSet={`/media/${id}-640.webp 640w, /media/${id}-1080.webp 1080w, ${src} 1600w`}
       sizes={sizes ?? `${width}px`}
       alt={alt}
       width={width}

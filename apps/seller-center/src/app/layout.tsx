@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
 import { ServiceWorker } from '@/components/pwa';
+import { SpeedReporter } from '@/components/speed-reporter';
 
 export const metadata: Metadata = {
   title: { default: 'Espace vendeur · atlas dz', template: '%s · atlas dz' },
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
       <body>
         {children}
         <ServiceWorker />
+        <SpeedReporter app="SELLER" />
       </body>
     </html>
   );

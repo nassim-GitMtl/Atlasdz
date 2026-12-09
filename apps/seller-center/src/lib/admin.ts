@@ -1,6 +1,7 @@
 import {
   PlacesSchema,
   RevenueReportSchema,
+  SpeedReportSchema,
   SellerCreditSchema,
   AdminBillingSchema,
   SellerBillingSchema,
@@ -308,6 +309,8 @@ export const stopPromotion = (token: string, id: string, reason?: string) =>
   call(`/api/v1/admin/billing/promotions/${path(id)}/stop`, Done, token, reason ? { reason } : {});
 export const getRevenueReport = (token: string, months: 6 | 12) =>
   call(`/api/v1/admin/billing/report?months=${months}`, RevenueReportSchema, token);
+export const getSpeed = (token: string, days: 1 | 7 | 28) =>
+  call(`/api/v1/admin/speed?days=${days}`, SpeedReportSchema, token);
 export const getPlaces = (token: string) =>
   call('/api/v1/admin/billing/places', PlacesSchema, token);
 export const savePlaceLimits = (
