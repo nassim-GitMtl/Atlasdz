@@ -2930,3 +2930,36 @@ fieldset,
   content-visibility: auto;
   contain-intrinsic-size: auto 240px;
 }
+
+/* Seller Center > Livraison: pickup commune */
+.pickup-card {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.pickup-card h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.pickup-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.pickup-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1 1 220px;
+}
+.pickup-form select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #8792a6;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}

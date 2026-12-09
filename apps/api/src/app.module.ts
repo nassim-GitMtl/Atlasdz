@@ -126,6 +126,7 @@ import { PLATFORM_COURIERS, PlatformCourierService } from './couriers/platform-c
 import {
   AdminCourierAccountsController,
   DeliveryOptionsController,
+  SellerPickupController,
 } from './couriers/platform-couriers.controller.js';
 import { SELLER_LEGAL_REQUIRED, sellerLegalRequiredFromEnv } from './seller-legal.js';
 import {
@@ -406,7 +407,11 @@ export class AppModule {
               // Atlas DZ's own courier accounts: keys sealed with the identity key too.
               ...(options.config.identitySecretKey === null
                 ? []
-                : [AdminCourierAccountsController, DeliveryOptionsController]),
+                : [
+                    AdminCourierAccountsController,
+                    DeliveryOptionsController,
+                    SellerPickupController,
+                  ]),
               // Buyer confirmation links are signed with a key derived from the identity key.
               ...(options.config.identitySecretKey === null ? [] : [OrderConfirmationController]),
             ]),

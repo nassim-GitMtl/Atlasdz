@@ -162,6 +162,21 @@ describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
     assert.ok(row?.prices.every((p) => p.homeMinor !== null));
   });
 
+  it('reads only a new pickup wilaya between daily refreshes', async () => {
+    const second = SYNTHETIC_CATALOG_IDS.sellers[1] as string;
+    await service.setPickup(second, destination.id, staff, randomUUID());
+    assert.equal(await service.pickup(second), destination.id);
+    calls.length = 0;
+    await service.step(Date.now() + 5000);
+    const fees = calls.filter((u) => u.includes('/fees/'));
+    assert.ok(
+      fees.length > 0 && fees.every((u) => u.includes(`from_wilaya_id=${destination.wilaya}`)),
+    );
+    calls.length = 0;
+    await service.step(Date.now() + 5000);
+    assert.equal(calls.filter((u) => u.includes('/fees/')).length, 0);
+  });
+
   it('marks a courier that refuses the key as failed, with nothing offered', async () => {
     const refusing = new PlatformCourierService(
       pool,

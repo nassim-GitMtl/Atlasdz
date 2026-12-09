@@ -190,6 +190,11 @@ export const setDeliveryRate = (token: string, id: string, input: SetSellerDeliv
     token,
     input,
   );
+/** Where the shop hands its parcels to couriers (Atlas DZ courier prices start there). */
+const Pickup = z.object({ communeId: z.uuid().nullable() }).strict();
+export const getPickup = (token: string) => request('/api/v1/seller/pickup', Pickup, token);
+export const setPickup = (token: string, communeId: string) =>
+  request('/api/v1/seller/pickup', Pickup, token, { communeId });
 export const listCouriers = (token: string) =>
   request(
     '/api/v1/seller/couriers',

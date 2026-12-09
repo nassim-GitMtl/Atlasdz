@@ -18,6 +18,7 @@ import {
   createOrderParcel,
   removeCourier,
   setDeliveryRate,
+  setPickup,
 } from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
@@ -253,4 +254,25 @@ export async function applyRateImportAction(
   } catch (error) {
     return importFailure(error);
   }
+}
+
+export interface PickupState {
+  readonly error?: ActionState['error'];
+  readonly done?: boolean;
+}
+/** The shop's pickup commune: couriers' prices to customers are counted from it. */
+export async function savePickupAction(_state: PickupState, form: FormData): Promise<PickupState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const communeId = UuidSchema.safeParse(form.get('communeId'));
+  if (!communeId.success) return { error: 'invalid' };
+  try {
+    await setPickup(token, communeId.data);
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/delivery');
+  return { done: true };
 }

@@ -160,3 +160,39 @@ export class DeliveryOptionsController {
     return CourierDeskListSchema.parse({ items });
   }
 }
+
+/** Seller Center › Livraison: where the shop hands its parcels to couriers. */
+@Controller('api/v1/seller/pickup')
+export class SellerPickupController {
+  public constructor(
+    @Inject(PLATFORM_COURIERS) private readonly couriers: PlatformCourierService,
+  ) {}
+
+  private seller(req: Request) {
+    const p = getRequestPrincipal(req);
+    if (p.actorType !== 'seller_user' || p.scope.type !== 'SELLER')
+      throw new SafeApplicationError('FORBIDDEN');
+    return { sellerId: p.scope.id, userId: p.userId };
+  }
+
+  @Get()
+  @RequirePermission('delivery.read')
+  @RateLimited('authenticated', 'seller.pickup.read')
+  public async read(@Req() req: Request) {
+    return { communeId: await this.couriers.pickup(this.seller(req).sellerId) };
+  }
+
+  @Post()
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'seller.pickup.write')
+  public async save(@Req() req: Request, @Body() body: unknown) {
+    const actor = this.seller(req);
+    const communeId = UuidSchema.safeParse((body as { communeId?: unknown } | null)?.communeId);
+    if (!communeId.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await this.couriers
+      .setPickup(actor.sellerId, communeId.data, actor.userId, req.correlationId)
+      .catch(mapped);
+    return { communeId: communeId.data };
+  }
+}

@@ -11,9 +11,11 @@ import {
   listCouriers,
   listDeliveryDestinations,
   listDeliveryRates,
+  getPickup,
 } from '@/lib/api';
 import { CourierAccounts } from '@/components/courier-forms';
 import { CourierRates } from '@/components/courier-rates';
+import { PickupForm } from '@/components/pickup-form';
 import { href, lang, localeFrom, type SearchParams, localized } from '@/lib/i18n';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { localAccountsEnabled } from '@/lib/security';
@@ -58,6 +60,10 @@ export default async function Delivery({
       : (wilayas[0]?.id ?? 'test');
   const wilaya = wilayas.find((w) => w.id === selected);
   const couriers = await couriersPromise;
+  // Optional: the pickup commune card hides when it cannot be read.
+  const pickup = await getPickup(token)
+    .then((data) => ({ communeId: data.communeId }))
+    .catch(() => null);
   // Optional too: the last courier price import, shown with the courier card.
   const rateImport =
     couriers && couriers.length > 0
@@ -96,6 +102,18 @@ export default async function Delivery({
           <p>{t.body}</p>
         </div>
       </div>
+      {pickup && result.destinations && (
+        <PickupForm
+          locale={locale}
+          current={pickup.communeId}
+          wilayas={wilayas
+            .map((w) => ({ id: w.id, name: `${w.code} · ${localized(w.name, locale)}` }))
+            .sort((a, b) => a.name.localeCompare(b.name))}
+          communes={result.destinations.flatMap((d) =>
+            d.wilaya ? [{ id: d.id, name: localized(d.name, locale), wilayaId: d.wilaya.id }] : [],
+          )}
+        />
+      )}
       <p className="notice delivery-rule" role="note">
         <strong>
           {lang(

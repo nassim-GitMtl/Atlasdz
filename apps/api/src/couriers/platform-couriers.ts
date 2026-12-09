@@ -282,6 +282,43 @@ export class PlatformCourierService {
     await this.audit(staffId, 'courier.platform_removed', id, {}, correlationId);
   }
 
+  /** The shop's pickup commune (couriers' prices are counted from its wilaya), or null. */
+  public async pickup(sellerId: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ pickup_commune_id: string | null }>(
+      'SELECT pickup_commune_id FROM sellers.sellers WHERE id = $1',
+      [sellerId],
+    );
+    return rows[0]?.pickup_commune_id ?? null;
+  }
+
+  public async setPickup(
+    sellerId: string,
+    communeId: string,
+    userId: string,
+    correlationId: string,
+  ): Promise<void> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE sellers.sellers SET pickup_commune_id = c.id FROM locations.communes c
+        WHERE sellers.sellers.id = $1 AND c.id = $2 AND c.is_active`,
+      [sellerId, communeId],
+    );
+    if (rowCount !== 1) throw new PlatformCourierError('NOT_FOUND');
+    await this.pool.query(
+      `INSERT INTO platform.audit_events
+         (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
+          correlation_id, after_data)
+       VALUES ('seller_user', $1, $2, 'seller.pickup_changed', 'SUCCEEDED', 'seller', $3, $4, $5)`,
+      [
+        userId,
+        JSON.stringify({ type: 'SELLER', id: sellerId }),
+        sellerId,
+        correlationId,
+        JSON.stringify({ pickupCommuneId: communeId }),
+      ],
+    );
+    // A new pickup wilaya: the next steps read couriers' prices from it (see step).
+  }
+
   /** Courier wilaya numbers where approved shops hand over parcels. */
   private async origins(): Promise<number[]> {
     const { rows } = await this.pool.query<{ code: string; wilaya_code: string }>(
@@ -311,14 +348,28 @@ export class PlatformCourierService {
    * and read again the next day (or when staff ask).
    */
   public async step(deadline = Date.now() + PLATFORM_STEP_MS): Promise<{ read: number }> {
-    const { rows: due } = await this.pool.query<AccountRow>(
-      `SELECT * FROM platform.courier_accounts
-        WHERE synced_at IS NULL OR synced_at < clock_timestamp() - make_interval(hours => $1)
-        ORDER BY synced_at NULLS FIRST LIMIT 5`,
+    // Due: not read for a day (everything again), or a pickup wilaya not read yet (only it).
+    const { rows: all } = await this.pool.query<AccountRow & { done: number[]; old: boolean }>(
+      `SELECT a.*,
+         coalesce(array_agg(r.from_wilaya) FILTER (WHERE r.finished_at IS NOT NULL), '{}') AS done,
+         (a.synced_at IS NULL OR a.synced_at < clock_timestamp() - make_interval(hours => $1)) AS old
+         FROM platform.courier_accounts a
+         LEFT JOIN platform.courier_rate_reads r ON r.account_id = a.id
+        GROUP BY a.id`,
       [REFRESH_HOURS],
     );
-    if (due.length === 0) return { read: 0 };
     const origins = await this.origins();
+    const due = all
+      .filter(
+        (row) =>
+          row.old ||
+          (row.status !== 'FAILED' &&
+            row.provider !== 'ecotrack' &&
+            origins.some((origin) => !row.done.includes(origin))),
+      )
+      .sort((a, b) => (a.synced_at?.getTime() ?? 0) - (b.synced_at?.getTime() ?? 0))
+      .slice(0, 5);
+    if (due.length === 0) return { read: 0 };
     let communes: CommuneRow[] | null = null;
     let read = 0;
     for (const row of due) {
@@ -342,10 +393,10 @@ export class PlatformCourierService {
             [row.id, origin],
           );
           const current = state[0];
-          // Read during this refresh already.
+          // Already read: during this refresh (all read again daily), or any time otherwise.
           if (
             current?.finished_at &&
-            (row.synced_at === null || current.finished_at > row.synced_at)
+            (!row.old || row.synced_at === null || current.finished_at > row.synced_at)
           )
             continue;
           const pending = current && current.finished_at === null ? current.pending : null;
