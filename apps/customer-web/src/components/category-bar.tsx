@@ -36,7 +36,8 @@ const ICONS: readonly [RegExp, Icon][] = [
   [/auto|moto|voiture|car/, Car],
   [/sante|health|pharma/, FirstAid],
 ];
-const iconFor = (slug: string): Icon => ICONS.find(([test]) => test.test(slug))?.[1] ?? Tag;
+export const categoryIcon = (slug: string): Icon =>
+  ICONS.find(([test]) => test.test(slug))?.[1] ?? Tag;
 
 /**
  * The categories bar (approved 2026-12-10): « Toutes les catégories » opens every category with
@@ -77,7 +78,7 @@ export async function CategoryBar({
       >
         <ul className="category-menu__grid">
           {alphabetical.map((category) => {
-            const CategoryIcon = iconFor(category.slug);
+            const CategoryIcon = categoryIcon(category.slug);
             const href = `/category/${category.slug}`;
             return (
               <li key={category.slug}>
@@ -107,7 +108,7 @@ export async function CategoryBar({
         next={lang(locale, 'Catégories suivantes', 'الفئات التالية', 'Next categories')}
       >
         {busiest.map((category) => {
-          const CategoryIcon = iconFor(category.slug);
+          const CategoryIcon = categoryIcon(category.slug);
           const href = `/category/${category.slug}`;
           return (
             <Link

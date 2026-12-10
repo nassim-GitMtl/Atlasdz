@@ -277,3 +277,8 @@ open Admin › WhatsApp (local: sending off, messages only logged). Result on 20
 Local API, shop and Seller Center: the categories panel opens every category and a choice opens
 it; the Seller Center top bar stays on one line and its account menu holds language, account and
 sign-out. Result on 2026-12-10: 4/4 (phone and computer), 0 accessibility findings.
+
+## Shop on phones (`shop-app-layout.mjs`)
+
+Local API and shop: on a phone, five bottom tabs, the Compte sheet and the Catégories tab; on a
+computer, the usual header and no tab bar. Result on 2026-12-10: 2/2, 0 accessibility findings.

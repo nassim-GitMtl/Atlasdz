@@ -251,3 +251,17 @@ without them).
       phone: icon button + chips, full-width panel. App: same (menu button opens a full-screen
       list, popular chips). Seller Center: bell + account menu (language, account, switch space,
       sign out); nothing wraps. Browser category-bar.mjs 4/4.
+
+## Shop on phones works like an app (approved 2026-12-10)
+
+- [x] Slim top bar (logo, bell, cart) + search + categories; bottom tabs Accueil, Catégories
+      (/categories), Panier, Commandes, Compte (sheet: account, messages, notifications, favourites,
+      help, commune, language). Computers unchanged. Browser shop-app-layout.mjs 2/2.
+
+## Queue (owner, 2026-12-10)
+
+- [ ] Q1 Check the phone app's new screens (web build: steps, messages, categories, WhatsApp)
+- [ ] Q2 Seller Center delivery pages on phones (S3)
+- [ ] Q3 Pro requests (and back to Free) in the team's « À traiter » feed
+- [ ] Q4 Billing: remember a closed month even without any bill (no re-check every minute)
+- [ ] Q5 Seller › Products page speed on 3G

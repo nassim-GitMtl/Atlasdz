@@ -1,6 +1,9 @@
+import { AccountSheet } from './mobile-tabs';
 import { CategoryBar } from './category-bar';
 import {
   Bell,
+  House,
+  SquaresFour,
   GlobeHemisphereWest,
   Lifebuoy,
   ChatCircleText,
@@ -238,13 +241,13 @@ export function SiteChrome({
             <button type="submit">{t.searchAction}</button>
           </form>
           {/* Its own slot: beside the icons on a computer, a full line under the search on a phone. */}
-          <div className="header-deliver">
+          <div className="header-deliver desktop-only">
             <Suspense fallback={null}>
               <DeliverToSlot locale={locale} />
             </Suspense>
           </div>
           <nav className="header-actions" aria-label={nav.actions}>
-            <details className="language-menu">
+            <details className="language-menu desktop-only">
               <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
                 <GlobeHemisphereWest aria-hidden="true" size={20} />
                 <span lang={locale}>{languageNames[locale]}</span>
@@ -264,14 +267,22 @@ export function SiteChrome({
                 ))}
               </ul>
             </details>
-            <Link href={localizedHref('/favorites', locale)} aria-current={current('/favorites')}>
+            <Link
+              className="desktop-only"
+              href={localizedHref('/favorites', locale)}
+              aria-current={current('/favorites')}
+            >
               <Heart aria-hidden="true" size={22} />
               <span className="action-label">{nav.favorites}</span>
             </Link>
             <Suspense fallback={null}>
               <HeaderBell locale={locale} label={nav.notifications} />
             </Suspense>
-            <Link href={localizedHref('/account', locale)} aria-current={current('/account')}>
+            <Link
+              className="desktop-only"
+              href={localizedHref('/account', locale)}
+              aria-current={current('/account')}
+            >
               <UserCircle aria-hidden="true" size={22} />
               <span className="action-label">{nav.account}</span>
             </Link>
@@ -317,6 +328,91 @@ export function SiteChrome({
         </div>
       </header>
       <main id="main-content">{children}</main>
+      {/* Phones (approved 2026-12-10): the shop works like an app, with a bottom tab bar. */}
+      <nav className="mobile-tabs" aria-label={lang(locale, 'Navigation', 'التنقل', 'Navigation')}>
+        <Link className="mobile-tab" href={localizedHref('/', locale)} aria-current={current('/')}>
+          <House aria-hidden="true" size={24} />
+          <span>{lang(locale, 'Accueil', 'الرئيسية', 'Home')}</span>
+        </Link>
+        <Link
+          className="mobile-tab"
+          href={localizedHref('/categories', locale)}
+          aria-current={
+            pathname === '/categories' || pathname.startsWith('/category/') ? 'page' : undefined
+          }
+        >
+          <SquaresFour aria-hidden="true" size={24} />
+          <span>{lang(locale, 'Catégories', 'الفئات', 'Categories')}</span>
+        </Link>
+        <Link
+          className="mobile-tab"
+          href={localizedHref('/cart', locale)}
+          aria-current={current('/cart')}
+        >
+          <span className="mobile-tab__icon">
+            <ShoppingCart aria-hidden="true" size={24} />
+            <Suspense fallback={null}>
+              <CartBadge locale={locale} />
+            </Suspense>
+          </span>
+          <span>{nav.cart}</span>
+        </Link>
+        <Link
+          className="mobile-tab"
+          href={localizedHref('/orders', locale)}
+          aria-current={pathname.startsWith('/orders') ? 'page' : undefined}
+        >
+          <Receipt aria-hidden="true" size={24} />
+          <span>{nav.orders}</span>
+        </Link>
+        <AccountSheet
+          summary={
+            <>
+              <UserCircle aria-hidden="true" size={24} />
+              <span>{lang(locale, 'Compte', 'الحساب', 'Account')}</span>
+            </>
+          }
+        >
+          <p className="mobile-sheet__title">{nav.account}</p>
+          <ul className="mobile-sheet__list">
+            {(
+              [
+                ['/account', UserCircle, nav.account],
+                ['/messages', ChatCircleText, lang(locale, 'Messages', 'الرسائل', 'Messages')],
+                ['/notifications', Bell, nav.notifications],
+                ['/favorites', Heart, nav.favorites],
+                ['/support', Lifebuoy, nav.help],
+              ] as const
+            ).map(([path, Icon, name]) => (
+              <li key={path}>
+                <Link href={localizedHref(path, locale)} aria-current={current(path)}>
+                  <Icon aria-hidden="true" size={20} />
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mobile-sheet__deliver">
+            <Suspense fallback={null}>
+              <DeliverToSlot locale={locale} />
+            </Suspense>
+          </div>
+          <p className="mobile-sheet__label">{lang(locale, 'Langue', 'اللغة', 'Language')}</p>
+          <div className="mobile-sheet__languages">
+            {locales.map((option) => (
+              <Link
+                key={option}
+                href={languageSwitchHref(pathname, option, searchParams)}
+                hrefLang={option}
+                lang={option}
+                aria-current={option === locale ? 'true' : undefined}
+              >
+                {languageNames[option]}
+              </Link>
+            ))}
+          </div>
+        </AccountSheet>
+      </nav>
       <footer className="site-footer">
         <ul className="footer-facts">
           {nav.facts.map(([title, body], index) => {
