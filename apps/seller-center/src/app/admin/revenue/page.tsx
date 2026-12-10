@@ -1,3 +1,4 @@
+import { SubscriptionDecisionForm } from '@/components/seller-terms-forms';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -332,6 +333,30 @@ export default async function Revenue({
           </div>
         </div>
 
+        {(b.subscriptions ?? []).length > 0 && (
+          // Pro requests and requests to go back to Free (staff approve each, 2026-12-10).
+          <section className="panel panel--pad" aria-labelledby="subscriptions">
+            <h2 id="subscriptions" className="panel-title">
+              {lang(locale, 'Abonnements à valider', 'اشتراكات للمراجعة', 'Plans to approve')}
+            </h2>
+            <ul className="plain-list terms-requests">
+              {(b.subscriptions ?? []).map((sub) => (
+                <li key={sub.id}>
+                  <span>
+                    <Link href={href(`/admin/sellers/${sub.sellerId}`, locale)}>
+                      <strong>{sub.sellerName}</strong>
+                    </Link>{' '}
+                    ·{' '}
+                    {sub.status === 'REQUESTED'
+                      ? lang(locale, 'Passer à Pro', 'الانتقال إلى Pro', 'Switch to Pro')
+                      : lang(locale, 'Revenir au Gratuit', 'العودة إلى المجاني', 'Back to Free')}
+                  </span>
+                  <SubscriptionDecisionForm locale={locale} subscriptionId={sub.id} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="panel promo-panel" aria-labelledby="promos">
           <div className="panel-head">
             <h2 id="promos">{lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}</h2>

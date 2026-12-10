@@ -504,7 +504,7 @@ export function AutoApproveForm({
 }
 
 /** Saved / not saved, next to the button of a staff correction. */
-function Saved({ state, locale }: { readonly state: AdminState; readonly locale: Locale }) {
+export function Saved({ state, locale }: { readonly state: AdminState; readonly locale: Locale }) {
   const say = (fr: string, ar: string, en: string) =>
     locale === 'ar' ? ar : locale === 'en' ? en : fr;
   if (state.done)

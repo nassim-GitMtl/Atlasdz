@@ -247,3 +247,9 @@ Local API (3003) and shop (`ATLAS_SHOP_URL`, 3001): the header bell panel and th
 groups, unread filter, a click opens the order). Result on 2026-12-10: 4/4 (phone and computer),
 0 accessibility findings. `notifications.mjs` also covers the team's work feed (Admin ›
 Notifications).
+
+## Billing by days (`billing-days.mjs`)
+
+Local API (3003) and Seller Center: the shop asks for Pro, staff approve it and set the shop's
+rates on its admin page, the shop sees Pro active and no closed place. Puts the demo shop back
+(Free, standard rates). Result on 2026-12-10: 6/6 (phone and computer), 0 accessibility findings.

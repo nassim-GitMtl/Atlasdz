@@ -18,7 +18,14 @@ import { statusLabel } from '@/lib/status-labels';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getSellerDetail, getSellerPerformance } from '@/lib/admin';
 import { getModerationSettings } from '@/lib/api';
-import { getSellerBillingAdmin, getSellerCredit } from '@/lib/admin';
+import { getSellerBillingAdmin, getSellerCredit, getSellerTerms } from '@/lib/admin';
+import {
+  GiftPromotionForm,
+  placeName,
+  SellerTermsForm,
+  SubscriptionDecisionForm,
+} from '@/components/seller-terms-forms';
+import { PromotionDecisionForm } from '@/components/admin-forms';
 import { CreditHistory } from '@/components/credit-history';
 import { PerformanceTable } from '@/components/performance-table';
 import { performanceCopy } from '@/lib/performance-copy';
@@ -54,6 +61,7 @@ export default async function AdminSeller({
   const settings = await getModerationSettings(token).catch(() => null);
   const billing = await getSellerBillingAdmin(token, id).catch(() => null);
   const credit = admin ? await getSellerCredit(token, id).catch(() => null) : null;
+  const terms = await getSellerTerms(token, id).catch(() => null);
   const result = await getSellerDetail(token, id)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
@@ -101,6 +109,101 @@ export default async function AdminSeller({
                 plan={billing.plan}
                 commissionBps={billing.sellerCommissionBps ?? null}
               />
+            </section>
+          )}
+          {billing && terms && !closed && (
+            // Abonnement et mise en avant (billing restructure, approved 2026-12-10).
+            <section className="panel panel--pad terms-panel" aria-labelledby="terms">
+              <h2 id="terms" className="panel-title">
+                {lang(
+                  locale,
+                  'Abonnement et mise en avant',
+                  'الاشتراك والإبراز',
+                  'Plan and promotion',
+                )}
+              </h2>
+              <h3>
+                {lang(locale, 'Demandes en attente', 'طلبات في الانتظار', 'Waiting requests')}
+              </h3>
+              {(() => {
+                const sub = billing.subscription;
+                const subWaiting =
+                  sub &&
+                  (sub.status === 'REQUESTED' || (sub.status === 'ACTIVE' && sub.endRequestedAt));
+                const promos = billing.promotions.filter((p) => p.status === 'REQUESTED');
+                if (!subWaiting && promos.length === 0)
+                  return (
+                    <p className="muted">
+                      {lang(locale, 'Aucune demande.', 'لا توجد طلبات.', 'No requests.')}
+                    </p>
+                  );
+                return (
+                  <ul className="plain-list terms-requests">
+                    {sub && subWaiting && (
+                      <li>
+                        <span>
+                          <strong>
+                            {sub.status === 'REQUESTED'
+                              ? lang(locale, 'Passer à Pro', 'الانتقال إلى Pro', 'Switch to Pro')
+                              : lang(
+                                  locale,
+                                  'Revenir au Gratuit',
+                                  'العودة إلى المجاني',
+                                  'Back to Free',
+                                )}
+                          </strong>{' '}
+                          <small className="muted">
+                            {money(sub.monthlyPriceMinor, locale)} /{' '}
+                            {lang(locale, 'mois', 'شهر', 'month')}
+                          </small>
+                        </span>
+                        {admin && (
+                          <SubscriptionDecisionForm locale={locale} subscriptionId={sub.id} />
+                        )}
+                      </li>
+                    )}
+                    {promos.map((p) => (
+                      <li key={p.promotionId}>
+                        <span>
+                          <strong>{placeName(p.kind, locale)}</strong>
+                          {p.productTitle ? ` · ${p.productTitle}` : ''}{' '}
+                          <small className="muted">
+                            {p.days} {lang(locale, 'j', 'يوم', 'd')} · {money(p.priceMinor, locale)}
+                          </small>
+                        </span>
+                        {admin && (
+                          <PromotionDecisionForm locale={locale} promotionId={p.promotionId} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
+              <h3>
+                {lang(locale, 'Tarifs de cette boutique', 'أسعار هذا المتجر', 'This shop’s rates')}
+              </h3>
+              {admin ? (
+                <SellerTermsForm locale={locale} sellerId={d.seller.sellerId} terms={terms} />
+              ) : (
+                <p className="muted">
+                  {lang(locale, 'Remise', 'الخصم', 'Discount')} : {terms.discountBps / 100} %
+                </p>
+              )}
+              {admin && (
+                <>
+                  <h3>{lang(locale, 'Offrir des jours', 'إهداء أيام', 'Offer days')}</h3>
+                  <GiftPromotionForm
+                    locale={locale}
+                    sellerId={d.seller.sellerId}
+                    offers={d.offers
+                      .filter((offer) => offer.status === 'APPROVED')
+                      .map((offer) => ({
+                        id: offer.offerId,
+                        title: locale === 'ar' ? offer.title.ar : offer.title.fr,
+                      }))}
+                  />
+                </>
+              )}
             </section>
           )}
           {credit && (

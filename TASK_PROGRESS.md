@@ -203,3 +203,18 @@ refuses the rest.
       page (photo, shop, amount, day groups, mark all); phone screen for customers and shops; team
       work feed GET /api/v1/admin/inbox (by role) in the bell and Admin › Notifications.
       Browser: customer-notifications.mjs 4/4, notifications.mjs 9/9, phone web build checked.
+
+## Billing restructure (approved 2026-12-10)
+
+Staff approve every Pro subscription and promotion (starts on approval). Bills count days used
+(Pro: monthly price × days/days-in-month; promotions: days active), one line per item with dates.
+Per shop (admin): own price per place, discount %, allowed places, free days, credit.
+Shop page: 1 Abonnement · 2 En cours ce mois · 3 Factures (lines). Admin vendor panel:
+requests, shop rates table, offer days + credit.
+
+- [x] B1 Migration 000075 (subscriptions, seller terms/place prices, statement lines) + API
+- [x] B2 Seller Center › Abonnement et factures (3 blocks)
+- [x] B3 Admin vendor panel « Abonnement et mise en avant »
+- [x] B4 Tests (billing-days.integration, live journey), browser billing-days.mjs 6/6, deploy
+      Renewals and planned packs also wait for staff. A partly run last day counts; billed days never
+      exceed the promotion's days. Promotions approved before 000075 keep the old rule.

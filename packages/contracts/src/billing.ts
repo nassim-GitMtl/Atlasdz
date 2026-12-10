@@ -60,6 +60,30 @@ export const BillingSettingsSchema = z
 export type BillingSettings = z.infer<typeof BillingSettingsSchema>;
 
 /** One month's bill: closed (stored, with a reference) or the month in progress (estimate). */
+/** One line of a bill (billing by days, 2026-12-10). Dates: end exclusive. */
+export const StatementLineSchema = z
+  .object({
+    kind: z.enum(['PLAN', 'PROMOTION', 'COMMISSION', 'CREDIT']),
+    /** The promotion's place, for promotion lines. */
+    place: z.string().max(20).nullable(),
+    /** The promoted product, if any. */
+    title: z.string().max(300).nullable(),
+    startsOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+    endsOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+    days: z.number().int().min(0).nullable(),
+    /** Per day (promotion) or per month (plan). */
+    unitMinor: z.number().int().min(0).nullable(),
+    amountMinor: z.number().int(),
+  })
+  .strict();
+export type StatementLine = z.infer<typeof StatementLineSchema>;
+
 export const StatementSchema = z
   .object({
     statementId: UuidSchema.nullable(),
@@ -78,9 +102,70 @@ export const StatementSchema = z
     dueAt: IsoTimestampSchema.nullable(),
     paidAt: IsoTimestampSchema.nullable(),
     paidMethod: PaymentMethodSchema.nullable(),
+    /** The bill's lines (seller views; empty for bills closed before 2026-12-10). */
+    lines: z.array(StatementLineSchema).max(500).optional(),
   })
   .strict();
 export type Statement = z.infer<typeof StatementSchema>;
+
+/** A Pro subscription: requested, active from the day staff approve, ended on approval. */
+export const SubscriptionSchema = z
+  .object({
+    id: UuidSchema,
+    sellerId: UuidSchema,
+    sellerName: z.string().max(160),
+    status: z.enum(['REQUESTED', 'ACTIVE', 'ENDED', 'REJECTED', 'CANCELLED']),
+    monthlyPriceMinor: Minor,
+    requestedAt: IsoTimestampSchema,
+    startsAt: IsoTimestampSchema.nullable(),
+    endsAt: IsoTimestampSchema.nullable(),
+    /** The shop asked to go back to Free (staff decide). */
+    endRequestedAt: IsoTimestampSchema.nullable(),
+    reason: z.string().max(300).nullable(),
+  })
+  .strict();
+export type Subscription = z.infer<typeof SubscriptionSchema>;
+export const DecideSubscriptionInputSchema = z
+  .object({ approve: z.boolean(), reason: z.string().trim().min(1).max(300).optional() })
+  .strict();
+
+/** A shop's own promotion terms, set by staff (missing price: the standard one). */
+export const SellerPlaceTermSchema = z
+  .object({
+    kind: z.enum(['SEARCH', 'CATEGORY', 'HOME', 'SHOP', 'PRODUCT', 'CART', 'BANNER']),
+    allowed: z.boolean(),
+    /** The shop's own price per unit (a day; a week for SHOP and BANNER); null: standard. */
+    priceMinor: Minor.nullable(),
+  })
+  .strict();
+export const SellerTermsInputSchema = z
+  .object({
+    discountBps: Bps,
+    places: z.array(SellerPlaceTermSchema).max(7),
+  })
+  .strict();
+export type SellerTermsInput = z.infer<typeof SellerTermsInputSchema>;
+export const SellerTermsSchema = SellerTermsInputSchema.extend({
+  places: z
+    .array(
+      SellerPlaceTermSchema.extend({
+        /** The standard price per unit, and the unit. */
+        standardMinor: Minor,
+        unit: z.enum(['DAY', 'WEEK']),
+        /** What the shop pays per unit: own or standard price, less the discount. */
+        effectiveMinor: Minor,
+      }).strict(),
+    )
+    .max(7),
+}).strict();
+export type SellerTerms = z.infer<typeof SellerTermsSchema>;
+export const GiftPromotionInputSchema = z
+  .object({
+    kind: z.enum(['SEARCH', 'CATEGORY', 'HOME', 'SHOP', 'PRODUCT', 'CART']),
+    offerId: UuidSchema.optional(),
+    days: z.number().int().min(1).max(90),
+  })
+  .strict();
 
 export const PromotionNotShownSchema = z.enum([
   'SHOP_NOT_APPROVED',
@@ -230,6 +315,10 @@ export const SellerBillingSchema = z
     proBanner: z.string().max(160).nullable(),
     /** How many promotions each place takes at once (per category where it applies). */
     capacity: z.record(PromotionKindSchema, z.number().int().min(0).max(1000).nullable()),
+    /** The Pro subscription in force or waiting, else the last one (null: never Pro). */
+    subscription: SubscriptionSchema.nullable(),
+    /** This shop's places: allowed or not, and its price per unit (own terms applied). */
+    terms: SellerTermsSchema,
     /** Places taken now (waiting, planned or running), by kind and category. */
     taken: z
       .array(
@@ -285,6 +374,8 @@ export const AdminBillingSchema = z
       .strict(),
     statements: z.array(StatementSchema).max(5000),
     requests: z.array(PromotionSchema).max(500),
+    /** Pro requests and requests to go back to Free, oldest first. */
+    subscriptions: z.array(SubscriptionSchema).max(200),
     active: z.array(PromotionSchema).max(500),
     /** Promotions that ended in the month shown (their time ran out or staff stopped them). */
     ended: z.array(PromotionSchema).max(500),

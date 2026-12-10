@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Statement } from '@atlas/contracts';
 import { PlanButton, AdTopupForm, ProBannerForm } from '@/components/billing-forms';
+import { BillLines } from '@/components/bill-lines';
 import { CreditHistory } from '@/components/credit-history';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -52,7 +53,10 @@ function status(s: Statement, locale: Locale) {
   };
 }
 
-/** "Abonnement et factures" (approved canvas EDjqPJg5qiN7FN6SWesqmN). */
+/**
+ * "Abonnement et factures" (approved canvas EDjqPJg5qiN7FN6SWesqmN; restructured 2026-12-10):
+ * 1 Abonnement, 2 En cours ce mois (lines by days), 3 Factures (lines), then ad credit and Pro.
+ */
 export default async function Billing({
   searchParams,
 }: {
@@ -66,6 +70,8 @@ export default async function Billing({
     .then((billing) => ({ billing, error: undefined }))
     .catch((error: unknown) => ({ billing: undefined, error }));
   const b = result.billing;
+  const sub = b?.subscription ?? null;
+  const waiting = (b?.promotions ?? []).filter((p) => p.status === 'REQUESTED');
   return (
     <Shell locale={locale} currentPath="/billing" signedIn local={local}>
       {!b ? (
@@ -97,6 +103,306 @@ export default async function Billing({
               )}
             </p>
           )}
+          {/* 1 · Abonnement (billing restructure, approved 2026-12-10) */}
+          <section className="panel panel--pad billing-block" aria-labelledby="plan">
+            <h2 id="plan">
+              <span className="billing-step">1</span>
+              {lang(locale, 'Abonnement', 'الاشتراك', 'Plan')}
+            </h2>
+            <div className="sub-status">
+              {sub?.status === 'ACTIVE' ? (
+                <>
+                  <p>
+                    <strong>Pro</strong> ·{' '}
+                    {lang(locale, 'actif depuis le', 'مفعّل منذ', 'active since')}{' '}
+                    {day(sub.startsAt, locale)}
+                  </p>
+                  <p className="muted">
+                    {money(sub.monthlyPriceMinor, locale)} / {lang(locale, 'mois', 'شهر', 'month')}{' '}
+                    · {lang(locale, 'compté au jour près', 'يُحسب باليوم', 'counted by the day')}
+                  </p>
+                  {sub.endRequestedAt ? (
+                    <>
+                      <p>
+                        <span className="badge badge--wait">
+                          {lang(
+                            locale,
+                            'Retour au Gratuit demandé — en attente de validation',
+                            'طُلبت العودة إلى المجاني — بانتظار الموافقة',
+                            'Back to Free requested — waiting for approval',
+                          )}
+                        </span>
+                      </p>
+                      <PlanButton
+                        locale={locale}
+                        plan="PRO"
+                        label={lang(locale, 'Garder Pro', 'الإبقاء على Pro', 'Keep Pro')}
+                      />
+                    </>
+                  ) : (
+                    <PlanButton
+                      locale={locale}
+                      plan="FREE"
+                      label={lang(
+                        locale,
+                        'Revenir au Gratuit (demande à valider)',
+                        'العودة إلى المجاني (طلب للموافقة)',
+                        'Back to Free (request to approve)',
+                      )}
+                    />
+                  )}
+                </>
+              ) : sub?.status === 'REQUESTED' ? (
+                <>
+                  <p>
+                    <strong>{lang(locale, 'Gratuit', 'مجاني', 'Free')}</strong> ·{' '}
+                    {lang(locale, 'demande Pro envoyée le', 'أُرسل طلب Pro في', 'Pro requested on')}{' '}
+                    {day(sub.requestedAt, locale)}
+                  </p>
+                  <p>
+                    <span className="badge badge--wait">
+                      {lang(
+                        locale,
+                        'En attente de validation Atlas DZ',
+                        'بانتظار موافقة Atlas DZ',
+                        'Waiting for Atlas DZ approval',
+                      )}
+                    </span>
+                  </p>
+                  <PlanButton
+                    locale={locale}
+                    plan="FREE"
+                    label={lang(locale, 'Annuler la demande', 'إلغاء الطلب', 'Cancel the request')}
+                  />
+                </>
+              ) : (
+                <>
+                  <p>
+                    <strong>{lang(locale, 'Gratuit', 'مجاني', 'Free')}</strong>
+                    {sub?.status === 'REJECTED' && sub.reason
+                      ? ` · ${lang(locale, 'demande Pro refusée', 'رُفض طلب Pro', 'Pro request refused')} : « ${sub.reason} »`
+                      : ''}
+                  </p>
+                  <p className="muted">
+                    {lang(
+                      locale,
+                      'Pro commence le jour où l’équipe valide votre demande ; vous payez les jours utilisés.',
+                      'يبدأ Pro يوم موافقة الفريق على طلبك؛ وتدفع الأيام المستعملة.',
+                      'Pro starts the day the team approves your request; you pay the days used.',
+                    )}
+                  </p>
+                </>
+              )}
+            </div>
+            <div className="plan-grid" aria-label={lang(locale, 'Formules', 'الباقات', 'Plans')}>
+              <article className={`plan-card${b.plan === 'FREE' ? ' is-current' : ''}`}>
+                <header>
+                  <h2>{lang(locale, 'Gratuit', 'مجاني', 'Free')}</h2>
+                  {b.plan === 'FREE' && (
+                    <span className="plan-tag">
+                      {lang(locale, 'Votre formule', 'باقتك', 'Your plan')}
+                    </span>
+                  )}
+                </header>
+                <strong className="plan-price">
+                  {money(0, locale)} <small>/ {lang(locale, 'mois', 'شهر', 'month')}</small>
+                </strong>
+                <ul>
+                  <li>
+                    {lang(locale, 'Jusqu’à', 'حتى', 'Up to')} {b.offerLimit}{' '}
+                    {lang(locale, 'offres en vente', 'عرضًا للبيع', 'offers on sale')}
+                    {b.plan === 'FREE' && ` (${b.offerCount} / ${b.offerLimit})`}
+                  </li>
+                  <li>
+                    {lang(locale, 'Commission', 'العمولة', 'Commission')} :{' '}
+                    {percent(b.settings.commissionBps, locale)}
+                    {b.settings.commissionBps === 0 &&
+                      ` (${lang(locale, 'offre de lancement', 'عرض الإطلاق', 'launch offer')})`}
+                  </li>
+                  <li>
+                    {lang(
+                      locale,
+                      'Toutes les fonctions de vente et de livraison',
+                      'كل وظائف البيع والتوصيل',
+                      'Every selling and delivery feature',
+                    )}
+                  </li>
+                </ul>
+              </article>
+              <article className={`plan-card${b.plan === 'PRO' ? ' is-current' : ''}`}>
+                <header>
+                  <h2>Pro</h2>
+                  <span className="plan-tag plan-tag--pro">
+                    {b.plan === 'PRO'
+                      ? lang(locale, 'Votre formule', 'باقتك', 'Your plan')
+                      : lang(
+                          locale,
+                          'Badge Pro sur la boutique',
+                          'شارة Pro على المتجر',
+                          'Pro badge on your shop',
+                        )}
+                  </span>
+                </header>
+                <strong className="plan-price">
+                  {money(b.settings.proPriceMinor, locale)}{' '}
+                  <small>/ {lang(locale, 'mois', 'شهر', 'month')}</small>
+                </strong>
+                <ul>
+                  <li>
+                    {lang(locale, 'Offres illimitées', 'عروض غير محدودة', 'Unlimited offers')}
+                  </li>
+                  <li>
+                    {lang(locale, 'Commission', 'العمولة', 'Commission')} :{' '}
+                    {percent(b.settings.proCommissionBps, locale)}
+                  </li>
+                  <li>
+                    {lang(
+                      locale,
+                      '1 mise en avant de 7 jours offerte chaque mois',
+                      'إبراز واحد لمدة 7 أيام مجانًا كل شهر',
+                      'One 7-day promotion free each month',
+                    )}
+                  </li>
+                </ul>
+                {b.plan === 'FREE' && sub?.status !== 'REQUESTED' && (
+                  <PlanButton
+                    locale={locale}
+                    plan="PRO"
+                    label={lang(
+                      locale,
+                      'Demander Pro (validé par Atlas DZ)',
+                      'طلب Pro (بموافقة Atlas DZ)',
+                      'Ask for Pro (approved by Atlas DZ)',
+                    )}
+                    primary
+                  />
+                )}
+              </article>
+            </div>
+          </section>
+          {/* 2 · En cours ce mois */}
+          <section className="panel panel--pad bill billing-block" aria-labelledby="month">
+            <div className="bill__head">
+              <h2 id="month">
+                <span className="billing-step">2</span>
+                {lang(locale, 'En cours ce mois', 'هذا الشهر', 'This month so far')} ·{' '}
+                {monthName(b.current.month, locale)}
+              </h2>
+              <span className="muted">
+                {lang(
+                  locale,
+                  'Compté jusqu’à aujourd’hui · facture le 1er du mois suivant',
+                  'محسوب حتى اليوم · الفاتورة في أول الشهر التالي',
+                  'Counted up to today · bill on the 1st of next month',
+                )}
+              </span>
+            </div>
+            <BillLines
+              lines={b.current.lines ?? []}
+              locale={locale}
+              deliveredOrders={b.current.deliveredOrders}
+              totalMinor={b.current.totalMinor}
+              totalLabel={lang(
+                locale,
+                'Estimation à ce jour',
+                'التقدير حتى اليوم',
+                'Estimate to date',
+              )}
+            />
+            {waiting.length > 0 && (
+              <p className="muted">
+                {lang(
+                  locale,
+                  `${waiting.length} mise(s) en avant en attente de validation : facturée(s) à partir du jour validé.`,
+                  `${waiting.length} إبراز بانتظار الموافقة: يُفوتر من يوم الموافقة.`,
+                  `${waiting.length} promotion(s) waiting for approval: billed from the day approved.`,
+                )}{' '}
+                <Link href={href('/promote', locale)}>{lang(locale, 'Voir', 'عرض', 'See')}</Link>
+              </p>
+            )}
+            <div className="bill__pay">
+              <strong>{lang(locale, 'Comment payer', 'طريقة الدفع', 'How to pay')}</strong>
+              <p style={{ whiteSpace: 'pre-line' }}>
+                {b.settings.paymentDetails ||
+                  lang(
+                    locale,
+                    'Les coordonnées de paiement (CCP, RIP) seront indiquées ici.',
+                    'ستظهر هنا بيانات الدفع (CCP، RIP).',
+                    'Payment details (CCP, RIP) will be shown here.',
+                  )}
+              </p>
+              <small className="muted">
+                {lang(
+                  locale,
+                  `Indiquez la référence du relevé. À payer dans les ${b.settings.graceDays} jours ; sans paiement, vos offres sont mises en pause, puis reprises dès le paiement enregistré.`,
+                  `اذكر مرجع الكشف. يُدفع خلال ${b.settings.graceDays} يومًا؛ وإلا تتوقف عروضك ثم تعود بعد تسجيل الدفع.`,
+                  `Quote the statement reference. Due within ${b.settings.graceDays} days; unpaid, your offers pause until the payment is recorded.`,
+                )}
+              </small>
+            </div>
+          </section>
+          {/* 3 · Factures */}
+          <section className="panel panel--pad billing-block" aria-labelledby="history">
+            <h2 id="history">
+              <span className="billing-step">3</span>
+              {lang(locale, 'Factures', 'الفواتير', 'Bills')}
+            </h2>
+            {b.statements.length === 0 ? (
+              <p className="muted">
+                {lang(
+                  locale,
+                  'Aucune facture pour l’instant.',
+                  'لا توجد فواتير بعد.',
+                  'No bills yet.',
+                )}
+              </p>
+            ) : (
+              <div className="bill__history">
+                {b.statements.map((s) => {
+                  const st = status(s, locale);
+                  const lines =
+                    s.lines && s.lines.length > 0
+                      ? s.lines
+                      : // Bills closed before the lines existed: their three amounts.
+                        [
+                          { kind: 'COMMISSION' as const, amountMinor: s.commissionMinor },
+                          { kind: 'PROMOTION' as const, amountMinor: s.promotionsMinor },
+                          { kind: 'PLAN' as const, amountMinor: s.planMinor },
+                        ]
+                          .filter((line) => line.amountMinor > 0)
+                          .map((line) => ({
+                            ...line,
+                            place: null,
+                            title: null,
+                            startsOn: null,
+                            endsOn: null,
+                            days: null,
+                            unitMinor: null,
+                          }));
+                  return (
+                    <details key={s.statementId ?? s.month} className="bill-item">
+                      <summary>
+                        <span>
+                          {monthName(s.month, locale)} · <span className="mono">{s.reference}</span>
+                        </span>
+                        <span className="bill__state">
+                          <strong>{money(s.totalMinor, locale)}</strong>
+                          <span className={`badge badge--${st.tone}`}>{st.text}</span>
+                        </span>
+                      </summary>
+                      <BillLines
+                        lines={lines}
+                        locale={locale}
+                        deliveredOrders={s.deliveredOrders}
+                        totalMinor={s.totalMinor}
+                        totalLabel={lang(locale, 'Total', 'المجموع', 'Total')}
+                      />
+                    </details>
+                  );
+                })}
+              </div>
+            )}
+          </section>
           <section className="panel panel--pad">
             <div className="ad-credit__head">
               <h2>{lang(locale, 'Crédit publicitaire', 'رصيد الإعلانات', 'Advertising credit')}</h2>
@@ -170,213 +476,6 @@ export default async function Billing({
               </Link>
             </section>
           )}
-          <section className="plan-grid" aria-label={lang(locale, 'Formules', 'الباقات', 'Plans')}>
-            <article className={`plan-card${b.plan === 'FREE' ? ' is-current' : ''}`}>
-              <header>
-                <h2>{lang(locale, 'Gratuit', 'مجاني', 'Free')}</h2>
-                {b.plan === 'FREE' && (
-                  <span className="plan-tag">
-                    {lang(locale, 'Votre formule', 'باقتك', 'Your plan')}
-                  </span>
-                )}
-              </header>
-              <strong className="plan-price">
-                {money(0, locale)} <small>/ {lang(locale, 'mois', 'شهر', 'month')}</small>
-              </strong>
-              <ul>
-                <li>
-                  {lang(locale, 'Jusqu’à', 'حتى', 'Up to')} {b.offerLimit}{' '}
-                  {lang(locale, 'offres en vente', 'عرضًا للبيع', 'offers on sale')}
-                  {b.plan === 'FREE' && ` (${b.offerCount} / ${b.offerLimit})`}
-                </li>
-                <li>
-                  {lang(locale, 'Commission', 'العمولة', 'Commission')} :{' '}
-                  {percent(b.settings.commissionBps, locale)}
-                  {b.settings.commissionBps === 0 &&
-                    ` (${lang(locale, 'offre de lancement', 'عرض الإطلاق', 'launch offer')})`}
-                </li>
-                <li>
-                  {lang(
-                    locale,
-                    'Toutes les fonctions de vente et de livraison',
-                    'كل وظائف البيع والتوصيل',
-                    'Every selling and delivery feature',
-                  )}
-                </li>
-              </ul>
-              {b.plan === 'PRO' && (
-                <PlanButton
-                  locale={locale}
-                  plan="FREE"
-                  label={lang(locale, 'Revenir au Gratuit', 'العودة إلى المجاني', 'Back to Free')}
-                />
-              )}
-            </article>
-            <article className={`plan-card${b.plan === 'PRO' ? ' is-current' : ''}`}>
-              <header>
-                <h2>Pro</h2>
-                <span className="plan-tag plan-tag--pro">
-                  {b.plan === 'PRO'
-                    ? lang(locale, 'Votre formule', 'باقتك', 'Your plan')
-                    : lang(
-                        locale,
-                        'Badge Pro sur la boutique',
-                        'شارة Pro على المتجر',
-                        'Pro badge on your shop',
-                      )}
-                </span>
-              </header>
-              <strong className="plan-price">
-                {money(b.settings.proPriceMinor, locale)}{' '}
-                <small>/ {lang(locale, 'mois', 'شهر', 'month')}</small>
-              </strong>
-              <ul>
-                <li>{lang(locale, 'Offres illimitées', 'عروض غير محدودة', 'Unlimited offers')}</li>
-                <li>
-                  {lang(locale, 'Commission', 'العمولة', 'Commission')} :{' '}
-                  {percent(b.settings.proCommissionBps, locale)}
-                </li>
-                <li>
-                  {lang(
-                    locale,
-                    '1 mise en avant de 7 jours offerte chaque mois',
-                    'إبراز واحد لمدة 7 أيام مجانًا كل شهر',
-                    'One 7-day promotion free each month',
-                  )}
-                </li>
-              </ul>
-              {b.plan === 'FREE' && (
-                <PlanButton
-                  locale={locale}
-                  plan="PRO"
-                  label={lang(locale, 'Passer à Pro', 'الانتقال إلى Pro', 'Switch to Pro')}
-                  primary
-                />
-              )}
-            </article>
-          </section>
-          <section className="panel panel--pad bill" aria-labelledby="month">
-            <div className="bill__head">
-              <h2 id="month">
-                {monthName(b.current.month, locale)} —{' '}
-                {lang(locale, 'en cours', 'جارٍ', 'in progress')}
-              </h2>
-              <span className="muted">
-                {lang(
-                  locale,
-                  'Relevé envoyé le 1er du mois suivant',
-                  'يُرسل الكشف في أول الشهر التالي',
-                  'Statement sent on the 1st of next month',
-                )}
-              </span>
-            </div>
-            <div className="table-scroll">
-              <table className="data-table bill__table">
-                <tbody>
-                  <tr>
-                    <td>{lang(locale, 'Commission', 'العمولة', 'Commission')}</td>
-                    <td className="muted">
-                      {b.current.deliveredOrders}{' '}
-                      {lang(locale, 'commandes livrées', 'طلبات مُسلَّمة', 'delivered orders')} ·{' '}
-                      {money(b.current.salesMinor, locale)} · {percent(b.commissionBps, locale)}
-                    </td>
-                    <td className="num strong">{money(b.current.commissionMinor, locale)}</td>
-                  </tr>
-                  <tr>
-                    <td>{lang(locale, 'Mises en avant', 'الإبراز', 'Promotions')}</td>
-                    <td className="muted">
-                      <Link href={href('/promote', locale)}>
-                        {lang(
-                          locale,
-                          'Voir mes mises en avant',
-                          'عرض إبرازاتي',
-                          'See my promotions',
-                        )}
-                      </Link>
-                    </td>
-                    <td className="num strong">{money(b.current.promotionsMinor, locale)}</td>
-                  </tr>
-                  <tr>
-                    <td>{lang(locale, 'Formule', 'الباقة', 'Plan')}</td>
-                    <td className="muted">
-                      {b.plan === 'PRO' ? 'Pro' : lang(locale, 'Gratuit', 'مجاني', 'Free')}
-                    </td>
-                    <td className="num strong">{money(b.current.planMinor, locale)}</td>
-                  </tr>
-                  <tr className="bill__total">
-                    <td>{lang(locale, 'Total du mois', 'مجموع الشهر', 'Month total')}</td>
-                    <td />
-                    <td className="num">{money(b.current.totalMinor, locale)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div className="bill__pay">
-              <strong>{lang(locale, 'Comment payer', 'طريقة الدفع', 'How to pay')}</strong>
-              <p style={{ whiteSpace: 'pre-line' }}>
-                {b.settings.paymentDetails ||
-                  lang(
-                    locale,
-                    'Les coordonnées de paiement (CCP, RIP) seront indiquées ici.',
-                    'ستظهر هنا بيانات الدفع (CCP، RIP).',
-                    'Payment details (CCP, RIP) will be shown here.',
-                  )}
-              </p>
-              <small className="muted">
-                {lang(
-                  locale,
-                  `Indiquez la référence du relevé. À payer dans les ${b.settings.graceDays} jours ; sans paiement, vos offres sont mises en pause, puis reprises dès le paiement enregistré.`,
-                  `اذكر مرجع الكشف. يُدفع خلال ${b.settings.graceDays} يومًا؛ وإلا تتوقف عروضك ثم تعود بعد تسجيل الدفع.`,
-                  `Quote the statement reference. Due within ${b.settings.graceDays} days; unpaid, your offers pause until the payment is recorded.`,
-                )}
-              </small>
-            </div>
-          </section>
-          <section className="panel panel--pad" aria-labelledby="history">
-            <h2 id="history">
-              {lang(locale, 'Relevés précédents', 'الكشوف السابقة', 'Past statements')}
-            </h2>
-            {b.statements.length === 0 ? (
-              <p className="muted">
-                {lang(
-                  locale,
-                  'Aucun relevé pour l’instant.',
-                  'لا توجد كشوف بعد.',
-                  'No statements yet.',
-                )}
-              </p>
-            ) : (
-              <ul className="plain-list bill__history">
-                {b.statements.map((s) => {
-                  const st = status(s, locale);
-                  return (
-                    <li key={s.statementId ?? s.month}>
-                      <span>
-                        {monthName(s.month, locale)} · <span className="mono">{s.reference}</span>
-                      </span>
-                      <span className="bill__state">
-                        <strong>
-                          {money(s.totalMinor, locale)}
-                          {s.adCreditMinor > 0 && (
-                            <small>
-                              {' '}
-                              · {lang(
-                                locale,
-                                'crédit déduit',
-                                'الرصيد المخصوم',
-                                'credit applied',
-                              )}: {money(s.adCreditMinor, locale)}
-                            </small>
-                          )}
-                        </strong>
-                        <span className={`badge badge--${st.tone}`}>{st.text}</span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
         </div>
       )}
     </Shell>

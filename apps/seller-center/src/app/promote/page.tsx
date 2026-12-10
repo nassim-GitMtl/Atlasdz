@@ -131,19 +131,22 @@ export default async function Promote({
             <PromoteForm
               locale={locale}
               offers={promotable}
-              prices={{
-                SEARCH: b.settings.searchDayMinor,
-                CATEGORY: b.settings.categoryDayMinor,
-                HOME: b.settings.homeDayMinor,
-                SHOP: b.settings.featuredWeekMinor,
-                PRODUCT: b.settings.productDayMinor,
-                CART: b.settings.cartDayMinor,
-                BANNER: b.settings.bannerWeekMinor,
-              }}
+              // This shop's prices per unit (own terms and discount applied by staff).
+              prices={
+                Object.fromEntries(
+                  b.terms.places.map((place) => [place.kind, place.effectiveMinor]),
+                ) as Record<(typeof b.terms.places)[number]['kind'], number>
+              }
+              allowed={
+                Object.fromEntries(
+                  b.terms.places.map((place) => [place.kind, place.allowed]),
+                ) as Record<(typeof b.terms.places)[number]['kind'], boolean>
+              }
               capacity={b.capacity}
               taken={b.taken}
               packDiscountBps={b.settings.packDiscountBps}
-              autoStart={b.settings.autoStart}
+              // Staff approve every promotion (2026-12-10).
+              autoStart={false}
               today={new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(
                 new Date(),
               )}

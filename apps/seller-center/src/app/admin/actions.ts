@@ -1,5 +1,6 @@
 'use server';
 
+import type { SellerTermsInput } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import {
@@ -24,6 +25,9 @@ import {
   saveBillingSettings,
   markStatementPaid,
   decidePromotion,
+  decideSubscription,
+  giftPromotion,
+  setSellerTerms,
   decideAdTopup,
   stopPromotion,
   adjustSellerCredit,
@@ -553,4 +557,59 @@ export async function refuseProfileAction(_s: AdminState, form: FormData) {
   if (!UUID.test(id) || reason.length < 3 || reason.length > 500)
     return { error: 'invalid' as const };
   return run((token) => refuseProfileChange(token, id, reason));
+}
+
+// ---- A shop's terms, offered days, subscription requests (billing restructure, 2026-12-10) ----
+
+const PLACE_KINDS = ['SEARCH', 'CATEGORY', 'HOME', 'SHOP', 'PRODUCT', 'CART', 'BANNER'] as const;
+
+/** Discount %, then per place: allowed switch and own price in DA (empty: standard). */
+export async function sellerTermsAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const discount = Number(str(form, 'discount') || '0');
+  if (!UUID.test(sellerId) || !Number.isFinite(discount) || discount < 0 || discount > 50)
+    return { error: 'invalid' };
+  const places: SellerTermsInput['places'][number][] = [];
+  for (const kind of PLACE_KINDS) {
+    const raw = str(form, `price:${kind}`).replace(/\s/g, '').replace(',', '.');
+    const price = raw === '' ? null : Math.round(Number(raw) * 100);
+    if (price !== null && (!Number.isFinite(price) || price < 0)) return { error: 'invalid' };
+    places.push({ kind, allowed: form.get(`allowed:${kind}`) === 'on', priceMinor: price });
+  }
+  return run((token) =>
+    setSellerTerms(token, sellerId, { discountBps: Math.round(discount * 100), places }),
+  );
+}
+
+export async function giftPromotionAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const kind = str(form, 'kind');
+  const offerId = str(form, 'offerId');
+  const days = Number(str(form, 'days'));
+  if (
+    !UUID.test(sellerId) ||
+    !['SEARCH', 'CATEGORY', 'HOME', 'SHOP', 'PRODUCT', 'CART'].includes(kind) ||
+    !Number.isInteger(days) ||
+    days < 1 ||
+    days > 90 ||
+    (kind !== 'SHOP' && !UUID.test(offerId))
+  )
+    return { error: 'invalid' };
+  return run((token) =>
+    giftPromotion(token, sellerId, {
+      kind: kind as 'SEARCH',
+      ...(kind === 'SHOP' ? {} : { offerId }),
+      days,
+    }),
+  );
+}
+
+export async function subscriptionDecisionAction(
+  _s: AdminState,
+  form: FormData,
+): Promise<AdminState> {
+  const id = str(form, 'subscriptionId');
+  if (!UUID.test(id)) return { error: 'invalid' };
+  const approve = str(form, 'decision') === 'approve';
+  return run((token) => decideSubscription(token, id, approve, str(form, 'reason') || undefined));
 }

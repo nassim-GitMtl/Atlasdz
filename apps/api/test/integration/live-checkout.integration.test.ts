@@ -2763,6 +2763,29 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(seller))
       .send({ plan: 'PRO' })
       .expect(200);
+    // Pro is a request: it starts the day staff approve it (billed by the days used).
+    assert.equal(
+      (await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200)).body.plan,
+      'FREE',
+    );
+    const proRequest = (
+      await http().get('/api/v1/admin/billing/subscriptions').set(bearer(staff)).expect(200)
+    ).body.items.find((x: { status: string }) => x.status === 'REQUESTED');
+    await http()
+      .post(`/api/v1/admin/billing/subscriptions/${proRequest.id}/decision`)
+      .set(bearer(seller))
+      .send({ approve: true })
+      .expect(403);
+    await http()
+      .post(`/api/v1/admin/billing/subscriptions/${proRequest.id}/decision`)
+      .set(bearer(staff))
+      .send({ approve: true })
+      .expect(200);
+    const proBilling = (await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200))
+      .body;
+    assert.equal(proBilling.plan, 'PRO');
+    assert.equal(proBilling.subscription.status, 'ACTIVE');
+    assert.ok(proBilling.current.lines.some((line: { kind: string }) => line.kind === 'PLAN'));
     const sponsoredOffer = await http()
       .post('/api/v1/seller/billing/promotions')
       .set(bearer(seller))
@@ -2887,7 +2910,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const stopped = afterStop.ended.find(
       (p: { promotionId: string }) => p.promotionId === featured.body.promotionId,
     );
-    assert.equal(stopped?.priceMinor, 100_000);
+    // Billed by the days it ran: stopped the day it started, one day of seven.
+    assert.equal(stopped?.priceMinor, 700_000);
+    const stoppedLine = (
+      await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200)
+    ).body.current.lines.find(
+      (line: { kind: string; place: string }) => line.kind === 'PROMOTION' && line.place === 'SHOP',
+    );
+    assert.deepEqual([stoppedLine?.days, stoppedLine?.amountMinor], [1, 100_000]);
     assert.equal(stopped?.reason, 'Demande du vendeur');
     assert.equal(await featuredCard(), undefined, 'stopped: not featured');
     // An order placed within 7 days of a sponsored click is credited to the promotion, once,
@@ -2942,7 +2972,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(seller))
       .send({ kind: 'PACK', offerId: offer.body.id, days: 3, startsOn: tomorrow })
       .expect(200);
-    assert.equal(planned.body.status, 'SCHEDULED');
+    // Staff approve every promotion; a pack with a start day is then planned for that day.
+    assert.equal(planned.body.status, 'REQUESTED');
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${planned.body.promotionId}`)
+      .set(bearer(staff))
+      .send({ approve: true })
+      .expect(200);
     const pack = await pool.query<{ kind: string; status: string; price: string }>(
       `SELECT kind, status, price_minor AS price FROM billing.promotions WHERE pack_id = $1
        ORDER BY kind`,
@@ -2981,7 +3017,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(seller))
       .send({ kind: 'HOME', offerId: offer.body.id, days: 2, autoRenew: true })
       .expect(200);
-    assert.equal(live.body.status, 'ACTIVE');
+    assert.equal(live.body.status, 'REQUESTED');
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${live.body.promotionId}`)
+      .set(bearer(staff))
+      .send({ approve: true })
+      .expect(200);
     const liveStock = await pool.query<{ quantity: number }>(
       'SELECT available_quantity AS quantity FROM offers.offers WHERE id = $1',
       [offer.body.id],
@@ -3025,7 +3066,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       'SELECT id, status FROM billing.promotions WHERE renewed_from = $1',
       [live.body.promotionId],
     );
-    assert.equal(renewed.rows[0]?.status, 'ACTIVE', 'renewed at its end');
+    // Renewal is asked by itself at the end; staff approve it like any promotion.
+    assert.equal(renewed.rows[0]?.status, 'REQUESTED', 'renewal asked at its end');
+    await http()
+      .post(`/api/v1/admin/billing/promotions/${renewed.rows[0]?.id}`)
+      .set(bearer(staff))
+      .send({ approve: true })
+      .expect(200);
     await http()
       .post(`/api/v1/seller/billing/promotions/${renewed.rows[0]?.id}/auto-renew`)
       .set(bearer(seller))

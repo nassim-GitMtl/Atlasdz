@@ -23,7 +23,8 @@ export function PerformanceTable({
 }) {
   const t = performanceCopy[locale];
   return (
-    <div className="table-scroll">
+    // Focusable and named: keyboards can scroll it on narrow screens.
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={t.title}>
       <table className="data-table">
         <thead>
           <tr>

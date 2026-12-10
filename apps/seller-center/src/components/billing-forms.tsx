@@ -222,6 +222,7 @@ export function PromoteForm({
   freeAvailable,
   capacity,
   taken,
+  allowed,
 }: {
   readonly locale: Locale;
   readonly offers: readonly {
@@ -238,9 +239,15 @@ export function PromoteForm({
   readonly freeAvailable: boolean;
   readonly capacity: Readonly<Record<Placement, number | null>>;
   readonly taken: readonly { kind: Placement; categorySlug: string | null; count: number }[];
+  /** Places this shop may buy (staff can close some per shop). */
+  readonly allowed: Readonly<Record<Placement, boolean>>;
 }) {
   const [state, action, pending] = useActionState(promoteAction, {});
-  const [kind, setKind] = useState<Kind>(offers.length ? 'PACK' : 'SHOP');
+  const open = (place: Kind) =>
+    place === 'PACK' ? allowed.SEARCH && allowed.CATEGORY && allowed.HOME : allowed[place];
+  const [kind, setKind] = useState<Kind>(
+    offers.length && open('PACK') ? 'PACK' : open('SHOP') ? 'SHOP' : 'SEARCH',
+  );
   const [offerId, setOfferId] = useState(offers[0]?.id ?? '');
   const [days, setDays] = useState(7);
   const category = offers.find((o) => o.id === offerId)?.category ?? '';
@@ -413,7 +420,7 @@ export function PromoteForm({
         {[...places]
           // The pack first (best price), then each place from the most seen.
           .sort((a, b) => PLACE_ORDER.indexOf(a.kind) - PLACE_ORDER.indexOf(b.kind))
-          .filter((p) => p.kind === 'SHOP' || offers.length > 0)
+          .filter((p) => (p.kind === 'SHOP' || offers.length > 0) && open(p.kind))
           .map((p) => (
             <label key={p.kind} className={`promote-place${kind === p.kind ? ' is-on' : ''}`}>
               <input
@@ -521,7 +528,9 @@ export function PromoteForm({
         </p>
       )}
       <button className="button" type="submit" disabled={pending || full}>
-        {lang(locale, 'Lancer la mise en avant', 'إطلاق الإبراز', 'Start the promotion')}
+        {autoStart
+          ? lang(locale, 'Lancer la mise en avant', 'إطلاق الإبراز', 'Start the promotion')
+          : lang(locale, 'Demander la mise en avant', 'طلب الإبراز', 'Request the promotion')}
       </button>
       <p className="muted">
         {autoStart

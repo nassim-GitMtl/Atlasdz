@@ -50,7 +50,15 @@ describe('billing placements with isolated PostgreSQL', () => {
         actor,
         randomUUID(),
       );
-      assert.equal(promotion?.status, 'ACTIVE');
+      // Staff approve every promotion (billing restructure, 2026-12-10).
+      assert.equal(promotion?.status, 'REQUESTED');
+      await service.decidePromotion(
+        promotion?.promotionId as string,
+        true,
+        undefined,
+        actor,
+        randomUUID(),
+      );
       const filter = kind === 'PRODUCT' ? { categorySlug: offer.category } : {};
       assert.equal((await service.sponsored(kind, filter, 4)).items.length, 1);
       if (kind === 'PRODUCT') {

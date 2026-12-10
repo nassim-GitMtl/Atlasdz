@@ -1,4 +1,4 @@
-import { StaffInboxSchema } from '@atlas/contracts';
+import { SellerTermsSchema, StaffInboxSchema, type SellerTermsInput } from '@atlas/contracts';
 import {
   PlacesSchema,
   RevenueReportSchema,
@@ -373,6 +373,25 @@ export const adjustSellerCredit = (
   },
 ) =>
   call(`/api/v1/admin/billing/sellers/${path(sellerId)}/credit`, SellerCreditSchema, token, input);
+/** A shop's own promotion terms (billing restructure, 2026-12-10). */
+export const getSellerTerms = (token: string, sellerId: string) =>
+  call(`/api/v1/admin/billing/sellers/${path(sellerId)}/terms`, SellerTermsSchema, token);
+export const setSellerTerms = (token: string, sellerId: string, input: SellerTermsInput) =>
+  call(`/api/v1/admin/billing/sellers/${path(sellerId)}/terms`, SellerTermsSchema, token, input);
+export const giftPromotion = (
+  token: string,
+  sellerId: string,
+  input: {
+    kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PRODUCT' | 'CART';
+    offerId?: string;
+    days: number;
+  },
+) => call(`/api/v1/admin/billing/sellers/${path(sellerId)}/gift`, Done, token, input);
+export const decideSubscription = (token: string, id: string, approve: boolean, reason?: string) =>
+  call(`/api/v1/admin/billing/subscriptions/${path(id)}/decision`, Done, token, {
+    approve,
+    ...(reason ? { reason } : {}),
+  });
 export const getSellerBillingAdmin = (token: string, sellerId: string) =>
   call(`/api/v1/admin/billing/sellers/${path(sellerId)}`, SellerBillingSchema, token);
 export const setSellerBilling = (

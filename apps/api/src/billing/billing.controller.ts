@@ -26,6 +26,10 @@ import {
   AdTopupInputSchema,
   AdTopupDecisionSchema,
   ProBannerInputSchema,
+  DecideSubscriptionInputSchema,
+  GiftPromotionInputSchema,
+  SellerTermsInputSchema,
+  SellerTermsSchema,
 } from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import {
@@ -74,7 +78,9 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
               ? 'OUT_OF_STOCK'
               : error.code === 'FULL'
                 ? 'PLACE_FULL'
-                : 'ALREADY_PROMOTED',
+                : error.code === 'NOT_ALLOWED'
+                  ? 'PLACE_NOT_ALLOWED'
+                  : 'ALREADY_PROMOTED',
         },
       ],
     });
@@ -139,15 +145,11 @@ export class SellerBillingController {
     const { sellerId, userId } = seller(req);
     const input = SetPlanInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    // A request: staff approve going Pro or back to Free (billing restructure, 2026-12-10).
     await mapped(() =>
-      this.billing.setPlan(
-        sellerId,
-        input.data.plan,
-        { type: 'seller_user', id: userId },
-        req.correlationId,
-      ),
+      this.billing.requestPlan(sellerId, input.data.plan, userId, req.correlationId),
     );
-    return { plan: input.data.plan };
+    return { plan: input.data.plan, status: 'REQUESTED' };
   }
 
   @Post('promotions')
@@ -372,6 +374,73 @@ export class AdminBillingController {
       await mapped(() => this.billing.setSellerCommission(shop, rate, actor, req.correlationId));
     }
     return SellerBillingSchema.parse(await mapped(() => this.billing.sellerOverview(shop)));
+  }
+
+  /** Pro requests and requests to go back to Free, oldest first. */
+  @Get('subscriptions')
+  @RequirePermission('admin.billing.view', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.read')
+  async subscriptions() {
+    return { items: await this.billing.waitingSubscriptions() };
+  }
+
+  @Post('subscriptions/:id/decision')
+  @HttpCode(200)
+  @RequirePermission('billing.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async decideSubscription(
+    @Req() req: Request,
+    @Param('id') subscription: string,
+    @Body() body: unknown,
+  ) {
+    const actor = staff(req);
+    const input = DecideSubscriptionInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    await mapped(() =>
+      this.billing.decideSubscription(
+        id(subscription),
+        input.data.approve,
+        input.data.reason,
+        actor,
+        req.correlationId,
+      ),
+    );
+    return { status: input.data.approve ? 'APPROVED' : 'REFUSED' };
+  }
+
+  /** A shop's own promotion terms: places allowed, own prices, discount. */
+  @Get('sellers/:id/terms')
+  @RequirePermission('admin.billing.view', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.read')
+  async terms(@Param('id') sellerId: string) {
+    return SellerTermsSchema.parse(await mapped(() => this.billing.sellerTerms(id(sellerId))));
+  }
+
+  @Post('sellers/:id/terms')
+  @HttpCode(200)
+  @RequirePermission('billing.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async setTerms(@Req() req: Request, @Param('id') sellerId: string, @Body() body: unknown) {
+    const actor = staff(req);
+    const input = SellerTermsInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    const shop = id(sellerId);
+    await mapped(() => this.billing.setSellerTerms(shop, input.data, actor, req.correlationId));
+    return SellerTermsSchema.parse(await this.billing.sellerTerms(shop));
+  }
+
+  /** Free promotion days offered to a shop (running at once). */
+  @Post('sellers/:id/gift')
+  @HttpCode(201)
+  @RequirePermission('billing.manage', GLOBAL)
+  @RateLimited('authenticated', 'billing.admin.write')
+  async gift(@Req() req: Request, @Param('id') sellerId: string, @Body() body: unknown) {
+    const actor = staff(req);
+    const input = GiftPromotionInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(() =>
+      this.billing.giftPromotion(id(sellerId), input.data, actor, req.correlationId),
+    );
   }
 
   @Post('categories/:id')
