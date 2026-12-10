@@ -1,18 +1,43 @@
+import {
+  NotificationKindSchema,
+  type NotificationKind,
+  type OrderNotification,
+} from '@atlas/contracts';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { Bell } from '@phosphor-icons/react/dist/ssr';
+import { MarkAllRead } from '@/components/notification-bell';
+import { NotificationRow } from '@/components/notification-row';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { NotificationReadForm } from '@/components/notification-read-form';
+import { EmptyState } from '@/components/status-badge';
 import { listNotifications } from '@/lib/api';
-import { href, localeFrom, type SearchParams, lang } from '@/lib/i18n';
-import { orderCopy, orderDate } from '@/lib/orders-copy';
+import { href, localeFrom, type SearchParams, lang, type Locale } from '@/lib/i18n';
+import { dayLabel, kindLabel } from '@/lib/notification-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
-import { Bell, Receipt } from '@phosphor-icons/react/dist/ssr';
-import { EmptyState } from '@/components/status-badge';
-import { WorkspaceSummary } from '@/components/workspace-summary';
 
+const KINDS = NotificationKindSchema.options;
+
+/** The page address with the filters (unread first by default). */
+function pageHref(
+  locale: Locale,
+  filters: { all: boolean; kind?: NotificationKind | undefined; cursor?: string | undefined },
+) {
+  const query = new URLSearchParams();
+  if (filters.all) query.set('view', 'all');
+  if (filters.kind) query.set('kind', filters.kind);
+  if (filters.cursor) query.set('cursor', filters.cursor);
+  const extra = query.toString();
+  return `${href('/notifications', locale)}${extra ? `&${extra}` : ''}`;
+}
+
+/**
+ * Notifications (approved 2026-12-10): unread first, filters by kind, grouped by day, each line
+ * says what happened with the order's items, amount and commune; a click opens the order and
+ * marks it read; « Tout marquer comme lu ».
+ */
 export default async function Notifications({
   searchParams,
 }: {
@@ -23,11 +48,21 @@ export default async function Notifications({
   const token = await accessToken();
   if (!token) redirect(href('/', locale));
   const cursor = typeof query.cursor === 'string' ? query.cursor : undefined;
-  const view = query.view === 'unread' || query.view === 'read' ? query.view : 'all';
+  const all = query.view === 'all';
+  const parsedKind = NotificationKindSchema.safeParse(query.kind);
+  const kind = parsedKind.success ? parsedKind.data : undefined;
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
-  const result = await listNotifications(token, cursor)
+  const result = await listNotifications(token, { cursor, unread: !all, kind })
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
+  // Day groups, in order.
+  const days: { label: string; items: OrderNotification[] }[] = [];
+  for (const item of result.data?.items ?? []) {
+    const label = dayLabel(item.occurredAt, locale);
+    const last = days.at(-1);
+    if (last?.label === label) last.items.push(item);
+    else days.push({ label, items: [item] });
+  }
   return (
     <Shell locale={locale} currentPath="/notifications" signedIn local={local}>
       <div className="page-heading">
@@ -36,128 +71,92 @@ export default async function Notifications({
           <p>
             {lang(
               locale,
-              'Les nouvelles des commandes de votre boutique. Lire une notification n’accepte pas la commande et ne change pas son statut.',
-              'تحديثات طلبات متجرك. قراءة الإشعار لا تقبل الطلب ولا تغيّر حالته.',
-              'News about your shop’s orders. Reading a notification does not accept the order or change its status.',
+              'Les nouvelles des commandes de votre boutique. Cliquez sur une ligne pour ouvrir la commande.',
+              'أخبار طلبات متجرك. اضغط على سطر لفتح الطلب.',
+              'News about your shop’s orders. Click a line to open the order.',
             )}
           </p>
         </div>
+        {result.data && result.data.unreadCount > 0 && <MarkAllRead locale={locale} />}
       </div>
-      <p className="notification-context">
-        {lang(
-          locale,
-          'Historique des événements de commande. Ouvrez une commande pour consulter son état actuel. Les filtres portent sur cette page uniquement.',
-          'سجل أحداث الطلبات. افتح الطلب لمعرفة حالته الحالية. تنطبق الفلاتر على هذه الصفحة فقط.',
-          'Order event history. Open an order to see its current status. Filters apply to this page only.',
-        )}
-      </p>
-      <Link
-        className="button secondary small notification-refresh"
-        href={href('/notifications', locale)}
-      >
-        {lang(locale, 'Actualiser la liste', 'تحديث القائمة', 'Refresh the list')}
-      </Link>
       {result.data ? (
-        <>
-          <nav
-            className="workspace-tabs"
-            aria-label={lang(
-              locale,
-              'Filtrer les notifications de cette page',
-              'تصفية إشعارات هذه الصفحة',
-              'Filter notifications on this page',
-            )}
-          >
-            {(['all', 'unread', 'read'] as const).map((filter) => (
-              <Link
-                key={filter}
-                aria-current={view === filter ? 'page' : undefined}
-                href={`${href('/notifications', locale)}&view=${filter}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`}
-              >
-                {filter === 'all'
-                  ? lang(locale, 'Toutes', 'الكل', 'All')
-                  : filter === 'unread'
-                    ? lang(locale, 'Non lues', 'غير مقروءة', 'Unread')
-                    : lang(locale, 'Lues', 'مقروءة', 'Read')}
-              </Link>
-            ))}
-          </nav>
-          <div className="notification-summary">
-            <WorkspaceSummary
-              items={[
-                {
-                  label: lang(locale, 'Non lues', 'غير مقروءة', 'Unread'),
-                  value: result.data.unreadCount,
-                  tone: 'wait',
-                },
-                {
-                  label: lang(locale, 'Sur cette page', 'في هذه الصفحة', 'On this page'),
-                  value: result.data.items.length,
-                },
-              ]}
-            />
-          </div>
-          <section className="panel notification-feed">
-            {result.data.items.filter(
-              (item) => view === 'all' || (view === 'read' ? !!item.readAt : !item.readAt),
-            ).length === 0 && (
-              <EmptyState
-                icon={Bell}
-                title={lang(
-                  locale,
-                  'Aucune notification à afficher.',
-                  'لا توجد إشعارات لعرضها.',
-                  'No notifications to show.',
-                )}
-              />
-            )}
-            {result.data.items
-              .filter((item) => view === 'all' || (view === 'read' ? !!item.readAt : !item.readAt))
-              .map((item) => (
-                <article
-                  className={`notification-entry ${item.readAt ? '' : 'is-unread'}`}
-                  key={`${item.sellerOrderId}:${item.version}`}
-                >
-                  <span className="notification-entry__icon">
-                    <Receipt size={22} aria-hidden="true" />
-                  </span>
-                  <div className="notification-entry__body">
-                    <span className="badge">
-                      {item.readAt
-                        ? lang(locale, 'Lue', 'مقروءة', 'Read')
-                        : lang(locale, 'Nouvelle', 'جديدة', 'New')}
-                    </span>
-                    <h2>{orderCopy[locale][item.status]}</h2>
-                    <p className="notification-reference" title={item.sellerOrderId}>
-                      #{item.sellerOrderId.slice(0, 8)}
-                    </p>
-                    <p>
-                      <time dateTime={item.occurredAt}>{orderDate(item.occurredAt, locale)}</time>
-                    </p>
-                    <p>
-                      <Link href={href(`/orders/${item.sellerOrderId}`, locale)}>
-                        {lang(locale, 'Voir la commande', 'عرض الطلب', 'View the order')}
-                      </Link>
-                    </p>
-                  </div>
-                  {!item.readAt && (
-                    <NotificationReadForm
-                      locale={locale}
-                      input={{ sellerOrderId: item.sellerOrderId, version: item.version }}
-                    />
-                  )}
-                </article>
-              ))}
-          </section>
-          {result.data.nextCursor && (
-            <Link
-              className="button secondary"
-              href={`${href('/notifications', locale)}&view=${view}&cursor=${encodeURIComponent(result.data.nextCursor)}`}
+        <section className="panel note-feed">
+          <div className="note-filters">
+            <nav
+              className="segmented"
+              aria-label={lang(locale, 'Lues ou non', 'المقروءة أم لا', 'Read or not')}
             >
-              {lang(locale, 'Notifications plus anciennes', 'إشعارات أقدم', 'Older notifications')}
-            </Link>
+              <Link
+                aria-current={!all ? 'page' : undefined}
+                href={pageHref(locale, { all: false, kind })}
+              >
+                {lang(locale, 'Non lues', 'غير مقروءة', 'Unread')}
+                <span className="nav-count">{result.data.unreadCount}</span>
+              </Link>
+              <Link
+                aria-current={all ? 'page' : undefined}
+                href={pageHref(locale, { all: true, kind })}
+              >
+                {lang(locale, 'Toutes', 'الكل', 'All')}
+              </Link>
+            </nav>
+            <nav className="chips" aria-label={lang(locale, 'Type', 'النوع', 'Type')}>
+              <Link aria-current={!kind ? 'page' : undefined} href={pageHref(locale, { all })}>
+                {lang(locale, 'Tout', 'الكل', 'Everything')}
+              </Link>
+              {KINDS.map((option) => (
+                <Link
+                  key={option}
+                  aria-current={kind === option ? 'page' : undefined}
+                  href={pageHref(locale, { all, kind: option })}
+                >
+                  {kindLabel(option, locale)}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          {days.length === 0 ? (
+            <EmptyState
+              icon={Bell}
+              title={
+                all
+                  ? lang(locale, 'Aucune notification.', 'لا توجد إشعارات.', 'No notifications.')
+                  : lang(locale, 'Tout est à jour.', 'كل شيء محدَّث.', 'You are all caught up.')
+              }
+            >
+              {!all &&
+                lang(
+                  locale,
+                  'Les nouvelles commandes apparaîtront ici.',
+                  'ستظهر الطلبات الجديدة هنا.',
+                  'New orders will show here.',
+                )}
+            </EmptyState>
+          ) : (
+            days.map((day) => (
+              <div key={day.label} className="note-day">
+                <h2 className="note-day__label">{day.label}</h2>
+                {day.items.map((item) => (
+                  <NotificationRow
+                    key={`${item.sellerOrderId}:${item.version}`}
+                    item={item}
+                    locale={locale}
+                  />
+                ))}
+              </div>
+            ))
           )}
-        </>
+          {result.data.nextCursor && (
+            <div className="note-more">
+              <Link
+                className="button secondary"
+                href={pageHref(locale, { all, kind, cursor: result.data.nextCursor })}
+              >
+                {lang(locale, 'Plus anciennes', 'أقدم', 'Older')}
+              </Link>
+            </div>
+          )}
+        </section>
       ) : (
         <ServiceState error={result.error} locale={locale} retryPath="/notifications" />
       )}

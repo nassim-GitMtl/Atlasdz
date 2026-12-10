@@ -11,7 +11,7 @@ import { RateLimited } from '../rate-limit/index.js';
 export const ORDER_NOTIFICATIONS = Symbol('atlas.order.notifications');
 export type NotificationRepositoryPort = Pick<
   PostgresOrderNotificationRepository,
-  'list' | 'markRead'
+  'list' | 'markRead' | 'markAllRead'
 >;
 
 function owner(req: AuthenticatedRequest): NotificationOwner {
@@ -34,6 +34,14 @@ export class OrderNotificationsController {
   @RateLimited('authenticated', 'commerce.notifications.read')
   async list(@Req() req: AuthenticatedRequest, @Query() query: unknown) {
     return this.notifications.list(owner(req), query);
+  }
+
+  /** « Tout marquer comme lu ». */
+  @Post('read-all')
+  @HttpCode(200)
+  @RateLimited('authenticated', 'commerce.notifications.mark_all_read')
+  async markAllRead(@Req() req: AuthenticatedRequest) {
+    return this.notifications.markAllRead(owner(req));
   }
 
   @Post('read')

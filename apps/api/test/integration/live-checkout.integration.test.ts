@@ -1606,6 +1606,39 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(200);
     assert.ok(!older.body.items.some((item: { id: string }) => item.id === sellerOrder.id));
     await http().get('/api/v1/seller/orders?before=latest').set(bearer(seller)).expect(422);
+    {
+      // Notifications: the Seller Center asks for each order's summary and filters; older
+      // clients get the plain items; « Tout marquer comme lu » clears the unread count.
+      const plain = await http().get('/api/v1/notifications').set(bearer(seller)).expect(200);
+      assert.ok(plain.body.items.every((item: object) => !('detail' in item)));
+      const fresh = await http()
+        .get('/api/v1/notifications?detail=1&unread=1&kind=NEW')
+        .set(bearer(seller))
+        .expect(200);
+      const news = fresh.body.items.find(
+        (item: { sellerOrderId: string }) => item.sellerOrderId === sellerOrder.id,
+      );
+      assert.equal(news.status, 'AWAITING_SELLER');
+      assert.ok(news.detail.itemCount >= 1);
+      assert.ok(news.detail.totalMinor > 0);
+      assert.ok(news.detail.firstItem.fr.length > 0);
+      assert.ok(
+        fresh.body.items.every((item: { status: string }) => item.status === 'AWAITING_SELLER'),
+      );
+      await http().get('/api/v1/notifications?kind=OTHER').set(bearer(seller)).expect(422);
+      await http().post('/api/v1/notifications/read-all').set(bearer(staff)).expect(403);
+      const marked = await http()
+        .post('/api/v1/notifications/read-all')
+        .set(bearer(seller))
+        .expect(200);
+      assert.ok(marked.body.marked >= 1);
+      const after = await http()
+        .get('/api/v1/notifications?unread=1')
+        .set(bearer(seller))
+        .expect(200);
+      assert.equal(after.body.unreadCount, 0);
+      assert.equal(after.body.items.length, 0);
+    }
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;
     assert.deepEqual((await http().get(notes).set(bearer(seller)).expect(200)).body.items, []);

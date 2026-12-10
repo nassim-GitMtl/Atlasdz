@@ -2,6 +2,16 @@ import { z } from 'zod';
 import { IsoTimestampSchema, UuidSchema } from './primitives.js';
 import { SellerOrderStatusSchema } from './orders.js';
 
+/** What a notification is about, from the order status it records. */
+export const NotificationKindSchema = z.enum(['NEW', 'CANCELLED', 'DELIVERY', 'PROGRESS']);
+export type NotificationKind = z.infer<typeof NotificationKindSchema>;
+export const NOTIFICATION_KIND_STATUSES = {
+  NEW: ['AWAITING_SELLER'],
+  CANCELLED: ['REJECTED', 'CANCELLED', 'EXPIRED', 'DELIVERY_FAILED'],
+  DELIVERY: ['SHIPPED', 'DELIVERY_REPORTED', 'DELIVERED'],
+  PROGRESS: ['ACCEPTED', 'PREPARING'],
+} as const satisfies Record<NotificationKind, readonly string[]>;
+
 export const NotificationReadInputSchema = z
   .object({
     sellerOrderId: UuidSchema,
@@ -19,14 +29,31 @@ export const NotificationQuerySchema = z
       .max(512)
       .regex(/^[A-Za-z0-9_-]+$/)
       .optional(),
+    /** '1': add each order's summary (Seller Center); older clients never get it. */
+    detail: z.literal('1').optional(),
+    /** '1': unread only. */
+    unread: z.literal('1').optional(),
+    kind: NotificationKindSchema.optional(),
   })
   .strict();
+
+/** The order behind a notification, for a useful line (only with `detail=1`). */
+export const NotificationDetailSchema = z
+  .object({
+    itemCount: z.number().int().min(0).max(5000),
+    totalMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    firstItem: z.object({ fr: z.string(), ar: z.string(), en: z.string().optional() }).nullable(),
+    commune: z.object({ fr: z.string(), ar: z.string(), en: z.string().optional() }).nullable(),
+  })
+  .strict();
+export type NotificationDetail = z.infer<typeof NotificationDetailSchema>;
 export const OrderNotificationSchema = NotificationCursorSchema.extend({
   orderId: UuidSchema,
   sellerName: z.string().min(1).max(200),
   status: SellerOrderStatusSchema,
   attribution: z.enum(['SELLER', 'CUSTOMER', 'SYSTEM']),
   readAt: IsoTimestampSchema.nullable(),
+  detail: NotificationDetailSchema.optional(),
 });
 export const NotificationPageSchema = z
   .object({
@@ -36,6 +63,9 @@ export const NotificationPageSchema = z
   })
   .strict();
 export const NotificationReadResultSchema = z.object({ readAt: IsoTimestampSchema }).strict();
+export const NotificationReadAllResultSchema = z
+  .object({ marked: z.number().int().nonnegative() })
+  .strict();
 export type NotificationReadInput = z.infer<typeof NotificationReadInputSchema>;
 export type OrderNotification = z.infer<typeof OrderNotificationSchema>;
 export type NotificationPage = z.infer<typeof NotificationPageSchema>;

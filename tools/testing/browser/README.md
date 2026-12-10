@@ -233,3 +233,10 @@ Local API (3003) and Seller Center (`ATLAS_SELLER_URL`): the owner builds a role
 switches and gives it to a test member from the team page; the administrator builds and removes
 an Atlas DZ role. It removes its test member and roles. Result on 2026-12-10: 6/6 (phone and
 computer), 0 accessibility findings.
+
+## Notifications (`notifications.mjs`)
+
+Local API (3003) and Seller Center (`ATLAS_SELLER_URL`), local data only: the bell panel (latest
+lines, Escape closes), the page (kind filters, day groups), a click opens the order and marks it
+read, « Tout marquer comme lu », and the staff panel. Result on 2026-12-10: 9/9 (phone and
+computer), 0 accessibility findings in the page and the panel.

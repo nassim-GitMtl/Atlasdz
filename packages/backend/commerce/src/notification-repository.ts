@@ -1,5 +1,7 @@
 import {
+  NOTIFICATION_KIND_STATUSES,
   NotificationCursorSchema,
+  NotificationReadAllResultSchema,
   NotificationPageSchema,
   NotificationQuerySchema,
   NotificationReadInputSchema,
@@ -48,21 +50,34 @@ export class PostgresOrderNotificationRepository {
       }
     }
     const values = ownerValues(owner);
-    const result = await this.pool.query<OrderNotification>(
+    const detail = parsed.data.detail === '1';
+    const kind = parsed.data.kind ? [...NOTIFICATION_KIND_STATUSES[parsed.data.kind]] : null;
+    const result = await this.pool.query<OrderNotification & { detail?: unknown }>(
       `SELECT h.seller_order_id AS "sellerOrderId", h.version, so.order_id AS "orderId",
         so.snapshot->>'sellerName' AS "sellerName", h.status,
         CASE h.actor_type WHEN 'seller_user' THEN 'SELLER' WHEN 'customer' THEN 'CUSTOMER' ELSE 'SYSTEM' END AS attribution,
-        ${time('h.occurred_at')} AS "occurredAt", ${time('r.read_at')} AS "readAt"
+        ${time('h.occurred_at')} AS "occurredAt", ${time('r.read_at')} AS "readAt",
+        CASE WHEN $7::boolean THEN jsonb_build_object(
+          'itemCount', (SELECT COALESCE(sum((i->>'quantity')::int), 0)
+                        FROM jsonb_array_elements(so.snapshot->'items') i),
+          'totalMinor', COALESCE((so.snapshot->>'totalMinor')::float8, 0),
+          'firstItem', so.snapshot->'items'->0->'title',
+          'commune', so.snapshot->'deliveryRate'->'destination'->'name') END AS detail
        ${joins} LEFT JOIN commerce.order_notification_reads r
          ON r.seller_order_id=h.seller_order_id AND r.version=h.version AND r.user_id=$3::uuid
        WHERE ${scope} AND ($4::timestamptz IS NULL OR
          (h.occurred_at,h.seller_order_id,h.version)<($4::timestamptz,$5::uuid,$6::integer))
+         AND (NOT $8::boolean OR r.read_at IS NULL)
+         AND ($9::text[] IS NULL OR h.status = ANY($9::text[]))
        ORDER BY h.occurred_at DESC,h.seller_order_id DESC,h.version DESC LIMIT 31`,
       [
         ...values,
         cursor?.occurredAt ?? null,
         cursor?.sellerOrderId ?? null,
         cursor?.version ?? null,
+        detail,
+        parsed.data.unread === '1',
+        kind,
       ],
     );
     const count = await this.pool.query<{ count: string }>(
@@ -71,7 +86,18 @@ export class PostgresOrderNotificationRepository {
          WHERE r.user_id=$3::uuid AND r.seller_order_id=h.seller_order_id AND r.version=h.version)`,
       values,
     );
-    const items = result.rows.slice(0, 30);
+    const items = result.rows.slice(0, 30).map(({ detail: summary, ...item }) =>
+      summary
+        ? {
+            ...item,
+            detail: {
+              ...(summary as Record<string, unknown>),
+              firstItem: (summary as { firstItem?: unknown }).firstItem ?? null,
+              commune: (summary as { commune?: unknown }).commune ?? null,
+            },
+          }
+        : item,
+    );
     const last = items.at(-1);
     return NotificationPageSchema.parse({
       items,
@@ -87,6 +113,18 @@ export class PostgresOrderNotificationRepository {
             ).toString('base64url')
           : null,
     });
+  }
+
+  /** Marks every unread notification of the owner as read (the bell's « Tout marquer comme lu »). */
+  async markAllRead(owner: NotificationOwner) {
+    const result = await this.pool.query(
+      `INSERT INTO commerce.order_notification_reads(user_id,seller_order_id,version)
+       SELECT $3::uuid,h.seller_order_id,h.version ${joins}
+       WHERE ${scope}
+       ON CONFLICT(user_id,seller_order_id,version) DO NOTHING`,
+      ownerValues(owner),
+    );
+    return NotificationReadAllResultSchema.parse({ marked: result.rowCount ?? 0 });
   }
 
   async markRead(owner: NotificationOwner, input: NotificationReadInput) {

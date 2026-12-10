@@ -143,6 +143,7 @@ describe('route access inventory', () => {
       'ModerationSettingsController.setAll:permission-protected',
       'ModerationSettingsController.setSeller:permission-protected',
       'OrderNotificationsController.list:permission-protected',
+      'OrderNotificationsController.markAllRead:permission-protected',
       'OrderNotificationsController.markRead:permission-protected',
       'ProductQuestionsController.ask:permission-protected',
       'ProductQuestionsController.list:public',

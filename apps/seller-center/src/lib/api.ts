@@ -19,6 +19,8 @@ import {
   SellerDeliveryRateSchema,
   SessionListSchema,
   NotificationPageSchema,
+  NotificationReadAllResultSchema,
+  type NotificationKind,
   NotificationReadResultSchema,
   type NotificationReadInput,
   type SetSellerDeliveryRateInput,
@@ -165,12 +167,23 @@ export const reviewProduct = (token: string, id: string, input: ReviewProductInp
     token,
     input,
   );
-export const listNotifications = (token: string, cursor?: string) =>
-  request(
-    `/api/v1/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
-    NotificationPageSchema,
-    token,
-  );
+export const listNotifications = (
+  token: string,
+  options: {
+    cursor?: string | undefined;
+    unread?: boolean;
+    kind?: NotificationKind | undefined;
+  } = {},
+) => {
+  // Always with each order's summary (amount, items, commune) for a useful line.
+  const query = new URLSearchParams({ detail: '1' });
+  if (options.cursor) query.set('cursor', options.cursor);
+  if (options.unread) query.set('unread', '1');
+  if (options.kind) query.set('kind', options.kind);
+  return request(`/api/v1/notifications?${query.toString()}`, NotificationPageSchema, token);
+};
+export const readAllNotifications = (token: string) =>
+  request('/api/v1/notifications/read-all', NotificationReadAllResultSchema, token, {});
 export const readNotification = (token: string, input: NotificationReadInput) =>
   request('/api/v1/notifications/read', NotificationReadResultSchema, token, input);
 export const listDeliveryDestinations = (token: string) =>

@@ -192,3 +192,10 @@ refuses the rest.
       /access; 73 routes moved to the split codes; tests roles.integration + live journey block
 - [x] R2 Seller Center: /team/roles, /admin/roles (switch editor), role dropdown on /team and
       /admin/staff, menu filtered by /api/v1/access; browser test roles.mjs 6/6
+
+## Notifications (approved 2026-12-10: bell panel + page, Seller Center)
+
+- [x] API: `detail=1` order summary (items, amount, commune, first item), `unread=1`, `kind`
+      filters, POST read-all; older clients unchanged
+- [x] Seller Center: bell panel (latest 6, mark all; staff: what waits), page with day groups,
+      kind chips, click opens order + marks read; browser test notifications.mjs 9/9

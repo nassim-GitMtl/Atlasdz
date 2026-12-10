@@ -55,6 +55,9 @@ import { getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
 import { getBillAlert, listNotifications } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
+import { MarkAllRead, NotificationBell } from './notification-bell';
+import { NotificationRow } from './notification-row';
+import type { OrderNotification } from '@atlas/contracts';
 
 /** The permission each menu page needs (custom roles; pages not listed are for everyone). */
 const SHOP_ACCESS: Record<string, string> = {
@@ -443,17 +446,26 @@ export async function Shell({
     },
   ];
   const isStaff = kind === 'staff';
+  // The bell: the latest order news for shops; for staff, what waits for them.
+  let latest: readonly OrderNotification[] = [];
+  let waiting: { path: string; label: string; count: number }[] = [];
   const notificationCount = signedIn
     ? await accessToken().then(async (token) => {
         if (!token) return undefined;
         if (isStaff) {
           const queues = await getQueues(token).catch(() => null);
-          return queues
-            ? Object.values(queues).reduce<number>((sum, count) => sum + (count ?? 0), 0)
-            : undefined;
+          if (!queues) return undefined;
+          const items = staffGroups.flatMap((group) => group.items);
+          waiting = items
+            .filter((item) => (item.count ?? 0) > 0)
+            .map((item) => ({ path: item.path, label: item.label, count: item.count ?? 0 }));
+          return Object.values(queues).reduce<number>((sum, count) => sum + (count ?? 0), 0);
         }
         return listNotifications(token)
-          .then((page) => page.unreadCount)
+          .then((page) => {
+            latest = page.items.slice(0, 6);
+            return page.unreadCount;
+          })
           .catch(() => undefined);
       })
     : undefined;
@@ -553,19 +565,56 @@ export async function Shell({
           )}
           <div className="top-actions">
             {signedIn && (
-              <Link
-                className="notification-bell"
-                href={href(isStaff ? '/admin' : '/notifications', locale)}
-                aria-label={`${g.notifications}${notificationCount === undefined ? '' : ` (${notificationCount})`}`}
-                title={g.notifications}
-              >
-                <Bell size={22} aria-hidden="true" />
-                {notificationCount !== undefined && notificationCount > 0 && (
-                  <span className="notification-bell__count">
-                    {notificationCount > 99 ? '99+' : notificationCount}
-                  </span>
+              <NotificationBell label={g.notifications} count={notificationCount}>
+                <div className="bell-panel__head">
+                  <strong>
+                    {isStaff ? lang(locale, 'À traiter', 'للمعالجة', 'To handle') : g.notifications}
+                  </strong>
+                  {!isStaff && (notificationCount ?? 0) > 0 && <MarkAllRead locale={locale} />}
+                </div>
+                {isStaff ? (
+                  waiting.length === 0 ? (
+                    <p className="bell-panel__empty">
+                      {lang(locale, 'Rien en attente.', 'لا شيء في الانتظار.', 'Nothing waiting.')}
+                    </p>
+                  ) : (
+                    <ul className="bell-panel__queues">
+                      {waiting.map((entry) => (
+                        <li key={entry.path}>
+                          <Link href={href(entry.path, locale)}>
+                            <span>{entry.label}</span>
+                            <span className="nav-count">{entry.count}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : latest.length === 0 ? (
+                  <p className="bell-panel__empty">
+                    {lang(locale, 'Tout est à jour.', 'كل شيء محدَّث.', 'You are all caught up.')}
+                  </p>
+                ) : (
+                  <div className="bell-panel__list">
+                    {latest.map((item) => (
+                      <NotificationRow
+                        key={`${item.sellerOrderId}:${item.version}`}
+                        item={item}
+                        locale={locale}
+                        compact
+                      />
+                    ))}
+                  </div>
                 )}
-              </Link>
+                <Link
+                  className="bell-panel__all"
+                  href={href(isStaff ? '/admin' : '/notifications', locale)}
+                >
+                  {isStaff
+                    ? lang(locale, 'Tableau de bord', 'لوحة التحكم', 'Dashboard')
+                    : lang(locale, 'Tout voir', 'عرض الكل', 'See all')}{' '}
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </NotificationBell>
             )}
             <details className="language-menu">
               <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
