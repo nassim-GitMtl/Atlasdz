@@ -187,5 +187,8 @@ features with « Voir » / « Modifier » switches grouped like the menu; admini
 is full and fixed; one role per member (dropdown on the team page); hidden menu items; API
 refuses the rest.
 
-- [ ] R1 Data model: custom roles mapped onto existing permission codes; API CRUD + assignment
-- [ ] R2 Seller Center: roles pages (staff and shop), team role dropdown, menu filtered
+- [x] R1 Migration 000074 (role label/seller, split codes: admin._.view, shop._, customer/billing/
+      delivery.admin; system roles keep what they had); RolesService + /admin/roles, /seller/roles,
+      /access; 73 routes moved to the split codes; tests roles.integration + live journey block
+- [x] R2 Seller Center: /team/roles, /admin/roles (switch editor), role dropdown on /team and
+      /admin/staff, menu filtered by /api/v1/access; browser test roles.mjs 6/6

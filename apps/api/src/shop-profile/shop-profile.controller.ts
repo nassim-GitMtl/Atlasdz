@@ -37,7 +37,7 @@ export class SellerProfileController {
   public constructor(@Inject(SHOP_PROFILE) private readonly profiles: ShopProfileService) {}
 
   @Get()
-  @RequirePermission('offer.update')
+  @RequirePermission('shop.profile.view')
   @RateLimited('authenticated', 'seller.profile.read')
   public async read(@Req() req: Request) {
     return ShopProfileSchema.parse(
@@ -47,7 +47,7 @@ export class SellerProfileController {
 
   @Post()
   @HttpCode(200)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'seller.profile.write')
   public async submit(@Req() req: Request, @Body() body: unknown) {
     const input = SubmitShopProfileInputSchema.safeParse(body);
@@ -60,7 +60,7 @@ export class SellerProfileController {
 
   @Post('cancel')
   @HttpCode(200)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'seller.profile.write')
   public async cancel(@Req() req: Request) {
     if (!(await this.profiles.cancel(seller(req).sellerId)))
@@ -76,6 +76,7 @@ export class AdminProfileChangesController {
   public constructor(@Inject(SHOP_PROFILE) private readonly profiles: ShopProfileService) {}
 
   @Get()
+  @RequirePermission('admin.sellers.view', GLOBAL)
   @RateLimited('authenticated', 'admin.profile_changes.list')
   public async list() {
     return AdminProfileChangeListSchema.parse({ items: await this.profiles.queue() });

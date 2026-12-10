@@ -111,6 +111,7 @@ export class CustomerReviewsController {
 export class SellerReviewsController {
   constructor(@Inject(ORDER_REVIEWS) private readonly reviews: ReviewRepositoryPort) {}
   @Get()
+  @RequirePermission('shop.reviews.view')
   @RateLimited('authenticated', 'commerce.reviews.seller_list')
   list(@Req() req: Request, @Query() query: unknown) {
     return this.reviews.sellerList(actor(req, 'seller_user'), query);
@@ -128,6 +129,10 @@ export class SellerReviewsController {
 export class AdminReviewsController {
   constructor(@Inject(ORDER_REVIEWS) private readonly reviews: ReviewRepositoryPort) {}
   @Get()
+  @RequirePermission('admin.moderation.view', {
+    scope: { type: 'GLOBAL' },
+    minimumAssurance: 'MFA',
+  })
   @RateLimited('authenticated', 'commerce.reviews.staff_list')
   list(@Req() req: Request, @Query() query: unknown) {
     return this.reviews.staffList(actor(req, 'staff'), query);

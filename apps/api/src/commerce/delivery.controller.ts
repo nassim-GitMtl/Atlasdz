@@ -152,7 +152,7 @@ export class AdminDeliveryController {
   constructor(@Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort) {}
   @Post(':destinationId')
   @HttpCode(200)
-  @RequirePermission('account.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('delivery.admin', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'admin.seller_delivery.write')
   async set(
     @Req() req: Request,

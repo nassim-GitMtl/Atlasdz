@@ -226,3 +226,10 @@ Result on 2026-11-18: customer 20/20, seller 12/12, gallery 7/7. On 2026-11-15: 
 (cart without account, pre-order) and seller 11/11,
 0 accessibility findings. The
 only HTTP error is a 404 on `/api/v1/account` for the demo customer, which has no email account.
+
+## Custom roles (`roles.mjs`)
+
+Local API (3003) and Seller Center (`ATLAS_SELLER_URL`): the owner builds a role with the
+switches and gives it to a test member from the team page; the administrator builds and removes
+an Atlas DZ role. It removes its test member and roles. Result on 2026-12-10: 6/6 (phone and
+computer), 0 accessibility findings.

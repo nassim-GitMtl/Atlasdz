@@ -85,6 +85,7 @@ export class SellerQuestionsController {
   }
 
   @Get()
+  @RequirePermission('shop.reviews.view')
   @RateLimited('authenticated', 'catalog.questions.seller_list')
   public async list(@Req() req: Request) {
     return SellerQuestionListSchema.parse({
@@ -111,6 +112,10 @@ export class AdminQuestionsController {
   public constructor(@Inject(PRODUCT_QUESTIONS) private readonly questions: QuestionsPort) {}
 
   @Get()
+  @RequirePermission('admin.moderation.view', {
+    scope: { type: 'GLOBAL' },
+    minimumAssurance: 'MFA',
+  })
   @RateLimited('authenticated', 'catalog.questions.staff_list')
   public async list() {
     return { items: await this.questions.staffList() };

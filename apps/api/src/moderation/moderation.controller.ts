@@ -93,6 +93,10 @@ export class AdminContentReportsController {
   public constructor(@Inject(MODERATION) private readonly moderation: ModerationService) {}
 
   @Get()
+  @RequirePermission('admin.moderation.view', {
+    scope: { type: 'GLOBAL' },
+    minimumAssurance: 'MFA',
+  })
   @RateLimited('authenticated', 'admin.content_reports.list')
   public async list(@Query('status') status?: string) {
     const which = status === 'KEPT' || status === 'REMOVED' ? status : 'OPEN';

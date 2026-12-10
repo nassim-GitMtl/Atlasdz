@@ -1,4 +1,8 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { AssignRoleForm } from '@/components/role-forms';
+import { roleName } from '@/lib/role-copy';
+import { listRoles } from '@/lib/roles';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { InviteForm, RemoveMemberForm } from '@/components/team-forms';
@@ -10,7 +14,7 @@ import { WorkspaceSummary } from '@/components/workspace-summary';
 import { EmptyState } from '@/components/status-badge';
 import { UsersThree } from '@phosphor-icons/react/dist/ssr';
 
-/** The shop's team: the owner invites members who handle orders, delivery and support. */
+/** The shop's team: the owner invites members and gives each one a role. */
 export default async function Team({
   searchParams,
 }: {
@@ -19,9 +23,16 @@ export default async function Team({
   const locale = localeFrom((await searchParams).lang);
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
-  const result = await listTeam(token)
-    .then((data) => ({ items: data.items, error: undefined }))
-    .catch((error: unknown) => ({ items: undefined, error }));
+  const [result, roles] = await Promise.all([
+    listTeam(token)
+      .then((data) => ({ items: data.items, error: undefined }))
+      .catch((error: unknown) => ({ items: undefined, error })),
+    listRoles('shop', token).catch(() => null),
+  ]);
+  // The roles a member can get: the default team role and the owner's custom roles.
+  const choices = (roles?.items ?? [])
+    .filter((role) => role.kind !== 'FULL' && role.id !== null)
+    .map((role) => ({ id: role.id as string, name: roleName('shop', role, locale) }));
   return (
     <Shell locale={locale} currentPath="/team" signedIn>
       <div className="page-heading">
@@ -30,12 +41,15 @@ export default async function Team({
           <p>
             {lang(
               locale,
-              'Les membres traitent les commandes, la livraison, les demandes d’aide et les questions clients. Ils ne peuvent modifier ni les offres, ni les produits, ni les tarifs de livraison, ni les informations légales, ni l’équipe.',
-              'يعالج الأعضاء الطلبات والتوصيل وطلبات المساعدة وأسئلة الزبائن، ولا يمكنهم تعديل العروض أو المنتجات أو أسعار التوصيل أو المعلومات القانونية أو الفريق.',
-              'Members handle orders, delivery, help requests and customer questions. They cannot change offers, products, delivery prices, legal information or the team.',
+              'Chaque membre a un rôle qui fixe ce qu’il voit et modifie. Le rôle par défaut traite les commandes, la livraison, l’aide et les questions clients. Seul vous gérez l’équipe.',
+              'لكل عضو دور يحدد ما يعرضه وما يعدّله. الدور الافتراضي يعالج الطلبات والتوصيل والمساعدة وأسئلة الزبائن. أنت وحدك تدير الفريق.',
+              'Each member has a role that sets what they see and change. The default role handles orders, delivery, help and customer questions. Only you manage the team.',
             )}
           </p>
         </div>
+        <Link className="button secondary" href={href('/team/roles', locale)}>
+          {lang(locale, 'Gérer les rôles', 'إدارة الأدوار', 'Manage roles')}
+        </Link>
       </div>
       {result.items ? (
         <>
@@ -89,7 +103,13 @@ export default async function Team({
                       <small>
                         {member.role === 'OWNER'
                           ? lang(locale, 'Propriétaire', 'المالك', 'Owner')
-                          : lang(locale, 'Membre', 'عضو', 'Member')}{' '}
+                          : (member.roleName ??
+                            lang(
+                              locale,
+                              'Équipe (par défaut)',
+                              'الفريق (افتراضي)',
+                              'Team (default)',
+                            ))}{' '}
                         · {lang(locale, 'depuis le', 'منذ', 'since')}{' '}
                         {orderDate(member.since, locale)}
                         {member.pending
@@ -98,11 +118,23 @@ export default async function Team({
                       </small>
                     </span>
                     {member.role === 'STAFF' && (
-                      <RemoveMemberForm
-                        userId={member.userId}
-                        email={member.email}
-                        locale={locale}
-                      />
+                      <span className="member-actions">
+                        {choices.length > 1 && member.roleId && (
+                          <AssignRoleForm
+                            space="shop"
+                            userId={member.userId}
+                            email={member.email}
+                            current={member.roleId}
+                            roles={choices}
+                            locale={locale}
+                          />
+                        )}
+                        <RemoveMemberForm
+                          userId={member.userId}
+                          email={member.email}
+                          locale={locale}
+                        />
+                      </span>
                     )}
                   </li>
                 ))}

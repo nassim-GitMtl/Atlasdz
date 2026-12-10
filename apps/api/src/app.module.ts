@@ -1,6 +1,12 @@
 import { BILLING, BillingService } from './billing/billing.js';
 import { SPEED, SpeedService } from './speed/speed.js';
 import { SHOP_PROFILE, ShopProfileService } from './shop-profile/shop-profile.js';
+import { ROLES, RolesService } from './roles/roles.js';
+import {
+  AccessController,
+  AdminRolesController,
+  SellerRolesController,
+} from './roles/roles.controller.js';
 import {
   AdminProfileChangesController,
   SellerProfileController,
@@ -400,6 +406,9 @@ export class AppModule {
               SpeedController,
               SellerProfileController,
               AdminProfileChangesController,
+              AdminRolesController,
+              SellerRolesController,
+              AccessController,
               ContentReportsController,
               AccountBlocksController,
               AdminContentReportsController,
@@ -547,6 +556,12 @@ export class AppModule {
         { provide: STRUCTURED_LOGGER, useValue: options.logger },
         databaseProvider,
         SharedDatabasePool,
+        // Custom roles for the Atlas DZ team and each shop's team.
+        {
+          provide: ROLES,
+          inject: [SharedDatabasePool],
+          useFactory: (database: SharedDatabasePool) => new RolesService(database.pool),
+        },
         // Shop profile changes (logo uploads go there too); photo storage when configured.
         {
           provide: SHOP_PROFILE,

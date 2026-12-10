@@ -3101,3 +3101,199 @@ fieldset,
   font: inherit;
   font-weight: 400;
 }
+
+/* Custom roles: « Voir » / « Modifier » switches grouped like the menu (approved 2026-12-09) */
+.roles-layout {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .roles-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.role-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.role-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--line);
+}
+.role-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.role-card__head .muted {
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+.role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.role-chips li {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 12.5px;
+}
+.role-chips li.is-edit {
+  border-color: #b9c6ff;
+  background: var(--soft);
+  color: #1e3a9e;
+  font-weight: 600;
+}
+.role-card__edit summary {
+  width: fit-content;
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.role-card__edit[open] {
+  display: grid;
+  gap: 14px;
+}
+.role-editor {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+.role-editor .field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #8792a6;
+  border-radius: 10px;
+  font: inherit;
+}
+.role-group {
+  margin: 0;
+  padding: 4px 14px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.role-group legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.role-group__head,
+.role-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px;
+  align-items: center;
+  gap: 8px;
+}
+.role-group__head {
+  padding: 4px 0;
+  color: #465163;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.role-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.role-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.role-row__text small {
+  color: #465163;
+  font-size: 12.5px;
+}
+.role-row__none {
+  color: #8792a6;
+  text-align: center;
+}
+/* An accessible switch: a real checkbox drawn as a track and knob (44px touch target). */
+.switch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.workspace .switch input[type='checkbox'] {
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  border: 1.5px solid #8792a6;
+  border-radius: 99px;
+  background: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.workspace .switch input[type='checkbox']::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 2.5px;
+  border-radius: 50%;
+  background: #8792a6;
+  transition: transform 0.15s ease;
+}
+.workspace .switch input[type='checkbox']:checked {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+.workspace .switch input[type='checkbox']:checked::before {
+  background: #fff;
+  transform: translateX(16px);
+}
+[dir='rtl'] .workspace .switch input[type='checkbox']:checked::before {
+  transform: translateX(-16px);
+}
+.workspace .switch input[type='checkbox']:focus-visible {
+  outline: 3px solid #9db4ff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace .switch input[type='checkbox'],
+  .workspace .switch input[type='checkbox']::before {
+    transition: none;
+  }
+}
+.role-remove {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.role-assign,
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.role-assign select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #8792a6;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+.role-assign .notice {
+  flex-basis: 100%;
+  margin: 0;
+}

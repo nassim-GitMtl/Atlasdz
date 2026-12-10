@@ -67,11 +67,13 @@ export class SupportController {
 export class AdminSupportController {
   constructor(@Inject(ORDER_SUPPORT) private readonly support: SupportRepositoryPort) {}
   @Get()
+  @RequirePermission('admin.support.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'commerce.support.escalations')
   list(@Req() req: Request, @Query() query: unknown) {
     return this.support.list(owner(req, true), query);
   }
   @Get(':caseId')
+  @RequirePermission('admin.support.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'commerce.support.escalation_read')
   get(@Req() req: Request, @Param('caseId') caseId: string, @Query() query: unknown) {
     return this.support.get(owner(req, true), id(caseId), query);

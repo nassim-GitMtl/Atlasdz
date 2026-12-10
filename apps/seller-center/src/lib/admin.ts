@@ -477,6 +477,9 @@ const StaffMember = z.object({
   userId: z.string(),
   email: z.string(),
   role: z.enum(['ADMIN', 'STAFF']),
+  /** The member's role (null for administrators; missing from older API versions). */
+  roleId: z.uuid().nullable().optional(),
+  roleName: z.string().nullable().optional(),
   since: z.string(),
   active: z.boolean(),
 });

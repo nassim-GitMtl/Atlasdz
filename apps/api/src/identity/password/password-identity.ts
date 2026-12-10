@@ -998,12 +998,13 @@ export class PasswordIdentityRepository {
       `SELECT r.code FROM identity.user_role_assignments a
        JOIN identity.roles r ON r.id = a.role_id
        WHERE a.user_id = $1 AND a.scope_type = 'SELLER' AND a.scope_id = $2
-         AND a.revoked_at IS NULL AND r.code IN ('SELLER_OWNER', 'SELLER_STAFF')
+         AND a.revoked_at IS NULL
+         AND (r.code IN ('SELLER_OWNER', 'SELLER_STAFF') OR r.seller_id = $2)
        ORDER BY a.valid_from LIMIT 1`,
       [userId, sellerId],
     );
     const code = result.rows[0]?.code;
-    return code === 'SELLER_OWNER' ? 'OWNER' : code === 'SELLER_STAFF' ? 'STAFF' : null;
+    return code === 'SELLER_OWNER' ? 'OWNER' : code === undefined ? null : 'STAFF';
   }
 
   /** Owner and team members of a seller; `pending` until the member has set up two-step login. */
@@ -1012,6 +1013,9 @@ export class PasswordIdentityRepository {
       userId: string;
       email: string;
       role: 'OWNER' | 'STAFF';
+      /** The member's role (custom or the default team role); null for the owner. */
+      roleId: string | null;
+      roleName: string | null;
       since: string;
       pending: boolean;
     }[]
@@ -1020,17 +1024,19 @@ export class PasswordIdentityRepository {
       user_id: string;
       email: string;
       code: string;
+      role_id: string;
+      label: string | null;
       since: Date;
       pending: boolean;
     }>(
-      `SELECT a.user_id, c.email, r.code, a.valid_from AS since,
+      `SELECT a.user_id, c.email, r.code, r.id AS role_id, r.label, a.valid_from AS since,
          NOT EXISTS (SELECT 1 FROM identity.totp_factors f
                      WHERE f.user_id = a.user_id AND f.confirmed_at IS NOT NULL) AS pending
        FROM identity.user_role_assignments a
        JOIN identity.roles r ON r.id = a.role_id
        JOIN identity.password_credentials c ON c.user_id = a.user_id
        WHERE a.scope_type = 'SELLER' AND a.scope_id = $1 AND a.revoked_at IS NULL
-         AND r.code IN ('SELLER_OWNER', 'SELLER_STAFF')
+         AND (r.code IN ('SELLER_OWNER', 'SELLER_STAFF') OR r.seller_id = $1)
        ORDER BY a.valid_from`,
       [sellerId],
     );
@@ -1038,6 +1044,8 @@ export class PasswordIdentityRepository {
       userId: row.user_id,
       email: row.email,
       role: row.code === 'SELLER_OWNER' ? 'OWNER' : 'STAFF',
+      roleId: row.code === 'SELLER_OWNER' ? null : row.role_id,
+      roleName: row.label,
       since: row.since.toISOString(),
       pending: row.pending,
     }));
@@ -1067,7 +1075,7 @@ export class PasswordIdentityRepository {
           `SELECT count(*)::int AS n FROM identity.user_role_assignments a
            JOIN identity.roles r ON r.id = a.role_id
            WHERE a.scope_type = 'SELLER' AND a.scope_id = $1 AND a.revoked_at IS NULL
-             AND r.code = 'SELLER_STAFF'`,
+             AND (r.code = 'SELLER_STAFF' OR r.seller_id = $1)`,
           [input.sellerId],
         );
         if ((members.rows[0]?.n ?? 0) >= 10) return { status: 'TEAM_FULL' } as const;
@@ -1119,8 +1127,9 @@ export class PasswordIdentityRepository {
         `UPDATE identity.user_role_assignments a
          SET revoked_at = clock_timestamp(), revoked_by = $3, revoke_reason = 'Removed by the seller owner'
          FROM identity.roles r
-         WHERE r.id = a.role_id AND r.code = 'SELLER_STAFF' AND a.user_id = $1
-           AND a.scope_type = 'SELLER' AND a.scope_id = $2 AND a.revoked_at IS NULL`,
+         WHERE r.id = a.role_id AND (r.code = 'SELLER_STAFF' OR r.seller_id = $2)
+           AND a.user_id = $1 AND a.scope_type = 'SELLER' AND a.scope_id = $2
+           AND a.revoked_at IS NULL`,
         [memberId, sellerId, ownerId],
       );
       if (revoked.rowCount !== 1) return false;
@@ -1167,6 +1176,9 @@ export class PasswordIdentityRepository {
       userId: string;
       email: string;
       role: 'ADMIN' | 'STAFF';
+      /** The member's role (custom or the default staff role); null for administrators. */
+      roleId: string | null;
+      roleName: string | null;
       since: string;
       /** Signed in once: password chosen and authenticator app enrolled. */
       active: boolean;
@@ -1176,14 +1188,18 @@ export class PasswordIdentityRepository {
       user_id: string;
       email: string;
       role: string;
+      role_id: string;
+      label: string | null;
       since: Date;
       active: boolean;
     }>(
-      `SELECT u.id AS user_id, c.email, r.code AS role, a.valid_from AS since,
+      `SELECT u.id AS user_id, c.email, r.code AS role, r.id AS role_id, r.label,
+         a.valid_from AS since,
          EXISTS (SELECT 1 FROM identity.totp_factors t
            WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL) AS active
        FROM identity.user_role_assignments a
-       JOIN identity.roles r ON r.id = a.role_id AND r.code IN ('PLATFORM_ADMIN', 'MARKETPLACE_STAFF')
+       JOIN identity.roles r ON r.id = a.role_id
+         AND (r.code = 'PLATFORM_ADMIN' OR (r.code = 'MARKETPLACE_STAFF' OR (r.actor_type = 'staff' AND r.label IS NOT NULL AND NOT r.is_system)))
        JOIN identity.users u ON u.id = a.user_id AND u.status = 'ACTIVE'
        JOIN identity.password_credentials c ON c.user_id = u.id
        WHERE a.revoked_at IS NULL
@@ -1194,6 +1210,8 @@ export class PasswordIdentityRepository {
       userId: row.user_id,
       email: row.email,
       role: row.role === 'PLATFORM_ADMIN' ? ('ADMIN' as const) : ('STAFF' as const),
+      roleId: row.role === 'PLATFORM_ADMIN' ? null : row.role_id,
+      roleName: row.label,
       since: row.since.toISOString(),
       active: row.active,
     }));
@@ -1219,7 +1237,7 @@ export class PasswordIdentityRepository {
         await client.query("SELECT pg_advisory_xact_lock(hashtext('atlas.staff-invite'))");
         const members = await client.query<{ n: number }>(
           `SELECT count(*)::int AS n FROM identity.user_role_assignments a
-           JOIN identity.roles r ON r.id = a.role_id AND r.code = 'MARKETPLACE_STAFF'
+           JOIN identity.roles r ON r.id = a.role_id AND (r.code = 'MARKETPLACE_STAFF' OR (r.actor_type = 'staff' AND r.label IS NOT NULL AND NOT r.is_system))
            WHERE a.revoked_at IS NULL`,
         );
         if ((members.rows[0]?.n ?? 0) >= 50) return { status: 'TEAM_FULL' } as const;
@@ -1275,7 +1293,7 @@ export class PasswordIdentityRepository {
         `UPDATE identity.user_role_assignments a
          SET revoked_at = clock_timestamp(), revoked_by = $2, revoke_reason = 'Removed by an administrator'
          FROM identity.roles r
-         WHERE r.id = a.role_id AND r.code = 'MARKETPLACE_STAFF' AND a.user_id = $1
+         WHERE r.id = a.role_id AND (r.code = 'MARKETPLACE_STAFF' OR (r.actor_type = 'staff' AND r.label IS NOT NULL AND NOT r.is_system)) AND a.user_id = $1
            AND a.revoked_at IS NULL
            AND NOT EXISTS (
              SELECT 1 FROM identity.user_role_assignments b

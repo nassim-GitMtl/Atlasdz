@@ -40,6 +40,15 @@ const accounts = {
       { id: fixtureId('48'), code: 'product.submit' },
       { id: fixtureId('50'), code: 'review.reply' },
       { id: fixtureId('53'), code: 'seller.team.manage' },
+      // Features split from offer.*, product.submit and review.reply (custom roles, 000074).
+      { id: fixtureId('57'), code: 'shop.coupons.view' },
+      { id: fixtureId('58'), code: 'shop.coupons.manage' },
+      { id: fixtureId('59'), code: 'shop.products.view' },
+      { id: fixtureId('60'), code: 'shop.profile.view' },
+      { id: fixtureId('61'), code: 'shop.profile.manage' },
+      { id: fixtureId('62'), code: 'shop.billing.view' },
+      { id: fixtureId('63'), code: 'shop.billing.manage' },
+      { id: fixtureId('64'), code: 'shop.reviews.view' },
     ],
   },
   admin: {
@@ -60,6 +69,25 @@ const accounts = {
       { id: fixtureId('55'), code: 'account.manage' },
       // Categories (and their commission rates) in Admin.
       { id: fixtureId('56'), code: 'catalog.manage' },
+      // Reads and changes split from account.manage (custom roles, 000074).
+      { id: fixtureId('65'), code: 'admin.sellers.view' },
+      { id: fixtureId('66'), code: 'admin.products.view' },
+      { id: fixtureId('67'), code: 'admin.offers.view' },
+      { id: fixtureId('68'), code: 'admin.orders.view' },
+      { id: fixtureId('69'), code: 'admin.support.view' },
+      { id: fixtureId('70'), code: 'admin.moderation.view' },
+      { id: fixtureId('71'), code: 'admin.catalog.view' },
+      { id: fixtureId('72'), code: 'admin.customers.view' },
+      { id: fixtureId('73'), code: 'admin.billing.view' },
+      { id: fixtureId('74'), code: 'admin.delivery.view' },
+      { id: fixtureId('75'), code: 'admin.audit.view' },
+      { id: fixtureId('76'), code: 'customer.manage' },
+      { id: fixtureId('77'), code: 'billing.manage' },
+      { id: fixtureId('78'), code: 'delivery.admin' },
+      { id: fixtureId('79'), code: 'seller.manage' },
+      { id: fixtureId('80'), code: 'marketplace.dashboard' },
+      // Team and roles pages (local/test only).
+      { id: fixtureId('81'), code: 'staff.manage' },
     ],
   },
   customer: {

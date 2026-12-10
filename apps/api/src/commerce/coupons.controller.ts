@@ -43,7 +43,7 @@ export class SellerCouponsController {
   public constructor(@Inject(SELLER_COUPONS) private readonly coupons: CouponsPort) {}
 
   @Get()
-  @RequirePermission('offer.read', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.coupons.view', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'sellers.coupons.list')
   public async list(@Req() req: Request) {
     return { items: await this.coupons.list(seller(req).sellerId) };
@@ -51,7 +51,7 @@ export class SellerCouponsController {
 
   @Post()
   @HttpCode(201)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.coupons.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'sellers.coupons.create')
   public async create(@Req() req: Request, @Body() body: unknown) {
     const actor = seller(req);
@@ -68,7 +68,7 @@ export class SellerCouponsController {
 
   @Post(':couponId/:state')
   @HttpCode(200)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.coupons.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'sellers.coupons.update')
   public async setActive(
     @Req() req: Request,

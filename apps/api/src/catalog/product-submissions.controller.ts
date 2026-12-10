@@ -42,7 +42,7 @@ export class SellerProductsController {
     private readonly authorizer: PrincipalPermissionAuthorizer,
   ) {}
   @Get('categories')
-  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.products.view', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.categories')
   async categories(@Req() request: ProductRequest) {
     const { id } = seller(request);
@@ -61,7 +61,7 @@ export class SellerProductsController {
     };
   }
   @Get()
-  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.products.view', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.list')
   async list(@Req() request: ProductRequest) {
     return {
@@ -71,7 +71,7 @@ export class SellerProductsController {
     };
   }
   @Get(':id')
-  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.products.view', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.read')
   async get(@Req() request: ProductRequest, @Param('id') id: string) {
     const owner = seller(request);
@@ -138,14 +138,14 @@ export class SellerProductsController {
 export class AdminProductsController {
   constructor(@Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort) {}
   @Get('catalog')
-  @RequirePermission('offer.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('admin.products.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.offer_review')
   async catalogProducts(@Req() request: ProductRequest) {
     staff(request);
     return { items: CatalogEntrySchema.array().parse(await this.catalog.listOfferProducts()) };
   }
   @Get()
-  @RequirePermission('product.review', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('admin.products.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.review_list')
   async list(
     @Req() request: ProductRequest,
@@ -172,7 +172,7 @@ export class AdminProductsController {
     };
   }
   @Get(':id')
-  @RequirePermission('product.review', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('admin.products.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.products.review_detail')
   async detail(@Req() request: ProductRequest, @Param('id') id: string) {
     staff(request);

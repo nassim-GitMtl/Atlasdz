@@ -71,6 +71,10 @@ export class AdminReportsController {
   ) {}
 
   @Get()
+  @RequirePermission('admin.moderation.view', {
+    scope: { type: 'GLOBAL' },
+    minimumAssurance: 'MFA',
+  })
   @RateLimited('authenticated', 'admin.reports.list')
   public async list() {
     return { items: await this.reports.openByProduct() };

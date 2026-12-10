@@ -2,6 +2,7 @@ import { IsoTimestampSchema, SafeApplicationError, UuidSchema } from '@atlas/con
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 
 import {
+  AuthenticatedOnly,
   getRequestPrincipal,
   RequirePermission,
   type AuthenticatedRequest,
@@ -65,7 +66,7 @@ export class AdminController {
 
   /** What waits for staff (menu counts): any staff member, not only dashboard readers. */
   @Get('dashboard/queues')
-  @RequirePermission('offer.approve', GLOBAL)
+  @AuthenticatedOnly()
   @RateLimited('authenticated', 'admin.dashboard.queues')
   public async queues(@Req() request: StaffRequest) {
     staff(request);
@@ -83,7 +84,7 @@ export class AdminController {
   }
 
   @Get('categories')
-  @RequirePermission('catalog.manage', GLOBAL)
+  @RequirePermission('admin.catalog.view', GLOBAL)
   @RateLimited('authenticated', 'admin.categories.read')
   public async categories(@Req() request: StaffRequest) {
     staff(request);
@@ -150,7 +151,7 @@ export class AdminController {
 
   /** 90 days of real orders per shop, with flags (see seller-performance.ts for the limits). */
   @Get('sellers/performance')
-  @RequirePermission('seller.approve', GLOBAL)
+  @RequirePermission('admin.sellers.view', GLOBAL)
   @RateLimited('authenticated', 'admin.sellers.read')
   public async performance(@Req() request: StaffRequest, @Query('sellerId') sellerId?: string) {
     staff(request);
@@ -160,7 +161,7 @@ export class AdminController {
   }
 
   @Get('sellers/all')
-  @RequirePermission('seller.approve', GLOBAL)
+  @RequirePermission('admin.sellers.view', GLOBAL)
   @RateLimited('authenticated', 'admin.sellers.read')
   public async sellers(@Req() request: StaffRequest, @Query('status') status?: string) {
     staff(request);
@@ -283,7 +284,7 @@ export class AccountAdminController {
   public constructor(@Inject(ACCOUNT_ADMIN) private readonly accounts: AccountAdminService) {}
 
   @Get('sellers/:id/detail')
-  @RequirePermission('seller.approve', GLOBAL)
+  @RequirePermission('admin.sellers.view', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.seller')
   public async seller(@Req() request: StaffRequest, @Param('id') id: string) {
     staff(request);
@@ -294,7 +295,7 @@ export class AccountAdminController {
 
   @Post('sellers/:id/close')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('seller.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.close')
   public async closeSeller(@Req() request: StaffRequest, @Param('id') id: string) {
     const actor = staff(request);
@@ -306,7 +307,7 @@ export class AccountAdminController {
 
   @Post('sellers/:id/profile')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('seller.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.seller_profile')
   public async sellerProfile(
     @Req() request: StaffRequest,
@@ -333,7 +334,7 @@ export class AccountAdminController {
 
   @Post('coupons/:id/:change')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('catalog.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.coupon')
   public async coupon(
     @Req() request: StaffRequest,
@@ -351,7 +352,7 @@ export class AccountAdminController {
 
   @Post('offers/:id/status')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('catalog.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.offer')
   public async offerStatus(
     @Req() request: StaffRequest,
@@ -368,7 +369,7 @@ export class AccountAdminController {
 
   @Post('offers/:id/remove')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('catalog.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.offer')
   public async removeOffer(@Req() request: StaffRequest, @Param('id') id: string) {
     const actor = staff(request);
@@ -379,7 +380,7 @@ export class AccountAdminController {
 
   @Post('products/:id/remove')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('catalog.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.product')
   public async removeProduct(@Req() request: StaffRequest, @Param('id') id: string) {
     const actor = staff(request);
@@ -390,7 +391,7 @@ export class AccountAdminController {
 
   @Post('reviews/:id/delete')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('review.moderate', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.review')
   public async deleteReview(@Req() request: StaffRequest, @Param('id') id: string) {
     const actor = staff(request);
@@ -401,7 +402,7 @@ export class AccountAdminController {
 
   /** Who did what, newest first: filter by area (action prefix), actor type or entity id. */
   @Get('audit')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.audit.view', GLOBAL)
   @RateLimited('authenticated', 'admin.audit.read')
   public async audit(
     @Req() request: StaffRequest,
@@ -436,7 +437,7 @@ export class AccountAdminController {
   }
 
   @Get('customers')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.customers.view', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.customers')
   public async customers(@Req() request: StaffRequest, @Query('email') email?: string) {
     staff(request);
@@ -447,7 +448,7 @@ export class AccountAdminController {
 
   @Post('customers/:id/close')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('customer.manage', GLOBAL)
   @RateLimited('authenticated', 'admin.accounts.close')
   public async closeCustomer(@Req() request: StaffRequest, @Param('id') id: string) {
     const actor = staff(request);

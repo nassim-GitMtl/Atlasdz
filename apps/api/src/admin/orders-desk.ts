@@ -205,7 +205,7 @@ export class AdminOrdersController {
   }
 
   @Get()
-  @RequirePermission('support.escalations', GLOBAL)
+  @RequirePermission('admin.orders.view', GLOBAL)
   @RateLimited('authenticated', 'admin.orders.list')
   public async list(
     @Req() request: AuthenticatedRequest,
@@ -220,7 +220,7 @@ export class AdminOrdersController {
   }
 
   @Get(':sellerOrderId')
-  @RequirePermission('support.escalations', GLOBAL)
+  @RequirePermission('admin.orders.view', GLOBAL)
   @RateLimited('authenticated', 'admin.orders.read')
   public async read(
     @Req() request: AuthenticatedRequest & CorrelatedRequest,

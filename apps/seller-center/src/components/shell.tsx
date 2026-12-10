@@ -52,8 +52,45 @@ import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getQueues } from '@/lib/admin';
+import { myPermissions } from '@/lib/roles';
 import { getBillAlert, listNotifications } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
+
+/** The permission each menu page needs (custom roles; pages not listed are for everyone). */
+const SHOP_ACCESS: Record<string, string> = {
+  '/orders': 'order.read',
+  '/offers': 'offer.read',
+  '/coupons': 'shop.coupons.view',
+  '/products': 'shop.products.view',
+  '/shop': 'shop.profile.view',
+  '/delivery': 'delivery.read',
+  '/promote': 'shop.billing.view',
+  '/billing': 'shop.billing.view',
+  '/reviews': 'shop.reviews.view',
+  '/questions': 'shop.reviews.view',
+  '/support': 'support.manage',
+  '/team': 'seller.team.manage',
+};
+const STAFF_ACCESS: Record<string, string> = {
+  '/moderation/sellers': 'admin.sellers.view',
+  '/admin/profiles': 'admin.sellers.view',
+  '/admin/sellers': 'admin.sellers.view',
+  '/moderation/products': 'admin.products.view',
+  '/moderation': 'admin.offers.view',
+  '/admin/orders': 'admin.orders.view',
+  '/support': 'admin.support.view',
+  '/admin/reports': 'admin.moderation.view',
+  '/admin/content-reports': 'admin.moderation.view',
+  '/admin/questions': 'admin.moderation.view',
+  '/admin/reviews': 'admin.moderation.view',
+  '/admin/customers': 'admin.customers.view',
+  '/admin/staff': 'staff.manage',
+  '/admin/revenue': 'admin.billing.view',
+  '/admin/delivery': 'admin.delivery.view',
+  '/admin/speed': 'marketplace.dashboard',
+  '/admin/categories': 'admin.catalog.view',
+  '/admin/audit': 'admin.audit.view',
+};
 
 const groups = {
   fr: {
@@ -288,9 +325,10 @@ export async function Shell({
     { path: '/support', label: supportCopy[locale].title, Icon: Lifebuoy },
     { path: '/team', label: g.team, Icon: UsersThree },
   ];
-  // Categories, customers, the team and the audit log are the administrator's (the API refuses
-  // them to team members anyway).
-  const admin = kind !== 'staff' || (await isAdministrator());
+  // Each member sees what their role allows (custom roles); when the permissions cannot be read,
+  // the administrator's pages follow the sign-in hint, as before. The API checks every call.
+  const can = signedIn && kind ? await myPermissions() : null;
+  const admin = kind !== 'staff' || can !== null || (await isAdministrator());
   const staffGroups: { title: string; items: NavItem[] }[] = [
     { title: '', items: [{ path: '/admin', label: g.dashboard, Icon: Gauge }] },
     {
@@ -361,6 +399,20 @@ export async function Shell({
         ]
       : []),
   ];
+  if (can) {
+    const needs = kind === 'staff' ? STAFF_ACCESS : SHOP_ACCESS;
+    const allowed = (item: NavItem) => {
+      const need = needs[item.path];
+      return need === undefined || can.has(need);
+    };
+    shop.splice(0, shop.length, ...shop.filter(allowed));
+    for (const group of staffGroups) group.items = group.items.filter(allowed);
+    staffGroups.splice(
+      0,
+      staffGroups.length,
+      ...staffGroups.filter((group) => group.items.length > 0),
+    );
+  }
   // What waits for staff, shown on the menu (left out if the counts cannot be read).
   if (kind === 'staff') {
     const token = await accessToken();

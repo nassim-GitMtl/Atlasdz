@@ -211,7 +211,7 @@ export class AdminOffersController {
   public constructor(@Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort) {}
 
   @Get()
-  @RequirePermission('offer.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('admin.offers.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.offers.review')
   public async list(@Req() request: CatalogRequest, @Query() query: Record<string, unknown>) {
     const principal = getRequestPrincipal(request);
@@ -248,7 +248,7 @@ export class AdminOffersController {
 
   /** Staff correct an offer's price and stock from the vendor page (other terms unchanged). */
   @Post(':offerId/terms')
-  @RequirePermission('account.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('billing.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.offers.admin_terms')
   public async terms(
     @Req() request: CatalogRequest,
@@ -326,7 +326,7 @@ export class ModerationSettingsController {
   public constructor(@Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort) {}
 
   @Get()
-  @RequirePermission('offer.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('admin.offers.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'catalog.moderation_settings.read')
   public async read(@Req() request: CatalogRequest) {
     this.staff(request);

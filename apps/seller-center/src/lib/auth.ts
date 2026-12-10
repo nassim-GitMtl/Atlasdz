@@ -163,6 +163,9 @@ const TeamMemberSchema = z.object({
   userId: z.uuid(),
   email: z.string(),
   role: z.enum(['OWNER', 'STAFF']),
+  /** The member's role (null for the owner; missing from older API versions). */
+  roleId: z.uuid().nullable().optional(),
+  roleName: z.string().nullable().optional(),
   since: z.string(),
   pending: z.boolean(),
 });

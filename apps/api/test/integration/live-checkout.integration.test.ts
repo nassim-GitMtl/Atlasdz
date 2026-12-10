@@ -874,9 +874,9 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // (one-time link) who does the approval work but cannot suspend, close, delete or manage
     // staff. Removing the member ends its access at once.
     const staffApi = '/api/v1/admin/staff';
-    assert.deepEqual((await http().get(`${staffApi}/me`).set(bearer(staff)).expect(200)).body, {
-      administrator: true,
-    });
+    const adminMe = (await http().get(`${staffApi}/me`).set(bearer(staff)).expect(200)).body;
+    assert.equal(adminMe.administrator, true);
+    assert.ok(adminMe.permissions.includes('staff.manage'));
     await http().get(staffApi).set(bearer(seller)).expect(403);
     const staffInvite = await http()
       .post(`${staffApi}/invite`)
@@ -894,9 +894,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ token: staffInvite.body.setPasswordToken, password })
       .expect(200);
     const moderator = await mfaLogin('moderateur@example.dz');
-    assert.deepEqual((await http().get(`${staffApi}/me`).set(bearer(moderator)).expect(200)).body, {
-      administrator: false,
-    });
+    const moderatorMe = (await http().get(`${staffApi}/me`).set(bearer(moderator)).expect(200))
+      .body;
+    assert.equal(moderatorMe.administrator, false);
+    // The menu shows what the default staff role allows, and nothing of the administrator's.
+    assert.ok(moderatorMe.permissions.includes('admin.sellers.view'));
+    assert.ok(!moderatorMe.permissions.includes('billing.manage'));
     const sellerAdmin = `/api/v1/admin/sellers/${account.body.sellerId}`;
     // Approval work: seller list and detail, verified badge, reports.
     await http().get('/api/v1/admin/sellers/all').set(bearer(moderator)).expect(200);
@@ -927,6 +930,49 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(moderator))
       .send({ action: 'REMOVE_PRODUCT' })
       .expect(403);
+    {
+      // Custom roles: the administrator gives the moderator a « Comptabilité » role; access
+      // follows on the next request, and the default role brings the approval work back.
+      const rolesApi = '/api/v1/admin/roles';
+      await http().get(rolesApi).set(bearer(moderator)).expect(403);
+      const accounting = await http()
+        .post(rolesApi)
+        .set(bearer(staff))
+        .send({ name: 'Comptabilité', grants: { revenue: 'VIEW', audit: 'VIEW' } })
+        .expect(201);
+      await http()
+        .post(rolesApi)
+        .set(bearer(staff))
+        .send({ name: 'comptabilité', grants: { audit: 'VIEW' } })
+        .expect(422);
+      await http()
+        .post(`${rolesApi}/members/${staffInvite.body.userId}`)
+        .set(bearer(staff))
+        .send({ roleId: accounting.body.id })
+        .expect(200);
+      await http().get('/api/v1/admin/audit').set(bearer(moderator)).expect(200);
+      await http().get('/api/v1/admin/billing').set(bearer(moderator)).expect(200);
+      await http().get('/api/v1/admin/sellers/all').set(bearer(moderator)).expect(403);
+      await http()
+        .post(`/api/v1/admin/billing/settings`)
+        .set(bearer(moderator))
+        .send({})
+        .expect(403);
+      const listed = (await http().get(rolesApi).set(bearer(staff)).expect(200)).body;
+      const base = listed.items.find((role: { kind: string }) => role.kind === 'DEFAULT');
+      assert.equal(
+        listed.items.find((role: { id: string }) => role.id === accounting.body.id).members,
+        1,
+      );
+      await http()
+        .post(`${rolesApi}/members/${staffInvite.body.userId}`)
+        .set(bearer(staff))
+        .send({ roleId: base.id })
+        .expect(200);
+      await http().get('/api/v1/admin/sellers/all').set(bearer(moderator)).expect(200);
+      await http().get('/api/v1/admin/audit').set(bearer(moderator)).expect(403);
+      await http().post(`${rolesApi}/${accounting.body.id}/remove`).set(bearer(staff)).expect(200);
+    }
     const marketplaceTeam = (await http().get(staffApi).set(bearer(staff)).expect(200)).body
       .items as {
       userId: string;
@@ -984,10 +1030,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(enrolment.body.status, 'MFA_ENROLLMENT_REQUIRED');
     const everyoneSecret = base32Decode(enrolment.body.secret as string);
     const administration = await signIn('staff', totpCode(everyoneSecret, step)).expect(200);
-    assert.deepEqual(
+    assert.equal(
       (await http().get(`${staffApi}/me`).set(bearer(administration.body.accessToken)).expect(200))
-        .body,
-      { administrator: true },
+        .body.administrator,
+      true,
     );
     assert.deepEqual((await signIn('seller_user').expect(200)).body, {
       status: 'SPACE_UNAVAILABLE',

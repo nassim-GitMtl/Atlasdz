@@ -23,7 +23,11 @@ const ids = {
   grant: '20000000-0000-4000-8000-000000000010',
 } as const;
 
-function identityFor(actorType: 'seller_user' | 'staff' | 'customer', permission: string) {
+function identityFor(
+  actorType: 'seller_user' | 'staff' | 'customer',
+  permission: string | readonly string[],
+) {
+  const codes = typeof permission === 'string' ? [permission] : permission;
   const now = Date.now();
   const scope =
     actorType === 'seller_user'
@@ -90,17 +94,21 @@ function identityFor(actorType: 'seller_user' | 'staff' | 'customer', permission
         revokedAt: null,
       },
     ],
-    permissions: [{ id: ids.permission, code: permission, status: 'ACTIVE' }],
-    rolePermissionGrants: [
-      {
-        id: ids.grant,
-        roleId: ids.role,
-        permissionId: ids.permission,
-        grantedAt: new Date(now - 120_000),
-        validUntil: null,
-        revokedAt: null,
-      },
-    ],
+    // Extra codes get derived ids (the first keeps the fixed ids).
+    permissions: codes.map((code, index) => ({
+      id: index === 0 ? ids.permission : `${ids.permission.slice(0, -4)}${String(9000 + index)}`,
+      code,
+      status: 'ACTIVE' as const,
+    })),
+    rolePermissionGrants: codes.map((_, index) => ({
+      id: index === 0 ? ids.grant : `${ids.grant.slice(0, -4)}${String(9000 + index)}`,
+      roleId: ids.role,
+      permissionId:
+        index === 0 ? ids.permission : `${ids.permission.slice(0, -4)}${String(9000 + index)}`,
+      grantedAt: new Date(now - 120_000),
+      validUntil: null,
+      revokedAt: null,
+    })),
   };
   return {
     credentialVerifier: {
@@ -301,7 +309,9 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .set('Authorization', 'Bearer synthetic-valid')
       .send(data)
       .expect(403);
-    const allowed = await create(identityFor('seller_user', 'product.submit'));
+    const allowed = await create(
+      identityFor('seller_user', ['product.submit', 'shop.products.view']),
+    );
     const result = await request(allowed.getHttpServer())
       .post('/api/v1/seller/products')
       .set('Authorization', 'Bearer synthetic-valid')
@@ -363,7 +373,9 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .get('/api/v1/admin/products')
       .set('Authorization', 'Bearer synthetic-valid')
       .expect(403);
-    const staffReview = await create(identityFor('staff', 'product.review'));
+    const staffReview = await create(
+      identityFor('staff', ['product.review', 'admin.products.view']),
+    );
     for (const denied of [
       allowed,
       await create(identityFor('staff', 'offer.approve')),
@@ -407,7 +419,7 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .get('/api/v1/seller/products/catalog')
       .set('Authorization', 'Bearer synthetic-valid')
       .expect(200);
-    const offerReviewer = await create(identityFor('staff', 'offer.approve'));
+    const offerReviewer = await create(identityFor('staff', 'admin.products.view'));
     await request(offerReviewer.getHttpServer())
       .get('/api/v1/admin/products/catalog')
       .set('Authorization', 'Bearer synthetic-valid')

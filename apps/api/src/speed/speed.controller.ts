@@ -22,7 +22,7 @@ export class SpeedController {
   }
 
   @Get('admin/speed')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('marketplace.dashboard', GLOBAL)
   @RateLimited('authenticated', 'speed.admin.read')
   async report(@Query('days') days?: string) {
     const span = days === '1' ? 1 : days === '28' ? 28 : 7;

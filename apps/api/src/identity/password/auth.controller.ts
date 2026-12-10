@@ -458,13 +458,15 @@ export class SellerAccountController {
       verification: await this.identity.sellerVerification(principal.scope.id),
       logoUrl: await this.identity.sellerLogo(principal.scope.id),
       role: await this.identity.sellerRole(principal.userId, principal.scope.id),
+      /** What the member's role allows (menus; each call is still checked). */
+      permissions: [...new Set(principal.permissionGrants.map((grant) => grant.permission))].sort(),
     };
   }
 
   /** The seller's legal identity shown to buyers (register, NIF, address, contacts). */
   @Post('legal')
   @HttpCode(200)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'seller.account.legal')
   public async legal(
     @Req() request: AuthenticatedRequest & CorrelatedRequest,
@@ -489,7 +491,7 @@ export class SellerAccountController {
    */
   @Post('holiday')
   @HttpCode(200)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'seller.account.holiday')
   public async holiday(
     @Req() request: AuthenticatedRequest & CorrelatedRequest,
@@ -524,7 +526,7 @@ export class AdminSellersController {
   ) {}
 
   @Get()
-  @RequirePermission('seller.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RequirePermission('admin.sellers.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'identity.sellers.review')
   public async list(@Req() request: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
     const principal = getRequestPrincipal(request);
@@ -661,17 +663,19 @@ export class MarketplaceStaffController {
     return principal.userId;
   }
 
-  /** Whether the signed-in staff account is an administrator (menus; each call is checked). */
+  /**
+   * The signed-in staff account: administrator or not, and its permission codes (menus show
+   * what its role allows; each call is still checked). Any staff role (sessions are two-step).
+   */
   @Get('me')
-  @RequirePermission('offer.approve', GLOBAL_MFA)
+  @AuthenticatedOnly()
   @RateLimited('authenticated', 'admin.staff.me')
   public me(@Req() request: AuthenticatedRequest) {
     this.admin(request);
-    return {
-      administrator: getRequestPrincipal(request).permissionGrants.some(
-        (grant) => grant.permission === 'staff.manage',
-      ),
-    };
+    const permissions = [
+      ...new Set(getRequestPrincipal(request).permissionGrants.map((grant) => grant.permission)),
+    ].sort();
+    return { administrator: permissions.includes('staff.manage'), permissions };
   }
 
   @Get()

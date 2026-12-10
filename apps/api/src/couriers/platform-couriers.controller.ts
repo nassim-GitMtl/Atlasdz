@@ -52,13 +52,14 @@ const wilaya = (value: string | undefined) => {
 
 /** Admin › Livraison: Atlas DZ's courier accounts, the fee, the price grid. */
 @Controller('api/v1/admin/delivery')
-@RequirePermission('account.manage', GLOBAL)
+@RequirePermission('delivery.admin', GLOBAL)
 export class AdminCourierAccountsController {
   public constructor(
     @Inject(PLATFORM_COURIERS) private readonly couriers: PlatformCourierService,
   ) {}
 
   @Get('couriers')
+  @RequirePermission('admin.delivery.view', GLOBAL)
   @RateLimited('authenticated', 'delivery.admin.read')
   public async list() {
     return PlatformCouriersSchema.parse(await this.couriers.overview());
@@ -122,6 +123,7 @@ export class AdminCourierAccountsController {
   }
 
   @Get('prices')
+  @RequirePermission('admin.delivery.view', GLOBAL)
   @RateLimited('authenticated', 'delivery.admin.read')
   public async prices(@Query('from') from?: string, @Query('to') to?: string) {
     return CourierPriceGridSchema.parse(await this.couriers.grid(wilaya(from), wilaya(to)));

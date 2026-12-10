@@ -88,7 +88,7 @@ export class SellerBillingController {
 
   @Post('banner')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.write')
   async banner(@Req() req: Request, @Body() body: unknown) {
     const { sellerId, userId } = seller(req);
@@ -102,7 +102,7 @@ export class SellerBillingController {
 
   @Post('topups')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.write')
   async topup(@Req() req: Request, @Body() body: unknown) {
     const { sellerId, userId } = seller(req);
@@ -114,7 +114,7 @@ export class SellerBillingController {
 
   /** The oldest unpaid bill, for the banner at the top of Seller Center. */
   @Get('alert')
-  @RequirePermission('offer.read', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.view', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.read')
   async alert(@Req() req: Request) {
     const { sellerId } = seller(req);
@@ -122,7 +122,7 @@ export class SellerBillingController {
   }
 
   @Get()
-  @RequirePermission('offer.read', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.view', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.read')
   async overview(@Req() req: Request) {
     const { sellerId } = seller(req);
@@ -133,7 +133,7 @@ export class SellerBillingController {
 
   @Post('plan')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.plan')
   async plan(@Req() req: Request, @Body() body: unknown) {
     const { sellerId, userId } = seller(req);
@@ -152,7 +152,7 @@ export class SellerBillingController {
 
   @Post('promotions')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.promotion')
   async promote(@Req() req: Request, @Body() body: unknown) {
     const { sellerId, userId } = seller(req);
@@ -167,7 +167,7 @@ export class SellerBillingController {
 
   @Post('promotions/:id/cancel')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.promotion')
   async cancel(@Req() req: Request, @Param('id') promotionId: string) {
     const { sellerId, userId } = seller(req);
@@ -180,7 +180,7 @@ export class SellerBillingController {
   /** The same promotion (or pack) again, at today's prices. */
   @Post('promotions/:id/renew')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.promotion')
   async renew(@Req() req: Request, @Param('id') promotionId: string) {
     const { sellerId, userId } = seller(req);
@@ -193,7 +193,7 @@ export class SellerBillingController {
 
   @Post('promotions/:id/auto-renew')
   @HttpCode(200)
-  @RequirePermission('offer.create', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.billing.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'billing.seller.promotion')
   async autoRenew(@Req() req: Request, @Param('id') promotionId: string, @Body() body: unknown) {
     const { sellerId } = seller(req);
@@ -211,7 +211,7 @@ export class AdminBillingController {
 
   @Post('topups/:id/decision')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async topupDecision(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
     const actor = staff(req);
@@ -223,7 +223,7 @@ export class AdminBillingController {
   }
 
   @Get()
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.billing.view', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.read')
   async overview(@Req() req: Request, @Query('month') month?: string) {
     staff(req);
@@ -234,7 +234,7 @@ export class AdminBillingController {
 
   @Post('settings')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async settings(@Req() req: Request, @Body() body: unknown) {
     const actor = staff(req);
@@ -246,7 +246,7 @@ export class AdminBillingController {
 
   @Post('statements/:id/paid')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async paid(@Req() req: Request, @Param('id') statementId: string, @Body() body: unknown) {
     const actor = staff(req);
@@ -260,7 +260,7 @@ export class AdminBillingController {
 
   @Post('promotions/:id')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async decide(@Req() req: Request, @Param('id') promotionId: string, @Body() body: unknown) {
     const actor = staff(req);
@@ -281,7 +281,7 @@ export class AdminBillingController {
   /** Stop a running promotion early (only the days already run stay billed this month). */
   @Post('promotions/:id/stop')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async stop(@Req() req: Request, @Param('id') promotionId: string, @Body() body: unknown) {
     const actor = staff(req);
@@ -295,7 +295,7 @@ export class AdminBillingController {
 
   /** Revenue month by month by source, how places fill and perform, top advertisers. */
   @Get('report')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.billing.view', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.read')
   async report(@Query('months') months?: string) {
     return RevenueReportSchema.parse(await this.billing.report(months === '12' ? 12 : 6));
@@ -303,7 +303,7 @@ export class AdminBillingController {
 
   /** Place limits and the category banner calendar. */
   @Get('places')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.billing.view', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.read')
   async places() {
     return PlacesSchema.parse(await this.billing.places());
@@ -311,7 +311,7 @@ export class AdminBillingController {
 
   @Post('places')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async setPlaces(@Req() req: Request, @Body() body: unknown) {
     const actor = staff(req);
@@ -323,7 +323,7 @@ export class AdminBillingController {
 
   /** A seller's ad credit and every movement of it. */
   @Get('sellers/:id/credit')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.billing.view', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.read')
   async credit(@Param('id') sellerId: string) {
     return SellerCreditSchema.parse(await this.billing.sellerCredit(id(sellerId)));
@@ -332,7 +332,7 @@ export class AdminBillingController {
   /** Add or remove ad credit by hand, with a reason the seller sees. */
   @Post('sellers/:id/credit')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async adjust(@Req() req: Request, @Param('id') sellerId: string, @Body() body: unknown) {
     const actor = staff(req);
@@ -345,7 +345,7 @@ export class AdminBillingController {
   }
 
   @Get('sellers/:id')
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('admin.billing.view', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.read')
   async sellerView(@Req() req: Request, @Param('id') sellerId: string) {
     staff(req);
@@ -354,7 +354,7 @@ export class AdminBillingController {
 
   @Post('sellers/:id')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async sellerSet(@Req() req: Request, @Param('id') sellerId: string, @Body() body: unknown) {
     const actor = staff(req);
@@ -376,7 +376,7 @@ export class AdminBillingController {
 
   @Post('categories/:id')
   @HttpCode(200)
-  @RequirePermission('account.manage', GLOBAL)
+  @RequirePermission('billing.manage', GLOBAL)
   @RateLimited('authenticated', 'billing.admin.write')
   async category(@Req() req: Request, @Param('id') categoryId: string, @Body() body: unknown) {
     const actor = staff(req);

@@ -1,9 +1,13 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { AssignRoleForm } from '@/components/role-forms';
+import { roleName } from '@/lib/role-copy';
+import { listRoles } from '@/lib/roles';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { InviteStaffForm, RemoveStaffForm } from '@/components/staff-forms';
 import { AdminApiError, getStaff } from '@/lib/admin';
-import { href, localeFrom, type SearchParams } from '@/lib/i18n';
+import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 import { staffCopy } from '@/lib/staff-copy';
@@ -19,9 +23,16 @@ export default async function AdminStaff({
   const t = staffCopy[locale];
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
-  const result = await getStaff(token)
-    .then((data) => ({ items: data.items, error: undefined }))
-    .catch((error: unknown) => ({ items: undefined, error }));
+  const [result, roles] = await Promise.all([
+    getStaff(token)
+      .then((data) => ({ items: data.items, error: undefined }))
+      .catch((error: unknown) => ({ items: undefined, error })),
+    listRoles('staff', token).catch(() => null),
+  ]);
+  // The roles a staff member can get: the default one and the administrator's custom roles.
+  const choices = (roles?.items ?? [])
+    .filter((role) => role.kind !== 'FULL' && role.id !== null)
+    .map((role) => ({ id: role.id as string, name: roleName('staff', role, locale) }));
   const forbidden = result.error instanceof AdminApiError && result.error.code === 'forbidden';
   return (
     <Shell locale={locale} currentPath="/admin/staff" signedIn>
@@ -30,6 +41,11 @@ export default async function AdminStaff({
           <h1>{t.title}</h1>
           <p>{t.intro}</p>
         </div>
+        {!forbidden && (
+          <Link className="button secondary" href={href('/admin/roles', locale)}>
+            {lang(locale, 'Gérer les rôles', 'إدارة الأدوار', 'Manage roles')}
+          </Link>
+        )}
       </div>
       {forbidden ? (
         <p className="notice" role="status">
@@ -79,11 +95,22 @@ export default async function AdminStaff({
                         </span>
                       </td>
                       <td>
-                        <span
-                          className={`badge badge--plain ${member.role === 'ADMIN' ? 'badge--action' : ''}`}
-                        >
-                          {member.role === 'ADMIN' ? t.admin : t.staff}
-                        </span>
+                        {member.role === 'STAFF' && member.roleId && choices.length > 1 ? (
+                          <AssignRoleForm
+                            space="staff"
+                            userId={member.userId}
+                            email={member.email}
+                            current={member.roleId}
+                            roles={choices}
+                            locale={locale}
+                          />
+                        ) : (
+                          <span
+                            className={`badge badge--plain ${member.role === 'ADMIN' ? 'badge--action' : ''}`}
+                          >
+                            {member.role === 'ADMIN' ? t.admin : (member.roleName ?? t.staff)}
+                          </span>
+                        )}
                       </td>
                       <td>
                         <span className={`badge badge--${member.active ? 'good' : 'wait'}`}>

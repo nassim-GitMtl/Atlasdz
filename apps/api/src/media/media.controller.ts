@@ -273,7 +273,7 @@ export class SellerLogoController {
 
   @Post()
   @HttpCode(201)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'sellers.logo')
   public async upload(@Req() request: AuthenticatedRequest & CorrelatedRequest) {
     const { sellerId, userId } = this.seller(request);
@@ -292,7 +292,7 @@ export class SellerLogoController {
 
   @Post('remove')
   @HttpCode(200)
-  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'sellers.logo')
   public async remove(@Req() request: AuthenticatedRequest & CorrelatedRequest) {
     const { sellerId, userId } = this.seller(request);
