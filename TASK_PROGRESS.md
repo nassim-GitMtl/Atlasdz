@@ -230,6 +230,8 @@ each step and on a shop reply (WhatsApp Cloud API templates, customer opt-in at 
 built in log-only mode until the owner adds the Meta business number and keys (no real sends
 without them).
 
-- [ ] W1 Simple steps (UI mapping + one-button flow), web/app/Seller Center
+- [x] W1 Simple steps: contracts simpleOrderStep; step bar on shop/customer/app order pages and
+      simple badges; « Expédier » from Acceptée (prepare+ship), tracking optional (order ref);
+      browser simple-steps.mjs 4/4
 - [ ] W2 Order conversations (migration, API, customer + shop screens)
 - [ ] W3 WhatsApp sender (outbox, templates, opt-in, log mode) + replies link back to the order

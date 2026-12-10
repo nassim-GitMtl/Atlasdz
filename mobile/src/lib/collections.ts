@@ -90,8 +90,8 @@ export type SellerAction = 'ACCEPT' | 'PREPARE' | 'SHIP' | 'REPORT_DELIVERY';
 /** The seller's next step for an order (same order of steps as Seller Center). */
 export function nextSellerAction(status: Status): SellerAction | null {
   if (status === 'AWAITING_SELLER') return 'ACCEPT';
-  if (status === 'ACCEPTED') return 'PREPARE';
-  if (status === 'PREPARING') return 'SHIP';
+  // Simple steps (owner, 2026-12-10): accepted orders ship in one tap (prepared on the way).
+  if (status === 'ACCEPTED' || status === 'PREPARING') return 'SHIP';
   if (status === 'SHIPPED') return 'REPORT_DELIVERY';
   return null;
 }
@@ -173,4 +173,15 @@ export function optionsValid(labels: readonly string[]): boolean {
     labels.every((label) => label.length <= 40) &&
     new Set(labels.map((label) => label.toLowerCase())).size === labels.length
   );
+}
+
+/** The simple steps every screen shows (owner, 2026-12-10); details stay underneath. */
+export type SimpleStep = 'NEW' | 'ACCEPTED' | 'SHIPPED' | 'DELIVERED' | 'PROBLEM';
+export const SIMPLE_STEPS = ['NEW', 'ACCEPTED', 'SHIPPED', 'DELIVERED'] as const;
+export function simpleStep(status: Status): SimpleStep {
+  if (status === 'AWAITING_SELLER') return 'NEW';
+  if (status === 'ACCEPTED' || status === 'PREPARING') return 'ACCEPTED';
+  if (status === 'SHIPPED') return 'SHIPPED';
+  if (status === 'DELIVERY_REPORTED' || status === 'DELIVERED') return 'DELIVERED';
+  return 'PROBLEM';
 }

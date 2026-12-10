@@ -4,8 +4,8 @@ export function orderNextStep(status: SellerOrder['status']) {
   switch (status) {
     case 'AWAITING_SELLER':
       return 'ACCEPT';
+    // Simple steps (owner, 2026-12-10): accepted orders ship in one click (prepared on the way).
     case 'ACCEPTED':
-      return 'PREPARE';
     case 'PREPARING':
       return 'SHIP';
     case 'SHIPPED':

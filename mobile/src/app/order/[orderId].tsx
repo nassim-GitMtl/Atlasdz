@@ -1,3 +1,4 @@
+import { OrderSteps, stepLabel } from '@/components/order-steps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,7 +19,7 @@ import { colors } from '@/lib/theme';
 import type { CustomerOrder, SellerOrder, SupportCase } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
-import { withVariant } from '@/lib/collections';
+import { simpleStep, withVariant } from '@/lib/collections';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 
 type Action = { readonly sellerOrderId: string; readonly kind: 'cancel' | 'confirm-delivery' };
@@ -129,10 +130,16 @@ export default function OrderScreen() {
                 <View style={styles.row}>
                   <Text style={[text.heading, styles.grow]}>{sellerOrder.snapshot.sellerName}</Text>
                   <Badge
-                    label={t.status[sellerOrder.status]}
+                    label={stepLabel(simpleStep(sellerOrder.status), false, locale)}
                     tone={statusTone(sellerOrder.status)}
                   />
                 </View>
+                <OrderSteps
+                  status={sellerOrder.status}
+                  seller={false}
+                  locale={locale}
+                  detail={t.status[sellerOrder.status]}
+                />
                 {sellerOrder.snapshot.sellerLegal ? (
                   <SellerLegal
                     legal={sellerOrder.snapshot.sellerLegal}

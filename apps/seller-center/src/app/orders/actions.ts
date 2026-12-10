@@ -43,23 +43,38 @@ export async function processOrderAction(
   if (!token) return { error: 'unauthorized' };
   const id = UuidSchema.safeParse(form.get('sellerOrderId'));
   const action = form.get('action');
+  // Without a tracking reference (the shop delivers itself), the order's reference is used.
+  const tracking =
+    String(form.get('trackingReference') ?? '').trim() ||
+    String(form.get('sellerOrderId') ?? '')
+      .slice(0, 8)
+      .toUpperCase();
+  let version = Number(form.get('version'));
   const input = ProcessSellerOrderInputSchema.safeParse({
     action,
-    expectedVersion: Number(form.get('version')),
+    expectedVersion: version,
     ...(action === 'SHIP'
       ? {
           shipment: {
             // The API also refuses a method that does not match the order's data class.
             method: form.get('dataClass') === 'live' ? 'SELLER_ARRANGED' : 'SELLER_ARRANGED_TEST',
             carrier: form.get('carrier'),
-            trackingReference: form.get('trackingReference'),
+            trackingReference: tracking,
           },
         }
       : {}),
   });
   if (!id.success || !input.success || form.get('confirm') !== 'yes') return { error: 'invalid' };
   try {
-    await processSellerOrder(token, id.data, input.data);
+    // Simple steps: « Expédier » from Acceptée records the preparation first.
+    if (input.data.action === 'SHIP' && form.get('status') === 'ACCEPTED') {
+      const prepared = await processSellerOrder(token, id.data, {
+        action: 'PREPARE',
+        expectedVersion: version,
+      });
+      version = prepared.version;
+    }
+    await processSellerOrder(token, id.data, { ...input.data, expectedVersion: version });
   } catch (error) {
     return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
   }

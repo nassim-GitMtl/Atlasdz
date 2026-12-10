@@ -1,3 +1,4 @@
+import { OrderSteps, stepLabel } from '@/components/order-steps';
 import { useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
@@ -19,6 +20,7 @@ import {
   canReject,
   canReportFailure,
   nextSellerAction,
+  simpleStep,
   type SellerAction,
   withVariant,
 } from '@/lib/collections';
@@ -40,6 +42,15 @@ import { DiscountRow } from '@/components/discount-row';
 type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL';
 type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT';
 const TRACKING = /^[A-Za-z0-9_-]{3,80}$/;
+
+/** The carrier shown by default: the customer's chosen courier, else the shop itself. */
+const defaultCarrier = (data: SellerOrder, locale: string) =>
+  data.snapshot.courier?.name ??
+  (locale === 'ar'
+    ? 'توصيل المتجر'
+    : locale === 'en'
+      ? 'Shop delivery'
+      : 'Livraison par la boutique');
 
 export default function SellerOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -69,17 +80,27 @@ export default function SellerOrderScreen() {
           body: { expectedVersion: data.version, reasonCode: reason },
         });
       } else {
+        let version = data.version;
+        // Simple steps: « Expédier » from Acceptée records the preparation first.
+        if (action === 'SHIP' && data.status === 'ACCEPTED') {
+          const prepared = await session.request<SellerOrder>(
+            `/api/v1/seller/orders/${data.id}/transition`,
+            { body: { action: 'PREPARE', expectedVersion: version } },
+          );
+          version = prepared.version;
+        }
         await session.request(`/api/v1/seller/orders/${data.id}/transition`, {
           body: {
             action,
-            expectedVersion: data.version,
+            expectedVersion: version,
             ...(action === 'SHIP'
               ? {
                   shipment: {
                     // Live orders use the real method; local test orders the test one.
                     method: data.dataClass === 'live' ? 'SELLER_ARRANGED' : 'SELLER_ARRANGED_TEST',
-                    carrier: carrier.trim(),
-                    trackingReference: tracking.trim(),
+                    carrier: (carrier.trim() || defaultCarrier(data, locale)).trim(),
+                    // Without a reference (the shop delivers itself): the order's reference.
+                    trackingReference: tracking.trim() || data.id.slice(0, 8).toUpperCase(),
                   },
                 }
               : {}),
@@ -99,7 +120,9 @@ export default function SellerOrderScreen() {
   const next = data ? nextSellerAction(data.status) : null;
   const contact = data?.deliveryContact;
   const destination = data?.snapshot.deliveryRate?.destination;
-  const shipReady = carrier.trim().length >= 2 && TRACKING.test(tracking.trim());
+  const shipReady =
+    (carrier.trim() || (data ? defaultCarrier(data, locale) : '')).length >= 2 &&
+    (tracking.trim() === '' || TRACKING.test(tracking.trim()));
 
   return (
     <Screen refreshing={order.loading && !!data} onRefresh={() => void order.reload()}>
@@ -116,8 +139,17 @@ export default function SellerOrderScreen() {
               <Text style={[text.heading, styles.grow]}>
                 {formatDate(data.createdAt, locale, true)}
               </Text>
-              <Badge label={t.status[data.status]} tone={statusTone(data.status)} />
+              <Badge
+                label={stepLabel(simpleStep(data.status), true, locale)}
+                tone={statusTone(data.status)}
+              />
             </View>
+            <OrderSteps
+              status={data.status}
+              seller
+              locale={locale}
+              detail={t.status[data.status]}
+            />
             {data.status === 'AWAITING_SELLER' ? (
               <Text style={text.muted}>
                 {fill(t.seller.deadline, {
@@ -260,13 +292,20 @@ export default function SellerOrderScreen() {
                 <>
                   <Field
                     label={t.seller.carrier}
+                    placeholder={data ? defaultCarrier(data, locale) : undefined}
                     value={carrier}
                     onChangeText={setCarrier}
                     maxLength={80}
                   />
                   <Field
                     label={t.seller.tracking}
-                    hint={t.seller.trackingHint}
+                    hint={
+                      locale === 'ar'
+                        ? 'اختياري: وإلا مرجع الطلب'
+                        : locale === 'en'
+                          ? 'Optional: else the order reference'
+                          : 'Facultatif : sinon la référence de la commande'
+                    }
                     value={tracking}
                     onChangeText={setTracking}
                     autoCapitalize="characters"

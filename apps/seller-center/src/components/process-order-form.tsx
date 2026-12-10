@@ -2,7 +2,7 @@
 import { useActionState } from 'react';
 import type { SellerOrder } from '@atlas/contracts';
 import { processOrderAction } from '@/app/orders/actions';
-import { copy, href, type Locale } from '@/lib/i18n';
+import { copy, href, lang, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
 export function ProcessOrderForm({
@@ -26,6 +26,9 @@ export function ProcessOrderForm({
       <input name="sellerOrderId" type="hidden" value={order.id} />
       <input name="version" type="hidden" value={order.version} />
       <input name="dataClass" type="hidden" value={order.dataClass} />
+      <input name="status" type="hidden" value={order.status} />
+      {/* One click per step (owner, 2026-12-10); refusing keeps its own confirmation. */}
+      <input name="confirm" type="hidden" value="yes" />
       {next === 'SHIP' && (
         <>
           <p>{t.shippingHint}</p>
@@ -36,14 +39,29 @@ export function ProcessOrderForm({
             required
             minLength={2}
             maxLength={80}
-            defaultValue={shipDefaults?.carrier}
+            defaultValue={
+              shipDefaults?.carrier ??
+              order.snapshot.courier?.name ??
+              (live
+                ? lang(locale, 'Livraison par la boutique', 'توصيل المتجر', 'Shop delivery')
+                : undefined)
+            }
             placeholder={live ? undefined : 'TEST Carrier'}
           />
-          <label htmlFor="test-tracking">{t.tracking}</label>
+          <label htmlFor="test-tracking">
+            {t.tracking}{' '}
+            <small className="muted">
+              {lang(
+                locale,
+                '(facultatif : sinon la référence de la commande)',
+                '(اختياري: وإلا مرجع الطلب)',
+                '(optional: else the order reference)',
+              )}
+            </small>
+          </label>
           <input
             id="test-tracking"
             name="trackingReference"
-            required
             minLength={3}
             maxLength={80}
             pattern="[A-Za-z0-9_\-]+"
@@ -52,9 +70,6 @@ export function ProcessOrderForm({
           />
         </>
       )}
-      <label>
-        <input type="checkbox" name="confirm" value="yes" required /> {t.processConfirm}
-      </label>
       <button className="button" name="action" value={next} type="submit" disabled={pending}>
         {pending ? t.busy : t[next]}
       </button>

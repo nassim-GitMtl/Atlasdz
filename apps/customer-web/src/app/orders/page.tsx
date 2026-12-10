@@ -1,3 +1,5 @@
+import { simpleOrderStep } from '@atlas/contracts';
+import { stepLabel } from '@/components/order-steps';
 import Link from 'next/link';
 import { SiteChrome } from '@/components/site-chrome';
 import { OrderError } from '@/components/order-summary';
@@ -66,8 +68,11 @@ export default async function Orders({
                   {order.sellerOrders.map((seller) => (
                     <li key={seller.id}>
                       <span>{seller.snapshot.sellerName}</span>
-                      <span className={`status-badge status-badge--${statusTone(seller.status)}`}>
-                        {t[seller.status]}
+                      <span
+                        className={`status-badge status-badge--${statusTone(seller.status)}`}
+                        title={t[seller.status]}
+                      >
+                        {stepLabel(simpleOrderStep(seller.status), locale)}
                       </span>
                     </li>
                   ))}

@@ -1,3 +1,4 @@
+import { OrderSteps } from '@/components/order-steps';
 import Link from 'next/link';
 import { COURIER_STAGE_LABELS, UuidSchema, isPlaceholderEmail } from '@atlas/contracts';
 import { SiteChrome } from '@/components/site-chrome';
@@ -87,9 +88,7 @@ export default async function OrderDetail({
               />
               {result.order.sellerOrders.map((seller) => (
                 <article className="order-card" key={seller.id}>
-                  <p className="order-status" role="status">
-                    {t[seller.status]}
-                  </p>
+                  <OrderSteps status={seller.status} locale={locale} detail={t[seller.status]} />
                   <SellerSummary
                     snapshot={seller.snapshot}
                     locale={locale}

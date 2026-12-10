@@ -3671,3 +3671,76 @@ fieldset,
   gap: 4px;
   font-weight: 600;
 }
+
+/* Simple order steps (owner, 2026-12-10): Nouvelle → Acceptée → Expédiée → Livrée */
+.order-steps {
+  display: grid;
+  gap: 6px;
+}
+.order-steps ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.order-steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: #465163;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+}
+.order-steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--line);
+  z-index: 0;
+}
+.order-steps li.is-done::before,
+.order-steps li.is-current::before {
+  background: var(--blue);
+}
+.order-steps__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 13px;
+}
+.order-steps li.is-done .order-steps__dot {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+.order-steps li.is-current {
+  color: var(--ink);
+  font-weight: 800;
+}
+.order-steps li.is-current .order-steps__dot {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.order-steps > p {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+}
+.order-steps--problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

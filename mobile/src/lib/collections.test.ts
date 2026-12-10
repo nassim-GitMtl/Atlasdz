@@ -113,7 +113,7 @@ describe('catalogue helpers', () => {
 describe('seller order rules', () => {
   it('walks the seller through accept → prepare → ship → delivered', () => {
     assert.equal(nextSellerAction('AWAITING_SELLER'), 'ACCEPT');
-    assert.equal(nextSellerAction('ACCEPTED'), 'PREPARE');
+    assert.equal(nextSellerAction('ACCEPTED'), 'SHIP');
     assert.equal(nextSellerAction('PREPARING'), 'SHIP');
     assert.equal(nextSellerAction('SHIPPED'), 'REPORT_DELIVERY');
     assert.equal(nextSellerAction('DELIVERED'), null);

@@ -253,3 +253,9 @@ Notifications).
 Local API (3003) and Seller Center: the shop asks for Pro, staff approve it and set the shop's
 rates on its admin page, the shop sees Pro active and no closed place. Puts the demo shop back
 (Free, standard rates). Result on 2026-12-10: 6/6 (phone and computer), 0 accessibility findings.
+
+## Simple order steps (`simple-steps.mjs`)
+
+Local API, Seller Center and shop: places a local test order, the shop accepts then ships in one
+click without a tracking reference (the order reference is used), the step bar follows on both
+sides. Result on 2026-12-10: 4/4 (phone and computer), 0 accessibility findings.

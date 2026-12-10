@@ -1,3 +1,5 @@
+import { simpleOrderStep } from '@atlas/contracts';
+import { stepLabel } from '@/components/order-steps';
 import Link from 'next/link';
 import Image from 'next/image';
 import { WorkspaceSummary } from '@/components/workspace-summary';
@@ -250,7 +252,9 @@ function OrderList({
                     .join(', ')}
                 </Link>
               </h2>
-              <span className={`badge badge--${statusTone(order.status)}`}>{t[order.status]}</span>
+              <span className={`badge badge--${statusTone(order.status)}`} title={t[order.status]}>
+                {stepLabel(simpleOrderStep(order.status), locale)}
+              </span>
             </div>
             <p className="order-row__meta">
               {t.recorded}: {orderDate(order.createdAt, locale)} · {t.total}:{' '}

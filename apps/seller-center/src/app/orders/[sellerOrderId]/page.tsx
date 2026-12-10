@@ -7,6 +7,7 @@ import { Shell } from '@/components/shell';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { ServiceState } from '@/components/states';
 import { RejectOrderForm } from '@/components/reject-order-form';
+import { OrderSteps } from '@/components/order-steps';
 import { ProcessOrderForm } from '@/components/process-order-form';
 import { CustomerSignalPanel } from '@/components/customer-signal';
 import { OrderNotes } from '@/components/order-notes';
@@ -107,9 +108,11 @@ export default async function OrderDetail({
       <p className="notice order-mode-notice">{t.notice}</p>
       {result.order ? (
         <article className="seller-order-card order-detail-record">
-          <span className="badge" role="status">
-            {t[result.order.status]}
-          </span>
+          <OrderSteps
+            status={result.order.status}
+            locale={locale}
+            detail={t[result.order.status]}
+          />
           <h2>{result.order.snapshot.sellerName}</h2>
           <nav
             className="order-section-links"
@@ -157,16 +160,17 @@ export default async function OrderDetail({
                 shipDefaults={shipDefaults}
               />
             )}
-            {result.order.status === 'PREPARING' && result.order.dataClass === 'live' && (
-              <a href="#order-parcel">
-                {lang(
-                  locale,
-                  'Préparer le colis avec un transporteur connecté',
-                  'إعداد الطرد مع ناقل متصل',
-                  'Prepare the parcel with a connected courier',
-                )}
-              </a>
-            )}
+            {['ACCEPTED', 'PREPARING'].includes(result.order.status) &&
+              result.order.dataClass === 'live' && (
+                <a href="#order-parcel">
+                  {lang(
+                    locale,
+                    'Préparer le colis avec un transporteur connecté',
+                    'إعداد الطرد مع ناقل متصل',
+                    'Prepare the parcel with a connected courier',
+                  )}
+                </a>
+              )}
             {result.order.status === 'AWAITING_SELLER' && (
               <details className="order-rejection">
                 <summary>

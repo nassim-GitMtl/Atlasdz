@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { orderNextStep } from './order-next-step.ts';
 test('only seller-processable states offer a next action', () => {
   assert.equal(orderNextStep('AWAITING_SELLER'), 'ACCEPT');
-  assert.equal(orderNextStep('ACCEPTED'), 'PREPARE');
+  assert.equal(orderNextStep('ACCEPTED'), 'SHIP');
   assert.equal(orderNextStep('PREPARING'), 'SHIP');
   assert.equal(orderNextStep('SHIPPED'), 'REPORT_DELIVERY');
   assert.equal(orderNextStep('DELIVERY_REPORTED'), 'WAIT');

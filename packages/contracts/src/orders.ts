@@ -389,3 +389,27 @@ export const CreateSellerCouponInputSchema = z
   .strict();
 export type SellerCoupon = z.infer<typeof SellerCouponSchema>;
 export type CreateSellerCouponInput = z.infer<typeof CreateSellerCouponInputSchema>;
+
+/**
+ * The simple steps every screen shows (owner, 2026-12-10): Nouvelle → Acceptée → Expédiée →
+ * Livrée, or Problème. The detailed statuses stay underneath for history and rules.
+ */
+export type SimpleOrderStep = 'NEW' | 'ACCEPTED' | 'SHIPPED' | 'DELIVERED' | 'PROBLEM';
+export const SIMPLE_ORDER_STEPS = ['NEW', 'ACCEPTED', 'SHIPPED', 'DELIVERED'] as const;
+export function simpleOrderStep(status: z.infer<typeof SellerOrderStatusSchema>): SimpleOrderStep {
+  switch (status) {
+    case 'AWAITING_SELLER':
+      return 'NEW';
+    case 'ACCEPTED':
+    case 'PREPARING':
+      return 'ACCEPTED';
+    case 'SHIPPED':
+      return 'SHIPPED';
+    // Reported by the shop: delivered, the customer confirms receipt.
+    case 'DELIVERY_REPORTED':
+    case 'DELIVERED':
+      return 'DELIVERED';
+    default:
+      return 'PROBLEM';
+  }
+}
