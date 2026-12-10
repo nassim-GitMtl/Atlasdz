@@ -19,14 +19,15 @@ export const SupportPageQuerySchema = z
   .object({ beforeVersion: z.coerce.number().int().min(1).max(2_147_483_647).optional() })
   .strict();
 export type SupportCursor = z.infer<typeof SupportCursorSchema>;
+// Order messages (2026-12-10): one character is enough ("Merci", "OK").
 export const SupportBodySchema = z
   .string()
   .trim()
-  .min(5)
+  .min(1)
   .max(2000)
   .refine(
     (value) =>
-      [...value].length >= 5 &&
+      [...value].length >= 1 &&
       !/[\p{Cf}\p{Zl}\p{Zp}]/u.test(value) &&
       [...value].every(
         (character) => character === '\n' || character === '\t' || !/\p{Cc}/u.test(character),
@@ -83,6 +84,30 @@ export const SupportChangedV1PayloadSchema = z
     status: SupportStatusSchema,
   })
   .strict();
+/** Order messages (2026-12-10): write on an order's thread (created on the first message). */
+export const SendOrderMessageInputSchema = z
+  .object({ requestId: UuidSchema, body: SupportBodySchema })
+  .strict();
+export type SendOrderMessageInput = z.infer<typeof SendOrderMessageInputSchema>;
+/** One thread of the inbox: the order's shop, the last message, unread for this reader. */
+export const MessageThreadSchema = z
+  .object({
+    case: SupportCaseSchema,
+    last: z
+      .object({
+        attribution: z.enum(['CUSTOMER', 'SELLER', 'STAFF']),
+        body: z.string().max(2000),
+        createdAt: IsoTimestampSchema,
+      })
+      .strict(),
+    unread: z.boolean(),
+  })
+  .strict();
+export const MessageInboxSchema = z
+  .object({ items: MessageThreadSchema.array().max(100), unread: z.number().int().nonnegative() })
+  .strict();
+export type MessageThread = z.infer<typeof MessageThreadSchema>;
+export type MessageInbox = z.infer<typeof MessageInboxSchema>;
 export type SupportCase = z.infer<typeof SupportCaseSchema>;
 export type SupportDetail = z.infer<typeof SupportDetailSchema>;
 export type CreateSupportCaseInput = z.infer<typeof CreateSupportCaseInputSchema>;

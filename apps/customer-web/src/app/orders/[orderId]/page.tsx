@@ -94,14 +94,17 @@ export default async function OrderDetail({
                     locale={locale}
                     placedAt={seller.createdAt}
                   />
-                  <Link href={`${localizedHref('/support', locale)}&sellerOrderId=${seller.id}`}>
-                    {lang(
-                      locale,
-                      'Contacter le vendeur / demander un retour',
-                      'التواصل مع البائع / طلب إرجاع',
-                      'Contact the seller / request a return',
-                    )}
-                  </Link>
+                  <p className="order-card__contact">
+                    <Link
+                      className="button button--primary"
+                      href={localizedHref(`/messages/${seller.id}`, locale)}
+                    >
+                      {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
+                    </Link>{' '}
+                    <Link href={`${localizedHref('/support', locale)}&sellerOrderId=${seller.id}`}>
+                      {lang(locale, 'Demander un retour', 'طلب إرجاع', 'Request a return')}
+                    </Link>
+                  </p>
                   <p>
                     {t.seller}: <bdi className="order-id">{seller.id}</bdi>
                   </p>

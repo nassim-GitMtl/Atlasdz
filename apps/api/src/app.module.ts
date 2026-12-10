@@ -28,6 +28,7 @@ import {
   ORDER_SUPPORT,
   SupportController,
   AdminSupportController,
+  OrderMessagesController,
   type SupportRepositoryPort,
 } from './commerce/support.controller.js';
 import {
@@ -381,6 +382,7 @@ export class AppModule {
         PushDevicesController,
         SupportController,
         AdminSupportController,
+        OrderMessagesController,
         CatalogReviewsController,
         CustomerReviewsController,
         SellerReviewsController,

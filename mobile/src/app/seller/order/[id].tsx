@@ -1,5 +1,5 @@
 import { OrderSteps, stepLabel } from '@/components/order-steps';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
@@ -149,6 +149,17 @@ export default function SellerOrderScreen() {
               seller
               locale={locale}
               detail={t.status[data.status]}
+            />
+            <Button
+              label={
+                locale === 'ar'
+                  ? 'راسل الزبون'
+                  : locale === 'en'
+                    ? 'Message the customer'
+                    : 'Écrire au client'
+              }
+              variant="secondary"
+              onPress={() => router.push(`/messages/${data.id}`)}
             />
             {data.status === 'AWAITING_SELLER' ? (
               <Text style={text.muted}>

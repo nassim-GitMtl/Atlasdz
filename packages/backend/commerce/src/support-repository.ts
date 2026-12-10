@@ -13,6 +13,8 @@ import {
   SupportCaseSchema,
   SupportDetailSchema,
   SupportListSchema,
+  MessageInboxSchema,
+  SendOrderMessageInputSchema,
   UuidSchema,
   type SupportCase,
 } from '@atlas/contracts';
@@ -253,8 +255,8 @@ export class PostgresSupportRepository {
       if (current.version !== data.expectedVersion) throw conflict();
       let status: SupportCase['status'];
       if (actor.type === 'seller_user') {
-        if (data.action !== 'REPLY' || current.status === 'RESOLVED')
-          throw new SafeApplicationError('FORBIDDEN');
+        // Order messages: the shop may also reply on a resolved thread (it reopens).
+        if (data.action !== 'REPLY') throw new SafeApplicationError('FORBIDDEN');
         status = current.status === 'ESCALATED' ? 'ESCALATED' : 'WAITING_CUSTOMER';
       } else if (actor.type === 'staff') {
         if (current.status !== 'ESCALATED' || !['REPLY', 'STAFF_RESOLVE'].includes(data.action))
@@ -281,6 +283,142 @@ export class PostgresSupportRepository {
       const detail = await this.detail(db, actor, id);
       await this.evidence(db, actor, detail.case, correlationId);
       return detail;
+    });
+  }
+
+  /**
+   * Order messages (owner, 2026-12-10): the customer or the shop writes on an order's thread,
+   * created on the first message; a resolved thread reopens; staff stay on escalated ones.
+   * Idempotent by `requestId`. The writer's read marker moves to the new message.
+   */
+  async send(actor: SupportOwner, sellerOrderId: string, input: unknown, correlationId: string) {
+    if (actor.type === 'staff') throw new SafeApplicationError('FORBIDDEN');
+    const parsed = SendOrderMessageInputSchema.safeParse(input);
+    if (!parsed.success) throw invalid();
+    CorrelationIdSchema.parse(correlationId);
+    const orderId = UuidSchema.parse(sellerOrderId);
+    const { body, requestId } = parsed.data;
+    return this.transaction(async (db) => {
+      const owned = await db.query(
+        actor.type === 'customer'
+          ? `SELECT so.id FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+             WHERE so.id=$1 AND o.customer_id=$2 FOR UPDATE OF so`
+          : `SELECT so.id FROM commerce.seller_orders so JOIN sellers.sellers s ON s.id=so.seller_id
+             WHERE so.id=$1 AND so.seller_id=$2 AND s.status='APPROVED' FOR UPDATE OF so`,
+        [orderId, actor.type === 'seller_user' ? actor.sellerId : actor.userId],
+      );
+      if (!owned.rows[0]) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+      const found = await db.query<{
+        id: string;
+        status: SupportCase['status'];
+        row_version: number;
+      }>(
+        'SELECT id,status,row_version FROM commerce.support_cases WHERE seller_order_id=$1 FOR UPDATE',
+        [orderId],
+      );
+      const existing = found.rows[0];
+      let caseId: string;
+      let version: number;
+      if (!existing) {
+        caseId = randomUUID();
+        version = 1;
+        await db.query(
+          `INSERT INTO commerce.support_cases(id,seller_order_id,category,status)
+           VALUES($1,$2,'OTHER',$3)`,
+          [caseId, orderId, actor.type === 'customer' ? 'OPEN' : 'WAITING_CUSTOMER'],
+        );
+        await db.query(
+          `INSERT INTO commerce.support_messages(case_id,version,actor_id,actor_type,action,body,request_id)
+           VALUES($1,1,$2,$3,$4,$5,$6)`,
+          [
+            caseId,
+            actor.userId,
+            actor.type,
+            actor.type === 'customer' ? 'OPEN' : 'REPLY',
+            body,
+            requestId,
+          ],
+        );
+      } else {
+        caseId = existing.id;
+        const prior = await db.query(
+          'SELECT actor_id,body FROM commerce.support_messages WHERE case_id=$1 AND request_id=$2',
+          [caseId, requestId],
+        );
+        if (prior.rows[0]) {
+          if (prior.rows[0].actor_id !== actor.userId || prior.rows[0].body !== body)
+            throw conflict();
+          return this.detail(db, actor, caseId);
+        }
+        version = existing.row_version + 1;
+        const status =
+          existing.status === 'ESCALATED'
+            ? 'ESCALATED'
+            : actor.type === 'customer'
+              ? 'OPEN'
+              : 'WAITING_CUSTOMER';
+        await db.query(
+          'UPDATE commerce.support_cases SET status=$2,row_version=row_version+1,updated_at=clock_timestamp() WHERE id=$1',
+          [caseId, status],
+        );
+        await db.query(
+          `INSERT INTO commerce.support_messages(case_id,version,actor_id,actor_type,action,body,request_id)
+           VALUES($1,$2,$3,$4,'REPLY',$5,$6)`,
+          [caseId, version, actor.userId, actor.type, body, requestId],
+        );
+      }
+      await this.read(db, actor.userId, caseId, version);
+      const detail = await this.detail(db, actor, caseId);
+      await this.evidence(db, actor, detail.case, correlationId);
+      return detail;
+    });
+  }
+
+  private async read(db: Pool | PoolClient, userId: string, caseId: string, version: number) {
+    await db.query(
+      `INSERT INTO commerce.support_reads(case_id,user_id,read_version) VALUES($1,$2,$3)
+       ON CONFLICT(case_id,user_id) DO UPDATE SET read_version=GREATEST(commerce.support_reads.read_version,$3),
+         read_at=clock_timestamp()`,
+      [caseId, userId, version],
+    );
+  }
+
+  /** The reader has seen the thread up to its latest message. */
+  async markRead(actor: SupportOwner, caseId: string) {
+    const found = await this.pool.query<{ version: number }>(
+      `SELECT c.row_version AS version ${joins} WHERE ${scope} AND c.id=$4`,
+      [...actorValues(actor), UuidSchema.parse(caseId)],
+    );
+    const version = found.rows[0]?.version;
+    if (version === undefined) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    await this.read(this.pool, actor.userId, caseId, version);
+    return { read: true };
+  }
+
+  /** The inbox: threads newest first, with the last message and whether the reader has news. */
+  async inbox(actor: SupportOwner) {
+    const rows = await this.pool.query(
+      `SELECT ${columns},
+         jsonb_build_object(
+           'attribution', CASE lm.actor_type WHEN 'customer' THEN 'CUSTOMER'
+             WHEN 'seller_user' THEN 'SELLER' ELSE 'STAFF' END,
+           'body', lm.body, 'createdAt', ${stamp('lm.created_at')}) AS last,
+         EXISTS (SELECT 1 FROM commerce.support_messages m WHERE m.case_id=c.id
+           AND m.version > COALESCE(r.read_version, 0) AND m.actor_type <> $1) AS unread
+       ${joins}
+       JOIN commerce.support_messages lm ON lm.case_id=c.id AND lm.version=c.row_version
+       LEFT JOIN commerce.support_reads r ON r.case_id=c.id AND r.user_id=$2::uuid
+       WHERE ${scope}
+       ORDER BY c.updated_at DESC, c.id DESC LIMIT 100`,
+      actorValues(actor),
+    );
+    const items = rows.rows.map((row: Record<string, unknown>) => {
+      const { last, unread, ...item } = row;
+      return { case: item, last, unread };
+    });
+    return MessageInboxSchema.parse({
+      items,
+      unread: items.filter((item: { unread: unknown }) => item.unread === true).length,
     });
   }
 }

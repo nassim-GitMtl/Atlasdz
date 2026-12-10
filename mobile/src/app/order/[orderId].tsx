@@ -258,6 +258,16 @@ export default function OrderScreen() {
                       />
                     ) : null}
                     <Button
+                      label={
+                        locale === 'ar'
+                          ? 'راسل المتجر'
+                          : locale === 'en'
+                            ? 'Message the shop'
+                            : 'Écrire à la boutique'
+                      }
+                      onPress={() => router.push(`/messages/${sellerOrder.id}`)}
+                    />
+                    <Button
                       label={supportCase ? t.order.viewCase : t.order.help}
                       variant="secondary"
                       onPress={() =>

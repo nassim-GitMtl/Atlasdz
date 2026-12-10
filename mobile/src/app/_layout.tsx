@@ -17,7 +17,7 @@ import { colors } from '@/lib/theme';
 void SplashScreen.preventAutoHideAsync();
 
 function Navigator() {
-  const { t, rtl } = useI18n();
+  const { t, rtl, locale } = useI18n();
   const session = useSession();
   // Sellers get the seller workspace; everyone else (signed in or not) the shop.
   const seller = session.status === 'signedIn' && session.actor === 'seller';
@@ -72,6 +72,14 @@ function Navigator() {
         <Stack.Screen name="store/[slug]" options={{ title: '' }} />
         <Stack.Screen name="reviews/[slug]" options={{ title: t.reviews.title }} />
         <Stack.Screen name="notifications" options={{ title: t.notifications.title }} />
+        <Stack.Screen
+          name="messages/index"
+          options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
+        />
+        <Stack.Screen
+          name="messages/[sellerOrderId]"
+          options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
+        />
         <Stack.Screen name="support/index" options={{ title: t.support.title }} />
         <Stack.Screen name="support/new" options={{ title: t.support.newTitle }} />
         <Stack.Screen name="support/[caseId]" options={{ title: t.support.title }} />

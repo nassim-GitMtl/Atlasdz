@@ -53,7 +53,7 @@ import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
-import { getBillAlert, listNotifications } from '@/lib/api';
+import { getBillAlert, getMessages, listNotifications } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
@@ -73,6 +73,7 @@ const SHOP_ACCESS: Record<string, string> = {
   '/reviews': 'shop.reviews.view',
   '/questions': 'shop.reviews.view',
   '/support': 'support.manage',
+  '/messages': 'support.manage',
   '/team': 'seller.team.manage',
 };
 const STAFF_ACCESS: Record<string, string> = {
@@ -302,6 +303,13 @@ export async function Shell({
   const shop: NavItem[] = [
     { path: '/', label: g.dashboard, Icon: SquaresFour },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
+    // Order messages with customers (owner, 2026-12-10).
+    {
+      path: '/messages',
+      label: lang(locale, 'Messages', 'الرسائل', 'Messages'),
+      Icon: ChatCenteredText,
+      prefix: true,
+    },
     { path: '/offers', label: t.offers, Icon: Tag, prefix: true },
     { path: '/coupons', label: g.coupons, Icon: Ticket },
     // The list; "Proposer un produit" (the guided form) is its first button.
@@ -416,6 +424,21 @@ export async function Shell({
       staffGroups.length,
       ...staffGroups.filter((group) => group.items.length > 0),
     );
+  }
+  // Unread customer messages on the shop menu (left out if they cannot be read).
+  if (signedIn && kind !== 'staff') {
+    const token = await accessToken();
+    const unread = token
+      ? await getMessages(token)
+          .then((inbox) => inbox.unread)
+          .catch(() => 0)
+      : 0;
+    if (unread > 0)
+      shop.splice(
+        0,
+        shop.length,
+        ...shop.map((item) => (item.path === '/messages' ? { ...item, count: unread } : item)),
+      );
   }
   // What waits for staff, shown on the menu (left out if the counts cannot be read).
   if (kind === 'staff') {

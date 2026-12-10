@@ -233,5 +233,8 @@ without them).
 - [x] W1 Simple steps: contracts simpleOrderStep; step bar on shop/customer/app order pages and
       simple badges; « Expédier » from Acceptée (prepare+ship), tracking optional (order ref);
       browser simple-steps.mjs 4/4
-- [ ] W2 Order conversations (migration, API, customer + shop screens)
+- [x] W2 Order messages: the support thread per order becomes a conversation (000076: 1-char
+      messages, read markers); /api/v1/messages inbox/send/read; shop may write first or reopen;
+      web /messages + chat, Seller Center /messages (menu count) + order link, app Messages screens;
+      browser order-messages.mjs 6/6
 - [ ] W3 WhatsApp sender (outbox, templates, opt-in, log mode) + replies link back to the order

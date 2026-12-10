@@ -15,9 +15,11 @@ it('validates bounded bilingual support text and rejects hidden characters and o
     body: 'مساعدة في الطلب\nMerci au vendeur.',
   };
   assert.equal(CreateSupportCaseInputSchema.safeParse(input).success, true);
+  // Order messages (2026-12-10): a word is enough; blank text is not.
+  assert.equal(CreateSupportCaseInputSchema.safeParse({ ...input, body: 'OK' }).success, true);
   for (const body of [
     '',
-    'abcd',
+    '   ',
     'x'.repeat(2001),
     'message\u0000',
     'message\u202e',

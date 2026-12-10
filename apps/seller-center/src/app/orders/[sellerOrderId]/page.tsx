@@ -124,6 +124,9 @@ export default async function OrderDetail({
             <a href="#order-items">{t.items}</a>
             <a href="#order-customer">{t.deliveryContact}</a>
             <a href="#order-timeline">{t.history}</a>
+            <Link href={href(`/messages/${result.order.id}`, locale)}>
+              {lang(locale, 'Écrire au client', 'راسل الزبون', 'Message the customer')}
+            </Link>
           </nav>
           <section id="order-next" className="order-action-panel">
             <h2>{lang(locale, 'Prochaine étape', 'الخطوة التالية', 'Next step')}</h2>

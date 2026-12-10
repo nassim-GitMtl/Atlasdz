@@ -11,7 +11,7 @@ import { RateLimited } from '../rate-limit/index.js';
 export const ORDER_SUPPORT = Symbol('atlas.order.support');
 export type SupportRepositoryPort = Pick<
   PostgresSupportRepository,
-  'list' | 'get' | 'forOrder' | 'create' | 'act'
+  'list' | 'get' | 'forOrder' | 'create' | 'act' | 'send' | 'markRead' | 'inbox'
 >;
 type Request = AuthenticatedRequest & CorrelatedRequest;
 function owner(req: Request, staff = false): SupportOwner {
@@ -83,5 +83,32 @@ export class AdminSupportController {
   @RateLimited('authenticated', 'commerce.support.escalation_update')
   act(@Req() req: Request, @Param('caseId') caseId: string, @Body() body: unknown) {
     return this.support.act(owner(req, true), id(caseId), body, req.correlationId);
+  }
+}
+
+/**
+ * Order messages (owner, 2026-12-10): the customer and the shop talk on each order, from the
+ * customer's account and the Seller Center; staff join escalated threads (Admin › Support).
+ */
+@Controller('api/v1/messages')
+@RequirePermission('support.manage')
+export class OrderMessagesController {
+  constructor(@Inject(ORDER_SUPPORT) private readonly support: SupportRepositoryPort) {}
+  @Get()
+  @RateLimited('authenticated', 'commerce.messages.inbox')
+  inbox(@Req() req: Request) {
+    return this.support.inbox(owner(req));
+  }
+  @Post('orders/:sellerOrderId')
+  @HttpCode(200)
+  @RateLimited('authenticated', 'commerce.messages.send')
+  send(@Req() req: Request, @Param('sellerOrderId') orderId: string, @Body() body: unknown) {
+    return this.support.send(owner(req), id(orderId), body, req.correlationId);
+  }
+  @Post(':caseId/read')
+  @HttpCode(200)
+  @RateLimited('authenticated', 'commerce.messages.read')
+  read(@Req() req: Request, @Param('caseId') caseId: string) {
+    return this.support.markRead(owner(req), id(caseId));
   }
 }

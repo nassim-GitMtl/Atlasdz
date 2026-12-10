@@ -2,6 +2,7 @@ import {
   Bell,
   GlobeHemisphereWest,
   Lifebuoy,
+  ChatCircleText,
   MagnifyingGlass,
   Money,
   Receipt,
@@ -330,6 +331,10 @@ export function SiteChrome({
             >
               <Bell aria-hidden="true" size={18} />
               {nav.notifications}
+            </Link>
+            <Link href={localizedHref('/messages', locale)} aria-current={current('/messages')}>
+              <ChatCircleText aria-hidden="true" size={18} />
+              {lang(locale, 'Messages', 'الرسائل', 'Messages')}
             </Link>
             <Link href={localizedHref('/support', locale)} aria-current={current('/support')}>
               <Lifebuoy aria-hidden="true" size={18} />

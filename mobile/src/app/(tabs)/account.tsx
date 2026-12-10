@@ -117,6 +117,11 @@ export default function AccountScreen() {
             onPress={() => router.push('/alerts')}
           />
           <ListRow
+            icon="chatbubble-ellipses-outline"
+            label={locale === 'ar' ? 'الرسائل' : 'Messages'}
+            onPress={() => router.push('/messages')}
+          />
+          <ListRow
             icon="chatbubbles-outline"
             label={t.account.help}
             onPress={() => router.push('/support')}

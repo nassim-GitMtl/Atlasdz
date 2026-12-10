@@ -1663,6 +1663,53 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       assert.equal(after.body.unreadCount, 0);
       assert.equal(after.body.items.length, 0);
     }
+    {
+      // Order messages: the shop writes first, the customer answers in a word, each inbox shows
+      // the news until read; a resend with the same request id adds nothing.
+      const thread = `/api/v1/messages/orders/${sellerOrder.id}`;
+      const first = { requestId: randomUUID(), body: 'Bonjour, livraison demain matin ?' };
+      const opened = await http().post(thread).set(bearer(seller)).send(first).expect(200);
+      assert.equal(opened.body.case.status, 'WAITING_CUSTOMER');
+      await http().post(thread).set(bearer(seller)).send(first).expect(200);
+      const customerInbox = (await http().get('/api/v1/messages').set(bearer(customer)).expect(200))
+        .body;
+      const mine = customerInbox.items.find(
+        (item: { case: { sellerOrderId: string } }) => item.case.sellerOrderId === sellerOrder.id,
+      );
+      assert.equal(mine.unread, true);
+      assert.equal(mine.last.attribution, 'SELLER');
+      const answered = await http()
+        .post(thread)
+        .set(bearer(customer))
+        .send({ requestId: randomUUID(), body: 'OK' })
+        .expect(200);
+      assert.deepEqual(
+        answered.body.messages.map((m: { body: string }) => m.body),
+        ['Bonjour, livraison demain matin ?', 'OK'],
+      );
+      const shopInbox = (await http().get('/api/v1/messages').set(bearer(seller)).expect(200)).body;
+      assert.ok(shopInbox.unread >= 1);
+      await http()
+        .post(`/api/v1/messages/${opened.body.case.id}/read`)
+        .set(bearer(seller))
+        .expect(200);
+      const after = (await http().get('/api/v1/messages').set(bearer(seller)).expect(200)).body;
+      assert.equal(
+        after.items.find((item: { case: { id: string } }) => item.case.id === opened.body.case.id)
+          .unread,
+        false,
+      );
+      await http()
+        .post(thread)
+        .set(bearer(staff))
+        .send({ requestId: randomUUID(), body: 'Bonjour' })
+        .expect(403);
+      await http()
+        .post(thread)
+        .set(bearer(customer))
+        .send({ requestId: randomUUID(), body: '   ' })
+        .expect(422);
+    }
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;
     assert.deepEqual((await http().get(notes).set(bearer(seller)).expect(200)).body.items, []);

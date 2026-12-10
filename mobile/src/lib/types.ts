@@ -33,7 +33,11 @@ export type {
   NotificationPage,
   OrderNotification,
 } from '../../../packages/contracts/src/notifications';
-export type { SupportCase, SupportDetail } from '../../../packages/contracts/src/support';
+export type {
+  MessageInbox,
+  SupportCase,
+  SupportDetail,
+} from '../../../packages/contracts/src/support';
 export type {
   CatalogCategoryList,
   OfferPromotion,

@@ -259,3 +259,9 @@ rates on its admin page, the shop sees Pro active and no closed place. Puts the 
 Local API, Seller Center and shop: places a local test order, the shop accepts then ships in one
 click without a tracking reference (the order reference is used), the step bar follows on both
 sides. Result on 2026-12-10: 4/4 (phone and computer), 0 accessibility findings.
+
+## Order messages (`order-messages.mjs`)
+
+Local API, Seller Center and shop: places a local test order; the customer writes from the order,
+the shop sees it new and answers in a word, the customer sees the answer. Result on 2026-12-10:
+6/6 (phone and computer), 0 accessibility findings.

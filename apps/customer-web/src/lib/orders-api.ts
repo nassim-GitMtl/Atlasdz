@@ -11,6 +11,7 @@ import {
   type NotificationReadInput,
   type DeliveryContact,
   SupportDetailSchema,
+  MessageInboxSchema,
   SupportListSchema,
   type CreateSupportCaseInput,
   type SupportActionInput,
@@ -194,6 +195,22 @@ export const getOrderSupport = (token: string, id: string) =>
     z.object({ detail: SupportDetailSchema.nullable() }).strict(),
     token,
   ).then((result) => result.detail);
+/** Order messages (2026-12-10): inbox, write on an order's thread, mark it read. */
+export const getMessages = (token: string) =>
+  request('/api/v1/messages', MessageInboxSchema, token);
+export const sendOrderMessage = (
+  token: string,
+  sellerOrderId: string,
+  input: { requestId: string; body: string },
+) =>
+  request(
+    `/api/v1/messages/orders/${encodeURIComponent(sellerOrderId)}`,
+    SupportDetailSchema,
+    token,
+    input,
+  );
+export const readThread = (token: string, caseId: string) =>
+  request(`/api/v1/messages/${encodeURIComponent(caseId)}/read`, z.unknown(), token, {});
 export const createSupport = (token: string, input: CreateSupportCaseInput) =>
   request('/api/v1/support', SupportDetailSchema, token, input);
 export const actSupport = (token: string, id: string, input: SupportActionInput) =>
