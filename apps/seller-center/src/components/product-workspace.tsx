@@ -16,7 +16,7 @@ import { Shell } from './shell';
 import { ServiceState } from './states';
 import { ProductPhotoForm, ProductPhotos, ProposalPhotos, RemovePhotoButton } from './auth-forms';
 import { getModerationSettings, listOffers, listProductSubmissions } from '@/lib/api';
-import { AutoApproveForm } from './admin-forms';
+import { AutoApproveForm } from './auto-approve-form';
 import { href, lang, localeFrom, type Locale, type SearchParams, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
 import { localAccountsEnabled } from '@/lib/security';
@@ -28,6 +28,9 @@ import {
   type ProductView,
 } from '@/lib/product-list';
 import { money } from '@/lib/i18n';
+
+/** Product cards shown at once on Mes produits (more with « Afficher plus »). */
+const PAGE_SIZE = 24;
 
 function PendingSellingDetails({
   submission,
@@ -119,6 +122,11 @@ export async function ProductWorkspace({
             submitted={params.submitted === '1'}
             approved={params.approved === '1'}
             category={typeof params.category === 'string' ? params.category : ''}
+            limit={
+              typeof params.n === 'string' && /^[1-9]\d{0,2}$/.test(params.n)
+                ? Math.min(Number(params.n), 100)
+                : PAGE_SIZE
+            }
           />
         )}
       </Shell>
@@ -481,8 +489,11 @@ function SellerProducts({
   submitted,
   approved,
   category: requestedCategory,
+  limit,
 }: {
   readonly locale: Locale;
+  /** How many cards to show (« Afficher plus » adds PAGE_SIZE): the page stays light on 3G. */
+  readonly limit: number;
   readonly submissions: readonly ProductSubmission[];
   readonly offers: readonly ProductListOffer[];
   readonly query: string;
@@ -665,7 +676,7 @@ function SellerProducts({
         />
       ) : (
         <div className="product-cards seller-product-list">
-          {shown.map((s) => {
+          {shown.slice(0, limit).map((s) => {
             const kind = kindOf(s);
             const info = infoOf(s);
             const offer = info.primary;
@@ -849,6 +860,17 @@ function SellerProducts({
               </article>
             );
           })}
+        </div>
+      )}
+      {shown.length > limit && (
+        <div className="product-more">
+          <Link
+            className="button secondary"
+            href={`${viewHref(view)}&n=${limit + PAGE_SIZE}`}
+            scroll={false}
+          >
+            {lang(locale, 'Afficher plus', 'عرض المزيد', 'Show more')} ({shown.length - limit})
+          </Link>
         </div>
       )}
       <p className="muted">

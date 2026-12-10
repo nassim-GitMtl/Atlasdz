@@ -3969,3 +3969,78 @@ fieldset,
 .account-menu__panel .logout-form {
   display: block;
 }
+
+/* Delivery pages on phones (owner, 2026-12-10): stacked filters, compact commune rows */
+@media (max-width: 680px) {
+  .delivery-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
+  }
+  .delivery-filter label {
+    display: grid;
+    gap: 6px;
+  }
+  .delivery-filter select {
+    width: 100%;
+    min-width: 0;
+  }
+  .delivery-filter .admin-inline__check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .delivery-filter .button {
+    width: 100%;
+    min-height: 44px;
+  }
+  .coverage-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name action'
+      'state price';
+    align-items: center;
+    gap: 4px 12px;
+    padding-block: 10px;
+  }
+  .coverage-row label {
+    grid-area: name;
+  }
+  .coverage-row .badge {
+    grid-area: state;
+    justify-self: start;
+    margin-inline-start: 28px;
+  }
+  .coverage-price {
+    grid-area: price;
+    min-width: 0;
+    padding-inline-start: 0;
+    text-align: end;
+  }
+  .coverage-row .button {
+    grid-area: action;
+    min-height: 40px;
+  }
+}
+@media (max-width: 680px) {
+  .delivery-days {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .delivery-days input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+
+/* Mes produits: 24 cards at once, « Afficher plus » for the rest (light on 3G) */
+.product-more {
+  display: flex;
+  justify-content: center;
+  margin-block: 14px;
+}

@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { ApproveForm, RejectOfferForm } from '@/components/forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { AutoApproveForm } from '@/components/admin-forms';
+import { AutoApproveForm } from '@/components/auto-approve-form';
 import {
   getModerationSettings,
   listPendingOffers,

@@ -9,6 +9,7 @@ const TITLES: Record<StaffInboxType, Words> = {
   PROFILE: ['Profil de boutique modifié', 'تعديل ملف متجر', 'Shop profile change'],
   PRODUCT: ['Produit proposé', 'منتج مقترح', 'Proposed product'],
   OFFER: ['Offre à valider', 'عرض للمراجعة', 'Offer to approve'],
+  PLAN: ['Abonnement à valider', 'اشتراك للمراجعة', 'Plan to approve'],
   REPORT: ['Produit signalé', 'منتج مُبلَّغ عنه', 'Reported product'],
   CONTENT: ['Contenu signalé', 'محتوى مُبلَّغ عنه', 'Reported content'],
   ESCALATION: ['Demande d’aide escaladée', 'طلب مساعدة مُصعَّد', 'Escalated help request'],
@@ -28,6 +29,8 @@ const REASONS: Record<string, Words> = {
   QUESTION: ['Question', 'سؤال', 'Question'],
   ANSWER: ['Réponse', 'رد', 'Answer'],
   SELLER: ['Boutique', 'متجر', 'Shop'],
+  TO_PRO: ['Passer à Pro', 'الانتقال إلى Pro', 'Switch to Pro'],
+  TO_FREE: ['Revenir au Gratuit', 'العودة إلى المجاني', 'Back to Free'],
   RETURN_REQUEST: ['Demande de retour', 'طلب إرجاع', 'Return request'],
   DELIVERY_ISSUE: ['Problème de livraison', 'مشكلة توصيل', 'Delivery issue'],
 };
@@ -67,6 +70,8 @@ export function inboxPath(item: StaffInboxItem): string {
       return `/moderation/products/${item.id}`;
     case 'OFFER':
       return '/moderation';
+    case 'PLAN':
+      return '/admin/revenue';
     case 'REPORT':
       return '/admin/reports';
     case 'CONTENT':

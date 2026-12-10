@@ -1571,6 +1571,28 @@ export class BillingService {
    */
   public async tick(): Promise<{ promotionsEnded: number; statements: number; paused: number }> {
     const promotionsEnded = await this.advancePromotions();
+    // The month to close (the one before this month, in Algiers). Once it is known closed (or
+    // before billing started), the tick skips the claim until a new month begins.
+    const month = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Algiers',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    const settled = this.settled?.month === month && Date.now() - this.settled.at < 3_600_000;
+    const statements = settled ? 0 : await this.closePreviousMonth(month);
+    const paused = await this.refreshPause(this.pool, null);
+    await this.billReminders();
+    return { promotionsEnded, statements, paused };
+  }
+
+  /**
+   * The current month (YYYY-MM) whose previous month is known closed (or not billed yet), and
+   * when that was learnt: the claim is skipped for an hour, then checked again.
+   */
+  private settled: { month: string; at: number } | null = null;
+
+  /** Closes the previous month once: statements and their lines, credit used, emails. */
+  private async closePreviousMonth(month: string): Promise<number> {
     const statements = await this.transaction(async (db) => {
       const { from } = await this.bounds(db);
       const previous = await db.query<{ from: Date }>(
@@ -1585,7 +1607,10 @@ export class BillingService {
          FROM billing.settings WHERE singleton`,
         [start.toISOString()],
       );
-      if (before.rows[0]?.before) return 0;
+      if (before.rows[0]?.before) {
+        this.settled = { month, at: Date.now() };
+        return 0;
+      }
       // Claim the month in this transaction. Conflicting workers wait; a failed close rolls
       // back the marker as well as the statements, and an empty month stays closed.
       const claimed = await db.query(
@@ -1594,7 +1619,10 @@ export class BillingService {
          ON CONFLICT DO NOTHING RETURNING month`,
         [start.toISOString()],
       );
-      if (!claimed.rowCount) return 0;
+      if (!claimed.rowCount) {
+        this.settled = { month, at: Date.now() };
+        return 0;
+      }
       const settings = await this.settings();
       let written = 0;
       for (const f of await this.figures(db, start.toISOString(), from.toISOString(), null)) {
@@ -1669,9 +1697,9 @@ export class BillingService {
       }
       return written;
     });
-    const paused = await this.refreshPause(this.pool, null);
-    await this.billReminders();
-    return { promotionsEnded, statements, paused };
+    // Closed now (a later tick finds it and skips until the next month).
+    if (statements > 0) this.settled = { month, at: Date.now() };
+    return statements;
   }
 
   /**

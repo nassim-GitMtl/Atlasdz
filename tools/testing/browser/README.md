@@ -288,3 +288,9 @@ computer, the usual header and no tab bar. Result on 2026-12-10: 2/2, 0 accessib
 App web build on 8090 (API with CORS for it): categories bar and list, order steps, a message to
 the shop, WhatsApp updates in the account (Arabic), the shop's order steps and Messages inbox.
 Result on 2026-12-10: 4/4 at phone size, 0 accessibility findings.
+
+## Delivery pages on phones (`delivery-phone.mjs`)
+
+Local API and Seller Center at 390 px: the shop's Livraison page (closed, then couriers and one
+commune opened) and the Atlas DZ delivery and price pages: no sideways scroll, no accessibility
+findings. Result on 2026-12-10: 4/4.

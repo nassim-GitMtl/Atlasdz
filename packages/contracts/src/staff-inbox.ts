@@ -10,6 +10,7 @@ export const StaffInboxTypeSchema = z.enum([
   'PROFILE',
   'PRODUCT',
   'OFFER',
+  'PLAN',
   'REPORT',
   'CONTENT',
   'ESCALATION',
@@ -18,7 +19,7 @@ export const StaffInboxTypeSchema = z.enum([
 export type StaffInboxType = z.infer<typeof StaffInboxTypeSchema>;
 export const StaffInboxGroupSchema = z.enum(['APPROVAL', 'SUPPORT']);
 export const STAFF_INBOX_GROUPS = {
-  APPROVAL: ['SELLER', 'PROFILE', 'PRODUCT', 'OFFER'],
+  APPROVAL: ['SELLER', 'PROFILE', 'PRODUCT', 'OFFER', 'PLAN'],
   SUPPORT: ['REPORT', 'CONTENT', 'ESCALATION', 'LATE_ORDER'],
 } as const satisfies Record<z.infer<typeof StaffInboxGroupSchema>, readonly StaffInboxType[]>;
 

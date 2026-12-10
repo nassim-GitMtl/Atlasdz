@@ -35,6 +35,15 @@ const SOURCES: Record<StaffInboxType, { permission: string; sql: string }> = {
           JOIN catalog.products c ON c.id = o.product_id
           WHERE o.status = 'PENDING_REVIEW'`,
   },
+  // Pro requests and requests to go back to Free (staff approve each, 2026-12-10).
+  PLAN: {
+    permission: 'admin.billing.view',
+    sql: `SELECT x.id, ${time('COALESCE(x.end_requested_at, x.requested_at)')}, s.name, NULL::jsonb,
+            CASE WHEN x.status = 'REQUESTED' THEN 'TO_PRO' ELSE 'TO_FREE' END, NULL::int,
+            x.monthly_price_minor::float8
+          FROM billing.subscriptions x JOIN sellers.sellers s ON s.id = x.seller_id
+          WHERE x.status = 'REQUESTED' OR (x.status = 'ACTIVE' AND x.end_requested_at IS NOT NULL)`,
+  },
   REPORT: {
     permission: 'admin.moderation.view',
     sql: `SELECT r.product_id, ${time('max(r.created_at)')}, NULL,

@@ -166,6 +166,8 @@ describe('billing placements with isolated PostgreSQL', () => {
   });
   it('spends ad credit once on ads only when a bill closes; leaves subscription payable', async () => {
     await pool.query('DELETE FROM billing.closed_months');
+    // A fresh service: the old one remembers the month as closed (an hour).
+    service = new BillingService(pool);
     await pool.query("UPDATE sellers.sellers SET is_synthetic=false, plan='PRO' WHERE id=$1", [
       offer.seller_id,
     ]);

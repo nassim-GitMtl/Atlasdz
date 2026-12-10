@@ -52,7 +52,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 - [x] S1 Offers: inline price/stock, multi-select actions, filters, phone cards
 - [x] S2 Products: cards with status + next action; 5-step guided form with preview
 - [x] A1 Automatic approval of offers + products: admin switch for all vendors or per vendor (000060)
-- [ ] S3 Delivery: phone-friendly; deploy test copy
+- [x] S3 Delivery: phone-friendly (Q2, 2026-12-10)
 
 ## Revenue (approved canvas EDjqPJg5qiN7FN6SWesqmN, 2026-12-03)
 
@@ -68,7 +68,7 @@ Commission 0 % at launch (owner), editable for all / category / seller.
 - [x] R6 Featured shops first on the home page with photos (hidden without stock); Admin
       Revenus: promotion tabs, vendor links, stop early (days run billed), statement filters,
       search and CSV (canvas 3aACCQeZwK9xED3GoxDK39)
-- [ ] Follow-up: remember a closed month even when it had no statement (the tick re-checks it each minute)
+- [x] Follow-up: closed months remembered (000064) + in-memory skip (Q4, 2026-12-10)
 - [ ] **[owner]** Payment details (CCP, RIP) and prices in Admin > Revenus; company RC/NIF before billing
 
 ## Advertising (approved canvas YEVnbbDVTb8z5Pbt2DvmNk, 2026-12-03)
@@ -262,7 +262,10 @@ without them).
 
 - [x] Q1 Phone app new screens checked (web build, phone, fr + ar): mobile-new-screens.mjs 4/4;
       fixed the message list's role (axe)
-- [ ] Q2 Seller Center delivery pages on phones (S3)
-- [ ] Q3 Pro requests (and back to Free) in the team's « À traiter » feed
-- [ ] Q4 Billing: remember a closed month even without any bill (no re-check every minute)
-- [ ] Q5 Seller › Products page speed on 3G
+- [x] Q2 Delivery pages on phones: stacked filters, compact commune rows (secondary button,
+      no lone dash), wide day fields; delivery-phone.mjs 4/4
+- [x] Q3 « À traiter » shows Pro and back-to-Free requests (type PLAN, admin.billing.view)
+- [x] Q4 Closed months were already remembered (000064); the tick now also skips the claim
+      check in memory until the month changes (re-checked hourly)
+- [x] Q5 Mes produits: 24 cards at once + « Afficher plus » (HTML 627→259 KB, DOM 4912→1686,
+      load on 3G 4.9→3.2 s, LCP ≈1.1 s like other pages); AutoApproveForm in its own module (−41 KB JS)

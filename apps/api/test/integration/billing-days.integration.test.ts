@@ -6,6 +6,7 @@ import { runMigrations, seedSyntheticData } from '@atlas/database';
 import { seedSyntheticCatalog, SYNTHETIC_CATALOG_IDS } from '@atlas/catalog';
 import { BillingError, BillingService } from '../../src/billing/billing.js';
 import { chargeLines } from '../../src/billing/charges.js';
+import { staffInbox } from '../../src/admin/staff-inbox.js';
 
 /** Billing restructure (2026-12-10): approvals, per-day billing, a shop's own terms. */
 describe('billing by days with isolated PostgreSQL', () => {
@@ -61,6 +62,15 @@ describe('billing by days with isolated PostgreSQL', () => {
     assert.equal(await plan(), 'FREE');
     const [waiting] = await service.waitingSubscriptions();
     assert.equal(waiting?.status, 'REQUESTED');
+    // The team's « À traiter » feed shows it to those who see billing.
+    const feed = await staffInbox(pool, new Set(['admin.billing.view']));
+    assert.ok(feed.items.some((item) => item.type === 'PLAN' && item.reason === 'TO_PRO'));
+    assert.equal(
+      (await staffInbox(pool, new Set(['admin.sellers.view']))).items.some(
+        (item) => item.type === 'PLAN',
+      ),
+      false,
+    );
     await service.decideSubscription(waiting?.id as string, true, undefined, staff, cid());
     assert.equal(await plan(), 'PRO');
     assert.equal((await service.sellerOverview(shop)).subscription?.status, 'ACTIVE');

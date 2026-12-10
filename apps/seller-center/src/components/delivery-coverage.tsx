@@ -208,12 +208,13 @@ export function DeliveryCoverage({
                 <span className={`badge ${effective?.enabled ? 'badge--good' : ''}`}>
                   {effective?.enabled ? t.active : t.inactive}
                 </span>
+                {/* Only a served commune has a price (no lone dash on phones). */}
                 <span className="coverage-price">
-                  {effective?.enabled ? money(effective.shippingFeeMinor, locale) : '—'}
+                  {effective?.enabled ? money(effective.shippingFeeMinor, locale) : ''}
                 </span>
                 <button
                   type="button"
-                  className="button button--secondary"
+                  className="button secondary small"
                   disabled={pending}
                   aria-expanded={open === d.id}
                   aria-controls={`commune-${d.id}`}

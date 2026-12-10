@@ -1,6 +1,7 @@
 import type { StaffInboxItem } from '@atlas/contracts';
 import {
   ChatCenteredText,
+  Crown,
   Flag,
   IdentificationCard,
   Lifebuoy,
@@ -19,6 +20,7 @@ const ICONS = {
   PROFILE: IdentificationCard,
   PRODUCT: Package,
   OFFER: ShieldCheck,
+  PLAN: Crown,
   REPORT: Flag,
   CONTENT: ChatCenteredText,
   ESCALATION: Lifebuoy,
@@ -29,6 +31,7 @@ const TONE = {
   PROFILE: 'new',
   PRODUCT: 'new',
   OFFER: 'new',
+  PLAN: 'new',
   REPORT: 'cancelled',
   CONTENT: 'cancelled',
   ESCALATION: 'cancelled',
