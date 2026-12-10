@@ -218,3 +218,18 @@ requests, shop rates table, offer days + credit.
 - [x] B4 Tests (billing-days.integration, live journey), browser billing-days.mjs 6/6, deploy
       Renewals and planned packs also wait for staff. A partly run last day counts; billed days never
       exceed the promotion's days. Promotions approved before 000075 keep the old rule.
+
+## Shipping, messages, WhatsApp (owner: "approve all recommended", 2026-12-10)
+
+Simple steps everywhere (shop, customer, app): Nouvelle → Acceptée → Expédiée → Livrée, plus
+« Problème » (refused, cancelled, failed). Existing statuses stay underneath (history kept);
+one button per step for the shop; PREPARING folds into Acceptée, DELIVERY_REPORTED into Expédiée.
+Messages: one conversation per order between customer and shop, in the customer's account
+(web + app) and the Seller Center; staff see it on escalation. WhatsApp: automatic updates at
+each step and on a shop reply (WhatsApp Cloud API templates, customer opt-in at checkout);
+built in log-only mode until the owner adds the Meta business number and keys (no real sends
+without them).
+
+- [ ] W1 Simple steps (UI mapping + one-button flow), web/app/Seller Center
+- [ ] W2 Order conversations (migration, API, customer + shop screens)
+- [ ] W3 WhatsApp sender (outbox, templates, opt-in, log mode) + replies link back to the order
