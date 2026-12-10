@@ -3859,3 +3859,113 @@ fieldset,
   font: inherit;
   resize: vertical;
 }
+
+/* Top bar account menu (approved 2026-12-10): nothing wraps */
+.section-label,
+.crumbs li {
+  white-space: nowrap;
+}
+.top-actions {
+  flex-wrap: nowrap;
+}
+.account-menu {
+  position: relative;
+}
+.account-menu__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: #344054;
+  list-style: none;
+  cursor: pointer;
+}
+.account-menu__button::-webkit-details-marker {
+  display: none;
+}
+.account-menu[open] .account-menu__button,
+.account-menu__button:hover {
+  background: var(--soft);
+  color: var(--blue);
+}
+.account-menu__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 40;
+  display: grid;
+  gap: 4px;
+  width: min(280px, calc(100vw - 24px));
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(23, 28, 36, 0.18);
+}
+.account-menu__heading {
+  margin: 0;
+  padding: 4px 8px 8px;
+  font-weight: 800;
+}
+.account-menu__label {
+  margin: 0;
+  padding: 0 8px;
+  color: #465163;
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-menu__languages {
+  display: flex;
+  gap: 4px;
+  padding: 0 4px;
+}
+.account-menu__languages a {
+  flex: 1;
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.account-menu__languages a[aria-current] {
+  border-color: var(--blue);
+  background: var(--soft);
+  color: #1e3a9e;
+}
+.account-menu__panel hr {
+  width: 100%;
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.account-menu__item,
+.account-menu__panel .logout-form .text-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+}
+.account-menu__item:hover,
+.account-menu__panel .logout-form .text-button:hover {
+  background: var(--soft);
+}
+.account-menu__panel .logout-form {
+  display: block;
+}

@@ -1,3 +1,4 @@
+import { CategoryBar } from './category-bar';
 import {
   Bell,
   GlobeHemisphereWest,
@@ -20,7 +21,6 @@ import {
   copy,
   languageSwitchHref,
   localizedHref,
-  text,
   type Locale,
   type SearchParams,
   lang,
@@ -39,7 +39,6 @@ import { getCart, customerToken } from '@/lib/cart-api';
 import { listNotifications } from '@/lib/orders-api';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
-import { getCategories } from '@/lib/catalog-api';
 import { readGuestCart } from '@/lib/guest-cart';
 
 const navCopy = {
@@ -183,28 +182,6 @@ async function CartBadge({ locale }: { readonly locale: Locale }) {
 }
 
 /** Real catalogue categories; streams in so the header never waits on them. */
-async function CategoryLinks({
-  locale,
-  pathname,
-}: {
-  readonly locale: Locale;
-  readonly pathname: string;
-}) {
-  const categories = await getCategories().catch(() => []);
-  return categories.map((category) => {
-    const href = `/category/${category.slug}`;
-    return (
-      <Link
-        key={category.slug}
-        href={localizedHref(href, locale)}
-        aria-current={pathname === href ? 'page' : undefined}
-      >
-        {text(category.title, locale)}
-      </Link>
-    );
-  });
-}
-
 interface SiteChromeProps {
   readonly children: ReactNode;
   readonly locale: Locale;
@@ -312,14 +289,10 @@ export function SiteChrome({
           </nav>
         </div>
         <div className="header-sub">
-          <nav className="category-nav" aria-label={t.categoryTitle}>
-            <Link href={localizedHref('/search', locale)} aria-current={current('/search')}>
-              {nav.all}
-            </Link>
-            <Suspense fallback={null}>
-              <CategoryLinks locale={locale} pathname={pathname} />
-            </Suspense>
-          </nav>
+          {/* Categories bar (approved 2026-12-10): menu panel + popular chips. */}
+          <Suspense fallback={<div className="category-bar" />}>
+            <CategoryBar locale={locale} pathname={pathname} />
+          </Suspense>
           <nav className="service-nav" aria-label={nav.services}>
             <Link href={localizedHref('/orders', locale)} aria-current={current('/orders')}>
               <Receipt aria-hidden="true" size={18} />

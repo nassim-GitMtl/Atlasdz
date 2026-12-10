@@ -271,3 +271,9 @@ the shop sees it new and answers in a word, the customer sees the answer. Result
 Local API, shop and Seller Center: checkout offers WhatsApp updates (unchecked by default); staff
 open Admin › WhatsApp (local: sending off, messages only logged). Result on 2026-12-10: 4/4,
 0 accessibility findings. The account switch and the sending are covered by the API journey test.
+
+## Categories bar and top bar (`category-bar.mjs`)
+
+Local API, shop and Seller Center: the categories panel opens every category and a choice opens
+it; the Seller Center top bar stays on one line and its account menu holds language, account and
+sign-out. Result on 2026-12-10: 4/4 (phone and computer), 0 accessibility findings.

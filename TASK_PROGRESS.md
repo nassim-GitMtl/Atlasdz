@@ -244,3 +244,10 @@ without them).
 - [ ] **[owner]** WhatsApp Business number + Meta app; approve the 2 templates; set
       WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID on the API (then messages are sent)
 - [ ] W4 Customer replies by WhatsApp into the order thread (Meta webhook) — after the keys
+
+## Categories bar and Seller Center top bar (approved 2026-12-10)
+
+- [x] Shop: « Toutes les catégories » panel (icon, name, products) + popular chips with arrows;
+      phone: icon button + chips, full-width panel. App: same (menu button opens a full-screen
+      list, popular chips). Seller Center: bell + account menu (language, account, switch space,
+      sign out); nothing wraps. Browser category-bar.mjs 4/4.

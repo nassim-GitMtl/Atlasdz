@@ -1,3 +1,4 @@
+import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
@@ -164,46 +165,13 @@ export default function HomeScreen() {
       </View>
       <SearchSuggestions text={draft} visible={draft.trim() !== query} />
       {categories.length > 0 ? (
-        <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tiles}
-          >
-            {[[null, t.home.all] as const, ...categories].map(([slug, title]) => {
-              const active = category === slug;
-              return (
-                <Pressable
-                  key={slug ?? 'all'}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={title}
-                  onPress={() => setCategory(slug)}
-                  style={styles.tile}
-                >
-                  {slug ? (
-                    <Photo
-                      uri={imageUri(categoryImage(slug))}
-                      style={[styles.tileImage, active && styles.tileImageActive]}
-                    />
-                  ) : (
-                    <View
-                      style={[styles.tileImage, styles.allTile, active && styles.tileImageActive]}
-                    >
-                      <Ionicons name="grid-outline" size={26} color={colors.olive} />
-                    </View>
-                  )}
-                  <Text
-                    style={[styles.tileText, active && styles.tileTextActive]}
-                    numberOfLines={1}
-                  >
-                    {title}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
+        // Categories bar (approved 2026-12-10): all categories + popular chips.
+        <CategoryBar
+          categories={categoryItems}
+          current={category}
+          onChange={setCategory}
+          locale={locale}
+        />
       ) : null}
       {!query && !category && lead ? (
         <Pressable

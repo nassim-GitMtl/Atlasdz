@@ -56,6 +56,7 @@ import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
 import { getBillAlert, getMessages, listNotifications } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
+import { AccountMenu, LanguageLinks } from './account-menu';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
 import { StaffInboxRow } from './staff-inbox-row';
@@ -642,37 +643,65 @@ export async function Shell({
                 </Link>
               </NotificationBell>
             )}
-            <details className="language-menu">
-              <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
-                <span lang={locale}>{languageNames[locale]}</span>
-              </summary>
-              <ul>
-                {locales.map((option) => (
-                  <li key={option}>
-                    <Link
-                      href={href(currentPath, option)}
-                      hrefLang={option}
-                      lang={option}
-                      aria-current={option === locale ? 'true' : undefined}
-                    >
-                      {languageNames[option]}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-            {signedIn && switchTo && (
-              <LogoutForm
-                locale={locale}
-                switchTo={switchTo}
-                label={
-                  switchTo === 'staff'
-                    ? authCopy[locale].switchToStaff
-                    : authCopy[locale].switchToSeller
-                }
-              />
+            {signedIn ? (
+              // Account menu (approved 2026-12-10): nothing wraps in the top bar.
+              <AccountMenu
+                label={lang(
+                  locale,
+                  'Mon compte et langue',
+                  'حسابي واللغة',
+                  'My account and language',
+                )}
+                heading={isStaff ? g.staff : t.workspace}
+              >
+                <p className="account-menu__label">{lang(locale, 'Langue', 'اللغة', 'Language')}</p>
+                <LanguageLinks
+                  links={locales.map((option) => ({
+                    href: href(currentPath, option),
+                    code: option,
+                    name: languageNames[option],
+                    current: option === locale,
+                  }))}
+                />
+                <hr />
+                <Link className="account-menu__item" href={href('/account', locale)}>
+                  <UserCircle aria-hidden="true" size={18} />
+                  {isStaff ? g.account : authCopy[locale].accountTitle}
+                </Link>
+                {switchTo && (
+                  <LogoutForm
+                    locale={locale}
+                    switchTo={switchTo}
+                    label={
+                      switchTo === 'staff'
+                        ? authCopy[locale].switchToStaff
+                        : authCopy[locale].switchToSeller
+                    }
+                  />
+                )}
+                <LogoutForm locale={locale} />
+              </AccountMenu>
+            ) : (
+              <details className="language-menu">
+                <summary aria-label={lang(locale, 'Langue', 'اللغة', 'Language')}>
+                  <span lang={locale}>{languageNames[locale]}</span>
+                </summary>
+                <ul>
+                  {locales.map((option) => (
+                    <li key={option}>
+                      <Link
+                        href={href(currentPath, option)}
+                        hrefLang={option}
+                        lang={option}
+                        aria-current={option === locale ? 'true' : undefined}
+                      >
+                        {languageNames[option]}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
-            {signedIn && <LogoutForm locale={locale} />}
           </div>
         </header>
         {local && (

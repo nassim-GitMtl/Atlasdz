@@ -3118,3 +3118,216 @@ dd.checkout-summary__total {
   align-items: center;
   gap: 12px;
 }
+
+/* Categories bar (approved 2026-12-10): « Toutes les catégories » panel + popular chips */
+.header-sub {
+  overflow: visible;
+}
+.category-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+}
+.category-menu {
+  position: relative;
+  flex: none;
+}
+.category-menu__button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+.category-menu__button::-webkit-details-marker {
+  display: none;
+}
+.category-menu__button:focus-visible {
+  outline: 3px solid #9db4ff;
+  outline-offset: 2px;
+}
+.category-menu[open] .category-menu__caret {
+  transform: rotate(180deg);
+}
+.category-menu__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  z-index: 70;
+  display: grid;
+  gap: 8px;
+  width: min(720px, calc(100vw - 48px));
+  max-height: min(70vh, 620px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(23, 28, 36, 0.18);
+}
+.category-menu__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.category-menu__grid a {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+.category-menu__grid a:hover,
+.category-menu__grid a[aria-current='page'] {
+  background: var(--soft);
+}
+.category-menu__icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--blue);
+}
+.category-menu__name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.category-menu__count {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.category-menu__all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+  color: var(--blue);
+  font-weight: 700;
+}
+.category-chips {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.category-chips__row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.category-chips__row::-webkit-scrollbar {
+  display: none;
+}
+.category-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.category-chip:hover {
+  border-color: #b9c6ff;
+  background: var(--soft);
+}
+.category-chip[aria-current='page'] {
+  border-color: var(--blue);
+  background: var(--soft);
+  color: #1e3a9e;
+}
+.category-chips__arrow {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(23, 28, 36, 0.12);
+  cursor: pointer;
+}
+.category-chips__arrow.is-start {
+  inset-inline-start: -4px;
+}
+.category-chips__arrow.is-end {
+  inset-inline-end: -4px;
+}
+[dir='rtl'] .flip-rtl {
+  transform: scaleX(-1);
+}
+@media (max-width: 760px) {
+  .header-sub {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .category-bar {
+    flex-basis: 100%;
+  }
+  .category-menu__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .category-menu__button {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .category-menu__caret {
+    display: none;
+  }
+  /* On phones the panel is a full-width sheet under the header. */
+  .category-menu__panel {
+    position: fixed;
+    top: 120px;
+    inset-inline: 12px;
+    width: auto;
+    max-height: calc(100vh - 140px);
+  }
+  .category-menu__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .category-chips__arrow {
+    display: none;
+  }
+}
