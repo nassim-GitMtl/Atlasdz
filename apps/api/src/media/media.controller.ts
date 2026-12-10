@@ -24,6 +24,8 @@ import {
   onRequestSuffix,
   shareJpeg,
 } from './media.js';
+import { SHOP_PROFILE, type ShopProfileService } from '../shop-profile/shop-profile.js';
+import { mappedProfile } from '../shop-profile/shop-profile.controller.js';
 
 /** The seller behind a photo request, after checking the product id. */
 function sellerFor(request: AuthenticatedRequest, productId: string) {
@@ -255,7 +257,11 @@ export class SellerProductGalleryController {
 /** The approved seller's square store logo (raw image body, at most 5 MiB). */
 @Controller('api/v1/seller/logo')
 export class SellerLogoController {
-  public constructor(@Inject(MEDIA_SERVICE) private readonly media: ProductMediaService) {}
+  public constructor(
+    @Inject(MEDIA_SERVICE) private readonly media: ProductMediaService,
+    // A logo change waits for staff approval with the rest of the shop profile.
+    @Inject(SHOP_PROFILE) private readonly profiles: ShopProfileService,
+  ) {}
 
   private seller(request: AuthenticatedRequest) {
     const principal = getRequestPrincipal(request);
@@ -279,14 +285,9 @@ export class SellerLogoController {
     if (detectImage(body) === null) throw new SafeApplicationError('UNSUPPORTED_MEDIA_TYPE');
     const logo = await normalizeLogo(body);
     if (logo === null) throw new SafeApplicationError('UNSUPPORTED_MEDIA_TYPE');
-    const logoUrl = await this.media.setSellerLogo({
-      sellerId,
-      userId,
-      bytes: logo,
-      correlationId: request.correlationId,
-    });
-    if (logoUrl === null) throw new SafeApplicationError('FORBIDDEN');
-    return { logoUrl };
+    // Not public until staff approve: the shop page keeps the current logo meanwhile.
+    const logoUrl = await this.profiles.proposeLogo(sellerId, userId, logo).catch(mappedProfile);
+    return { logoUrl, pending: true };
   }
 
   @Post('remove')
@@ -295,9 +296,8 @@ export class SellerLogoController {
   @RateLimited('authenticated', 'sellers.logo')
   public async remove(@Req() request: AuthenticatedRequest & CorrelatedRequest) {
     const { sellerId, userId } = this.seller(request);
-    const removed = await this.media.removeSellerLogo(sellerId, userId, request.correlationId);
-    if (!removed) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
-    return { logoUrl: null };
+    await this.profiles.proposeLogoRemoval(sellerId, userId).catch(mappedProfile);
+    return { logoUrl: null, pending: true };
   }
 }
 

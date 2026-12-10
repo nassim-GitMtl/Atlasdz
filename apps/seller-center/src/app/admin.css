@@ -1524,3 +1524,14 @@
   border-radius: 10px;
   background: #fff;
 }
+
+/* Red (destructive) buttons stay red in the staff space too. */
+.workspace .button.danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+}
+.workspace .button.danger:hover {
+  background: #8f1c13;
+  border-color: #8f1c13;
+}

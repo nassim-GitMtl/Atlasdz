@@ -456,7 +456,7 @@ const fr = {
     choose: 'Choisir un logo',
     replace: 'Changer le logo',
     remove: 'Retirer le logo',
-    saved: 'Logo enregistré.',
+    saved: 'Envoyé pour validation : le logo sera publié après accord de l’équipe Atlas DZ.',
   },
   variants: {
     size: 'Taille',
@@ -1320,7 +1320,7 @@ const ar: Strings = {
     choose: 'اختيار شعار',
     replace: 'تغيير الشعار',
     remove: 'إزالة الشعار',
-    saved: 'تم حفظ الشعار.',
+    saved: 'أُرسل للمراجعة: يُنشر الشعار بعد موافقة فريق Atlas DZ.',
   },
   variants: {
     size: 'المقاس',
@@ -2171,7 +2171,7 @@ const en: Strings = {
     choose: 'Choose a logo',
     replace: 'Change the logo',
     remove: 'Remove the logo',
-    saved: 'Logo saved.',
+    saved: 'Sent for approval: the logo is published once the Atlas DZ team agrees.',
   },
   variants: {
     size: 'Size',

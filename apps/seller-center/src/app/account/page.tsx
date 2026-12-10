@@ -4,7 +4,6 @@ import { HolidayForm } from '@/components/holiday-form';
 import { LegalForm } from '@/components/legal-form';
 import { sellerLegalRequired } from '@/lib/seller-legal';
 import { orderDate } from '@/lib/orders-copy';
-import { LogoForm } from '@/components/logo-form';
 import { PasswordForm } from '@/components/password-form';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -97,7 +96,19 @@ export default async function Account({
             )}
             {account.status === 'APPROVED' && account.role !== 'STAFF' && (
               <section className="panel panel--pad">
-                <LogoForm locale={locale} logoUrl={account.logoUrl} />
+                {/* Name, descriptions and logo now change together, after staff approval. */}
+                <h2>{lang(locale, 'Ma boutique', 'متجري', 'My shop')}</h2>
+                <p>
+                  {lang(
+                    locale,
+                    'Nom, présentation et logo : modifiez-les dans Ma boutique (validés par l’équipe avant publication).',
+                    'الاسم والتقديم والشعار: عدّلها في «متجري» (يراجعها الفريق قبل النشر).',
+                    'Name, presentation and logo: change them in My shop (approved by the team before publishing).',
+                  )}
+                </p>
+                <Link className="button secondary" href={href('/shop', locale)}>
+                  {lang(locale, 'Ouvrir Ma boutique', 'فتح متجري', 'Open My shop')}
+                </Link>
               </section>
             )}
             {account.role !== 'STAFF' && sellerLegalRequired() && (

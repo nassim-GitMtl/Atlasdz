@@ -368,7 +368,8 @@ export async function staffQueues(pool: Pool): Promise<Record<string, number>> {
       (SELECT count(*) FROM commerce.support_cases WHERE status = 'ESCALATED') AS escalations,
       (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
         WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'AWAITING_SELLER'
-          AND so.created_at < clock_timestamp() - interval '6 hours') AS late_orders`,
+          AND so.created_at < clock_timestamp() - interval '6 hours') AS late_orders,
+      (SELECT count(*) FROM sellers.profile_changes WHERE status = 'PENDING') AS profiles`,
   );
   const row = result.rows[0] ?? {};
   return {
@@ -378,6 +379,7 @@ export async function staffQueues(pool: Pool): Promise<Record<string, number>> {
     reports: Number(row['reports'] ?? 0),
     escalations: Number(row['escalations'] ?? 0),
     lateOrders: Number(row['late_orders'] ?? 0),
+    profiles: Number(row['profiles'] ?? 0),
   };
 }
 

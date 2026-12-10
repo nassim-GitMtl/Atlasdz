@@ -1040,36 +1040,121 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set('Content-Type', 'image/png')
       .send(png)
       .expect(403);
-    const logo = await http()
-      .post('/api/v1/seller/logo')
-      .set(bearer(seller))
-      .set('Content-Type', 'image/png')
-      .send(png)
-      .expect(201);
-    assert.match(logo.body.logoUrl, /^\/media\/[0-9a-f-]{36}\.webp$/);
-    await http().get(logo.body.logoUrl).expect(200).expect('content-type', 'image/webp');
-    assert.equal(
-      (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.logoUrl,
-      logo.body.logoUrl,
-    );
-    const newer = await http()
-      .post('/api/v1/seller/logo')
-      .set(bearer(seller))
-      .set('Content-Type', 'image/png')
-      .send(png)
-      .expect(201);
-    await http().get(logo.body.logoUrl).expect(404);
-    assert.equal(
-      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.logoUrl,
-      newer.body.logoUrl,
-    );
-    await http().post('/api/v1/seller/logo/remove').set(bearer(seller)).send({}).expect(200);
-    await http().post('/api/v1/seller/logo/remove').set(bearer(seller)).send({}).expect(404);
-    await http().get(newer.body.logoUrl).expect(404);
-    assert.equal(
-      (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.logoUrl,
-      null,
-    );
+    {
+      // Profile changes wait for staff: a new logo is stored but not public until approved.
+      const before = (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body;
+      const logo = await http()
+        .post('/api/v1/seller/logo')
+        .set(bearer(seller))
+        .set('Content-Type', 'image/png')
+        .send(png)
+        .expect(201);
+      assert.match(logo.body.logoUrl, /^\/media\/[0-9a-f-]{36}\.webp$/);
+      assert.equal(logo.body.pending, true);
+      assert.equal(
+        (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.logoUrl ??
+          null,
+        before.logoUrl ?? null,
+      );
+      const newer = await http()
+        .post('/api/v1/seller/logo')
+        .set(bearer(seller))
+        .set('Content-Type', 'image/png')
+        .send(png)
+        .expect(201);
+      await http().get(logo.body.logoUrl).expect(404);
+      await http()
+        .post('/api/v1/seller/profile')
+        .set(bearer(seller))
+        .send({ name: 'x', description: { fr: 'a', ar: 'b' } })
+        .expect(422);
+      const proposed = await http()
+        .post('/api/v1/seller/profile')
+        .set(bearer(seller))
+        .send({
+          name: 'Boutique renommée',
+          description: { fr: 'Nouvelle description', ar: 'وصف جديد', en: 'New description' },
+        })
+        .expect(200);
+      assert.equal(proposed.body.pending.name, 'Boutique renommée');
+      assert.equal(proposed.body.pending.logoUrl, newer.body.logoUrl);
+      assert.equal(proposed.body.current.name, before.name);
+      assert.equal(
+        (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.name,
+        before.name,
+      );
+      await http().get('/api/v1/admin/profile-changes').set(bearer(seller)).expect(403);
+      const queue = await http()
+        .get('/api/v1/admin/profile-changes')
+        .set(bearer(staff))
+        .expect(200);
+      const change = queue.body.items.find(
+        (item: { sellerSlug: string }) => item.sellerSlug === sellerSlug,
+      );
+      assert.ok(change);
+      await http()
+        .post(`/api/v1/admin/profile-changes/${change.id}/approve`)
+        .set(bearer(staff))
+        .send({})
+        .expect(200);
+      const published = (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200))
+        .body;
+      assert.equal(published.name, 'Boutique renommée');
+      assert.equal(published.description.en, 'New description');
+      assert.equal(published.logoUrl, newer.body.logoUrl);
+      // A refused change leaves the shop page as it is; the shop sees why.
+      await http()
+        .post('/api/v1/seller/profile')
+        .set(bearer(seller))
+        .send({ name: 'Nom refusé', description: { fr: 'Texte', ar: 'نص' } })
+        .expect(200);
+      const second = (
+        await http().get('/api/v1/admin/profile-changes').set(bearer(staff)).expect(200)
+      ).body.items.find((item: { sellerSlug: string }) => item.sellerSlug === sellerSlug);
+      await http()
+        .post(`/api/v1/admin/profile-changes/${second.id}/refuse`)
+        .set(bearer(staff))
+        .send({ reason: 'Nom trompeur' })
+        .expect(200);
+      const afterRefusal = await http()
+        .get('/api/v1/seller/profile')
+        .set(bearer(seller))
+        .expect(200);
+      assert.equal(afterRefusal.body.last.status, 'REFUSED');
+      assert.equal(afterRefusal.body.last.reason, 'Nom trompeur');
+      assert.equal(afterRefusal.body.current.name, 'Boutique renommée');
+      // Removing the logo is a change too.
+      await http().post('/api/v1/seller/logo/remove').set(bearer(seller)).send({}).expect(200);
+      const third = (
+        await http().get('/api/v1/admin/profile-changes').set(bearer(staff)).expect(200)
+      ).body.items.find((item: { sellerSlug: string }) => item.sellerSlug === sellerSlug);
+      assert.equal(third.logoAction, 'REMOVE');
+      await http()
+        .post(`/api/v1/admin/profile-changes/${third.id}/approve`)
+        .set(bearer(staff))
+        .send({})
+        .expect(200);
+      await http().get(newer.body.logoUrl).expect(404);
+      assert.equal(
+        (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.logoUrl ??
+          null,
+        null,
+      );
+      // The rest of the journey uses the original name: it is put back the same way.
+      await http()
+        .post('/api/v1/seller/profile')
+        .set(bearer(seller))
+        .send({ name: before.name, description: before.description })
+        .expect(200);
+      const restore = (
+        await http().get('/api/v1/admin/profile-changes').set(bearer(staff)).expect(200)
+      ).body.items.find((item: { sellerSlug: string }) => item.sellerSlug === sellerSlug);
+      await http()
+        .post(`/api/v1/admin/profile-changes/${restore.id}/approve`)
+        .set(bearer(staff))
+        .send({})
+        .expect(200);
+    }
 
     // Questions before buying: asked anonymously, answered by the seller, hidden by staff.
     const questions = `/api/v1/catalog/products/${productSlug}/questions`;
@@ -1675,6 +1760,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       'lateOrders',
       'offers',
       'products',
+      'profiles',
       'reports',
       'sellers',
     ]);

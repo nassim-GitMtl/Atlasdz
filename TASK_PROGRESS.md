@@ -169,3 +169,23 @@ Atlas DZ fee on top of courier prices; one courier choice per shop's parcel.
       (shop + app)
 - [ ] D4 Parcel creation with the chosen courier on the Atlas DZ account
 - [ ] [owner] Open Atlas DZ accounts at Yalidine, Guepex, Ecotrack couriers; type the API keys
+
+## Shop profile changes (approved 2026-12-09)
+
+Sellers change name, description FR/AR/EN and logo; customers see it only after staff approve
+(old version stays meanwhile). Staff: « Profils à valider » under À valider, old vs new,
+Approve or Refuse with a reason. Parked draft: scratchpad 000073_shop_profile_changes.sql and
+profile-catalog.patch (shop page reads description_en).
+
+- [x] P1 Migration 000073 + API (seller profile, pending logo, staff queue, approve/refuse)
+- [x] P2 Seller Center « Ma boutique » + staff queue page; app logo copy says « en attente »
+
+## Custom roles (approved 2026-12-09)
+
+Atlas DZ team (administrator creates roles) and shops (owner creates roles for its team). Role =
+features with « Voir » / « Modifier » switches grouped like the menu; administrator/owner role
+is full and fixed; one role per member (dropdown on the team page); hidden menu items; API
+refuses the rest.
+
+- [ ] R1 Data model: custom roles mapped onto existing permission codes; API CRUD + assignment
+- [ ] R2 Seller Center: roles pages (staff and shop), team role dropdown, menu filtered

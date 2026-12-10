@@ -3,6 +3,7 @@ import {
   RevenueReportSchema,
   SpeedReportSchema,
   AdminContentReportListSchema,
+  AdminProfileChangeListSchema,
   CourierPriceGridSchema,
   DeliveryFeeSettingsSchema,
   PlatformCouriersSchema,
@@ -313,6 +314,13 @@ export const stopPromotion = (token: string, id: string, reason?: string) =>
   call(`/api/v1/admin/billing/promotions/${path(id)}/stop`, Done, token, reason ? { reason } : {});
 export const getRevenueReport = (token: string, months: 6 | 12) =>
   call(`/api/v1/admin/billing/report?months=${months}`, RevenueReportSchema, token);
+// À valider › Profils: shops' profile changes waiting for staff.
+export const getProfileChanges = (token: string) =>
+  call('/api/v1/admin/profile-changes', AdminProfileChangeListSchema, token);
+export const approveProfileChange = (token: string, id: string) =>
+  call(`/api/v1/admin/profile-changes/${path(id)}/approve`, Done, token, {});
+export const refuseProfileChange = (token: string, id: string, reason: string) =>
+  call(`/api/v1/admin/profile-changes/${path(id)}/refuse`, Done, token, { reason });
 // Admin › Livraison: Atlas DZ's courier accounts, fee and price grid.
 export const getPlatformCouriers = (token: string) =>
   call('/api/v1/admin/delivery/couriers', PlatformCouriersSchema, token);
@@ -548,6 +556,7 @@ const Queues = z.object({
   reports: z.number(),
   escalations: z.number(),
   lateOrders: z.number(),
+  profiles: z.number().optional(),
 });
 export type StaffQueues = z.infer<typeof Queues>;
 export const getQueues = (token: string) => call('/api/v1/admin/dashboard/queues', Queues, token);

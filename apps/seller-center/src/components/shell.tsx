@@ -270,6 +270,7 @@ export async function Shell({
       Icon: PlusSquare,
       prefix: true,
     },
+    { path: '/shop', label: lang(locale, 'Ma boutique', 'متجري', 'My shop'), Icon: Storefront },
     { path: '/delivery', label: deliveryCopy[locale].title, Icon: Truck },
     // Revenue (approved canvas EDjqPJg5qiN7FN6SWesqmN).
     {
@@ -298,6 +299,11 @@ export async function Shell({
         { path: '/moderation/sellers', label: g.sellersQueue, Icon: Storefront },
         { path: '/moderation/products', label: g.productsQueue, Icon: Package },
         { path: '/moderation', label: g.offersQueue, Icon: ShieldCheck },
+        {
+          path: '/admin/profiles',
+          label: lang(locale, 'Profils', 'الملفات', 'Profiles'),
+          Icon: IdentificationCard,
+        },
       ],
     },
     {
@@ -367,6 +373,7 @@ export async function Shell({
         '/admin/reports': queues.reports,
         '/admin/orders': queues.lateOrders,
         '/support': queues.escalations,
+        '/admin/profiles': queues.profiles ?? 0,
       };
       for (const group of staffGroups)
         group.items = group.items.map((item) => {
@@ -389,7 +396,9 @@ export async function Shell({
         if (!token) return undefined;
         if (isStaff) {
           const queues = await getQueues(token).catch(() => null);
-          return queues ? Object.values(queues).reduce((sum, count) => sum + count, 0) : undefined;
+          return queues
+            ? Object.values(queues).reduce<number>((sum, count) => sum + (count ?? 0), 0)
+            : undefined;
         }
         return listNotifications(token)
           .then((page) => page.unreadCount)

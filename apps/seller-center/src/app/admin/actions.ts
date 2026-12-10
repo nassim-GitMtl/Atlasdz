@@ -34,6 +34,8 @@ import {
   inviteStaff,
   removeStaff,
   connectPlatformCourier,
+  approveProfileChange,
+  refuseProfileChange,
   updatePlatformCourier,
   refreshPlatformCourier,
   removePlatformCourier,
@@ -537,4 +539,18 @@ export async function deliveryFeesAction(_s: AdminState, form: FormData) {
       staleDays,
     }),
   );
+}
+
+// À valider › Profils: publish or refuse a shop's profile change.
+export async function approveProfileAction(_s: AdminState, form: FormData) {
+  const id = str(form, 'id');
+  if (!UUID.test(id)) return { error: 'invalid' as const };
+  return run((token) => approveProfileChange(token, id));
+}
+export async function refuseProfileAction(_s: AdminState, form: FormData) {
+  const id = str(form, 'id');
+  const reason = str(form, 'reason');
+  if (!UUID.test(id) || reason.length < 3 || reason.length > 500)
+    return { error: 'invalid' as const };
+  return run((token) => refuseProfileChange(token, id, reason));
 }

@@ -1,5 +1,10 @@
 import { BILLING, BillingService } from './billing/billing.js';
 import { SPEED, SpeedService } from './speed/speed.js';
+import { SHOP_PROFILE, ShopProfileService } from './shop-profile/shop-profile.js';
+import {
+  AdminProfileChangesController,
+  SellerProfileController,
+} from './shop-profile/shop-profile.controller.js';
 import { SpeedController } from './speed/speed.controller.js';
 import { MODERATION, ModerationService } from './moderation/moderation.js';
 import {
@@ -393,6 +398,8 @@ export class AppModule {
               AdminBillingController,
               PromotionsController,
               SpeedController,
+              SellerProfileController,
+              AdminProfileChangesController,
               ContentReportsController,
               AccountBlocksController,
               AdminContentReportsController,
@@ -540,6 +547,13 @@ export class AppModule {
         { provide: STRUCTURED_LOGGER, useValue: options.logger },
         databaseProvider,
         SharedDatabasePool,
+        // Shop profile changes (logo uploads go there too); photo storage when configured.
+        {
+          provide: SHOP_PROFILE,
+          inject: [SharedDatabasePool, { token: MEDIA_SERVICE, optional: true }],
+          useFactory: (database: SharedDatabasePool, media?: ProductMediaService | null) =>
+            new ShopProfileService(database.pool, media?.store ?? null),
+        },
         ...(options.mediaDirectory === undefined && options.mediaInDatabase !== true
           ? []
           : [

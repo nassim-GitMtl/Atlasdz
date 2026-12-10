@@ -2963,3 +2963,141 @@ fieldset,
   font: inherit;
   font-weight: 400;
 }
+
+/* Ma boutique: name, descriptions and logo (approved by staff before publishing) */
+.shop-profile {
+  display: grid;
+  gap: 16px;
+}
+.shop-profile__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5f7fa;
+}
+.shop-profile__status form {
+  margin-inline-start: auto;
+}
+.shop-profile__form {
+  display: grid;
+  gap: 14px;
+}
+.shop-profile__form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shop-profile__form input:not([type='checkbox']):not([type='file']),
+.shop-profile__form textarea {
+  padding: 10px 12px;
+  border: 1px solid #8792a6;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+.shop-profile__logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.shop-profile__logo legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.shop-profile__logo img {
+  border-radius: 14px;
+  object-fit: cover;
+}
+.shop-profile__nologo {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  background: #f5f7fa;
+  color: #465163;
+  font-size: 13px;
+}
+
+/* À valider › Profils */
+.profile-change {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.profile-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+.profile-version {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.profile-version h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.profile-version dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.profile-version dt {
+  color: #465163;
+  font-size: 12px;
+  font-weight: 700;
+}
+.profile-version dd {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.profile-version .is-changed {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #fff4e5;
+}
+.profile-version__logo img {
+  border-radius: 12px;
+}
+.profile-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.profile-decision__refuse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  flex: 1 1 320px;
+}
+.profile-decision__refuse label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 220px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.profile-decision__refuse input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #8792a6;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}

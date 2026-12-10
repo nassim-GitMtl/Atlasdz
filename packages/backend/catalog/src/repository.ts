@@ -1099,7 +1099,7 @@ export class PostgresCatalogRepository {
     const result = await this.pool.query<{ seller: unknown }>(
       `
       SELECT jsonb_build_object('id', id, 'slug', slug, 'name', name,
-        'description', jsonb_build_object('fr', description_fr, 'ar', description_ar),
+        'description', jsonb_strip_nulls(jsonb_build_object('fr', description_fr, 'ar', description_ar, 'en', description_en)),
         'holidayUntil', CASE WHEN holiday_until > now() THEN ${utcIso('holiday_until')} END,
         -- Law 18-05 identity, shown once complete.
         'legal', CASE WHEN legal_name IS NOT NULL AND register_kind IS NOT NULL
