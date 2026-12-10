@@ -76,7 +76,7 @@ export default function ThreadScreen() {
         {say(locale, ['Commande', 'طلب', 'Order'])} #
         {String(sellerOrderId).slice(0, 8).toUpperCase()}
       </Text>
-      <View style={styles.messages} accessibilityRole="list">
+      <View style={styles.messages}>
         {!thread.data || thread.data.messages.length === 0 ? (
           <Text style={[text.muted, styles.center]}>
             {say(locale, [

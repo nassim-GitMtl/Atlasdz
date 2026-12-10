@@ -282,3 +282,9 @@ sign-out. Result on 2026-12-10: 4/4 (phone and computer), 0 accessibility findin
 
 Local API and shop: on a phone, five bottom tabs, the Compte sheet and the Catégories tab; on a
 computer, the usual header and no tab bar. Result on 2026-12-10: 2/2, 0 accessibility findings.
+
+## Phone app new screens (`mobile-new-screens.mjs`)
+
+App web build on 8090 (API with CORS for it): categories bar and list, order steps, a message to
+the shop, WhatsApp updates in the account (Arabic), the shop's order steps and Messages inbox.
+Result on 2026-12-10: 4/4 at phone size, 0 accessibility findings.

@@ -260,7 +260,8 @@ without them).
 
 ## Queue (owner, 2026-12-10)
 
-- [ ] Q1 Check the phone app's new screens (web build: steps, messages, categories, WhatsApp)
+- [x] Q1 Phone app new screens checked (web build, phone, fr + ar): mobile-new-screens.mjs 4/4;
+      fixed the message list's role (axe)
 - [ ] Q2 Seller Center delivery pages on phones (S3)
 - [ ] Q3 Pro requests (and back to Free) in the team's « À traiter » feed
 - [ ] Q4 Billing: remember a closed month even without any bill (no re-check every minute)
