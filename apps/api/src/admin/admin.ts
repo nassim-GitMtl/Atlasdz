@@ -1,3 +1,5 @@
+import type { StaffInboxType } from '@atlas/contracts';
+import { staffInbox } from './staff-inbox.js';
 import type { Pool, PoolClient } from 'pg';
 
 import { deleteMediaFiles, removeGalleryPhoto, type MediaStore } from '../media/media.js';
@@ -274,6 +276,10 @@ export class AdminService {
 
   public queues() {
     return staffQueues(this.pool);
+  }
+
+  public inbox(permissions: ReadonlySet<string>, types?: readonly StaffInboxType[]) {
+    return staffInbox(this.pool, permissions, types);
   }
 
   public trends(days: 7 | 30) {

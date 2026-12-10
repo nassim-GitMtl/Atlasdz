@@ -35,6 +35,9 @@ import { SearchSuggest } from './search-suggest';
 import { InstallApp } from './pwa';
 import { LEGAL_PAGES, legalTitles } from '@/lib/legal-content';
 import { getCart, customerToken } from '@/lib/cart-api';
+import { listNotifications } from '@/lib/orders-api';
+import { MarkAllRead, NotificationBell } from './notification-bell';
+import { NotificationRow } from './notification-row';
 import { getCategories } from '@/lib/catalog-api';
 import { readGuestCart } from '@/lib/guest-cart';
 
@@ -119,6 +122,49 @@ async function cartCount(): Promise<number> {
         .catch(() => [])
     : await readGuestCart();
   return lines.reduce((sum, line) => sum + line.quantity, 0);
+}
+
+/**
+ * The bell for signed-in customers (approved 2026-12-10): the latest order updates, mark all,
+ * see all. Streams in after the header; nothing shows when signed out or unavailable.
+ */
+async function HeaderBell({ locale, label }: { readonly locale: Locale; readonly label: string }) {
+  const token = await customerToken();
+  if (!token) return null;
+  const page = await listNotifications(token).catch(() => null);
+  if (!page) return null;
+  const latest = page.items.slice(0, 6);
+  return (
+    <NotificationBell label={label} count={page.unreadCount}>
+      <div className="bell-panel__head">
+        <strong>{label}</strong>
+        {page.unreadCount > 0 && <MarkAllRead locale={locale} />}
+      </div>
+      {latest.length === 0 ? (
+        <p className="bell-panel__empty">
+          {lang(
+            locale,
+            'Les nouvelles de vos commandes apparaîtront ici.',
+            'ستظهر هنا مستجدات طلباتك.',
+            'News about your orders will show here.',
+          )}
+        </p>
+      ) : (
+        <div className="bell-panel__list">
+          {latest.map((item) => (
+            <NotificationRow
+              key={`${item.sellerOrderId}:${item.version}`}
+              item={item}
+              locale={locale}
+            />
+          ))}
+        </div>
+      )}
+      <Link className="bell-panel__all" href={localizedHref('/notifications', locale)}>
+        {lang(locale, 'Tout voir', 'عرض الكل', 'See all')} <span aria-hidden="true">→</span>
+      </Link>
+    </NotificationBell>
+  );
 }
 
 /** Streams in after the header, so no page waits for the cart. */
@@ -244,6 +290,9 @@ export function SiteChrome({
               <Heart aria-hidden="true" size={22} />
               <span className="action-label">{nav.favorites}</span>
             </Link>
+            <Suspense fallback={null}>
+              <HeaderBell locale={locale} label={nav.notifications} />
+            </Suspense>
             <Link href={localizedHref('/account', locale)} aria-current={current('/account')}>
               <UserCircle aria-hidden="true" size={22} />
               <span className="action-label">{nav.account}</span>

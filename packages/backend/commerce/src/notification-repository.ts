@@ -62,7 +62,8 @@ export class PostgresOrderNotificationRepository {
                         FROM jsonb_array_elements(so.snapshot->'items') i),
           'totalMinor', COALESCE((so.snapshot->>'totalMinor')::float8, 0),
           'firstItem', so.snapshot->'items'->0->'title',
-          'commune', so.snapshot->'deliveryRate'->'destination'->'name') END AS detail
+          'commune', so.snapshot->'deliveryRate'->'destination'->'name',
+          'imageUrl', so.snapshot->'items'->0->>'imageUrl') END AS detail
        ${joins} LEFT JOIN commerce.order_notification_reads r
          ON r.seller_order_id=h.seller_order_id AND r.version=h.version AND r.user_id=$3::uuid
        WHERE ${scope} AND ($4::timestamptz IS NULL OR
@@ -94,6 +95,7 @@ export class PostgresOrderNotificationRepository {
               ...(summary as Record<string, unknown>),
               firstItem: (summary as { firstItem?: unknown }).firstItem ?? null,
               commune: (summary as { commune?: unknown }).commune ?? null,
+              imageUrl: (summary as { imageUrl?: unknown }).imageUrl ?? null,
             },
           }
         : item,

@@ -240,3 +240,10 @@ Local API (3003) and Seller Center (`ATLAS_SELLER_URL`), local data only: the be
 lines, Escape closes), the page (kind filters, day groups), a click opens the order and marks it
 read, « Tout marquer comme lu », and the staff panel. Result on 2026-12-10: 9/9 (phone and
 computer), 0 accessibility findings in the page and the panel.
+
+## Customer notifications (`customer-notifications.mjs`)
+
+Local API (3003) and shop (`ATLAS_SHOP_URL`, 3001): the header bell panel and the page (day
+groups, unread filter, a click opens the order). Result on 2026-12-10: 4/4 (phone and computer),
+0 accessibility findings. `notifications.mjs` also covers the team's work feed (Admin ›
+Notifications).

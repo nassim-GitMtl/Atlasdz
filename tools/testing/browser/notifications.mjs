@@ -2,7 +2,7 @@
 // ATLAS_API_URL, local demo seller and staff; local data only). The bell opens a panel with the
 // latest lines and closes on Escape; the page filters by kind, groups by day, a click opens the
 // order and marks it read; « Tout marquer comme lu » clears the count (computer run). Staff see
-// what waits for them. Phone and computer; axe; no sideways scroll.
+// what waits for them in the bell and on Admin › Notifications. Phone and computer; axe; no sideways scroll.
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -122,6 +122,15 @@ try {
       await staffPage.getByText('À traiter').first().waitFor();
       await clean(staffPage, 'staff bell', '.bell-panel');
       await staffPage.screenshot({ path: `notifications-staff-${label}.png` });
+      // The work feed page: newest first, by day; Validation keeps only approval items.
+      await staffPage.locator('.bell-panel__all').click();
+      await staffPage.waitForURL(/\/admin\/notifications/);
+      await staffPage.locator('.note-feed').waitFor({ timeout: 15000 });
+      await clean(staffPage, 'staff feed');
+      await staffPage.screenshot({ path: `notifications-feed-${label}.png`, fullPage: true });
+      await staffPage.locator('.chips a', { hasText: 'Validation' }).click();
+      await staffPage.waitForURL(/group=APPROVAL/);
+      await staffPage.locator('.note-feed').waitFor();
       await staff.close();
     });
   }

@@ -44,6 +44,8 @@ export const NotificationDetailSchema = z
     totalMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     firstItem: z.object({ fr: z.string(), ar: z.string(), en: z.string().optional() }).nullable(),
     commune: z.object({ fr: z.string(), ar: z.string(), en: z.string().optional() }).nullable(),
+    /** The first item's photo (customers see what they ordered). */
+    imageUrl: z.string().max(2048).nullable().optional(),
   })
   .strict();
 export type NotificationDetail = z.infer<typeof NotificationDetailSchema>;

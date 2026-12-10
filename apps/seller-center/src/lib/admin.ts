@@ -1,3 +1,4 @@
+import { StaffInboxSchema } from '@atlas/contracts';
 import {
   PlacesSchema,
   RevenueReportSchema,
@@ -563,6 +564,9 @@ const Queues = z.object({
 });
 export type StaffQueues = z.infer<typeof Queues>;
 export const getQueues = (token: string) => call('/api/v1/admin/dashboard/queues', Queues, token);
+/** The team's work feed (optionally one group: approvals or support). */
+export const getInbox = (token: string, group?: 'APPROVAL' | 'SUPPORT') =>
+  call(`/api/v1/admin/inbox${group ? `?group=${group}` : ''}`, StaffInboxSchema, token);
 const DayTrend = z.object({
   day: z.string(),
   orders: z.number(),

@@ -199,3 +199,7 @@ refuses the rest.
       filters, POST read-all; older clients unchanged
 - [x] Seller Center: bell panel (latest 6, mark all; staff: what waits), page with day groups,
       kind chips, click opens order + marks read; browser test notifications.mjs 9/9
+- [x] Customers (web + phone) and Atlas DZ team (approved 2026-12-10): shop header bell panel +
+      page (photo, shop, amount, day groups, mark all); phone screen for customers and shops; team
+      work feed GET /api/v1/admin/inbox (by role) in the bell and Admin › Notifications.
+      Browser: customer-notifications.mjs 4/4, notifications.mjs 9/9, phone web build checked.

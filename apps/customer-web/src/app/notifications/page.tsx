@@ -1,12 +1,23 @@
+import type { OrderNotification } from '@atlas/contracts';
 import Link from 'next/link';
-import { SiteChrome } from '@/components/site-chrome';
-import { NotificationReadForm } from '@/components/notification-read-form';
+import { MarkAllRead } from '@/components/notification-bell';
+import { NotificationRow } from '@/components/notification-row';
 import { OrderError } from '@/components/order-summary';
+import { SiteChrome } from '@/components/site-chrome';
 import { customerToken } from '@/lib/cart-api';
+import { lang, localizedHref, resolveLocale, type Locale, type SearchParams } from '@/lib/i18n';
+import { dayLabel } from '@/lib/notification-copy';
 import { listNotifications, OrderApiError } from '@/lib/orders-api';
-import { orderCopy, orderDate } from '@/lib/orders-copy';
-import { localizedHref, type SearchParams, resolveLocale, lang } from '@/lib/i18n';
 
+const pageHref = (locale: Locale, unread: boolean, cursor?: string) =>
+  `${localizedHref('/notifications', locale)}${unread ? '&view=unread' : ''}${
+    cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+  }`;
+
+/**
+ * The customer's order updates (approved 2026-12-10): unread or all, grouped by day, with the
+ * product photo, shop and amount; a click opens the order and marks it read; mark all.
+ */
 export default async function Notifications({
   searchParams,
 }: {
@@ -16,96 +27,86 @@ export default async function Notifications({
   const locale = resolveLocale(query.lang);
   const token = await customerToken();
   const cursor = typeof query.cursor === 'string' ? query.cursor : undefined;
+  const unread = query.view === 'unread';
   const result = token
-    ? await listNotifications(token, cursor)
+    ? await listNotifications(token, { cursor, unread })
         .then((data) => ({ data, error: undefined }))
         .catch((error: unknown) => ({ data: undefined, error }))
     : { data: undefined, error: new OrderApiError('auth') };
+  const days: { label: string; items: OrderNotification[] }[] = [];
+  for (const item of result.data?.items ?? []) {
+    const label = dayLabel(item.occurredAt, locale);
+    const last = days.at(-1);
+    if (last?.label === label) last.items.push(item);
+    else days.push({ label, items: [item] });
+  }
   return (
     <SiteChrome locale={locale} pathname="/notifications" searchParams={query}>
       <section className="page-container order-page notifications-page">
-        <h1>{lang(locale, 'Notifications', 'الإشعارات', 'Notifications')}</h1>
-        <p>
-          {lang(
-            locale,
-            'Les nouvelles de vos commandes. Les plus importantes vous sont aussi envoyées par e-mail.',
-            'مستجدات طلباتك. ونرسل لك أهمها أيضًا بالبريد الإلكتروني.',
-            'News about your orders. The most important ones are also sent to you by email.',
-          )}
-        </p>
-        <Link className="button button--secondary" href={localizedHref('/notifications', locale)}>
-          {lang(locale, 'Actualiser la liste', 'تحديث القائمة', 'Refresh the list')}
-        </Link>
-        {result.data ? (
-          <>
-            <p role="status">
-              {lang(locale, 'Non lues', 'غير مقروءة', 'Unread')} : {result.data.unreadCount}
-            </p>
-            <div className="order-groups">
-              {result.data.items.length === 0 && (
-                <p>
-                  {lang(
-                    locale,
-                    'Aucune notification à afficher.',
-                    'لا توجد إشعارات لعرضها.',
-                    'No notifications to show.',
-                  )}
-                </p>
+        <div className="note-heading">
+          <div>
+            <h1>{lang(locale, 'Notifications', 'الإشعارات', 'Notifications')}</h1>
+            <p>
+              {lang(
+                locale,
+                'Les nouvelles de vos commandes. Touchez une ligne pour ouvrir la commande.',
+                'مستجدات طلباتك. اضغط على سطر لفتح الطلب.',
+                'News about your orders. Tap a line to open the order.',
               )}
-              {result.data.items.map((item) => (
-                <article
-                  className="order-card notification-card"
-                  data-unread={!item.readAt}
-                  key={`${item.sellerOrderId}:${item.version}`}
-                >
-                  <div className="notification-meta">
-                    <span className="notification-state">
-                      {item.readAt
-                        ? lang(locale, 'Lue', 'مقروءة', 'Read')
-                        : lang(locale, 'Nouvelle', 'جديدة', 'New')}
-                    </span>
-                    <time dateTime={item.occurredAt}>{orderDate(item.occurredAt, locale)}</time>
-                  </div>
-                  <h2>
-                    {item.sellerName} · {orderCopy[locale][item.status]}
-                  </h2>
-                  <p className="notification-reference">
-                    {lang(locale, 'Référence vendeur', 'مرجع طلب البائع', 'Seller reference')} :{' '}
-                    <bdi className="order-id" title={item.sellerOrderId}>
-                      #{item.sellerOrderId.slice(0, 8)}
-                    </bdi>
-                  </p>
-                  <div className="notification-actions">
-                    <Link
-                      className="button button--primary"
-                      href={localizedHref(`/orders/${item.orderId}`, locale)}
-                    >
-                      {lang(locale, 'Voir la commande', 'عرض الطلب', 'View the order')}
-                    </Link>
-                    {!item.readAt && (
-                      <NotificationReadForm
-                        locale={locale}
-                        input={{ sellerOrderId: item.sellerOrderId, version: item.version }}
-                      />
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-            {result.data.nextCursor && (
-              <Link
-                className="button button--secondary"
-                href={`${localizedHref('/notifications', locale)}&cursor=${encodeURIComponent(result.data.nextCursor)}`}
-              >
-                {lang(
-                  locale,
-                  'Notifications plus anciennes',
-                  'إشعارات أقدم',
-                  'Older notifications',
-                )}
+            </p>
+          </div>
+          {result.data && result.data.unreadCount > 0 && <MarkAllRead locale={locale} />}
+        </div>
+        {result.data ? (
+          <div className="note-feed">
+            <nav
+              className="note-segmented"
+              aria-label={lang(locale, 'Lues ou non', 'المقروءة أم لا', 'Read or not')}
+            >
+              <Link aria-current={!unread ? 'page' : undefined} href={pageHref(locale, false)}>
+                {lang(locale, 'Toutes', 'الكل', 'All')}
               </Link>
+              <Link aria-current={unread ? 'page' : undefined} href={pageHref(locale, true)}>
+                {lang(locale, 'Non lues', 'غير مقروءة', 'Unread')}
+                <span className="note-count">{result.data.unreadCount}</span>
+              </Link>
+            </nav>
+            {days.length === 0 ? (
+              <p className="note-empty">
+                {unread
+                  ? lang(locale, 'Tout est à jour.', 'كل شيء محدَّث.', 'You are all caught up.')
+                  : lang(
+                      locale,
+                      'Les nouvelles de vos commandes apparaîtront ici.',
+                      'ستظهر هنا مستجدات طلباتك.',
+                      'News about your orders will show here.',
+                    )}
+              </p>
+            ) : (
+              days.map((day) => (
+                <div key={day.label} className="note-day">
+                  <h2 className="note-day__label">{day.label}</h2>
+                  {day.items.map((item) => (
+                    <NotificationRow
+                      key={`${item.sellerOrderId}:${item.version}`}
+                      item={item}
+                      locale={locale}
+                    />
+                  ))}
+                </div>
+              ))
             )}
-          </>
+            {result.data.nextCursor && (
+              <div className="note-more">
+                <Link
+                  className="button button--secondary"
+                  href={pageHref(locale, unread, result.data.nextCursor)}
+                >
+                  {lang(locale, 'Plus anciennes', 'أقدم', 'Older')}
+                </Link>
+              </div>
+            )}
+          </div>
         ) : (
           <OrderError error={result.error} locale={locale} path="/notifications" />
         )}

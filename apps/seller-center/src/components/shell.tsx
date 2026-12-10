@@ -51,13 +51,14 @@ import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
-import { getQueues } from '@/lib/admin';
+import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
 import { getBillAlert, listNotifications } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
-import type { OrderNotification } from '@atlas/contracts';
+import { StaffInboxRow } from './staff-inbox-row';
+import type { OrderNotification, StaffInboxItem } from '@atlas/contracts';
 
 /** The permission each menu page needs (custom roles; pages not listed are for everyone). */
 const SHOP_ACCESS: Record<string, string> = {
@@ -438,7 +439,11 @@ export async function Shell({
     }
   }
   const common: NavItem[] = [
-    { path: '/notifications', label: g.notifications, Icon: Bell },
+    {
+      path: kind === 'staff' ? '/admin/notifications' : '/notifications',
+      label: g.notifications,
+      Icon: Bell,
+    },
     {
       path: '/account',
       label: kind === 'staff' ? g.account : authCopy[locale].accountTitle,
@@ -448,18 +453,16 @@ export async function Shell({
   const isStaff = kind === 'staff';
   // The bell: the latest order news for shops; for staff, what waits for them.
   let latest: readonly OrderNotification[] = [];
-  let waiting: { path: string; label: string; count: number }[] = [];
+  let waiting: readonly StaffInboxItem[] = [];
   const notificationCount = signedIn
     ? await accessToken().then(async (token) => {
         if (!token) return undefined;
         if (isStaff) {
-          const queues = await getQueues(token).catch(() => null);
-          if (!queues) return undefined;
-          const items = staffGroups.flatMap((group) => group.items);
-          waiting = items
-            .filter((item) => (item.count ?? 0) > 0)
-            .map((item) => ({ path: item.path, label: item.label, count: item.count ?? 0 }));
-          return Object.values(queues).reduce<number>((sum, count) => sum + (count ?? 0), 0);
+          // The work feed, as the member's role allows (approved 2026-12-10).
+          const inbox = await getInbox(token).catch(() => null);
+          if (!inbox) return undefined;
+          waiting = inbox.items.slice(0, 6);
+          return inbox.total;
         }
         return listNotifications(token)
           .then((page) => {
@@ -578,16 +581,15 @@ export async function Shell({
                       {lang(locale, 'Rien en attente.', 'لا شيء في الانتظار.', 'Nothing waiting.')}
                     </p>
                   ) : (
-                    <ul className="bell-panel__queues">
-                      {waiting.map((entry) => (
-                        <li key={entry.path}>
-                          <Link href={href(entry.path, locale)}>
-                            <span>{entry.label}</span>
-                            <span className="nav-count">{entry.count}</span>
-                          </Link>
-                        </li>
+                    <div className="bell-panel__list">
+                      {waiting.map((item) => (
+                        <StaffInboxRow
+                          key={`${item.type}:${item.id}`}
+                          item={item}
+                          locale={locale}
+                        />
                       ))}
-                    </ul>
+                    </div>
                   )
                 ) : latest.length === 0 ? (
                   <p className="bell-panel__empty">
@@ -607,11 +609,9 @@ export async function Shell({
                 )}
                 <Link
                   className="bell-panel__all"
-                  href={href(isStaff ? '/admin' : '/notifications', locale)}
+                  href={href(isStaff ? '/admin/notifications' : '/notifications', locale)}
                 >
-                  {isStaff
-                    ? lang(locale, 'Tableau de bord', 'لوحة التحكم', 'Dashboard')
-                    : lang(locale, 'Tout voir', 'عرض الكل', 'See all')}{' '}
+                  {lang(locale, 'Tout voir', 'عرض الكل', 'See all')}{' '}
                   <span aria-hidden="true">→</span>
                 </Link>
               </NotificationBell>

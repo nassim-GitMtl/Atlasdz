@@ -1,4 +1,10 @@
-import { IsoTimestampSchema, SafeApplicationError, UuidSchema } from '@atlas/contracts';
+import {
+  IsoTimestampSchema,
+  SafeApplicationError,
+  STAFF_INBOX_GROUPS,
+  StaffInboxGroupSchema,
+  UuidSchema,
+} from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 
 import {
@@ -71,6 +77,23 @@ export class AdminController {
   public async queues(@Req() request: StaffRequest) {
     staff(request);
     return this.admin.queues();
+  }
+
+  /** The team's work feed: what waits, newest first, as the member's role allows. */
+  @Get('inbox')
+  @AuthenticatedOnly()
+  @RateLimited('authenticated', 'admin.inbox')
+  public async inbox(@Req() request: StaffRequest, @Query('group') group?: string) {
+    staff(request);
+    const parsed = StaffInboxGroupSchema.safeParse(group);
+    if (group !== undefined && !parsed.success) invalid('group');
+    const permissions = new Set(
+      getRequestPrincipal(request).permissionGrants.map((grant) => grant.permission),
+    );
+    return this.admin.inbox(
+      permissions,
+      parsed.success ? STAFF_INBOX_GROUPS[parsed.data] : undefined,
+    );
   }
 
   @Get('dashboard/trends')

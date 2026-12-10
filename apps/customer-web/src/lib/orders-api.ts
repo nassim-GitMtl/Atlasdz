@@ -5,6 +5,7 @@ import {
   SellerOrderSchema,
   DeliveryDestinationSchema,
   NotificationPageSchema,
+  NotificationReadAllResultSchema,
   NotificationReadResultSchema,
   OrderFollowLinkSchema,
   type NotificationReadInput,
@@ -152,12 +153,18 @@ export const listOrders = (token: string, limit?: number) =>
     z.object({ items: CustomerOrderSchema.array().max(50) }).strict(),
     token,
   );
-export const listNotifications = (token: string, cursor?: string) =>
-  request(
-    `/api/v1/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
-    NotificationPageSchema,
-    token,
-  );
+export const listNotifications = (
+  token: string,
+  options: { cursor?: string | undefined; unread?: boolean } = {},
+) => {
+  // With each order's summary (amount, product, photo) for a useful line.
+  const query = new URLSearchParams({ detail: '1' });
+  if (options.cursor) query.set('cursor', options.cursor);
+  if (options.unread) query.set('unread', '1');
+  return request(`/api/v1/notifications?${query.toString()}`, NotificationPageSchema, token);
+};
+export const readAllNotifications = (token: string) =>
+  request('/api/v1/notifications/read-all', NotificationReadAllResultSchema, token, {});
 export const readNotification = (token: string, input: NotificationReadInput) =>
   request('/api/v1/notifications/read', NotificationReadResultSchema, token, input);
 export const getOrder = (token: string, id: string) =>

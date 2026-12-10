@@ -877,6 +877,25 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const adminMe = (await http().get(`${staffApi}/me`).set(bearer(staff)).expect(200)).body;
     assert.equal(adminMe.administrator, true);
     assert.ok(adminMe.permissions.includes('staff.manage'));
+    {
+      // The team's work feed: what waits, newest first, only what the role can see.
+      const inbox = (await http().get('/api/v1/admin/inbox').set(bearer(staff)).expect(200)).body;
+      assert.ok(Array.isArray(inbox.items) && inbox.total >= inbox.items.length);
+      const sorted = [...inbox.items].sort((a: { at: string }, b: { at: string }) =>
+        b.at.localeCompare(a.at),
+      );
+      assert.deepEqual(inbox.items, sorted);
+      const approvals = (
+        await http().get('/api/v1/admin/inbox?group=APPROVAL').set(bearer(staff)).expect(200)
+      ).body;
+      assert.ok(
+        approvals.items.every((item: { type: string }) =>
+          ['SELLER', 'PROFILE', 'PRODUCT', 'OFFER'].includes(item.type),
+        ),
+      );
+      await http().get('/api/v1/admin/inbox?group=ALL').set(bearer(staff)).expect(422);
+      await http().get('/api/v1/admin/inbox').set(bearer(seller)).expect(403);
+    }
     await http().get(staffApi).set(bearer(seller)).expect(403);
     const staffInvite = await http()
       .post(`${staffApi}/invite`)
@@ -952,6 +971,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .expect(200);
       await http().get('/api/v1/admin/audit').set(bearer(moderator)).expect(200);
       await http().get('/api/v1/admin/billing').set(bearer(moderator)).expect(200);
+      // Nothing of the approval or support work shows in an accounting role's feed.
+      assert.deepEqual(
+        (await http().get('/api/v1/admin/inbox').set(bearer(moderator)).expect(200)).body,
+        { items: [], total: 0 },
+      );
       await http().get('/api/v1/admin/sellers/all').set(bearer(moderator)).expect(403);
       await http()
         .post(`/api/v1/admin/billing/settings`)
