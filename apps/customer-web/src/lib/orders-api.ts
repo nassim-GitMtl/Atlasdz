@@ -195,6 +195,11 @@ export const getOrderSupport = (token: string, id: string) =>
     z.object({ detail: SupportDetailSchema.nullable() }).strict(),
     token,
   ).then((result) => result.detail);
+/** WhatsApp updates: the customer's choice (2026-12-10). */
+export const getWhatsApp = (token: string) =>
+  request('/api/v1/account/whatsapp', z.object({ optedIn: z.boolean() }), token);
+export const setWhatsApp = (token: string, optedIn: boolean) =>
+  request('/api/v1/account/whatsapp', z.object({ optedIn: z.boolean() }), token, { optedIn });
 /** Order messages (2026-12-10): inbox, write on an order's thread, mark it read. */
 export const getMessages = (token: string) =>
   request('/api/v1/messages', MessageInboxSchema, token);

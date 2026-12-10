@@ -10,7 +10,7 @@ import {
 } from '@/app/orders/actions';
 import { orderText } from '@/lib/orders-copy';
 import { rememberCommune } from '@/lib/commune-cookie';
-import { localizedHref, type Locale, contentLocale } from '@/lib/i18n';
+import { lang, localizedHref, type Locale, contentLocale } from '@/lib/i18n';
 import { preorderCopy } from '@/lib/preorder';
 import { formatMoney } from '@/lib/catalog-view';
 import { deliveryDaysLabel, deliveryDaysNote, type DeliveryDays } from '@/lib/delivery-days';
@@ -430,6 +430,16 @@ export function OrderForm({
                 )}
               </label>
             ))}
+            {/* WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default. */}
+            <label className="check-inline checkout-whatsapp">
+              <input type="checkbox" name="whatsapp" value="yes" />
+              {lang(
+                locale,
+                'Recevoir le suivi et les messages de la boutique sur WhatsApp (à ce numéro)',
+                'استلام المتابعة ورسائل المتجر عبر واتساب (على هذا الرقم)',
+                'Get order updates and shop messages on WhatsApp (this number)',
+              )}
+            </label>
             {guest && (
               <label htmlFor="checkout-email">
                 {t.guestEmail}

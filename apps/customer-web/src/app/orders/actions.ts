@@ -7,6 +7,7 @@ import {
   UuidSchema,
   WriteReviewInputSchema,
 } from '@atlas/contracts';
+import { setWhatsApp } from '@/lib/orders-api';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -152,6 +153,8 @@ export async function quoteAction(
   }
   // One-page checkout: the order is placed at once. A refusal is explained on the same page
   // (open-order limit, phone, delivery…); only a changed price opens this quote's review page.
+  // The customer asked for WhatsApp updates: their choice is saved before the order is placed.
+  if (form.get('whatsapp') === 'yes') await setWhatsApp(token, true).catch(() => undefined);
   if (form.get('direct') === '1') {
     const placed = await placeOrder(token, id)
       .then((order) => ({ orderId: order.id, error: null }))

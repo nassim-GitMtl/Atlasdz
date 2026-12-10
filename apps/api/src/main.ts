@@ -1,3 +1,4 @@
+import { whatsAppFromEnv } from './notifications/whatsapp.js';
 import { BILLING, type BillingService } from './billing/billing.js';
 import 'reflect-metadata';
 
@@ -143,6 +144,7 @@ const dispatcher = new OutboxDispatcher(
   logger,
   app.get<OrderRepositoryPort>(ORDER_REPOSITORY),
   pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
+  whatsAppFromEnv(app.get(SharedDatabasePool).pool, logger),
 );
 dispatcher.start();
 let shuttingDown = false;

@@ -1,3 +1,5 @@
+import { WhatsAppForm } from '@/components/whatsapp-form';
+import { getWhatsApp } from '@/lib/orders-api';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -26,6 +28,9 @@ export default async function Account({
   const data = await Promise.all([getAccount(token), getPhone(token)]).catch(() => null);
   if (data === null) redirect(localizedHref('/login', locale));
   const [account, phone] = data;
+  const whatsapp = await getWhatsApp(token)
+    .then((choice) => choice.optedIn)
+    .catch(() => false);
   const noEmail = isPlaceholderEmail(account.email);
   // Products the customer waits for (optional: an outage hides the list, not the page).
   const alerts = await listStockAlerts(token).catch(() => []);
@@ -114,6 +119,10 @@ export default async function Account({
               </p>
             </div>
           )}
+          <div className="cart-empty">
+            <h2>{lang(locale, 'Suivi par WhatsApp', 'المتابعة عبر واتساب', 'WhatsApp updates')}</h2>
+            <WhatsAppForm locale={locale} optedIn={whatsapp} />
+          </div>
           <div className="cart-empty">
             <h2>{t.privacyTitle}</h2>
             <p>{t.privacyBody}</p>

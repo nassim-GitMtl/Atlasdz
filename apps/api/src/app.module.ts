@@ -1,3 +1,7 @@
+import {
+  AdminWhatsAppController,
+  WhatsAppConsentController,
+} from './notifications/whatsapp.controller.js';
 import { BILLING, BillingService } from './billing/billing.js';
 import { SPEED, SpeedService } from './speed/speed.js';
 import { SHOP_PROFILE, ShopProfileService } from './shop-profile/shop-profile.js';
@@ -411,6 +415,8 @@ export class AppModule {
               AdminRolesController,
               SellerRolesController,
               AccessController,
+              WhatsAppConsentController,
+              AdminWhatsAppController,
               ContentReportsController,
               AccountBlocksController,
               AdminContentReportsController,

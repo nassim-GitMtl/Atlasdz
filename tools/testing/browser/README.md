@@ -265,3 +265,9 @@ sides. Result on 2026-12-10: 4/4 (phone and computer), 0 accessibility findings.
 Local API, Seller Center and shop: places a local test order; the customer writes from the order,
 the shop sees it new and answers in a word, the customer sees the answer. Result on 2026-12-10:
 6/6 (phone and computer), 0 accessibility findings.
+
+## WhatsApp (`whatsapp.mjs`)
+
+Local API, shop and Seller Center: checkout offers WhatsApp updates (unchecked by default); staff
+open Admin › WhatsApp (local: sending off, messages only logged). Result on 2026-12-10: 4/4,
+0 accessibility findings. The account switch and the sending are covered by the API journey test.

@@ -24,6 +24,19 @@ export default function AccountScreen() {
   const notifications = useRequest(signedIn ? 'notification-count' : null, () =>
     session.request<NotificationPage>('/api/v1/notifications'),
   );
+  // WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default.
+  const whatsapp = useRequest(signedIn ? 'whatsapp' : null, () =>
+    session.request<{ optedIn: boolean }>('/api/v1/account/whatsapp'),
+  );
+  const toggleWhatsApp = async () => {
+    try {
+      await session.request('/api/v1/account/whatsapp', {
+        body: { optedIn: !(whatsapp.data?.optedIn ?? false) },
+      });
+    } finally {
+      await whatsapp.reload();
+    }
+  };
   const { refreshAccount } = session;
   const reloadPhone = phone.reload;
   const reloadNotifications = notifications.reload;
@@ -115,6 +128,30 @@ export default function AccountScreen() {
             icon="alarm-outline"
             label={t.account.stockAlerts}
             onPress={() => router.push('/alerts')}
+          />
+          <ListRow
+            icon="logo-whatsapp"
+            label={
+              locale === 'ar'
+                ? 'المتابعة عبر واتساب'
+                : locale === 'en'
+                  ? 'WhatsApp updates'
+                  : 'Suivi par WhatsApp'
+            }
+            detail={
+              whatsapp.data?.optedIn
+                ? locale === 'ar'
+                  ? 'مفعّل'
+                  : locale === 'en'
+                    ? 'On'
+                    : 'Activé'
+                : locale === 'ar'
+                  ? 'غير مفعّل'
+                  : locale === 'en'
+                    ? 'Off'
+                    : 'Désactivé'
+            }
+            onPress={() => void toggleWhatsApp()}
           />
           <ListRow
             icon="chatbubble-ellipses-outline"

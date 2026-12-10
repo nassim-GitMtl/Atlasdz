@@ -1,3 +1,4 @@
+import { whatsAppFromEnv } from './notifications/whatsapp.js';
 import { BILLING, type BillingService } from './billing/billing.js';
 import 'reflect-metadata';
 
@@ -89,6 +90,7 @@ async function build(): Promise<Ready> {
     logger,
     orders,
     pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
+    whatsAppFromEnv(app.get(SharedDatabasePool).pool, logger),
   );
   // Unanswered orders expire (48 h real, 24 h pilot).
   const couriers = app.get<CourierService>(COURIER_SERVICE);

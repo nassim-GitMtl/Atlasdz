@@ -237,4 +237,10 @@ without them).
       messages, read markers); /api/v1/messages inbox/send/read; shop may write first or reopen;
       web /messages + chat, Seller Center /messages (menu count) + order link, app Messages screens;
       browser order-messages.mjs 6/6
-- [ ] W3 WhatsApp sender (outbox, templates, opt-in, log mode) + replies link back to the order
+- [x] W3 WhatsApp (000077): consent (account web/app + checkout box, off by default), sender on
+      the outbox (simple steps + shop messages, once per event), Meta Cloud API templates
+      atlas_order_update / atlas_shop_message (fr, ar), log-only without keys or for test orders;
+      Admin › WhatsApp log. Browser whatsapp.mjs 4/4.
+- [ ] **[owner]** WhatsApp Business number + Meta app; approve the 2 templates; set
+      WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID on the API (then messages are sent)
+- [ ] W4 Customer replies by WhatsApp into the order thread (Meta webhook) — after the keys

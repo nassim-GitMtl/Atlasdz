@@ -583,6 +583,28 @@ const Queues = z.object({
 });
 export type StaffQueues = z.infer<typeof Queues>;
 export const getQueues = (token: string) => call('/api/v1/admin/dashboard/queues', Queues, token);
+/** WhatsApp messages (sent, logged only, failed) and whether sending is on (2026-12-10). */
+export const getWhatsAppLog = (token: string) =>
+  call(
+    '/api/v1/admin/whatsapp',
+    z.object({
+      sending: z.boolean(),
+      items: z.array(
+        z.object({
+          id: z.string(),
+          sellerOrderId: z.string().nullable(),
+          toPhone: z.string(),
+          template: z.string(),
+          language: z.string(),
+          params: z.array(z.string()),
+          status: z.enum(['LOGGED', 'SENT', 'FAILED']),
+          note: z.string().nullable(),
+          createdAt: z.string(),
+        }),
+      ),
+    }),
+    token,
+  );
 /** The team's work feed (optionally one group: approvals or support). */
 export const getInbox = (token: string, group?: 'APPROVAL' | 'SUPPORT') =>
   call(`/api/v1/admin/inbox${group ? `?group=${group}` : ''}`, StaffInboxSchema, token);

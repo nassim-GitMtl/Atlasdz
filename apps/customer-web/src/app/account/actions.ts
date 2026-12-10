@@ -1,5 +1,6 @@
 'use server';
 
+import { setWhatsApp } from '@/lib/orders-api';
 import { resolveLocale } from '@/lib/i18n';
 import { cookies, headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
@@ -87,4 +88,22 @@ export async function changePasswordAction(
     return failure(error);
   }
   return { step: 'done' };
+}
+
+/** WhatsApp updates on or off (owner, 2026-12-10). */
+export async function whatsAppAction(
+  _state: { error?: boolean; saved?: boolean },
+  form: FormData,
+): Promise<{ error?: boolean; saved?: boolean }> {
+  const h = await headers();
+  if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host'))) return { error: true };
+  const token = await customerToken();
+  if (!token) return { error: true };
+  try {
+    await setWhatsApp(token, form.get('optedIn') === 'yes');
+  } catch {
+    return { error: true };
+  }
+  revalidatePath('/account');
+  return { saved: true };
 }

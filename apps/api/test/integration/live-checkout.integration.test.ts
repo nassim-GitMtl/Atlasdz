@@ -1,3 +1,4 @@
+import { WhatsAppNotifier } from '../../src/notifications/whatsapp.js';
 import { BILLING, type BillingService } from '../../src/billing/billing.js';
 import 'reflect-metadata';
 
@@ -124,6 +125,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   const mailer = new LogMailer();
   /** Phone notifications handed to the push service; tokens with "gone" are reported removed. */
   const pushes: PushMessage[] = [];
+  /** WhatsApp template messages handed to the (fake) Meta transport. */
+  const whatsapps: { to: string; template: string; params: readonly string[] }[] = [];
   const pushTransport = {
     send: async (messages: readonly PushMessage[]) => {
       pushes.push(...messages);
@@ -198,6 +201,15 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         pool,
         pushTransport,
         createTestLogger({ service: 'push-test', environment: 'test', level: 'silent' }),
+      ),
+      new WhatsAppNotifier(
+        pool,
+        async (message) => {
+          whatsapps.push(message);
+          return `wamid.test.${whatsapps.length}`;
+        },
+        'https://shop.example.dz',
+        createTestLogger({ service: 'whatsapp-test', environment: 'test', level: 'silent' }),
       ),
     );
   });
@@ -1667,6 +1679,24 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       // Order messages: the shop writes first, the customer answers in a word, each inbox shows
       // the news until read; a resend with the same request id adds nothing.
       const thread = `/api/v1/messages/orders/${sellerOrder.id}`;
+      // The customer agrees to WhatsApp updates; the shop's message is sent there, once.
+      assert.equal(
+        (await http().get('/api/v1/account/whatsapp').set(bearer(customer)).expect(200)).body
+          .optedIn,
+        false,
+      );
+      await http()
+        .post('/api/v1/account/whatsapp')
+        .set(bearer(customer))
+        .send({ optedIn: true })
+        .expect(200);
+      await http()
+        .post('/api/v1/account/whatsapp')
+        .set(bearer(seller))
+        .send({ optedIn: true })
+        .expect(403);
+      await flush();
+      whatsapps.length = 0;
       const first = { requestId: randomUUID(), body: 'Bonjour, livraison demain matin ?' };
       const opened = await http().post(thread).set(bearer(seller)).send(first).expect(200);
       assert.equal(opened.body.case.status, 'WAITING_CUSTOMER');
@@ -1693,6 +1723,23 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .post(`/api/v1/messages/${opened.body.case.id}/read`)
         .set(bearer(seller))
         .expect(200);
+      await flush();
+      await flush();
+      const shopMessages = whatsapps.filter((m) => m.template === 'atlas_shop_message');
+      assert.equal(shopMessages.length, 1, 'one WhatsApp for the shop message, none for the reply');
+      assert.match(shopMessages[0]?.to ?? '', /^\+2135[0-9]{8}$|^\+213[67][0-9]{8}$/);
+      assert.equal(shopMessages[0]?.params[2], 'Bonjour, livraison demain matin ?');
+      const logged = await pool.query<{ status: string }>(
+        `SELECT status FROM platform.whatsapp_messages WHERE seller_order_id = $1
+           AND template = 'atlas_shop_message'`,
+        [sellerOrder.id],
+      );
+      assert.deepEqual(
+        logged.rows.map((r) => r.status),
+        ['SENT'],
+      );
+      const log = (await http().get('/api/v1/admin/whatsapp').set(bearer(staff)).expect(200)).body;
+      assert.ok(log.items.some((m: { toPhone: string }) => m.toPhone.includes('•')));
       const after = (await http().get('/api/v1/messages').set(bearer(seller)).expect(200)).body;
       assert.equal(
         after.items.find((item: { case: { id: string } }) => item.case.id === opened.body.case.id)

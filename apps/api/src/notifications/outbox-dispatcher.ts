@@ -1,6 +1,7 @@
 import type { CustomerOrder, SellerOrder } from '@atlas/contracts';
 import { PostgresStockAlertRepository } from '@atlas/commerce';
 import { PostgresOutboxQueue, type OutboxClaim } from '@atlas/database';
+import type { WhatsAppNotifier } from './whatsapp.js';
 import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 
@@ -36,6 +37,7 @@ export class OutboxDispatcher {
     private readonly logger: Logger,
     private readonly orders: DispatcherOrders,
     private readonly push: PushNotifier | null = null,
+    private readonly whatsapp: WhatsAppNotifier | null = null,
   ) {
     this.stockAlerts = new PostgresStockAlertRepository(pool);
     this.queue = new PostgresOutboxQueue(pool, 'atlas-api-dispatcher', {
@@ -178,6 +180,8 @@ export class OutboxDispatcher {
       return;
     }
     if (claim.eventType === 'offer.updated') return;
+    // WhatsApp updates (customers who agreed): each simple step and each shop message.
+    await this.whatsappNotice(claim);
     const { sellerOrderId, sellerId, orderId, status, dataClass } = claim.data;
     if (
       (this.notifier === null && this.push === null) ||
@@ -220,6 +224,30 @@ export class OutboxDispatcher {
     else if (typeof status === 'string') {
       await this.notifier?.customerOrderStatus(sellerOrder, status);
       await this.push?.customerOrderStatus(sellerOrderId, status);
+    }
+  }
+
+  private async whatsappNotice(claim: OutboxClaim): Promise<void> {
+    if (!this.whatsapp) return;
+    const { sellerOrderId, status } = claim.data;
+    if (typeof sellerOrderId !== 'string') return;
+    if (claim.eventType === 'seller_order.routed')
+      await this.whatsapp.orderStep(sellerOrderId, 'AWAITING_SELLER');
+    else if (
+      (claim.eventType === 'seller_order.progressed' ||
+        claim.eventType === 'seller_order.closed') &&
+      typeof status === 'string'
+    )
+      await this.whatsapp.orderStep(sellerOrderId, status);
+    else if (claim.eventType === 'support.case_changed' && claim.actorType === 'seller_user') {
+      // The message this event is about (by its version), not the thread's latest one.
+      const message = await this.pool.query<{ version: number; body: string }>(
+        `SELECT version, body FROM commerce.support_messages
+         WHERE case_id = $1 AND version = $2 AND actor_type = 'seller_user'`,
+        [claim.data['caseId'], Number(claim.aggregateVersion)],
+      );
+      const row = message.rows[0];
+      if (row) await this.whatsapp.shopMessage(sellerOrderId, row.version, row.body);
     }
   }
 
