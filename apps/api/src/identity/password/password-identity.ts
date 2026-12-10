@@ -22,10 +22,14 @@ import {
 export const SESSION_TOKEN_PREFIX = 'atlas-s1.';
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
+/**
+ * Phones stay signed in, as in an app (owner's request, 2026-12-09); signing out and « sign out
+ * other devices » end a session at any time. Staff, who can act on every shop, stay shorter.
+ */
 const SESSION_LIFETIME = {
-  customer: '7 days',
-  seller_user: '12 hours',
-  staff: '8 hours',
+  customer: '30 days',
+  seller_user: '30 days',
+  staff: '7 days',
 } as const;
 
 type ActorType = keyof typeof SESSION_LIFETIME;

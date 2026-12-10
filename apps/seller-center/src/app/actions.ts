@@ -89,7 +89,7 @@ export async function loginAction(_state: ActionState, form: FormData): Promise<
     const options = {
       httpOnly: true,
       secure: false,
-      sameSite: 'strict',
+      sameSite: 'lax',
       path: '/',
       expires: expiry,
     } as const;

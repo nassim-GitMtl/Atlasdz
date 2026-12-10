@@ -129,7 +129,7 @@ export async function sellerLoginAction(state: LoginState, form: FormData): Prom
     const options = {
       httpOnly: true,
       secure: (process.env['SELLER_WEB_ORIGIN'] ?? '').startsWith('https:'),
-      sameSite: 'strict',
+      sameSite: 'lax',
       path: '/',
       expires,
     } as const;

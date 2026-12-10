@@ -640,7 +640,7 @@ await step('session cookies are HttpOnly, Secure and SameSite', bp, async () => 
   // HTTPS only, not sent on cross-site requests that could change data.
   const wanted = [
     [bp, 'atlas_customer_session', ['Lax', 'Strict']],
-    [sp, 'atlas_seller_session', ['Strict']],
+    [sp, 'atlas_seller_session', ['Lax']],
   ];
   for (const [page, name, sameSite] of wanted) {
     const cookie = (await page.context().cookies()).find((item) => item.name === name);
