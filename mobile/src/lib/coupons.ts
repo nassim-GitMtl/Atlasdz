@@ -9,6 +9,8 @@ export type CouponDuration = (typeof COUPON_DURATIONS)[number];
 export const COUPONS_PER_SELLER = 50;
 
 export interface CouponDraft {
+  /** « Automatique » (owner, 2026-12-11): every customer, no code; shown on the products. */
+  readonly automatic?: boolean;
   readonly code: string;
   readonly percent: string;
   readonly minimum: string;
@@ -17,7 +19,8 @@ export interface CouponDraft {
 }
 
 export interface CouponInput {
-  readonly code: string;
+  readonly automatic?: true;
+  readonly code?: string;
   readonly percentOff: number;
   readonly minSubtotalMinor: number;
   readonly maxUses?: number;
@@ -33,7 +36,7 @@ export function endOfDayIn(days: number, now = Date.now()): string {
 /** The create request for a draft, or undefined when the API would refuse it. */
 export function couponInput(draft: CouponDraft, now = Date.now()): CouponInput | undefined {
   const code = draft.code.trim().toUpperCase();
-  if (!/^[A-Z0-9]{4,20}$/.test(code)) return undefined;
+  if (!draft.automatic && !/^[A-Z0-9]{4,20}$/.test(code)) return undefined;
   if (!/^\d{1,2}$/.test(draft.percent.trim())) return undefined;
   const percentOff = Number(draft.percent.trim());
   if (percentOff < 1 || percentOff > 90) return undefined;
@@ -44,7 +47,7 @@ export function couponInput(draft: CouponDraft, now = Date.now()): CouponInput |
   const maxUses = uses === '' ? undefined : Number(uses);
   if (maxUses !== undefined && (maxUses < 1 || maxUses > 100_000)) return undefined;
   return {
-    code,
+    ...(draft.automatic ? { automatic: true as const } : { code }),
     percentOff,
     minSubtotalMinor: minimum,
     ...(maxUses === undefined ? {} : { maxUses }),

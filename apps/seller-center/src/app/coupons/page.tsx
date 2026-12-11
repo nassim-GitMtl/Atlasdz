@@ -78,7 +78,16 @@ export default async function Coupons({
                   {result.items.map((coupon) => (
                     <li key={coupon.id}>
                       <span>
-                        <strong dir="ltr">{coupon.code}</strong>
+                        <strong dir="ltr">
+                          {coupon.automatic
+                            ? lang(
+                                locale,
+                                'Remise automatique',
+                                'تخفيض تلقائي',
+                                'Automatic discount',
+                              )
+                            : coupon.code}
+                        </strong>
                         <span className="coupon-discount">−{coupon.percentOff} %</span>
                         <small>
                           {coupon.active

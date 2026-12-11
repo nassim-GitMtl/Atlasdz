@@ -10,7 +10,12 @@ export function DiscountRow({
   discount,
 }: {
   readonly discount:
-    | { readonly code: string; readonly percentOff: number; readonly amountMinor: number }
+    | {
+        readonly code: string;
+        readonly percentOff: number;
+        readonly amountMinor: number;
+        readonly automatic?: boolean | undefined;
+      }
     | null
     | undefined;
 }) {
@@ -19,7 +24,15 @@ export function DiscountRow({
   return (
     <View style={styles.row}>
       <Text style={[text.muted, styles.grow, styles.good]}>
-        {t.order.discount} {discount.code} (−{discount.percentOff} %)
+        {t.order.discount}{' '}
+        {discount.automatic
+          ? locale === 'ar'
+            ? 'تلقائي'
+            : locale === 'en'
+              ? 'automatic'
+              : 'automatique'
+          : discount.code}{' '}
+        (−{discount.percentOff} %)
       </Text>
       <Text style={[text.muted, styles.good]}>−{formatMoney(discount.amountMinor, locale)}</Text>
     </View>

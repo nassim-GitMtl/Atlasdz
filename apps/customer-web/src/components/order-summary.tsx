@@ -131,7 +131,13 @@ export function SellerSummary({
         {snapshot.discount && (
           <div className="order-totals__discount">
             <dt>
-              {t.discount} <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
+              {t.discount}{' '}
+              {snapshot.discount.automatic ? (
+                lang(locale, 'automatique', 'تلقائي', 'automatic')
+              ) : (
+                <bdi dir="ltr">{snapshot.discount.code}</bdi>
+              )}{' '}
+              (−
               {snapshot.discount.percentOff} %)
             </dt>
             <dd>

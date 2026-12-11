@@ -187,6 +187,46 @@ describe('transactional synthetic order routing', () => {
     await cancel(setup.repo, setup.customerId, order.sellerOrders[0]?.id as string);
   });
 
+  it('applies a shop automatic discount without a code, the best one winning', async () => {
+    const setup = await fixture();
+    await carts.setItem(setup.customerId, offer, { quantity: 1, expectedVersion: 0 });
+    const sellerId = (
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [
+        offer,
+      ])
+    ).rows[0]?.seller_id as string;
+    const coupons = new PostgresCouponRepository(pool);
+    // Automatic (owner, 2026-12-11): no code typed, applied to everyone; named by the server.
+    const auto = await coupons.create(
+      sellerId,
+      ids.adminUserId,
+      { automatic: true, percentOff: 10 },
+      randomUUID(),
+    );
+    assert.equal(auto.automatic, true);
+    assert.match(auto.code, /^AUTO[0-9A-F]{8}$/);
+    const quote = await setup.repo.createQuote(setup.customerId, 1, destination, contact);
+    const seller = quote.sellers[0];
+    assert.equal(seller?.discount?.percentOff, 10);
+    assert.equal(seller?.discount?.automatic, true);
+    // A typed code is still valid; the better of the two applies.
+    const code = await coupons.create(
+      sellerId,
+      ids.adminUserId,
+      { code: 'MIEUX20', percentOff: 20 },
+      randomUUID(),
+    );
+    const better = await setup.repo.createQuote(setup.customerId, 1, destination, contact, false, [
+      'MIEUX20',
+    ]);
+    assert.equal(better.sellers[0]?.discount?.code, 'MIEUX20');
+    assert.equal(better.sellers[0]?.discount?.automatic, undefined);
+    await coupons.setActive(sellerId, ids.adminUserId, code.id, false, randomUUID());
+    await coupons.setActive(sellerId, ids.adminUserId, auto.id, false, randomUUID());
+    const none = await setup.repo.createQuote(setup.customerId, 1, destination, contact);
+    assert.equal(none.sellers[0]?.discount ?? null, null);
+  });
+
   it('gives a one-use code to exactly one of two buyers placing at the same time', async () => {
     const sellerId = (
       await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [

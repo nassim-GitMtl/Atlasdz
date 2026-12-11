@@ -3461,3 +3461,46 @@ dd.checkout-summary__total {
 .categories-page__grid {
   margin-top: 16px;
 }
+
+/* Automatic shop discounts (owner, 2026-12-11): badge, product page box, cart line */
+.discount-badge {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 10px;
+  background: #c8341f;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 6px;
+}
+.product-card__discount {
+  display: block;
+  color: #b02a17;
+  font-size: 12px;
+  font-weight: 700;
+}
+.auto-discount {
+  display: grid;
+  gap: 2px;
+  border: 1px dashed #e89a2c;
+  background: #fff4e5;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.auto-discount strong {
+  color: #9a4b00;
+}
+.seller-cart-discount {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #b02a17;
+  font-weight: 700;
+}
+/* The automatic discount stays visible in the buy box (other boxes there are hidden). */
+.selected-offer > .auto-discount {
+  display: grid;
+  margin-bottom: 10px;
+}

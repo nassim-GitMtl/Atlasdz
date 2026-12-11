@@ -54,7 +54,17 @@ export async function readCartSnapshot(
           'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days,
             'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END,
           'variantId', o.variant_id,
-          'variantLabel', (SELECT v.label FROM catalog.product_variants v WHERE v.id = o.variant_id)
+          'variantLabel', (SELECT v.label FROM catalog.product_variants v WHERE v.id = o.variant_id),
+          -- The shop's best automatic discount, shown in the cart (owner, 2026-12-11).
+          'autoDiscount', (SELECT jsonb_build_object('percentOff', ac.percent_off,
+              'minSubtotalMinor', ac.min_subtotal_minor,
+              'endsAt', CASE WHEN ac.ends_at IS NULL THEN NULL ELSE
+                to_char(ac.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END)
+            FROM sellers.coupons ac
+            WHERE ac.seller_id = o.seller_id AND ac.automatic AND ac.active
+              AND (ac.ends_at IS NULL OR ac.ends_at > clock_timestamp())
+              AND (ac.max_uses IS NULL OR ac.used_count < ac.max_uses)
+            ORDER BY ac.percent_off DESC, ac.min_subtotal_minor LIMIT 1)
         ) ELSE NULL END,
         'lineSubtotalMinor', CASE WHEN ${PUBLIC} THEN ci.quantity::bigint * ${EFFECTIVE} ELSE NULL END
       ) ORDER BY ci.created_at, ci.offer_id) AS items,

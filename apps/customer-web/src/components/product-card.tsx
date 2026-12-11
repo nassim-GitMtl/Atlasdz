@@ -3,6 +3,7 @@ import type { CatalogProduct } from '@atlas/contracts';
 import { ProductPhoto } from './product-photo';
 import { FavoriteToggle } from './favorite-toggle';
 import { PromoPrice } from './promo-price';
+import { AutoDiscountBadge, autoDiscountLine } from './auto-discount';
 import { UnlessBlocked } from './hidden-context';
 import { bestOffer, formatMoney } from '@/lib/catalog-view';
 import { copy, localizedHref, text, type Locale, lang } from '@/lib/i18n';
@@ -18,6 +19,9 @@ export function ProductCard({
   const offer = bestOffer(product);
   const title = text(product.title, locale);
   const sellers = new Set(product.offers.map((item) => item.seller.id)).size;
+  // The shop's automatic discount (owner, 2026-12-11): a badge and a line under the price.
+  const discount =
+    offer.autoDiscount ?? product.offers.find((item) => item.autoDiscount)?.autoDiscount;
   return (
     <article className="product-card">
       <div className="product-card__visual">
@@ -35,6 +39,7 @@ export function ProductCard({
           {offer.availableQuantity === 0 && (
             <span className="stock-badge stock-badge--empty">{t.unavailable}</span>
           )}
+          {discount && <AutoDiscountBadge discount={discount} />}
         </Link>
         <FavoriteToggle slug={product.slug} title={title} locale={locale} />
       </div>
@@ -65,6 +70,9 @@ export function ProductCard({
             locale={locale}
             compact
           />
+          {discount && (
+            <span className="product-card__discount">{autoDiscountLine(discount, locale)}</span>
+          )}
           <span className="product-card__handling">
             {offer.preorder
               ? lang(locale, 'Précommande', 'طلب مسبق', 'Pre-order')

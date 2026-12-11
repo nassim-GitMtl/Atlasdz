@@ -4368,3 +4368,14 @@ fieldset,
   gap: 8px;
   flex-wrap: wrap;
 }
+.coupon-mode {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.coupon-mode legend {
+  font-weight: 700;
+  padding: 0 6px;
+}

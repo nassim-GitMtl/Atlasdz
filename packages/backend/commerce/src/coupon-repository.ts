@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { CreateSellerCouponInput, SellerCoupon } from '@atlas/contracts';
 import type { Pool } from 'pg';
 
@@ -17,7 +18,7 @@ const ISO = (column: string) =>
 const COUPON_JSON = `jsonb_build_object('id', id, 'code', code, 'percentOff', percent_off,
   'minSubtotalMinor', min_subtotal_minor, 'maxUses', max_uses, 'usedCount', used_count,
   'endsAt', CASE WHEN ends_at IS NULL THEN NULL ELSE ${ISO('ends_at')} END,
-  'active', active, 'createdAt', ${ISO('created_at')})`;
+  'active', active, 'automatic', automatic, 'createdAt', ${ISO('created_at')})`;
 
 /** A seller's own discount codes (created, listed, switched on or off; never deleted once used). */
 export class PostgresCouponRepository {
@@ -52,17 +53,20 @@ export class PostgresCouponRepository {
       );
       if ((count.rows[0]?.n ?? 0) >= COUPONS_PER_SELLER) throw new CouponError('LIMIT_REACHED');
       const inserted = await client.query<{ coupon: SellerCoupon }>(
-        `INSERT INTO sellers.coupons (seller_id, code, percent_off, min_subtotal_minor, max_uses, ends_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO sellers.coupons
+           (seller_id, code, percent_off, min_subtotal_minor, max_uses, ends_at, automatic)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (seller_id, code) DO NOTHING
          RETURNING ${COUPON_JSON} AS coupon`,
         [
           sellerId,
-          input.code,
+          // An automatic discount needs no code to share: the server names it.
+          input.code ?? `AUTO${randomBytes(4).toString('hex').toUpperCase()}`,
           input.percentOff,
           input.minSubtotalMinor ?? 0,
           input.maxUses ?? null,
           input.endsAt ?? null,
+          input.automatic === true,
         ],
       );
       const coupon = inserted.rows[0]?.coupon;

@@ -318,39 +318,45 @@ async function lockedTerms(
     const found = legal.rows.find((row) => row.id === group.sellerId)?.legal ?? null;
     group.sellerLegal = found === null ? null : SellerLegalSchema.parse(found);
   }
-  // Seller discount codes: a code takes a percentage off the items of each seller that has an
-  // active coupon with it (best one if several); every typed code must apply somewhere.
+  // Seller discounts: a typed code, or the shop's automatic discount (owner, 2026-12-11), takes a
+  // percentage off the items of that shop; the best eligible one applies. Every typed code must
+  // be valid for some shop in the cart.
   const codes = [...new Set(couponCodes.map((code) => code.trim().toUpperCase()))];
   for (const group of groups.values()) group.discount = null;
-  if (codes.length > 0) {
-    const coupons = await client.query<{
-      seller_id: string;
-      code: string;
-      percent_off: number;
-      min_subtotal_minor: string;
-    }>(
-      `SELECT seller_id, code, percent_off, min_subtotal_minor FROM sellers.coupons
-       WHERE seller_id = ANY($1::uuid[]) AND code = ANY($2::text[]) AND active
-         AND (ends_at IS NULL OR ends_at > clock_timestamp())
-         AND (max_uses IS NULL OR used_count < max_uses)
-       ORDER BY seller_id, percent_off DESC, code FOR UPDATE`,
-      [[...groups.keys()], codes],
+  const coupons = await client.query<{
+    seller_id: string;
+    code: string;
+    percent_off: number;
+    min_subtotal_minor: string;
+    automatic: boolean;
+  }>(
+    `SELECT seller_id, code, percent_off, min_subtotal_minor, automatic FROM sellers.coupons
+     WHERE seller_id = ANY($1::uuid[]) AND (code = ANY($2::text[]) OR automatic) AND active
+       AND (ends_at IS NULL OR ends_at > clock_timestamp())
+       AND (max_uses IS NULL OR used_count < max_uses)
+     ORDER BY seller_id, percent_off DESC, automatic DESC, code FOR UPDATE`,
+    [[...groups.keys()], codes],
+  );
+  const valid = new Set<string>();
+  for (const group of groups.values()) {
+    const eligible = coupons.rows.filter(
+      (row) =>
+        row.seller_id === group.sellerId &&
+        Number(row.min_subtotal_minor) <= group.itemsSubtotalMinor,
     );
-    const applied = new Set<string>();
-    for (const group of groups.values()) {
-      const coupon = coupons.rows.find(
-        (row) =>
-          row.seller_id === group.sellerId &&
-          Number(row.min_subtotal_minor) <= group.itemsSubtotalMinor,
-      );
-      if (!coupon) continue;
-      const amountMinor = Math.floor((group.itemsSubtotalMinor * coupon.percent_off) / 100);
-      group.discount = { code: coupon.code, percentOff: coupon.percent_off, amountMinor };
-      group.totalMinor -= amountMinor;
-      applied.add(coupon.code);
-    }
-    if (codes.some((code) => !applied.has(code))) throw new OrderWriteError('COUPON_INVALID');
+    for (const row of eligible) if (!row.automatic || codes.includes(row.code)) valid.add(row.code);
+    const coupon = eligible[0];
+    if (!coupon) continue;
+    const amountMinor = Math.floor((group.itemsSubtotalMinor * coupon.percent_off) / 100);
+    group.discount = {
+      code: coupon.code,
+      percentOff: coupon.percent_off,
+      amountMinor,
+      ...(coupon.automatic ? { automatic: true as const } : {}),
+    };
+    group.totalMinor -= amountMinor;
   }
+  if (codes.some((code) => !valid.has(code))) throw new OrderWriteError('COUPON_INVALID');
   return [...groups.values()]
     .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
     .map((group) => {

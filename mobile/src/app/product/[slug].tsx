@@ -196,6 +196,25 @@ export default function ProductScreen() {
                     : ''}
                 </Text>
               ) : null}
+              {offer.autoDiscount ? (
+                // The shop's automatic discount (owner, 2026-12-11), applied in the cart.
+                <Notice tone="info">
+                  {(() => {
+                    const d = offer.autoDiscount;
+                    const after =
+                      offer.priceMinor - Math.floor((offer.priceMinor * d.percentOff) / 100);
+                    const reached = d.minSubtotalMinor <= offer.priceMinor;
+                    const until = d.endsAt
+                      ? ` · ${fill(t.promo.until, { date: formatDate(d.endsAt, locale) })}`
+                      : '';
+                    return locale === 'ar'
+                      ? `−${d.percentOff} ٪ لدى ${offer.seller.name}: ${reached ? `${formatMoney(after, locale)} بعد التخفيض، تلقائيًا في السلة` : `تلقائيًا ابتداءً من ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`
+                      : locale === 'en'
+                        ? `−${d.percentOff}% at ${offer.seller.name}: ${reached ? `${formatMoney(after, locale)} after discount, applied in the cart` : `applied from ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`
+                        : `−${d.percentOff} % chez ${offer.seller.name} : ${reached ? `${formatMoney(after, locale)} après remise, appliquée au panier` : `appliquée dès ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`;
+                  })()}
+                </Notice>
+              ) : null}
               <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push(`/store/${offer.seller.slug}`)}

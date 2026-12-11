@@ -205,7 +205,12 @@ export function OrderDocument({
             <tr>
               <th scope="row" colSpan={3}>
                 {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')}{' '}
-                <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
+                {snapshot.discount.automatic ? (
+                  lang(locale, 'automatique', 'تلقائي', 'automatic')
+                ) : (
+                  <bdi dir="ltr">{snapshot.discount.code}</bdi>
+                )}{' '}
+                (−
                 {snapshot.discount.percentOff} %)
               </th>
               <td>

@@ -1,5 +1,5 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { couponAction } from '@/app/actions';
 import { copy, lang, type Locale } from '@/lib/i18n';
 
@@ -29,21 +29,58 @@ const failure = (locale: Locale, error: string) =>
 /** Create a discount code (a percentage off this shop's items, paid by the shop). */
 export function CreateCouponForm({ locale }: { readonly locale: Locale }) {
   const [state, action, pending] = useActionState(couponAction, {});
+  // « Automatique » (owner, 2026-12-11): applied to every customer and shown on the products.
+  const [mode, setMode] = useState<'automatic' | 'code'>('automatic');
   return (
     <form action={action} className="legal-form" key={state.done ?? 0}>
-      <div className="field">
-        <label htmlFor="coupon-code">{lang(locale, 'Code', 'الرمز', 'Code')}</label>
-        <input
-          id="coupon-code"
-          name="code"
-          required
-          minLength={4}
-          maxLength={20}
-          pattern="[A-Za-z0-9]{4,20}"
-          dir="ltr"
-          autoCapitalize="characters"
-        />
-      </div>
+      <fieldset className="coupon-mode">
+        <legend>{lang(locale, 'Type de remise', 'نوع التخفيض', 'Discount type')}</legend>
+        <label className="check-line">
+          <input
+            type="radio"
+            name="mode"
+            value="automatic"
+            checked={mode === 'automatic'}
+            onChange={() => setMode('automatic')}
+          />
+          {lang(
+            locale,
+            'Automatique : appliquée à tous les clients, sans code, et affichée sur vos produits',
+            'تلقائي: يُطبق على كل الزبائن دون رمز ويظهر على منتجاتك',
+            'Automatic: applied to every customer, no code, and shown on your products',
+          )}
+        </label>
+        <label className="check-line">
+          <input
+            type="radio"
+            name="mode"
+            value="code"
+            checked={mode === 'code'}
+            onChange={() => setMode('code')}
+          />
+          {lang(
+            locale,
+            'Avec code : à partager (WhatsApp, Facebook), saisi par le client',
+            'برمز: للمشاركة (واتساب، فيسبوك)، يُدخله الزبون',
+            'With a code: to share (WhatsApp, Facebook), typed by the customer',
+          )}
+        </label>
+      </fieldset>
+      {mode === 'code' && (
+        <div className="field">
+          <label htmlFor="coupon-code">{lang(locale, 'Code', 'الرمز', 'Code')}</label>
+          <input
+            id="coupon-code"
+            name="code"
+            required
+            minLength={4}
+            maxLength={20}
+            pattern="[A-Za-z0-9]{4,20}"
+            dir="ltr"
+            autoCapitalize="characters"
+          />
+        </div>
+      )}
       <div className="field">
         <label htmlFor="coupon-percent">
           {lang(locale, 'Réduction (%)', 'التخفيض (%)', 'Discount (%)')}

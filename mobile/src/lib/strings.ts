@@ -499,6 +499,7 @@ const fr = {
     full: 'L’équipe compte déjà 10 membres.',
   },
   coupons: {
+    automaticLabel: 'Remise automatique',
     title: 'Codes promo',
     intro:
       'Un code retire un pourcentage du montant de vos articles dans une commande (hors livraison). La réduction est à votre charge et figure sur la commande.',
@@ -1365,6 +1366,7 @@ const ar: Strings = {
     full: 'يضم الفريق 10 أعضاء بالفعل.',
   },
   coupons: {
+    automaticLabel: 'تخفيض تلقائي',
     title: 'رموز التخفيض',
     intro:
       'يخصم الرمز نسبة من مبلغ منتجاتك في الطلب (دون التوصيل). التخفيض على حسابك ويظهر في الطلب.',
@@ -2221,6 +2223,7 @@ const en: Strings = {
     full: 'The team already has 10 members.',
   },
   coupons: {
+    automaticLabel: 'Automatic discount',
     title: 'Discount codes',
     intro:
       'A code takes a percentage off your items in an order (not delivery). You fund the discount; it is shown on the order.',

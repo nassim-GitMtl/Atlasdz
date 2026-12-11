@@ -42,6 +42,7 @@ function VisibleProductCard({ product }: { readonly product: CatalogProduct }) {
       meta={meta}
       from={product.offers.length > 1}
       regularPriceMinor={promoted?.regularPriceMinor ?? null}
+      autoPercent={product.offers.find((offer) => offer.autoDiscount)?.autoDiscount?.percentOff}
     />
   );
 }
@@ -53,6 +54,7 @@ export function SummaryCard({
   compact = false,
   from = true,
   regularPriceMinor = null,
+  autoPercent,
 }: {
   readonly item: ProductSummary;
   readonly meta?: string | undefined;
@@ -60,6 +62,8 @@ export function SummaryCard({
   /** Several offers: the price shown is the lowest one. */
   readonly from?: boolean;
   readonly regularPriceMinor?: number | null;
+  /** The shop's automatic discount (owner, 2026-12-11), applied in the cart. */
+  readonly autoPercent?: number | undefined;
 }) {
   const { t, locale } = useI18n();
   const title = localized(item.title, locale);
@@ -90,6 +94,15 @@ export function SummaryCard({
               <Text style={styles.regular}>{formatMoney(regularPriceMinor, locale)}</Text>
             </View>
           ) : null}
+          {autoPercent ? (
+            <Text style={styles.autoDiscount}>
+              {locale === 'ar'
+                ? `−${autoPercent} ٪ في السلة`
+                : locale === 'en'
+                  ? `−${autoPercent}% in the cart`
+                  : `−${autoPercent} % au panier`}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       <FavoriteButton item={item} floating />
@@ -98,6 +111,7 @@ export function SummaryCard({
 }
 
 const styles = StyleSheet.create({
+  autoDiscount: { fontSize: 12, fontWeight: '800', color: '#b02a17' },
   card: { flex: 1, backgroundColor: colors.card },
   compact: { width: 150, flex: 0 },
   image: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: colors.surface },

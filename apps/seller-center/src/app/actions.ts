@@ -315,8 +315,10 @@ export async function couponAction(state: CouponState, form: FormData): Promise<
       const minimum = text('minimum') ? moneyToMinor(text('minimum')) : 0;
       const uses = text('maxUses');
       const ends = text('endsAt');
+      // « Automatique »: applied to every customer, no code (owner, 2026-12-11).
+      const automatic = form.get('mode') === 'automatic';
       const input = CreateSellerCouponInputSchema.safeParse({
-        code: text('code'),
+        ...(automatic ? { automatic: true } : { code: text('code') }),
         percentOff: Number(text('percentOff')),
         minSubtotalMinor: minimum,
         ...(uses ? { maxUses: Number(uses) } : {}),

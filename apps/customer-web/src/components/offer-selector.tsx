@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHidden } from './hidden-context';
 import { PromoPrice } from './promo-price';
+import { AutoDiscountNote } from './auto-discount';
 import { VerifiedBadge } from './verified-badge';
 
 import { VARIANT_KIND_LABELS, type CatalogProduct } from '@atlas/contracts';
@@ -204,6 +205,14 @@ export function OfferSelector({
           <span>{t.offerTotal}</span>
           <strong dir="ltr">{formatMoney(offerTotal(selected), locale)}</strong>
         </div>
+        {selected.autoDiscount && (
+          <AutoDiscountNote
+            discount={selected.autoDiscount}
+            priceMinor={selected.priceMinor}
+            sellerName={selected.seller.name}
+            locale={locale}
+          />
+        )}
         {/* The main action sits with the price; the shop is a secondary link. */}
         <AddCartForm
           key={selected.id}

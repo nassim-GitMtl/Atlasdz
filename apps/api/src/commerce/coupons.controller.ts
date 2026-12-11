@@ -57,6 +57,11 @@ export class SellerCouponsController {
     const actor = seller(req);
     const input = CreateSellerCouponInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    // A code to share needs its code; an automatic discount is named by the server.
+    if (!input.data.automatic && !input.data.code)
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'code', reason: 'REQUIRED' }],
+      });
     if (input.data.endsAt && new Date(input.data.endsAt).getTime() <= Date.now())
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [{ path: 'endsAt', reason: 'PAST' }],

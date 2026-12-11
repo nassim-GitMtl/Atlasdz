@@ -161,6 +161,25 @@ export default async function HomePage({
           locale={locale}
           title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
         />
+        {(() => {
+          // « Promotions du jour » (owner, 2026-12-11): only products with a real running
+          // promotion price or a shop's automatic discount.
+          const deals = page.items
+            .filter((product) =>
+              product.offers.some((offer) => offer.autoDiscount || offer.regularPriceMinor),
+            )
+            .slice(0, 8);
+          return deals.length ? (
+            <section className="home-section home-section--products" aria-labelledby="deals-title">
+              <div className="section-heading">
+                <h2 id="deals-title">
+                  {lang(locale, 'Promotions du jour', 'عروض اليوم', 'Today’s deals')}
+                </h2>
+              </div>
+              <ProductGrid locale={locale} products={deals} />
+            </section>
+          ) : null;
+        })()}
         <section className="home-section home-section--products" aria-labelledby="catalog-title">
           <div className="section-heading">
             <h2 id="catalog-title">

@@ -184,6 +184,40 @@ export default async function CartPage({
                               <bdi>{formatMoney(group.subtotalMinor, locale)}</bdi>
                             </strong>
                           </p>
+                          {(() => {
+                            // The shop's automatic discount, applied at checkout without a code.
+                            const discount = group.lines.find((line) => line.offer?.autoDiscount)
+                              ?.offer?.autoDiscount;
+                            if (!discount) return null;
+                            const reached = group.subtotalMinor >= discount.minSubtotalMinor;
+                            const amount = Math.floor(
+                              (group.subtotalMinor * discount.percentOff) / 100,
+                            );
+                            return (
+                              <p className="seller-cart-discount">
+                                <span>
+                                  {lang(
+                                    locale,
+                                    `Remise automatique −${discount.percentOff} %`,
+                                    `تخفيض تلقائي −${discount.percentOff} ٪`,
+                                    `Automatic discount −${discount.percentOff}%`,
+                                  )}
+                                </span>
+                                <strong>
+                                  {reached ? (
+                                    <bdi>−{formatMoney(amount, locale)}</bdi>
+                                  ) : (
+                                    lang(
+                                      locale,
+                                      `dès ${formatMoney(discount.minSubtotalMinor, locale)}`,
+                                      `ابتداءً من ${formatMoney(discount.minSubtotalMinor, locale)}`,
+                                      `from ${formatMoney(discount.minSubtotalMinor, locale)}`,
+                                    )
+                                  )}
+                                </strong>
+                              </p>
+                            );
+                          })()}
                           <p className="seller-cart-shipping">{t.sellerShipping}</p>
                         </div>
                       )}

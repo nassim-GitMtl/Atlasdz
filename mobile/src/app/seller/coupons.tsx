@@ -115,7 +115,7 @@ function CouponCard({
     <Card>
       <View style={styles.row}>
         <Text style={[text.heading, styles.code]} numberOfLines={1}>
-          {coupon.code}
+          {coupon.automatic ? t.coupons.automaticLabel : coupon.code}
         </Text>
         <Text style={text.price}>−{coupon.percentOff} %</Text>
       </View>
@@ -138,8 +138,11 @@ function CouponCard({
 }
 
 function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
   const session = useSession();
+  const [automatic, setAutomatic] = useState(true);
   const [code, setCode] = useState('');
   const [percent, setPercent] = useState('');
   const [minimum, setMinimum] = useState('');
@@ -148,7 +151,7 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
-  const input = couponInput({ code, percent, minimum, maxUses, days });
+  const input = couponInput({ automatic, code, percent, minimum, maxUses, days });
   const edit = (set: (value: string) => void) => (value: string) => {
     set(value);
     setCreated(null);
@@ -160,7 +163,7 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
     setFailure(null);
     try {
       await session.request('/api/v1/seller/coupons', { body: input });
-      setCreated(input.code);
+      setCreated(input.code ?? '−' + input.percentOff + ' %');
       setCode('');
       setPercent('');
       setMinimum('');
@@ -177,14 +180,40 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
   return (
     <Card>
       <Text style={text.heading}>{t.coupons.newTitle}</Text>
-      <Field
-        label={t.coupons.code}
-        value={code}
-        onChangeText={edit((value) => setCode(value.toUpperCase()))}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={20}
+      <Segmented<'auto' | 'code'>
+        options={[
+          ['auto', words('Automatique', 'تلقائي', 'Automatic')],
+          ['code', words('Avec code', 'برمز', 'With a code')],
+        ]}
+        value={automatic ? 'auto' : 'code'}
+        onChange={(value) => {
+          setAutomatic(value === 'auto');
+          setCreated(null);
+        }}
       />
+      <Text style={text.muted}>
+        {automatic
+          ? words(
+              'Appliquée à tous les clients sans code, et affichée sur vos produits.',
+              'يُطبق على كل الزبائن دون رمز ويظهر على منتجاتك.',
+              'Applied to every customer without a code, and shown on your products.',
+            )
+          : words(
+              'Un code à partager (WhatsApp, Facebook), saisi par le client.',
+              'رمز للمشاركة (واتساب، فيسبوك) يُدخله الزبون.',
+              'A code to share (WhatsApp, Facebook), typed by the customer.',
+            )}
+      </Text>
+      {automatic ? null : (
+        <Field
+          label={t.coupons.code}
+          value={code}
+          onChangeText={edit((value) => setCode(value.toUpperCase()))}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={20}
+        />
+      )}
       <Field
         label={t.coupons.percent}
         value={percent}

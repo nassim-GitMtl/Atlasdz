@@ -130,7 +130,16 @@ const publicProducts = (offerLimit = 50) => `
       'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days, 'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END,
       'regularPriceMinor', CASE WHEN o.promo_active THEN o.price_minor END,
       'promotionEndsAt', CASE WHEN o.promo_active THEN ${utcIso('o.promo_ends_at')} END,
-      'variantId', o.variant_id, 'variantLabel', o.variant_label
+      'variantId', o.variant_id, 'variantLabel', o.variant_label,
+      -- The shop's best automatic discount, shown on its products (owner, 2026-12-11).
+      'autoDiscount', (SELECT jsonb_build_object('percentOff', ac.percent_off,
+          'minSubtotalMinor', ac.min_subtotal_minor,
+          'endsAt', CASE WHEN ac.ends_at IS NULL THEN NULL ELSE ${utcIso('ac.ends_at')} END)
+        FROM sellers.coupons ac
+        WHERE ac.seller_id = o.seller_id AND ac.automatic AND ac.active
+          AND (ac.ends_at IS NULL OR ac.ends_at > clock_timestamp())
+          AND (ac.max_uses IS NULL OR ac.used_count < ac.max_uses)
+        ORDER BY ac.percent_off DESC, ac.min_subtotal_minor LIMIT 1)
     ) ORDER BY o.effective_price, o.id) AS items,
       min(o.effective_price + o.delivery_fee_minor) AS best_total,
       min(o.effective_price) AS best_price,

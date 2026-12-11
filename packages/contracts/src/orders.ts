@@ -169,6 +169,8 @@ export const SellerOrderSnapshotSchema = z
         code: CouponCodeSchema,
         percentOff: z.number().int().min(1).max(90),
         amountMinor: z.number().int().min(0).max(2_000_000_000),
+        /** Applied without a code (the shop's automatic discount). */
+        automatic: z.literal(true).optional(),
       })
       .strict()
       .nullish(),
@@ -382,12 +384,16 @@ export const SellerCouponSchema = z
     usedCount: z.number().int().min(0),
     endsAt: IsoTimestampSchema.nullable(),
     active: z.boolean(),
+    /** Applied to every customer without a code (owner, 2026-12-11). */
+    automatic: z.boolean(),
     createdAt: IsoTimestampSchema,
   })
   .strict();
 export const CreateSellerCouponInputSchema = z
   .object({
-    code: CouponCodeSchema,
+    /** Required for a code to share; an automatic discount gets one made by the server. */
+    code: CouponCodeSchema.optional(),
+    automatic: z.boolean().optional(),
     percentOff: z.number().int().min(1).max(90),
     minSubtotalMinor: z.number().int().min(0).max(2_000_000_000).optional(),
     maxUses: z.number().int().min(1).max(100_000).nullable().optional(),

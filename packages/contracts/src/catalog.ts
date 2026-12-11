@@ -161,6 +161,18 @@ export const CatalogOfferSchema = z
     /** Set only while a promotion runs: the seller's regular price and when the offer ends. */
     regularPriceMinor: MoneyMinorSchema.nullish(),
     promotionEndsAt: IsoTimestampSchema.nullish(),
+    /**
+     * The shop's best automatic discount (owner, 2026-12-11): taken off at checkout without a
+     * code, from minSubtotalMinor of this shop's items, until endsAt.
+     */
+    autoDiscount: z
+      .object({
+        percentOff: z.number().int().min(1).max(90),
+        minSubtotalMinor: z.number().int().min(0),
+        endsAt: IsoTimestampSchema.nullable(),
+      })
+      .strict()
+      .nullish(),
     /** The option this offer sells (absent for products without options). */
     variantId: UuidSchema.optional(),
     variantLabel: VariantLabelSchema.nullish(),
