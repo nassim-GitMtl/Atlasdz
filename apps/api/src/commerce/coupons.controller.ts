@@ -94,3 +94,38 @@ export class SellerCouponsController {
     );
   }
 }
+
+/** Staff create a discount for a shop (owner, 2026-12-11: admin edits everything on shops). */
+@Controller('api/v1/admin/sellers/:sellerId/coupons')
+export class AdminSellerCouponsController {
+  public constructor(@Inject(SELLER_COUPONS) private readonly coupons: CouponsPort) {}
+
+  @Post()
+  @HttpCode(201)
+  @RequirePermission('catalog.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.sellers.coupons.create')
+  public async create(
+    @Req() req: Request,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = getRequestPrincipal(req);
+    if (principal.actorType !== 'staff' || principal.scope.type !== 'GLOBAL')
+      throw new SafeApplicationError('FORBIDDEN');
+    if (!UuidSchema.safeParse(sellerId).success)
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const input = CreateSellerCouponInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    if (!input.data.automatic && !input.data.code)
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'code', reason: 'REQUIRED' }],
+      });
+    if (input.data.endsAt && new Date(input.data.endsAt).getTime() <= Date.now())
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'endsAt', reason: 'PAST' }],
+      });
+    return mapped(() =>
+      this.coupons.create(sellerId, principal.userId, input.data, req.correlationId, 'staff'),
+    );
+  }
+}

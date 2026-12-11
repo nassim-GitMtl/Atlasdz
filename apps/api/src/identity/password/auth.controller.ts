@@ -580,6 +580,91 @@ export class AdminSellersController {
     return { items: await this.identity.listPendingSellers() };
   }
 
+  /** Staff edit what the shop itself can edit (owner, 2026-12-11): WhatsApp, legal, holiday. */
+  @Post(':sellerId/whatsapp')
+  @HttpCode(200)
+  @RequirePermission('seller.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.sellers.whatsapp')
+  public async whatsapp(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = this.staffActor(request, sellerId);
+    const raw = object(body, ['phone'])['phone'];
+    let phone: string | null = null;
+    if (raw !== null) {
+      if (typeof raw !== 'string') invalid('phone', 'INVALID');
+      let digits = raw.replace(/\D/g, '');
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0') && digits.length === 10) digits = `213${digits.slice(1)}`;
+      if (!/^213[5-7][0-9]{8}$/.test(digits)) invalid('phone', 'INVALID');
+      phone = digits;
+    }
+    await this.sellerExists(sellerId);
+    await this.identity.setSellerWhatsapp(sellerId, phone, actor);
+    return { whatsapp: phone };
+  }
+
+  @Post(':sellerId/legal')
+  @HttpCode(200)
+  @RequirePermission('seller.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.sellers.legal')
+  public async legal(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = this.staffActor(request, sellerId);
+    const parsed = SellerLegalSchema.safeParse(body);
+    if (!parsed.success) invalid('legal', 'INVALID');
+    await this.sellerExists(sellerId);
+    await this.identity.setSellerLegal(sellerId, parsed.data, actor);
+    return { legal: parsed.data };
+  }
+
+  @Post(':sellerId/holiday')
+  @HttpCode(200)
+  @RequirePermission('seller.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.sellers.holiday')
+  public async holiday(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = this.staffActor(request, sellerId);
+    const parsed = SellerHolidayInputSchema.safeParse(body);
+    if (!parsed.success) invalid('until', 'INVALID');
+    const until = parsed.data.until;
+    if (until !== null) {
+      const at = Date.parse(until);
+      if (!(at > Date.now() + 60_000) || at > Date.now() + 60 * 86_400_000)
+        invalid('until', 'RANGE');
+    }
+    await this.sellerExists(sellerId);
+    await this.identity.setSellerHoliday(sellerId, until, actor);
+    return { holidayUntil: until };
+  }
+
+  private staffActor(request: AuthenticatedRequest & CorrelatedRequest, sellerId: string) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'staff') throw new SafeApplicationError('FORBIDDEN');
+    if (!UuidSchema.safeParse(sellerId).success) {
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    }
+    return {
+      actorUserId: principal.userId,
+      correlationId: request.correlationId,
+      actorType: 'staff' as const,
+    };
+  }
+
+  private async sellerExists(sellerId: string) {
+    if ((await this.identity.sellerStatus(sellerId)) === null) {
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    }
+  }
+
   @Post(':sellerId/review')
   @HttpCode(200)
   @RequirePermission('seller.approve', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })

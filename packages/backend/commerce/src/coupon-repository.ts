@@ -38,6 +38,7 @@ export class PostgresCouponRepository {
     actorId: string,
     input: CreateSellerCouponInput,
     correlationId: string,
+    actorType: 'seller_user' | 'staff' = 'seller_user',
   ): Promise<SellerCoupon> {
     const client = await this.pool.connect();
     try {
@@ -82,6 +83,7 @@ export class PostgresCouponRepository {
           code: coupon.code,
           percentOff: coupon.percentOff,
         },
+        actorType,
       );
       await client.query('COMMIT');
       return coupon;
@@ -138,12 +140,13 @@ export class PostgresCouponRepository {
     action: string,
     correlationId: string,
     after: Record<string, unknown>,
+    actorType: 'seller_user' | 'staff' = 'seller_user',
   ) {
     await client.query(
       `INSERT INTO platform.audit_events
          (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
           correlation_id, after_data)
-       VALUES ('seller_user', $1, $2, $3, 'SUCCEEDED', 'seller_coupon', $4, $5, $6)`,
+       VALUES ($7, $1, $2, $3, 'SUCCEEDED', 'seller_coupon', $4, $5, $6)`,
       [
         actorId,
         JSON.stringify({ type: 'SELLER', id: sellerId }),
@@ -151,6 +154,7 @@ export class PostgresCouponRepository {
         couponId,
         correlationId,
         JSON.stringify(after),
+        actorType,
       ],
     );
   }

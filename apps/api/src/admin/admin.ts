@@ -499,9 +499,16 @@ export class AccountAdminService {
         taxId: string;
       } | null;
       verification: { verifiedAt: string; verifiedBy: string | null; current: boolean } | null;
+      whatsapp_phone: string | null;
+      holiday_until: Date | null;
+      legal_address: string | null;
+      contact_phone: string | null;
+      contact_email: string | null;
     }>(
       `SELECT s.id, s.slug, s.name, s.status, s.suspended_reason, s.description_fr,
-         s.description_ar, s.created_at, s.closed_at,
+         s.description_ar, s.created_at, s.closed_at, s.whatsapp_phone,
+         CASE WHEN s.holiday_until > now() THEN s.holiday_until END AS holiday_until,
+         s.legal_address, s.contact_phone, s.contact_email,
          CASE WHEN s.legal_name IS NOT NULL AND s.register_kind IS NOT NULL
            AND s.register_number IS NOT NULL AND s.tax_id IS NOT NULL
            THEN jsonb_build_object('legalName', s.legal_name, 'registerKind', s.register_kind,
@@ -561,17 +568,29 @@ export class AccountAdminService {
         fee: number;
         cod_collector: string;
         version: number;
+        wilaya_code: string;
+        wilaya_name: string;
+        use_wilaya_rate: boolean;
+        stop_desk_fee: number | null;
+        min_days: number | null;
+        max_days: number | null;
       }>(
+        // Every place the shop has, communes with their wilaya so staff see them grouped.
         `SELECT w.id AS destination_id, 'WILAYA' AS kind, w.code || ' ' || w.name_fr AS name,
-           r.enabled, r.shipping_fee_minor AS fee, r.cod_collector, r.row_version AS version
+           r.enabled, r.shipping_fee_minor AS fee, r.cod_collector, r.row_version AS version,
+           w.code AS wilaya_code, w.name_fr AS wilaya_name, false AS use_wilaya_rate,
+           r.stop_desk_fee_minor AS stop_desk_fee, r.delivery_min_days AS min_days,
+           r.delivery_max_days AS max_days
          FROM sellers.wilaya_delivery_rates r JOIN locations.wilayas w ON w.id = r.wilaya_id
          WHERE r.seller_id = $1
          UNION ALL
          SELECT c.id, 'COMMUNE', c.name_fr, r.enabled, r.shipping_fee_minor, r.cod_collector,
-           r.row_version
+           r.row_version, w.code, w.name_fr, r.use_wilaya_rate, NULL, r.delivery_min_days,
+           r.delivery_max_days
          FROM sellers.delivery_rates r JOIN locations.communes c ON c.id = r.commune_id
+           JOIN locations.wilayas w ON w.id = c.wilaya_id
          WHERE r.seller_id = $1
-         ORDER BY 2 DESC, 3 LIMIT 500`,
+         ORDER BY 8, 2 DESC, 3 LIMIT 3000`,
         [sellerId],
       ),
     ]);
@@ -678,6 +697,11 @@ export class AccountAdminService {
         shippingFeeMinor: r.fee,
         codCollector: r.cod_collector,
         version: r.version,
+        wilaya: { code: r.wilaya_code, name: r.wilaya_name },
+        useWilayaRate: r.use_wilaya_rate,
+        stopDeskFeeMinor: r.stop_desk_fee,
+        deliveryDays:
+          r.min_days !== null && r.max_days !== null ? { min: r.min_days, max: r.max_days } : null,
       })),
       seller: {
         sellerId: row.id,
@@ -691,6 +715,14 @@ export class AccountAdminService {
         /** Declared register and NIF, and the staff check of them (verified badge). */
         legal: row.legal,
         verification: row.verification,
+        /** What the shop edits itself, editable by staff too (owner, 2026-12-11). */
+        whatsapp: row.whatsapp_phone,
+        holidayUntil: row.holiday_until?.toISOString() ?? null,
+        contact: {
+          address: row.legal_address,
+          phone: row.contact_phone,
+          email: row.contact_email,
+        },
       },
       users: users.rows.map((u) => ({
         userId: u.id,

@@ -1,4 +1,9 @@
-import { SellerTermsSchema, StaffInboxSchema, type SellerTermsInput } from '@atlas/contracts';
+import {
+  SellerTermsSchema,
+  StaffInboxSchema,
+  type SellerLegal,
+  type SellerTermsInput,
+} from '@atlas/contracts';
 import {
   PlacesSchema,
   RevenueReportSchema,
@@ -180,6 +185,15 @@ const SellerDetail = z.object({
       })
       .nullable()
       .optional(),
+    whatsapp: z.string().nullable().optional(),
+    holidayUntil: z.string().nullable().optional(),
+    contact: z
+      .object({
+        address: z.string().nullable(),
+        phone: z.string().nullable(),
+        email: z.string().nullable(),
+      })
+      .optional(),
     verification: z
       .object({
         verifiedAt: z.string(),
@@ -271,6 +285,10 @@ const SellerDetail = z.object({
         shippingFeeMinor: z.number(),
         codCollector: z.enum(['SELLER', 'SELLER_COURIER']),
         version: z.number(),
+        wilaya: z.object({ code: z.string(), name: z.string() }).optional(),
+        useWilayaRate: z.boolean().optional(),
+        stopDeskFeeMinor: z.number().nullable().optional(),
+        deliveryDays: z.object({ min: z.number(), max: z.number() }).nullable().optional(),
       }),
     )
     .optional(),
@@ -415,6 +433,46 @@ export const setOfferTerms = (
   id: string,
   terms: { priceMinor: number; availableQuantity: number; expectedVersion: number },
 ) => call(`/api/v1/admin/offers/${path(id)}/terms`, Done, token, terms);
+/** Staff edit what the shop itself edits (owner, 2026-12-11). */
+export const adminSetSellerWhatsapp = (token: string, sellerId: string, phone: string | null) =>
+  call(
+    `/api/v1/admin/sellers/${path(sellerId)}/whatsapp`,
+    z.object({ whatsapp: z.string().nullable() }),
+    token,
+    { phone },
+  );
+export const adminSetSellerHoliday = (token: string, sellerId: string, until: string | null) =>
+  call(
+    `/api/v1/admin/sellers/${path(sellerId)}/holiday`,
+    z.object({ holidayUntil: z.string().nullable() }),
+    token,
+    { until },
+  );
+export const adminSetSellerLegal = (token: string, sellerId: string, legal: SellerLegal) =>
+  call(
+    `/api/v1/admin/sellers/${path(sellerId)}/legal`,
+    z.object({ legal: z.unknown() }),
+    token,
+    legal,
+  );
+export const adminCreateCoupon = (
+  token: string,
+  sellerId: string,
+  input: {
+    code?: string;
+    automatic?: true;
+    percentOff: number;
+    minSubtotalMinor: number;
+    maxUses: number | null;
+    endsAt: string | null;
+  },
+) =>
+  call(
+    `/api/v1/admin/sellers/${path(sellerId)}/coupons`,
+    z.object({ id: z.string() }).loose(),
+    token,
+    input,
+  );
 export const setSellerDeliveryRate = (
   token: string,
   sellerId: string,
@@ -424,6 +482,8 @@ export const setSellerDeliveryRate = (
     enabled: boolean;
     shippingFeeMinor: number;
     codCollector: 'SELLER' | 'SELLER_COURIER';
+    useWilayaRate?: boolean;
+    deliveryDays?: { min: number; max: number } | null;
   },
 ) =>
   call(

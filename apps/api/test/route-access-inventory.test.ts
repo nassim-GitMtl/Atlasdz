@@ -112,6 +112,7 @@ describe('route access inventory', () => {
       'AdminReportsController.resolve:permission-protected',
       'AdminReviewsController.list:permission-protected',
       'AdminReviewsController.moderate:permission-protected',
+      'AdminSellerCouponsController.create:permission-protected',
       'AdminSupportController.act:permission-protected',
       'AdminSupportController.get:permission-protected',
       'AdminSupportController.list:permission-protected',

@@ -106,6 +106,7 @@ import { PushDevicesController } from './notifications/push-devices.controller.j
 import {
   SELLER_COUPONS,
   SellerCouponsController,
+  AdminSellerCouponsController,
   type CouponsPort,
 } from './commerce/coupons.controller.js';
 import {
@@ -384,6 +385,7 @@ export class AppModule {
         AdminReportsController,
         SellerOrderNotesController,
         SellerCouponsController,
+        AdminSellerCouponsController,
         PushDevicesController,
         SupportController,
         AdminSupportController,

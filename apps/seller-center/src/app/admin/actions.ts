@@ -44,7 +44,13 @@ import {
   refreshPlatformCourier,
   removePlatformCourier,
   saveDeliveryFees,
+  adminSetSellerWhatsapp,
+  adminSetSellerHoliday,
+  adminSetSellerLegal,
+  adminCreateCoupon,
 } from '@/lib/admin';
+import { legalFromForm } from '@/lib/legal';
+import { whatsappNumber } from '@/lib/whatsapp';
 import { setAutoApprove } from '@/lib/api';
 import { parseDinars, parseStock } from '@/lib/quick-edit';
 import { trustedMutationOrigin } from '@/lib/security';
@@ -612,4 +618,130 @@ export async function subscriptionDecisionAction(
   if (!UUID.test(id)) return { error: 'invalid' };
   const approve = str(form, 'decision') === 'approve';
   return run((token) => decideSubscription(token, id, approve, str(form, 'reason') || undefined));
+}
+
+/* Staff edit everything a shop edits itself (owner, 2026-12-11). */
+
+export async function adminWhatsappAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const raw = form.get('remove') === '1' ? '' : str(form, 'phone');
+  const phone = raw ? whatsappNumber(raw) : null;
+  if (!UUID.test(sellerId) || (raw && !phone)) return { error: 'invalid' };
+  return run((token) => adminSetSellerWhatsapp(token, sellerId, phone));
+}
+
+export async function adminHolidayAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  let until: string | null = null;
+  if (form.get('reopen') !== '1') {
+    const day = str(form, 'until');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: 'invalid' };
+    until = new Date(`${day}T23:59:00+01:00`).toISOString();
+  }
+  if (!UUID.test(sellerId)) return { error: 'invalid' };
+  return run((token) => adminSetSellerHoliday(token, sellerId, until));
+}
+
+export async function adminLegalAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const legal = legalFromForm(form);
+  if (!UUID.test(sellerId) || !legal) return { error: 'invalid' };
+  return run((token) => adminSetSellerLegal(token, sellerId, legal));
+}
+
+export async function adminCouponAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const automatic = str(form, 'mode') === 'automatic';
+  const code = str(form, 'code').toUpperCase();
+  const percentOff = Number(str(form, 'percentOff'));
+  const min = str(form, 'min');
+  const minSubtotalMinor = min ? parseDinars(min) : 0;
+  const uses = str(form, 'maxUses');
+  const maxUses = uses ? Number(uses) : null;
+  const day = str(form, 'endsAt');
+  const endsAt = day ? new Date(`${day}T23:59:00+01:00`).toISOString() : null;
+  if (
+    !UUID.test(sellerId) ||
+    !Number.isInteger(percentOff) ||
+    percentOff < 1 ||
+    percentOff > 90 ||
+    minSubtotalMinor === undefined ||
+    (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) ||
+    (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) ||
+    (!automatic && !/^[A-Z0-9_-]{3,32}$/.test(code))
+  )
+    return { error: 'invalid' };
+  return run((token) =>
+    adminCreateCoupon(token, sellerId, {
+      ...(automatic ? { automatic: true as const } : { code }),
+      percentOff,
+      minSubtotalMinor,
+      maxUses,
+      endsAt,
+    }),
+  );
+}
+
+export interface DeliveryBulkState extends AdminState {
+  readonly saved?: number;
+  readonly failed?: number;
+}
+
+/** Several delivery places at once (« Enregistrer tout »): each one saved, failures counted. */
+export async function deliveryBulkAction(
+  _s: DeliveryBulkState,
+  form: FormData,
+): Promise<DeliveryBulkState> {
+  const sellerId = str(form, 'sellerId');
+  let changes: unknown;
+  try {
+    changes = JSON.parse(str(form, 'changes'));
+  } catch {
+    return { error: 'invalid' };
+  }
+  if (!UUID.test(sellerId) || !Array.isArray(changes) || changes.length > 3000)
+    return { error: 'invalid' };
+  const valid = changes.filter(
+    (
+      c,
+    ): c is {
+      destinationId: string;
+      version: number;
+      enabled: boolean;
+      shippingFeeMinor: number;
+      codCollector: 'SELLER' | 'SELLER_COURIER';
+      useWilayaRate?: boolean;
+      deliveryDays?: { min: number; max: number } | null;
+    } =>
+      typeof c === 'object' &&
+      c !== null &&
+      UUID.test(String((c as { destinationId?: unknown }).destinationId)) &&
+      Number.isSafeInteger((c as { version?: unknown }).version) &&
+      typeof (c as { enabled?: unknown }).enabled === 'boolean' &&
+      Number.isSafeInteger((c as { shippingFeeMinor?: unknown }).shippingFeeMinor) &&
+      (c as { shippingFeeMinor: number }).shippingFeeMinor >= 0,
+  );
+  if (valid.length !== changes.length) return { error: 'invalid' };
+  let saved = 0;
+  let failed = 0;
+  const result = await run(async (token) => {
+    for (const c of valid) {
+      try {
+        await setSellerDeliveryRate(token, sellerId, c.destinationId, {
+          expectedVersion: c.version,
+          enabled: c.enabled,
+          shippingFeeMinor: c.shippingFeeMinor,
+          codCollector: c.codCollector === 'SELLER_COURIER' ? 'SELLER_COURIER' : 'SELLER',
+          ...(c.useWilayaRate === undefined ? {} : { useWilayaRate: c.useWilayaRate }),
+          ...(c.deliveryDays === undefined ? {} : { deliveryDays: c.deliveryDays }),
+        });
+        saved += 1;
+      } catch (error) {
+        if (error instanceof AdminApiError && error.code === 'unauthorized') throw error;
+        failed += 1;
+      }
+    }
+  });
+  if (result.error) return { ...result, saved, failed };
+  return failed > 0 ? { error: 'conflict', saved, failed } : { done: true, saved, failed };
 }

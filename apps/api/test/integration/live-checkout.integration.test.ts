@@ -962,6 +962,80 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(rechecked.body.seller.verification.current, true);
     assert.equal(rechecked.body.seller.verification.verifiedBy, 'ops@example.dz');
 
+    // Staff edit what the shop edits itself (owner, 2026-12-11), recorded as staff.
+    {
+      const shopAdmin = `/api/v1/admin/sellers/${account.body.sellerId}`;
+      const legalBefore = (
+        await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)
+      ).body.legal;
+      await http()
+        .post(`${shopAdmin}/whatsapp`)
+        .set(bearer(seller))
+        .send({ phone: null })
+        .expect(403);
+      await http()
+        .post(`${shopAdmin}/whatsapp`)
+        .set(bearer(staff))
+        .send({ phone: '021' })
+        .expect(422);
+      await http()
+        .post(`${shopAdmin}/whatsapp`)
+        .set(bearer(staff))
+        .send({ phone: '0661 23 45 67' })
+        .expect(200);
+      const until = new Date(Date.now() + 3 * 86_400_000).toISOString();
+      await http().post(`${shopAdmin}/holiday`).set(bearer(staff)).send({ until }).expect(200);
+      await http()
+        .post(`${shopAdmin}/legal`)
+        .set(bearer(staff))
+        .send({ ...legal, address: '9 rue de la Gare, Tlemcen' })
+        .expect(200);
+      const coupon = await http()
+        .post(`${shopAdmin}/coupons`)
+        .set(bearer(staff))
+        .send({ automatic: true, percentOff: 5 })
+        .expect(201);
+      assert.equal(coupon.body.automatic, true);
+      await http()
+        .post(`/api/v1/admin/sellers/00000000-0000-4000-8000-000000000000/whatsapp`)
+        .set(bearer(staff))
+        .send({ phone: null })
+        .expect(404);
+      const edited = (await http().get(`${shopAdmin}/detail`).set(bearer(staff)).expect(200)).body;
+      assert.equal(edited.seller.whatsapp, '213661234567');
+      assert.ok(edited.seller.holidayUntil);
+      assert.equal(edited.seller.contact.address, '9 rue de la Gare, Tlemcen');
+      assert.ok(
+        edited.deliveryRates.every((rate: { wilaya?: { code: string } }) =>
+          /^[0-9]{2}$/.test(rate.wilaya?.code ?? ''),
+        ),
+        'every place names its wilaya',
+      );
+      const audits = await pool.query<{ action: string; actor_type: string }>(
+        `SELECT action, actor_type FROM platform.audit_events
+         WHERE entity_id = $1 AND action IN ('seller.whatsapp_set', 'seller.holiday_set')
+         ORDER BY occurred_at DESC LIMIT 2`,
+        [account.body.sellerId],
+      );
+      assert.ok(audits.rows.every((row) => row.actor_type === 'staff'));
+      // Put the shop back as it was for the rest of the journey.
+      await http()
+        .post(`${shopAdmin}/holiday`)
+        .set(bearer(staff))
+        .send({ until: null })
+        .expect(200);
+      await http()
+        .post(`${shopAdmin}/whatsapp`)
+        .set(bearer(staff))
+        .send({ phone: null })
+        .expect(200);
+      await http().post(`${shopAdmin}/legal`).set(bearer(staff)).send(legalBefore).expect(200);
+      await http()
+        .post(`/api/v1/admin/coupons/${coupon.body.id}/delete`)
+        .set(bearer(staff))
+        .expect(200);
+    }
+
     // Two staff levels: the operator's account is an administrator; it invites a staff member
     // (one-time link) who does the approval work but cannot suspend, close, delete or manage
     // staff. Removing the member ends its access at once.

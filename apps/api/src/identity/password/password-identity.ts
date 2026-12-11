@@ -942,7 +942,7 @@ export class PasswordIdentityRepository {
   public async setSellerWhatsapp(
     sellerId: string,
     phone: string | null,
-    context: { actorUserId: string; correlationId: string },
+    context: { actorUserId: string; correlationId: string; actorType?: 'seller_user' | 'staff' },
   ): Promise<void> {
     await inTransaction(this.pool, async (client) => {
       await client.query('UPDATE sellers.sellers SET whatsapp_phone = $2 WHERE id = $1', [
@@ -950,7 +950,7 @@ export class PasswordIdentityRepository {
         phone,
       ]);
       await audit(client, {
-        actorType: 'seller_user',
+        actorType: context.actorType ?? 'seller_user',
         actorId: context.actorUserId,
         action: 'seller.whatsapp_set',
         outcome: 'SUCCEEDED',
@@ -1008,7 +1008,7 @@ export class PasswordIdentityRepository {
   public async setSellerLegal(
     sellerId: string,
     legal: SellerLegal,
-    context: { actorUserId: string; correlationId: string },
+    context: { actorUserId: string; correlationId: string; actorType?: 'seller_user' | 'staff' },
   ): Promise<void> {
     await inTransaction(this.pool, async (client) => {
       const before = await client.query<{ legal: SellerLegal | null }>(
@@ -1031,7 +1031,7 @@ export class PasswordIdentityRepository {
         ],
       );
       await audit(client, {
-        actorType: 'seller_user',
+        actorType: context.actorType ?? 'seller_user',
         actorId: context.actorUserId,
         action: 'seller.legal_updated',
         outcome: 'SUCCEEDED',
@@ -1411,7 +1411,7 @@ export class PasswordIdentityRepository {
   public async setSellerHoliday(
     sellerId: string,
     until: string | null,
-    context: { actorUserId: string; correlationId: string },
+    context: { actorUserId: string; correlationId: string; actorType?: 'seller_user' | 'staff' },
   ): Promise<void> {
     const client = await this.pool.connect();
     try {
@@ -1421,7 +1421,7 @@ export class PasswordIdentityRepository {
         until,
       ]);
       await audit(client, {
-        actorType: 'seller_user',
+        actorType: context.actorType ?? 'seller_user',
         actorId: context.actorUserId,
         action: 'seller.holiday_set',
         outcome: 'SUCCEEDED',
