@@ -167,8 +167,12 @@ Atlas DZ fee on top of courier prices; one courier choice per shop's parcel.
 - [x] D3 Checkout: per-shop courier choice (home/office + office picker), price = courier
       price from pickup wilaya + Atlas fee; recorded on the order; product page price table
       (shop + app)
-- [ ] D4 Parcel creation with the chosen courier on the Atlas DZ account
-- [ ] [owner] Open Atlas DZ accounts at Yalidine, Guepex, Ecotrack couriers; type the API keys
+- [x] D4 (owner 2026-12-10: the SHOP collects COD) Parcels on the shop's own account: 000078
+      twins of shop connections (same sealed key) read from the shop's pickup wilaya; checkout offers
+      only the shop's couriers (+ Atlas DZ fee); Atlas accounts = reference grid; one-click parcel
+      with the customer's choice; the Atlas DZ fee comes back on the shop's monthly bill (line).
+- [ ] [owner] Shops connect their own Yalidine / EcoTrack accounts (Livraison); Atlas DZ
+      accounts only for the reference price grid (optional)
 
 ## Shop profile changes (approved 2026-12-09)
 

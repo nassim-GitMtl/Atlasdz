@@ -257,9 +257,9 @@ export function CourierPicker({
       <p className="courier-picker__note">
         {lang(
           locale,
-          'Prix du transporteur depuis la wilaya de la boutique jusqu’à votre commune, frais Atlas DZ compris. Paiement à la livraison.',
-          'سعر الناقل من ولاية المتجر إلى بلديتك، شاملًا رسوم Atlas DZ. الدفع عند الاستلام.',
-          'Courier price from the shop’s wilaya to your commune, Atlas DZ fee included. Cash on delivery.',
+          'Transporteurs de la boutique, prix depuis sa wilaya jusqu’à votre commune, frais Atlas DZ compris. Vous payez le livreur à la réception.',
+          'ناقلو المتجر، السعر من ولايته إلى بلديتك شاملًا رسوم Atlas DZ. تدفع لعامل التوصيل عند الاستلام.',
+          'The shop’s couriers, priced from its wilaya to your commune, Atlas DZ fee included. You pay the courier on delivery.',
         )}
       </p>
     </div>

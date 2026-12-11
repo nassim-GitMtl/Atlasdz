@@ -63,7 +63,7 @@ export type BillingSettings = z.infer<typeof BillingSettingsSchema>;
 /** One line of a bill (billing by days, 2026-12-10). Dates: end exclusive. */
 export const StatementLineSchema = z
   .object({
-    kind: z.enum(['PLAN', 'PROMOTION', 'COMMISSION', 'CREDIT']),
+    kind: z.enum(['PLAN', 'PROMOTION', 'COMMISSION', 'COURIER_FEE', 'CREDIT']),
     /** The promotion's place, for promotion lines. */
     place: z.string().max(20).nullable(),
     /** The promoted product, if any. */
@@ -97,6 +97,8 @@ export const StatementSchema = z
     promotionsMinor: Minor,
     adCreditMinor: Minor,
     planMinor: Minor,
+    /** The Atlas DZ fee in delivered parcels' courier prices (the shop collected it). */
+    courierFeesMinor: Minor.optional(),
     totalMinor: Minor,
     status: z.enum(['IN_PROGRESS', 'DUE', 'OVERDUE', 'PAID', 'NOTHING_DUE']),
     dueAt: IsoTimestampSchema.nullable(),

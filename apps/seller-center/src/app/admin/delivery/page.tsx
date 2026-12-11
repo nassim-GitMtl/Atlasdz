@@ -39,9 +39,9 @@ export default async function DeliveryCouriers({
           <p>
             {lang(
               locale,
-              'Les comptes Atlas DZ chez chaque transporteur. Leurs communes, bureaux et prix sont relus chaque jour et proposés aux clients de toutes les boutiques.',
-              'حسابات Atlas DZ لدى كل ناقل. تُقرأ بلدياتهم ومكاتبهم وأسعارهم يوميًا وتُعرض على زبائن كل المتاجر.',
-              'Atlas DZ’s accounts at each courier. Their communes, offices and prices are read daily and offered to customers of every shop.',
+              'Les comptes de référence Atlas DZ chez chaque transporteur (grille des prix). Les clients voient les transporteurs reliés par chaque boutique, à ses prix : c’est la boutique qui encaisse.',
+              'حسابات Atlas DZ المرجعية لدى كل ناقل (شبكة الأسعار). يرى الزبائن الناقلين الذين ربطهم كل متجر بأسعاره: المتجر هو من يحصّل.',
+              'Atlas DZ’s reference accounts at each courier (price grid). Customers see the couriers each shop connected, at its prices: the shop collects.',
             )}
           </p>
         </div>

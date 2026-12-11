@@ -69,6 +69,8 @@ interface AccountRow {
   failure: string | null;
   synced_at: Date | null;
   connected_at: Date;
+  /** A shop's own account (its connection's twin); null: Atlas DZ's. */
+  seller_id: string | null;
 }
 
 interface CommuneRow {
@@ -179,7 +181,7 @@ export class PlatformCourierService {
            (SELECT count(*)::int FROM platform.courier_desks d WHERE d.account_id = a.id) AS desks,
            EXISTS (SELECT 1 FROM platform.courier_rate_reads rr
              WHERE rr.account_id = a.id AND rr.finished_at IS NULL) AS reading
-         FROM platform.courier_accounts a ORDER BY a.connected_at`,
+         FROM platform.courier_accounts a WHERE a.seller_id IS NULL ORDER BY a.connected_at`,
       ),
       this.fees(),
       this.origins(),
@@ -228,7 +230,8 @@ export class PlatformCourierService {
     const { rows } = await this.pool.query<{ id: string }>(
       `INSERT INTO platform.courier_accounts (provider, host, name, credentials, connected_by)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (provider, coalesce(host, '')) DO UPDATE SET name = EXCLUDED.name,
+       ON CONFLICT (coalesce(seller_id, '00000000-0000-0000-0000-000000000000'::uuid), provider,
+         coalesce(host, '')) DO UPDATE SET name = EXCLUDED.name,
          credentials = EXCLUDED.credentials, connected_by = EXCLUDED.connected_by,
          connected_at = clock_timestamp(), status = 'NEW', failure = NULL, synced_at = NULL
        RETURNING id`,
@@ -255,7 +258,7 @@ export class PlatformCourierService {
   ) {
     const { rowCount } = await this.pool.query(
       `UPDATE platform.courier_accounts SET enabled = coalesce($2, enabled),
-         name = coalesce($3, name) WHERE id = $1`,
+         name = coalesce($3, name) WHERE id = $1 AND seller_id IS NULL`,
       [id, change.enabled ?? null, change.name?.trim() ?? null],
     );
     if (rowCount !== 1) throw new PlatformCourierError('NOT_FOUND');
@@ -275,7 +278,7 @@ export class PlatformCourierService {
 
   public async remove(id: string, staffId: string, correlationId: string): Promise<void> {
     const { rowCount } = await this.pool.query(
-      'DELETE FROM platform.courier_accounts WHERE id = $1',
+      'DELETE FROM platform.courier_accounts WHERE id = $1 AND seller_id IS NULL',
       [id],
     );
     if (rowCount !== 1) throw new PlatformCourierError('NOT_FOUND');
@@ -303,19 +306,18 @@ export class PlatformCourierService {
     if (sellers.length === 0) return result;
     const fees = await this.fees();
     let communes: CommuneRow[] | null = null;
-    const byOrigin = new Map<number, string[]>();
     for (const seller of sellers) {
       const origin = courierWilaya(seller);
-      let reached = byOrigin.get(origin);
-      if (!reached) {
+      let reached: string[];
+      {
         const { rows } = await this.pool.query<{ commune_id: string | null; to_wilaya: number }>(
           `SELECT DISTINCT r.commune_id, r.to_wilaya FROM platform.courier_rates r
              JOIN platform.courier_accounts a ON a.id = r.account_id
-            WHERE a.enabled AND a.status = 'OK'
+            WHERE a.enabled AND a.status = 'OK' AND a.seller_id = $3
               AND a.synced_at > clock_timestamp() - make_interval(days => $2)
               AND r.from_wilaya IN ($1, 0)
               AND (r.home_minor IS NOT NULL OR (r.desk_minor IS NOT NULL AND a.provider <> 'ecotrack'))`,
-          [origin, fees.staleDays],
+          [origin, fees.staleDays, seller.id],
         );
         const ids = new Set(rows.flatMap((row) => (row.commune_id ? [row.commune_id] : [])));
         const wholeWilayas = new Set(
@@ -327,7 +329,6 @@ export class PlatformCourierService {
             if (wholeWilayas.has(courierWilaya(commune))) ids.add(commune.id);
         }
         reached = [...ids];
-        byOrigin.set(origin, reached);
       }
       result.set(seller.id, reached);
     }
@@ -400,6 +401,8 @@ export class PlatformCourierService {
    * and read again the next day (or when staff ask).
    */
   public async step(deadline = Date.now() + PLATFORM_STEP_MS): Promise<{ read: number }> {
+    await this.syncShopAccounts();
+    const shopOrigins = await this.shopOrigins();
     // Due: not read for a day (everything again), or a pickup wilaya not read yet (only it).
     const { rows: all } = await this.pool.query<AccountRow & { done: number[]; old: boolean }>(
       `SELECT a.*,
@@ -411,13 +414,19 @@ export class PlatformCourierService {
       [REFRESH_HOURS],
     );
     const origins = await this.origins();
+    // Atlas DZ's accounts: every shop's pickup wilaya; a shop's own account: its own only.
+    const originsOf = (row: AccountRow) => {
+      if (!row.seller_id) return origins;
+      const own = shopOrigins.get(row.seller_id);
+      return own === undefined ? [] : [own];
+    };
     const due = all
       .filter(
         (row) =>
           row.old ||
           (row.status !== 'FAILED' &&
             row.provider !== 'ecotrack' &&
-            origins.some((origin) => !row.done.includes(origin))),
+            originsOf(row).some((origin) => !row.done.includes(origin))),
       )
       .sort((a, b) => (a.synced_at?.getTime() ?? 0) - (b.synced_at?.getTime() ?? 0))
       .slice(0, 5);
@@ -426,7 +435,7 @@ export class PlatformCourierService {
     let read = 0;
     for (const row of due) {
       if (Date.now() >= deadline) break;
-      const wanted = row.provider === 'ecotrack' ? [0] : origins;
+      const wanted = row.provider === 'ecotrack' ? [0] : originsOf(row);
       try {
         const account = this.account(row);
         let finished = true;
@@ -497,6 +506,47 @@ export class PlatformCourierService {
       }
     }
     return { read };
+  }
+
+  /**
+   * Shops collect cash on delivery (2026-12-10): each shop's own courier connection gets a twin
+   * account owned by the shop (same sealed key, copied as is), refreshed when the shop
+   * reconnects; twins of removed connections go.
+   */
+  private async syncShopAccounts() {
+    await this.pool.query(
+      `INSERT INTO platform.courier_accounts (provider, host, name, credentials, enabled,
+         connected_by, seller_id, source_connected_at)
+       SELECT sa.provider, sa.host,
+         CASE WHEN sa.provider = 'yalidine' THEN 'Yalidine'
+           ELSE upper(split_part(sa.host, '.', 1)) END,
+         sa.credentials, true, sa.connected_by, sa.seller_id, sa.connected_at
+       FROM sellers.courier_accounts sa
+       LEFT JOIN platform.courier_accounts t ON t.seller_id = sa.seller_id
+         AND t.provider = sa.provider AND t.host IS NOT DISTINCT FROM sa.host
+       WHERE t.id IS NULL OR t.source_connected_at IS DISTINCT FROM sa.connected_at
+       ON CONFLICT (coalesce(seller_id, '00000000-0000-0000-0000-000000000000'::uuid), provider,
+         coalesce(host, ''))
+       DO UPDATE SET credentials = EXCLUDED.credentials, name = EXCLUDED.name,
+         source_connected_at = EXCLUDED.source_connected_at, status = 'NEW', failure = NULL,
+         synced_at = NULL`,
+    );
+    await this.pool.query(
+      `DELETE FROM platform.courier_accounts t WHERE t.seller_id IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM sellers.courier_accounts sa
+           WHERE sa.seller_id = t.seller_id AND sa.provider = t.provider
+             AND sa.host IS NOT DISTINCT FROM t.host)`,
+    );
+  }
+
+  /** Each shop's pickup wilaya (courier numbering). */
+  private async shopOrigins(): Promise<Map<string, number>> {
+    const { rows } = await this.pool.query<{ id: string; code: string; wilaya_code: string }>(
+      `SELECT s.id, c.code, w.code AS wilaya_code FROM sellers.sellers s
+         JOIN locations.communes c ON c.id = s.pickup_commune_id
+         JOIN locations.wilayas w ON w.id = c.wilaya_id`,
+    );
+    return new Map(rows.map((row) => [row.id, courierWilaya(row)]));
   }
 
   /** Writes one step's prices: per commune (matched by name) or per wilaya. */
@@ -619,12 +669,12 @@ export class PlatformCourierService {
         `SELECT DISTINCT ON (a.id) a.id AS account_id, a.name, a.provider, r.home_minor, r.desk_minor
            FROM platform.courier_accounts a
            JOIN platform.courier_rates r ON r.account_id = a.id
-          WHERE a.enabled AND a.status = 'OK'
+          WHERE a.enabled AND a.status = 'OK' AND a.seller_id = $5
             AND a.synced_at > clock_timestamp() - make_interval(days => $4)
             AND r.from_wilaya IN ($1, 0) AND r.to_wilaya = $2
             AND (r.commune_id = $3 OR r.commune_id IS NULL)
           ORDER BY a.id, r.commune_id NULLS LAST, r.from_wilaya DESC`,
-        [fromWilaya, toWilaya, destinationId, fees.staleDays],
+        [fromWilaya, toWilaya, destinationId, fees.staleDays, seller.id],
       );
       const options: DeliveryOption[] = [];
       for (const row of rows) {
@@ -767,8 +817,8 @@ export class PlatformCourierService {
     const fees = await this.fees();
     const [accounts, communes] = await Promise.all([
       this.pool.query<{ id: string; name: string; provider: PlatformProvider }>(
-        `SELECT id, name, provider FROM platform.courier_accounts WHERE status <> 'FAILED'
-          ORDER BY connected_at`,
+        `SELECT id, name, provider FROM platform.courier_accounts
+          WHERE status <> 'FAILED' AND seller_id IS NULL ORDER BY connected_at`,
       ),
       this.communes(),
     ]);

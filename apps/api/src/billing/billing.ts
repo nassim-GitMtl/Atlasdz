@@ -79,6 +79,9 @@ interface Figures {
   readonly commissionMinor: number;
   readonly promotionsMinor: number;
   readonly planMinor: number;
+  /** Atlas DZ fees in delivered parcels' courier prices (the shop collected them). */
+  readonly courierFeesMinor: number;
+  readonly courierParcels: number;
   /** Plan and promotion lines (billing by days). */
   readonly lines: readonly ChargeLine[];
 }
@@ -107,6 +110,20 @@ const billLines = (f: Figures, creditMinor: number): StatementLine[] => [
           days: null,
           unitMinor: null,
           amountMinor: f.commissionMinor,
+        },
+      ]
+    : []),
+  ...(f.courierFeesMinor > 0
+    ? [
+        {
+          kind: 'COURIER_FEE' as const,
+          place: null,
+          title: null,
+          startsOn: null,
+          endsOn: null,
+          days: f.courierParcels,
+          unitMinor: null,
+          amountMinor: f.courierFeesMinor,
         },
       ]
     : []),
@@ -223,6 +240,8 @@ export class BillingService {
       commission: string;
       promotions: string;
       plan_minor: string;
+      parcels: string;
+      courier_fees: string;
     }>(
       `WITH sales AS (
          SELECT so.seller_id, count(DISTINCT so.id) AS delivered,
@@ -248,16 +267,28 @@ export class BillingService {
          WHERE status IN ('ACTIVE', 'ENDED') AND decided_at >= $1 AND decided_at < $2
            AND ($3::uuid IS NULL OR seller_id = $3)
          GROUP BY seller_id
+       ), couriers AS (
+         -- The Atlas DZ fee inside each delivered parcel's courier price (shops collect it).
+         SELECT so.seller_id, count(*) AS parcels,
+           sum((so.snapshot->'courier'->>'feeMinor')::bigint) AS courier_fees
+         FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
+         WHERE so.status = 'DELIVERED' AND o.payment_state = 'CASH_ON_DELIVERY'
+           AND so.snapshot ? 'courier' AND so.closed_at >= $1 AND so.closed_at < $2
+           AND ($3::uuid IS NULL OR so.seller_id = $3)
+         GROUP BY so.seller_id
        )
        SELECT s.id AS seller_id, s.name, COALESCE(sa.delivered, 0) AS delivered,
+         COALESCE(co.parcels, 0) AS parcels, COALESCE(co.courier_fees, 0) AS courier_fees,
          COALESCE(sa.sales, 0) AS sales, COALESCE(sa.commission, 0) AS commission,
          COALESCE(pr.promotions, 0) AS promotions,
          CASE WHEN s.plan = 'PRO' THEN b.pro_price_minor ELSE 0 END AS plan_minor
        FROM sellers.sellers s CROSS JOIN billing.settings b
        LEFT JOIN sales sa ON sa.seller_id = s.id
        LEFT JOIN promos pr ON pr.seller_id = s.id
+       LEFT JOIN couriers co ON co.seller_id = s.id
        WHERE ($3::uuid IS NULL OR s.id = $3) AND s.closed_at IS NULL AND NOT s.is_synthetic
          AND ($3::uuid IS NOT NULL OR sa.seller_id IS NOT NULL OR pr.seller_id IS NOT NULL
+              OR co.seller_id IS NOT NULL
               OR s.plan = 'PRO'
               OR EXISTS (SELECT 1 FROM billing.subscriptions x WHERE x.seller_id = s.id
                 AND x.starts_at < $2 AND (x.ends_at IS NULL OR x.ends_at > $1))
@@ -278,6 +309,8 @@ export class BillingService {
       deliveredOrders: Number(r.delivered),
       salesMinor: Number(r.sales),
       commissionMinor: Number(r.commission),
+      courierFeesMinor: Number(r.courier_fees),
+      courierParcels: Number(r.parcels),
       promotionsMinor: sum(r.seller_id, 'PROMOTION'),
       planMinor: sum(r.seller_id, 'PLAN'),
       lines: lines.filter((line) => line.sellerId === r.seller_id),
@@ -300,7 +333,7 @@ export class BillingService {
   }
 
   private estimate(f: Figures, from: Date): Statement {
-    const total = f.commissionMinor + f.promotionsMinor + f.planMinor;
+    const total = f.commissionMinor + f.promotionsMinor + f.planMinor + f.courierFeesMinor;
     return {
       statementId: null,
       sellerId: f.sellerId,
@@ -313,6 +346,7 @@ export class BillingService {
       promotionsMinor: f.promotionsMinor,
       adCreditMinor: 0,
       planMinor: f.planMinor,
+      courierFeesMinor: f.courierFeesMinor,
       totalMinor: total,
       status: 'IN_PROGRESS',
       dueAt: null,
@@ -339,6 +373,7 @@ export class BillingService {
       promotions_minor: string;
       ad_credit_minor: string;
       plan_minor: string;
+      courier_fees_minor: string;
       total_minor: string;
       status: 'DUE' | 'PAID' | 'NOTHING_DUE';
       overdue: boolean;
@@ -363,6 +398,7 @@ export class BillingService {
       promotionsMinor: Number(r.promotions_minor),
       adCreditMinor: Number(r.ad_credit_minor),
       planMinor: Number(r.plan_minor),
+      courierFeesMinor: Number(r.courier_fees_minor),
       totalMinor: Number(r.total_minor),
       status: r.overdue ? 'OVERDUE' : r.status,
       dueAt: iso(r.due_at),
@@ -512,6 +548,8 @@ export class BillingService {
           commissionMinor: 0,
           promotionsMinor: 0,
           planMinor: 0,
+          courierFeesMinor: 0,
+          courierParcels: 0,
           lines: [],
         },
         from,
@@ -1631,14 +1669,16 @@ export class BillingService {
           [f.sellerId],
         );
         const credit = Math.min(Number(wallet.rows[0]?.balance_minor ?? 0), f.promotionsMinor);
-        const total = f.commissionMinor + f.promotionsMinor + f.planMinor - credit;
+        const total =
+          f.commissionMinor + f.promotionsMinor + f.planMinor + f.courierFeesMinor - credit;
         const inserted = await db.query(
           `INSERT INTO billing.statements (seller_id, month, reference, delivered_orders, sales_minor,
-             commission_minor, promotions_minor, plan_minor, total_minor, status, due_at, ad_credit_minor)
+             commission_minor, promotions_minor, plan_minor, total_minor, status, due_at, ad_credit_minor,
+             courier_fees_minor)
            VALUES ($1, ($2::timestamptz AT TIME ZONE ${ALGIERS})::date,
              'ATL-' || to_char($2::timestamptz AT TIME ZONE ${ALGIERS}, 'YYYY-MM') || '-'
                || upper(substr(md5($1::uuid::text || $2::timestamptz::text), 1, 6)),
-             $3, $4, $5, $6, $7, $8, $9, $10::timestamptz + make_interval(days => $11), $12)
+             $3, $4, $5, $6, $7, $8, $9, $10::timestamptz + make_interval(days => $11), $12, $13)
            ON CONFLICT (seller_id, month) DO NOTHING RETURNING id`,
           [
             f.sellerId,
@@ -1653,6 +1693,7 @@ export class BillingService {
             from.toISOString(),
             settings.graceDays,
             credit,
+            f.courierFeesMinor,
           ],
         );
         if (inserted.rowCount) {

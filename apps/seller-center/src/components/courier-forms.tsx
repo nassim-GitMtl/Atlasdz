@@ -162,9 +162,9 @@ export function CourierAccounts({
       <p>
         {lang(
           locale,
-          'Reliez votre propre compte Yalidine ou EcoTrack (DHD et autres) : le colis est créé depuis la commande, sans ressaisie. Vos identifiants sont vérifiés, chiffrés, et ne sont plus jamais affichés.',
-          'اربط حسابك الخاص لدى Yalidine أو EcoTrack (DHD وغيرها): يُنشأ الطرد من الطلب دون إعادة إدخال. يتم التحقق من بياناتك وتشفيرها ولا تُعرض مجددًا أبدًا.',
-          'Connect your own Yalidine or EcoTrack (DHD and others) account: the parcel is created from the order, with no retyping. Your credentials are checked, encrypted and never shown again.',
+          'Reliez votre propre compte Yalidine ou EcoTrack (DHD et autres) : vos clients peuvent choisir ce transporteur au paiement, à ses prix depuis votre commune d’expédition (+ frais Atlas DZ, sur votre facture du mois). Le colis se crée en un clic depuis la commande et le transporteur vous verse l’argent encaissé. Vos identifiants sont vérifiés, chiffrés, et ne sont plus jamais affichés.',
+          'اربط حسابك الخاص لدى Yalidine أو EcoTrack (DHD وغيرها): يمكن لزبائنك اختيار هذا الناقل عند الدفع بأسعاره من بلدية الإرسال (+ رسوم Atlas DZ في فاتورتك الشهرية). يُنشأ الطرد بنقرة من الطلب ويدفع لك الناقل المبلغ المحصّل. يتم التحقق من بياناتك وتشفيرها ولا تُعرض مجددًا أبدًا.',
+          'Connect your own Yalidine or EcoTrack (DHD and others) account: your customers can choose this courier at checkout, at its prices from your pickup commune (+ the Atlas DZ fee, on your monthly bill). The parcel is created in one click from the order and the courier pays you the cash collected. Your credentials are checked, encrypted and never shown again.',
         )}
       </p>
       {accounts.map((account) => (
@@ -219,6 +219,17 @@ export function OrderParcel({
   const [state, action, pending] = useActionState(createParcelAction, {});
   const open = order.status === 'ACCEPTED' || order.status === 'PREPARING';
   const chosenStopDesk = order.snapshot.deliveryRate?.mode === 'STOP_DESK';
+  // The courier the customer chose at checkout (the shop's own account, 2026-12-10).
+  const chosen = order.snapshot.courier ?? null;
+  const chosenAccount = chosen
+    ? accounts.find(
+        (a) =>
+          courierLabel(a.provider, a.host) === chosen.name ||
+          (a.provider === 'yalidine' && chosen.name === 'Yalidine') ||
+          (a.provider === 'ecotrack' &&
+            a.host?.split('.')[0]?.toUpperCase() === chosen.name.toUpperCase()),
+      )
+    : undefined;
   if (parcel) {
     const account = accounts.find((a) => a.provider === parcel.provider);
     return (
@@ -323,7 +334,48 @@ export function OrderParcel({
           <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
         </p>
         <input type="hidden" name="sellerOrderId" value={order.id} />
-        {chosenStopDesk && (
+        {chosen && chosenAccount && (
+          // One click: the customer's courier, home or the office they chose.
+          <div className="parcel-chosen">
+            <p>
+              <strong>
+                {lang(locale, 'Choix du client', 'اختيار الزبون', 'Customer’s choice')} :
+              </strong>{' '}
+              {chosen.name} ·{' '}
+              {chosen.mode === 'DESK'
+                ? `${lang(locale, 'au bureau', 'في المكتب', 'at the office')}${chosen.desk ? ` « ${chosen.desk.name} »` : ''}`
+                : lang(locale, 'à domicile', 'إلى المنزل', 'to the door')}
+            </p>
+            {chosen.mode === 'DESK' && chosen.desk && (
+              <>
+                <input type="hidden" name="stopDeskId" value={chosen.desk.id} />
+                <input type="hidden" name="stopDeskAgreed" value="yes" />
+              </>
+            )}
+            <button
+              className="button"
+              name="provider"
+              value={chosenAccount.provider}
+              type="submit"
+              disabled={pending}
+            >
+              {pending
+                ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
+                : `${lang(locale, 'Créer le colis chez', 'إنشاء الطرد لدى', 'Create the parcel with')} ${chosen.name}`}
+            </button>
+          </div>
+        )}
+        {chosen && !chosenAccount && (
+          <p className="notice" role="status">
+            {lang(
+              locale,
+              `Le client a choisi ${chosen.name}, mais ce compte n’est plus relié : reliez-le dans Livraison ou créez le colis vous-même.`,
+              `اختار الزبون ${chosen.name}، لكن الحساب لم يعد مربوطًا: اربطه في التوصيل أو أنشئ الطرد بنفسك.`,
+              `The customer chose ${chosen.name}, but that account is no longer connected: connect it in Delivery or create the parcel yourself.`,
+            )}
+          </p>
+        )}
+        {!chosen && chosenStopDesk && (
           // The customer chose (and was charged for) collection at the courier's office.
           <p role="status">
             {accounts.some((account) => account.provider === 'yalidine')
@@ -341,7 +393,8 @@ export function OrderParcel({
                 )}
           </p>
         )}
-        {!chosenStopDesk &&
+        {!chosen &&
+          !chosenStopDesk &&
           accounts.map((account) => (
             <button
               key={account.provider}

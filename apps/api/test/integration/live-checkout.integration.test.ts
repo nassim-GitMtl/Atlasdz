@@ -1444,10 +1444,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         'SELECT user_id AS id FROM identity.password_credentials LIMIT 1',
       );
       const account = await pool.query<{ id: string }>(
+        // The shop's own courier (shops collect cash on delivery, 2026-12-10).
         `INSERT INTO platform.courier_accounts
-           (provider, name, credentials, enabled, status, synced_at, connected_by)
-         VALUES ('yalidine', 'Yalidine', $1, true, 'OK', clock_timestamp(), $2) RETURNING id`,
-        [Buffer.alloc(40, 1), owner.rows[0]?.id],
+           (provider, name, credentials, enabled, status, synced_at, connected_by, seller_id,
+            source_connected_at)
+         VALUES ('yalidine', 'Yalidine', $1, true, 'OK', clock_timestamp(), $2, $3,
+           clock_timestamp()) RETURNING id`,
+        [Buffer.alloc(40, 1), owner.rows[0]?.id, sellerId],
       );
       const accountId = account.rows[0]?.id;
       await pool.query(
@@ -2247,6 +2250,26 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ expectedVersion: 5 })
       .expect(200);
     assert.equal(confirmed.body.status, 'DELIVERED');
+    {
+      // Shops collect cash on delivery (2026-12-10): when the customer chose a courier, the
+      // Atlas DZ fee inside its price comes back on the shop's bill, as its own line. Test-only:
+      // the delivered order is given a courier choice (its record is otherwise unchangeable).
+      await pool.query('ALTER TABLE commerce.seller_orders DISABLE TRIGGER USER');
+      await pool.query(
+        `UPDATE commerce.seller_orders SET snapshot = snapshot || jsonb_build_object('courier',
+           jsonb_build_object('accountId', gen_random_uuid(), 'name', 'Yalidine', 'mode', 'HOME',
+             'desk', null, 'courierMinor', 40000, 'feeMinor', 5000))
+         WHERE id = $1`,
+        [sellerOrder.id],
+      );
+      await pool.query('ALTER TABLE commerce.seller_orders ENABLE TRIGGER USER');
+      const bill = (await http().get('/api/v1/seller/billing').set(bearer(seller)).expect(200))
+        .body;
+      const fees = bill.current.lines.find((line: { kind: string }) => line.kind === 'COURIER_FEE');
+      assert.deepEqual([fees?.days, fees?.amountMinor], [1, 5000]);
+      assert.equal(bill.current.courierFeesMinor, 5000);
+      assert.ok(bill.current.totalMinor >= 5000);
+    }
     await flush();
     await settle(
       () =>

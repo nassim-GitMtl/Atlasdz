@@ -33,6 +33,13 @@ function label(line: StatementLine, locale: Locale, deliveredOrders: number) {
       'طلبات مُسلَّمة',
       'delivered orders',
     )}`;
+  if (line.kind === 'COURIER_FEE')
+    return `${lang(
+      locale,
+      'Frais Atlas DZ inclus dans les livraisons encaissées',
+      'رسوم Atlas DZ ضمن مبالغ التوصيل المحصلة',
+      'Atlas DZ fees inside the delivery prices you collected',
+    )} · ${line.days ?? 0} ${lang(locale, 'colis', 'طرود', 'parcels')}`;
   if (line.kind === 'CREDIT')
     return lang(locale, 'Crédit publicitaire déduit', 'رصيد إعلاني مخصوم', 'Ad credit applied');
   const [fr, ar, en] = PLACES[line.place ?? ''] ?? [
@@ -47,7 +54,8 @@ function detail(line: StatementLine, locale: Locale) {
   const parts: string[] = [];
   if (line.startsOn && line.endsOn)
     parts.push(`${shortDay(line.startsOn, locale)} → ${shortDay(lastDay(line.endsOn), locale)}`);
-  if (line.days !== null) parts.push(`${line.days} ${lang(locale, 'j', 'يوم', 'd')}`);
+  if (line.days !== null && line.kind !== 'COURIER_FEE')
+    parts.push(`${line.days} ${lang(locale, 'j', 'يوم', 'd')}`);
   if (line.unitMinor !== null && line.kind === 'PROMOTION')
     parts.push(
       line.amountMinor === 0

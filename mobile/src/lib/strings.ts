@@ -105,7 +105,7 @@ const fr = {
     office: 'Bureau de retrait',
     loadingOffices: 'Chargement des bureaux…',
     noOffice: 'Aucun bureau disponible : choisissez la livraison à domicile.',
-    note: 'Prix du transporteur depuis la wilaya de la boutique jusqu’à votre commune, frais Atlas DZ compris. Paiement à la livraison.',
+    note: 'Transporteurs de la boutique, prix depuis sa wilaya jusqu’à votre commune, frais Atlas DZ compris. Vous payez le livreur à la réception.',
   },
   moderation: {
     more: 'Plus d’options',
@@ -979,7 +979,7 @@ const ar: Strings = {
     office: 'مكتب الاستلام',
     loadingOffices: 'جارٍ تحميل المكاتب…',
     noOffice: 'لا يوجد مكتب متاح: اختر التوصيل إلى المنزل.',
-    note: 'سعر الناقل من ولاية المتجر إلى بلديتك، شاملًا رسوم Atlas DZ. الدفع عند الاستلام.',
+    note: 'ناقلو المتجر، السعر من ولايته إلى بلديتك شاملًا رسوم Atlas DZ. تدفع لعامل التوصيل عند الاستلام.',
   },
   moderation: {
     more: 'خيارات أخرى',
@@ -1825,7 +1825,7 @@ const en: Strings = {
     office: 'Pickup office',
     loadingOffices: 'Loading offices…',
     noOffice: 'No office available: choose home delivery.',
-    note: 'Courier price from the shop’s wilaya to your commune, Atlas DZ fee included. Cash on delivery.',
+    note: 'The shop’s couriers, priced from its wilaya to your commune, Atlas DZ fee included. You pay the courier on delivery.',
   },
   moderation: {
     more: 'More options',

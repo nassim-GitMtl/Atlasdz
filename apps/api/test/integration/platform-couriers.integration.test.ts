@@ -103,7 +103,25 @@ describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
     assert.deepEqual(finalPrice(65000, fees), { priceMinor: 77000, feeMinor: 12000 });
   });
 
-  it('reads prices per commune from each pickup wilaya and offers them per shop', async () => {
+  /** The shop connects the same courier account itself (its own connection, sealed alike). */
+  const shopConnect = async (atlasId: string, shop = seller) => {
+    await pool.query(
+      `INSERT INTO sellers.courier_accounts (seller_id, provider, host, from_wilaya_name,
+         credentials, connected_by)
+       SELECT $1, provider, host, CASE WHEN provider = 'yalidine' THEN 'Test' END, credentials,
+         connected_by FROM platform.courier_accounts WHERE id = $2`,
+      [shop, atlasId],
+    );
+  };
+  const twinOf = async (provider: string, shop = seller) =>
+    (
+      await pool.query<{ id: string }>(
+        'SELECT id FROM platform.courier_accounts WHERE seller_id = $1 AND provider = $2',
+        [shop, provider],
+      )
+    ).rows[0]?.id;
+
+  it('offers only the shop’s own couriers, priced from its pickup wilaya', async () => {
     const id = await service.connect(
       { provider: 'yalidine', name: 'Yalidine', apiId: 'id', token: 'token-123456' },
       staff,
@@ -115,42 +133,62 @@ describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
       [id],
     );
     assert.ok(!stored.rows[0]?.credentials.toString('utf8').includes('token-123456'));
-    assert.deepEqual((await service.options(destination.id, [seller]))[seller], []);
-    await service.step(Date.now() + 5000);
-    assert.ok(calls.some((u) => u.includes(`from_wilaya_id=${pickup.wilaya}`)));
-    // Not offered until staff switch it on.
-    assert.deepEqual((await service.options(destination.id, [seller]))[seller], []);
     await service.update(id, { enabled: true }, staff, randomUUID());
     await service.setFees({ feeMinor: 5000, feeBps: 0, roundToMinor: 1000, staleDays: 7 }, staff);
+    await service.step(Date.now() + 5000);
+    assert.ok(calls.some((u) => u.includes(`from_wilaya_id=${pickup.wilaya}`)));
+    // Shops collect cash on delivery: Atlas DZ's own account is a reference, never offered.
+    assert.deepEqual((await service.options(destination.id, [seller]))[seller], []);
+    // The shop connects its own account: offered at once, priced from its pickup wilaya.
+    await shopConnect(id);
+    await service.step(Date.now() + 5000);
+    const twin = await twinOf('yalidine');
+    assert.ok(twin && twin !== id);
     const options = (await service.options(destination.id, [seller]))[seller] ?? [];
     assert.deepEqual(
-      options.map((o) => [o.mode, o.courierMinor, o.priceMinor, o.feeMinor]),
+      options.map((o) => [o.accountId === twin, o.mode, o.courierMinor, o.priceMinor, o.feeMinor]),
       [
-        ['DESK', 40000, 45000, 5000],
-        ['HOME', 65000, 70000, 5000],
+        [true, 'DESK', 40000, 45000, 5000],
+        [true, 'HOME', 65000, 70000, 5000],
       ],
     );
+    // Another shop without its own courier is offered nothing.
+    const other = SYNTHETIC_CATALOG_IDS.sellers[1] as string;
+    assert.deepEqual((await service.options(destination.id, [other]))[other] ?? [], []);
     // The commune becomes reachable for the shop although it set no rate there.
     assert.ok((await service.coverage([seller])).get(seller)?.includes(destination.id));
+    // Staff see Atlas DZ's accounts only.
     const overview = await service.overview();
-    assert.equal(overview.accounts[0]?.status, 'OK');
-    assert.equal(overview.accounts[0]?.communes, 1);
-    // Offices: read once from the courier, then kept.
-    const desks = await service.desks(id, destination.id);
+    assert.deepEqual(
+      overview.accounts.map((a) => [a.id, a.status, a.communes]),
+      [[id, 'OK', 1]],
+    );
+    // Offices of the shop's courier: read once, then kept.
+    const desks = await service.desks(twin as string, destination.id);
     assert.equal(desks[0]?.name, 'Bureau test');
     assert.equal(desks[0]?.inCommune, true);
     const before = calls.length;
-    await service.desks(id, destination.id);
+    await service.desks(twin as string, destination.id);
     assert.equal(calls.length, before);
+    // Disconnected by the shop: no longer offered.
+    await pool.query(
+      "DELETE FROM sellers.courier_accounts WHERE seller_id = $1 AND provider = 'yalidine'",
+      [seller],
+    );
+    await service.step(Date.now() + 5000);
+    assert.equal(await twinOf('yalidine'), undefined);
+    assert.deepEqual((await service.options(destination.id, [seller]))[seller], []);
+    await shopConnect(id);
+    await service.step(Date.now() + 5000);
   });
 
-  it('adds an EcoTrack courier with one price per wilaya, home delivery only', async () => {
+  it('adds a shop’s EcoTrack courier with one price per wilaya, home delivery only', async () => {
     const id = await service.connect(
       { provider: 'ecotrack', name: 'DHD', host: 'dhd.ecotrack.dz', token: 'token-abcdef' },
       staff,
       randomUUID(),
     );
-    await service.update(id, { enabled: true }, staff, randomUUID());
+    await shopConnect(id);
     await service.step(Date.now() + 5000);
     const options = (await service.options(destination.id, [seller]))[seller] ?? [];
     const dhd = options.filter((o) => o.courier === 'DHD');
@@ -158,6 +196,7 @@ describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
       dhd.map((o) => [o.mode, o.courierMinor]),
       [['HOME', 70000]],
     );
+    // The staff price grid (Atlas DZ's reference accounts).
     const grid = await service.grid(pickup.wilaya, destination.wilaya);
     const row = grid.communes.find((c) => c.id === destination.id);
     assert.equal(row?.prices.length, 2);
