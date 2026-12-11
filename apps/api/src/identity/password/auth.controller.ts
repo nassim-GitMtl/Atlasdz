@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   GUEST_PLACEHOLDER_EMAIL_DOMAIN,
+  ONBOARDING_SHOP_DESCRIPTION_MIN,
   SafeApplicationError,
   SellerHolidayInputSchema,
   SellerLegalSchema,
@@ -208,6 +209,9 @@ export class AuthController {
       descriptionAr: text(raw, 'descriptionAr', 8000, true),
       legal: legal.data,
     };
+    // Shop descriptions: 40 characters or more in French and Arabic (owner, 2026-12-11).
+    for (const key of ['descriptionFr', 'descriptionAr'] as const)
+      if (input[key].trim().length < ONBOARDING_SHOP_DESCRIPTION_MIN) invalid(key, 'TOO_SHORT');
     const violation = passwordPolicyViolation(input.password, input.email);
     if (violation) policyFailure(violation);
     const result = await this.identity.registerSeller(input, {

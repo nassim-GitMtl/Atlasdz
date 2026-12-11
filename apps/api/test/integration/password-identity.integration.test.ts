@@ -138,8 +138,8 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
           email: 'spoof@example.dz',
           password,
           storeName: 'Boutique',
-          descriptionFr: 'Produits',
-          descriptionAr: 'منتجات',
+          descriptionFr: 'Produits — produits choisis, emballés avec soin.',
+          descriptionAr: 'منتجات — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
           legal: {
             legalName: 'Épicerie Atlas SARL',
             registerKind: 'COMMERCE',
@@ -154,14 +154,16 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     for (const storeName of ['Shop‮etuqi', 'Shop​name', 'Shop\nname', 'Shop\u0000'])
       await seller({ storeName }).expect(422);
     await seller({ descriptionFr: 'Produits\u0000' }).expect(422);
+    // Shop descriptions need 40 characters (owner, 2026-12-11).
+    await seller({ descriptionFr: 'Produits' }).expect(422);
     await http()
       .post('/api/v1/auth/register/seller')
       .send({
         email: 'shop@example.dz',
         password,
         storeName: 'Épicerie Atlas',
-        descriptionFr: 'Produits locaux',
-        descriptionAr: 'منتجات محلية',
+        descriptionFr: 'Produits locaux — produits choisis, emballés avec soin.',
+        descriptionAr: 'منتجات محلية — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
         legal: {
           legalName: 'Épicerie Atlas SARL',
           registerKind: 'COMMERCE',

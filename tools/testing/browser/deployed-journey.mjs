@@ -117,8 +117,14 @@ await step('seller registers', sp, async () => {
   await sp.fill('#reg-store', store);
   await sp.fill('#reg-email', sellerEmail);
   await sp.fill('#reg-password', password);
-  await sp.fill('#reg-fr', 'Tapis tissés à la main dans les Aurès.');
-  await sp.fill('#reg-ar', 'زرابي منسوجة يدويا في الأوراس.');
+  await sp.fill(
+    '#reg-fr',
+    'Tapis tissés à la main dans les Aurès — produits choisis, emballés avec soin.',
+  );
+  await sp.fill(
+    '#reg-ar',
+    'زرابي منسوجة يدويا في الأوراس — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
+  );
   // Law 18-05 legal identity: asked only when the switch is on (ATLAS_SELLER_LEGAL_REQUIRED).
   if ((await sp.locator('#reg-legal-name').count()) > 0) {
     await sp.fill('#reg-legal-name', `Atelier ${tag}`);

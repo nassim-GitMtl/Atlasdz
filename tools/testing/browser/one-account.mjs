@@ -131,8 +131,8 @@ try {
     const shop = {
       email,
       storeName: `Tout Atlas ${tag}`,
-      descriptionFr: 'Tout.',
-      descriptionAr: 'كل شيء.',
+      descriptionFr: 'Tout. — produits choisis, emballés avec soin.',
+      descriptionAr: 'كل شيء. — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
       legal,
       locale: 'fr',
     };

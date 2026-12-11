@@ -17,8 +17,11 @@ const KINDS = ['COMMERCE', 'ARTISAN', 'AUTO_ENTREPRENEUR'] as const;
 const digits = (value: string) => value.replace(/[\s.-]/g, '');
 
 /** Opens a shop: account, store name and presentation, then the authenticator setup. */
+/** Shop descriptions: 40 characters or more in French and Arabic (same rule as the API). */
+const SHOP_DESCRIPTION_MIN = 40;
+
 export default function SellerRegisterScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
   const [form, setForm] = useState({
     storeName: '',
@@ -90,8 +93,21 @@ export default function SellerRegisterScreen() {
     );
   }
 
+  // Shop descriptions: 40 characters or more (owner, 2026-12-11), as the API checks.
+  const count = (value: string) => {
+    const n = value.trim().length;
+    return n >= SHOP_DESCRIPTION_MIN
+      ? `${n} / ${SHOP_DESCRIPTION_MIN} ✓`
+      : locale === 'ar'
+        ? `${n} / ${SHOP_DESCRIPTION_MIN} حرفًا على الأقل`
+        : locale === 'en'
+          ? `${n} / ${SHOP_DESCRIPTION_MIN} characters minimum`
+          : `${n} / ${SHOP_DESCRIPTION_MIN} caractères minimum`;
+  };
   const complete =
     Object.values(form).every((value) => value.trim().length > 0) &&
+    form.descriptionFr.trim().length >= SHOP_DESCRIPTION_MIN &&
+    form.descriptionAr.trim().length >= SHOP_DESCRIPTION_MIN &&
     /^[0-9]{15,20}$/.test(digits(form.taxId)) &&
     /^\+?[0-9]{9,15}$/.test(digits(form.phone));
   return (
@@ -124,6 +140,7 @@ export default function SellerRegisterScreen() {
         label={t.register.descFr}
         value={form.descriptionFr}
         onChangeText={set('descriptionFr')}
+        hint={count(form.descriptionFr)}
         multiline
         style={{ minHeight: 90, textAlignVertical: 'top', paddingTop: 12 }}
       />
@@ -131,6 +148,7 @@ export default function SellerRegisterScreen() {
         label={t.register.descAr}
         value={form.descriptionAr}
         onChangeText={set('descriptionAr')}
+        hint={count(form.descriptionAr)}
         multiline
         style={{ minHeight: 90, textAlignVertical: 'top', paddingTop: 12 }}
       />

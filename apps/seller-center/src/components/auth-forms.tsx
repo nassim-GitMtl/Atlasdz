@@ -1,7 +1,8 @@
 'use client';
 import { LegalFields } from './legal-fields';
 
-import { MAX_PROPOSAL_PHOTOS } from '@atlas/contracts';
+import { MAX_PROPOSAL_PHOTOS, ONBOARDING_SHOP_DESCRIPTION_MIN } from '@atlas/contracts';
+import { CountedTextarea } from './counted-textarea';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import {
@@ -207,24 +208,28 @@ export function SellerRegisterForm({
         />
       </Field>
       <Field id="reg-fr" label={t.descriptionFr}>
-        <textarea
+        <CountedTextarea
           id="reg-fr"
           name="descriptionFr"
           dir="ltr"
           lang="fr"
           required
           maxLength={8000}
+          min={ONBOARDING_SHOP_DESCRIPTION_MIN}
+          locale={locale}
           defaultValue={state.values?.descriptionFr}
         />
       </Field>
       <Field id="reg-ar" label={t.descriptionAr}>
-        <textarea
+        <CountedTextarea
           id="reg-ar"
           name="descriptionAr"
           dir="rtl"
           lang="ar"
           required
           maxLength={8000}
+          min={ONBOARDING_SHOP_DESCRIPTION_MIN}
+          locale={locale}
           defaultValue={state.values?.descriptionAr}
         />
       </Field>

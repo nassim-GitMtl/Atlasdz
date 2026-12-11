@@ -1,5 +1,6 @@
 import {
   AdminProfileChangeListSchema,
+  ONBOARDING_SHOP_DESCRIPTION_MIN,
   RefuseProfileChangeInputSchema,
   SafeApplicationError,
   ShopProfileSchema,
@@ -52,6 +53,14 @@ export class SellerProfileController {
   public async submit(@Req() req: Request, @Body() body: unknown) {
     const input = SubmitShopProfileInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    // Shop descriptions: 40 characters or more in French and Arabic (owner, 2026-12-11).
+    if (
+      input.data.description.fr.trim().length < ONBOARDING_SHOP_DESCRIPTION_MIN ||
+      input.data.description.ar.trim().length < ONBOARDING_SHOP_DESCRIPTION_MIN
+    )
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'description', reason: 'TOO_SHORT' }],
+      });
     const actor = seller(req);
     return ShopProfileSchema.parse(
       await this.profiles.submit(actor.sellerId, actor.userId, input.data).catch(mappedProfile),

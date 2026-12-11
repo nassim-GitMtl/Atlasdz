@@ -60,7 +60,7 @@ try {
     ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, locale: 'fr-FR' }],
     ['computer', { viewport: { width: 1366, height: 900 }, locale: 'fr-FR' }],
   ]) {
-    const marker = `Texte de test ${label} ${Date.now().toString(36)}`;
+    const marker = `Texte de test ${label} ${Date.now().toString(36)} — description assez longue.`;
     await check(
       `${label}: the seller sends a change; the shop page keeps the old text`,
       async () => {

@@ -1,4 +1,6 @@
 'use client';
+import { ONBOARDING_SHOP_DESCRIPTION_MIN } from '@atlas/contracts';
+import { CountedTextarea } from './counted-textarea';
 
 import type { ShopProfile } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
@@ -117,24 +119,28 @@ export function ShopProfileForm({
         </label>
         <label>
           {lang(locale, 'Description en français', 'الوصف بالفرنسية', 'Description in French')}
-          <textarea
+          <CountedTextarea
             name="descriptionFr"
             required
             rows={5}
             maxLength={8000}
             lang="fr"
+            min={ONBOARDING_SHOP_DESCRIPTION_MIN}
+            locale={locale}
             defaultValue={shown.description.fr}
           />
         </label>
         <label>
           {lang(locale, 'Description en arabe', 'الوصف بالعربية', 'Description in Arabic')}
-          <textarea
+          <CountedTextarea
             name="descriptionAr"
             required
             rows={5}
             maxLength={8000}
             lang="ar"
             dir="rtl"
+            min={ONBOARDING_SHOP_DESCRIPTION_MIN}
+            locale={locale}
             defaultValue={shown.description.ar}
           />
         </label>

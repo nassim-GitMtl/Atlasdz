@@ -255,8 +255,9 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       email: 'boutique@example.dz',
       password,
       storeName: 'Boutique Tlemcen',
-      descriptionFr: 'Artisanat de Tlemcen',
-      descriptionAr: 'صناعة تقليدية من تلمسان',
+      descriptionFr: 'Artisanat de Tlemcen — produits choisis, emballés avec soin.',
+      descriptionAr:
+        'صناعة تقليدية من تلمسان — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
     };
     await http().post('/api/v1/auth/register/seller').send(registration).expect(422);
     await http()
@@ -1169,7 +1170,11 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .set(bearer(seller))
         .send({
           name: 'Boutique renommée',
-          description: { fr: 'Nouvelle description', ar: 'وصف جديد', en: 'New description' },
+          description: {
+            fr: 'Nouvelle description — produits choisis, emballés avec soin.',
+            ar: 'وصف جديد — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
+            en: 'New description',
+          },
         })
         .expect(200);
       assert.equal(proposed.body.pending.name, 'Boutique renommée');
@@ -1202,7 +1207,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       await http()
         .post('/api/v1/seller/profile')
         .set(bearer(seller))
-        .send({ name: 'Nom refusé', description: { fr: 'Texte', ar: 'نص' } })
+        .send({
+          name: 'Nom refusé',
+          description: {
+            fr: 'Texte — produits choisis, emballés avec soin.',
+            ar: 'نص — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
+          },
+        })
         .expect(200);
       const second = (
         await http().get('/api/v1/admin/profile-changes').set(bearer(staff)).expect(200)
@@ -2646,8 +2657,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
           password: ['Constantine', 'Pont', 'Suspendu', '9'].join('-'),
           locale: 'fr',
           storeName: 'Boutique Simple',
-          descriptionFr: 'Une boutique simple.',
-          descriptionAr: 'متجر بسيط.',
+          descriptionFr: 'Une boutique simple — produits choisis, emballés avec soin.',
+          descriptionAr: 'متجر بسيط — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
         })
         .expect(201);
       const simple = await pool.query<{ id: string }>(

@@ -22,6 +22,7 @@ export function LegalFields({
         <input
           id={id('legal-name')}
           name="legalName"
+          minLength={2}
           required
           maxLength={160}
           defaultValue={values?.legalName}
@@ -47,6 +48,7 @@ export function LegalFields({
         <input
           id={id('register-number')}
           name="registerNumber"
+          minLength={3}
           dir="ltr"
           required
           maxLength={40}
@@ -58,6 +60,8 @@ export function LegalFields({
         <input
           id={id('tax-id')}
           name="taxId"
+          pattern="[0-9 .\-]{15,30}"
+          title="15 à 20 chiffres / 15 to 20 digits"
           dir="ltr"
           inputMode="numeric"
           required
@@ -70,6 +74,7 @@ export function LegalFields({
         <input
           id={id('address')}
           name="address"
+          minLength={5}
           required
           maxLength={240}
           defaultValue={values?.address}
@@ -80,6 +85,8 @@ export function LegalFields({
         <input
           id={id('phone')}
           name="phone"
+          pattern="\+?[0-9 .\-]{9,20}"
+          title="9 à 15 chiffres / 9 to 15 digits"
           type="tel"
           dir="ltr"
           autoComplete="tel"

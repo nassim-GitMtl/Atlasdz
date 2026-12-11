@@ -415,8 +415,8 @@ await check('seller registers through the form', async () => {
   await sp.fill('#reg-store', `Boutique ${tag}`);
   await sp.fill('#reg-email', sellerEmail);
   await sp.fill('#reg-password', password);
-  await sp.fill('#reg-fr', 'Artisanat local');
-  await sp.fill('#reg-ar', 'صناعة تقليدية');
+  await sp.fill('#reg-fr', 'Artisanat local — produits choisis, emballés avec soin.');
+  await sp.fill('#reg-ar', 'صناعة تقليدية — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.');
   // Law 18-05 legal identity: asked only when the switch is on (ATLAS_SELLER_LEGAL_REQUIRED).
   if ((await sp.locator('#reg-legal-name').count()) > 0) {
     await sp.fill('#reg-legal-name', `Boutique ${tag} SARL`);
