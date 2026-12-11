@@ -19,6 +19,7 @@ import {
   changeGalleryPhoto,
   removeProposalPhoto,
   setSellerHoliday,
+  setSellerWhatsapp,
   setSellerLegal,
   uploadProductPhoto,
 } from '@/lib/auth';
@@ -28,6 +29,7 @@ import { href, localeFrom } from '@/lib/i18n';
 import { legalDraft, legalFromForm, type LegalDraft } from '@/lib/legal';
 import { sellerLegalRequired } from '@/lib/seller-legal';
 import { trustedMutationOrigin } from '@/lib/security';
+import { whatsappNumber } from '@/lib/whatsapp';
 import { staffIsAdministrator } from '@/lib/admin';
 import {
   accessToken,
@@ -417,6 +419,34 @@ export async function holidayAction(_state: HolidayState, form: FormData): Promi
   revalidatePath('/account');
   revalidatePath('/offers');
   return {};
+}
+
+export interface WhatsappState {
+  readonly error?: 'invalid' | 'csrf' | 'unauthorized' | 'unavailable';
+  readonly done?: boolean;
+}
+
+/** The shop's WhatsApp number customers write to (owner, 2026-12-11); empty removes it. */
+export async function whatsappAction(
+  _state: WhatsappState,
+  form: FormData,
+): Promise<WhatsappState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const raw = form.get('remove') === '1' ? '' : String(form.get('phone') ?? '').trim();
+  let phone: string | null = null;
+  if (raw) {
+    phone = whatsappNumber(raw);
+    if (!phone) return { error: 'invalid' };
+  }
+  try {
+    await setSellerWhatsapp(token, phone);
+  } catch {
+    return { error: 'unavailable' };
+  }
+  revalidatePath('/account');
+  return { done: true };
 }
 
 export interface LegalState {

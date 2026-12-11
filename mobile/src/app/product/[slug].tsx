@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
@@ -225,6 +226,16 @@ export default function ProductScreen() {
                 </Text>
               </Pressable>
               <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
+              <ShopWhatsapp
+                number={offer.seller.whatsapp}
+                message={
+                  locale === 'ar'
+                    ? `السلام عليكم، أكتب لكم من أطلس دي زد بخصوص «${title}».`
+                    : locale === 'en'
+                      ? `Hello, I’m writing from Atlas DZ about “${title}”.`
+                      : `Bonjour, je vous écris d’Atlas DZ à propos de « ${title} ».`
+                }
+              />
               <Text style={text.muted}>
                 {offer.availableQuantity > 0
                   ? fill(t.product.stock, { n: offer.availableQuantity })

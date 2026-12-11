@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SellerOrder } from '@atlas/contracts';
-import { confirmationMessage, whatsappLink, whatsappNumber } from './whatsapp.ts';
+import { confirmationMessage, stepMessage, whatsappLink, whatsappNumber } from './whatsapp.ts';
 
 test('Algerian mobile numbers become WhatsApp numbers; others are refused', () => {
   assert.equal(whatsappNumber('0555 12 34 56'), '213555123456');
@@ -12,6 +12,8 @@ test('Algerian mobile numbers become WhatsApp numbers; others are refused', () =
 });
 
 const order = {
+  status: 'AWAITING_SELLER',
+  shipment: null,
   snapshot: {
     sellerName: 'Boutique Amina',
     totalMinor: 1350000,
@@ -39,4 +41,22 @@ test('the link opens WhatsApp on the buyer with the message, or is absent withou
   assert.ok(link.startsWith('https://wa.me/213555123456?text='));
   assert.equal(decodeURIComponent(link.split('?text=')[1] ?? ''), confirmationMessage(order, 'fr'));
   assert.equal(whatsappLink({ ...order, deliveryContact: null } as SellerOrder, 'fr'), null);
+});
+
+test('each step has its own message; closed orders have none', () => {
+  const at = (status: string, extra = {}) =>
+    stepMessage({ ...order, status, ...extra } as SellerOrder, 'fr') ?? '';
+  assert.match(at('ACCEPTED'), /acceptée et en préparation.*13\u202f?\s?500 DA/su);
+  const shipped = at('SHIPPED', {
+    shipment: { method: 'SELLER_ARRANGED', carrier: 'Yalidine', trackingReference: 'YAL123' },
+  });
+  assert.match(shipped, /expédiée avec Yalidine, numéro de suivi : YAL123/);
+  assert.match(at('DELIVERY_REPORTED'), /confirmer la réception/);
+  assert.match(at('DELIVERY_FAILED'), /Quand êtes-vous disponible/);
+  assert.match(
+    stepMessage({ ...order, status: 'SHIPPED' } as SellerOrder, 'ar') ?? '',
+    /تم إرسال طلبك/,
+  );
+  for (const closed of ['REJECTED', 'CANCELLED', 'EXPIRED'])
+    assert.equal(whatsappLink({ ...order, status: closed } as SellerOrder, 'fr'), null, closed);
 });

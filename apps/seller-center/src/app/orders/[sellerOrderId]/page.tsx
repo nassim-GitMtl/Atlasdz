@@ -296,40 +296,52 @@ export default async function OrderDetail({
             ) : (
               <p>{t.contactMissing}</p>
             )}
-            {result.order.deliveryContact &&
-              ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(result.order.status) && (
-                // The seller's own WhatsApp: prefilled message, edited and sent by the seller.
-                <p className="whatsapp-confirm">
-                  {(['fr', 'ar'] as const).map((language) => {
-                    const link = result.order ? whatsappLink(result.order, language) : null;
-                    return (
-                      link && (
-                        <a
-                          key={language}
-                          className="button secondary small"
-                          href={link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {language === 'fr'
-                            ? lang(
-                                locale,
-                                'Confirmer par WhatsApp (message en français)',
-                                'التأكيد عبر واتساب (رسالة بالفرنسية)',
-                                'Confirm on WhatsApp (message in French)',
-                              )
-                            : lang(
-                                locale,
-                                'Confirmer par WhatsApp (message en arabe)',
-                                'التأكيد عبر واتساب (رسالة بالعربية)',
-                                'Confirm on WhatsApp (message in Arabic)',
-                              )}
-                        </a>
-                      )
-                    );
-                  })}
-                </p>
-              )}
+            {result.order.deliveryContact && (
+              // The seller's own WhatsApp: the step's message, edited and sent by the seller.
+              <p className="whatsapp-confirm">
+                {(['fr', 'ar'] as const).map((language) => {
+                  const link = result.order ? whatsappLink(result.order, language) : null;
+                  const confirm = result.order?.status === 'AWAITING_SELLER';
+                  const words: readonly [string, string, string] =
+                    language === 'fr'
+                      ? confirm
+                        ? [
+                            'Confirmer par WhatsApp (message en français)',
+                            'التأكيد عبر واتساب (رسالة بالفرنسية)',
+                            'Confirm on WhatsApp (message in French)',
+                          ]
+                        : [
+                            'Prévenir le client sur WhatsApp (en français)',
+                            'إعلام الزبون عبر واتساب (بالفرنسية)',
+                            'Tell the customer on WhatsApp (in French)',
+                          ]
+                      : confirm
+                        ? [
+                            'Confirmer par WhatsApp (message en arabe)',
+                            'التأكيد عبر واتساب (رسالة بالعربية)',
+                            'Confirm on WhatsApp (message in Arabic)',
+                          ]
+                        : [
+                            'Prévenir le client sur WhatsApp (en arabe)',
+                            'إعلام الزبون عبر واتساب (بالعربية)',
+                            'Tell the customer on WhatsApp (in Arabic)',
+                          ];
+                  return (
+                    link && (
+                      <a
+                        key={language}
+                        className="button secondary small"
+                        href={link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {lang(locale, ...words)}
+                      </a>
+                    )
+                  );
+                })}
+              </p>
+            )}
           </section>
           <dl className="seller-order-totals">
             <div>

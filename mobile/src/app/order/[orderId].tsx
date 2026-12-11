@@ -2,6 +2,7 @@ import { OrderSteps, stepLabel } from '@/components/order-steps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -290,6 +291,16 @@ export default function OrderScreen() {
                             : 'Écrire à la boutique'
                       }
                       onPress={() => router.push(`/messages/${sellerOrder.id}`)}
+                    />
+                    <ShopWhatsapp
+                      number={sellerOrder.sellerWhatsapp}
+                      message={
+                        locale === 'ar'
+                          ? `السلام عليكم، بخصوص طلبي في أطلس دي زد رقم ${sellerOrder.id.slice(0, 8)}.`
+                          : locale === 'en'
+                            ? `Hello, about my Atlas DZ order no. ${sellerOrder.id.slice(0, 8)}.`
+                            : `Bonjour, à propos de ma commande Atlas DZ n° ${sellerOrder.id.slice(0, 8)}.`
+                      }
                     />
                     <Button
                       label={supportCase ? t.order.viewCase : t.order.help}

@@ -1,4 +1,5 @@
 import { OrderSteps } from '@/components/order-steps';
+import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import Link from 'next/link';
 import {
   COURIER_STAGE_LABELS,
@@ -128,6 +129,16 @@ export default async function OrderDetail({
                     >
                       {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
                     </Link>{' '}
+                    <ShopWhatsapp
+                      number={seller.sellerWhatsapp}
+                      locale={locale}
+                      message={lang(
+                        locale,
+                        `Bonjour, à propos de ma commande Atlas DZ n° ${seller.id.slice(0, 8)}.`,
+                        `السلام عليكم، بخصوص طلبي في أطلس دي زد رقم ${seller.id.slice(0, 8)}.`,
+                        `Hello, about my Atlas DZ order no. ${seller.id.slice(0, 8)}.`,
+                      )}
+                    />{' '}
                     <Link href={`${localizedHref('/support', locale)}&sellerOrderId=${seller.id}`}>
                       {lang(locale, 'Demander un retour', 'طلب إرجاع', 'Request a return')}
                     </Link>

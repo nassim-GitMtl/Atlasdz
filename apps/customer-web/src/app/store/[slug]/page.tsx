@@ -1,3 +1,4 @@
+import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { notFound } from 'next/navigation';
 import type { CatalogSeller } from '@atlas/contracts';
 import { Storefront } from '@phosphor-icons/react/dist/ssr';
@@ -106,6 +107,7 @@ export default async function StorePage({
               path={sharePath(`/store/${seller.slug}`, locale)}
               origin={process.env['CUSTOMER_WEB_ORIGIN']}
             />
+            <ShopWhatsapp number={seller.whatsapp} locale={locale} />
             <StoreBlock sellerId={seller.id} name={seller.name} locale={locale} />
             <p>{text(seller.description, locale)}</p>
             {seller.legal && (

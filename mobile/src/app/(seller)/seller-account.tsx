@@ -91,6 +91,17 @@ export default function SellerAccountScreen() {
               detail={todo('LEGAL')}
               onPress={() => router.push('/seller/legal')}
             />
+            <ListRow
+              icon="logo-whatsapp"
+              label={
+                locale === 'ar'
+                  ? 'واتساب المتجر'
+                  : locale === 'en'
+                    ? 'Shop WhatsApp'
+                    : 'WhatsApp de la boutique'
+              }
+              onPress={() => router.push('/seller/whatsapp')}
+            />
           </Card>
           <HolidayCard />
           {session.seller?.status === 'APPROVED' || session.seller?.status === 'PENDING_REVIEW' ? (

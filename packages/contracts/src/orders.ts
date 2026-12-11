@@ -297,6 +297,11 @@ export const SellerOrderHistorySchema = z
 export const SellerOrderSchema = z
   .object({
     id: UuidSchema,
+    /** The shop's own WhatsApp now (not part of the order snapshot), for the customer. */
+    sellerWhatsapp: z
+      .string()
+      .regex(/^213[5-7][0-9]{8}$/)
+      .optional(),
     orderId: UuidSchema,
     status: SellerOrderStatusSchema,
     version: z.number().int().positive(),

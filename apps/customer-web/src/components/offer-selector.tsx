@@ -7,6 +7,7 @@ import { useHidden } from './hidden-context';
 import { PromoPrice } from './promo-price';
 import { AutoDiscountNote } from './auto-discount';
 import { VerifiedBadge } from './verified-badge';
+import { ShopWhatsapp } from './shop-whatsapp';
 
 import { VARIANT_KIND_LABELS, type CatalogProduct } from '@atlas/contracts';
 
@@ -234,6 +235,17 @@ export function OfferSelector({
         >
           {t.viewStore}
         </Link>
+        <ShopWhatsapp
+          number={selected.seller.whatsapp}
+          locale={locale}
+          className="selected-offer__store"
+          message={lang(
+            locale,
+            `Bonjour, je vous écris d’Atlas DZ à propos de « ${productName} ».`,
+            `السلام عليكم، أكتب لكم من أطلس دي زد بخصوص «${productName}».`,
+            `Hello, I’m writing from Atlas DZ about “${productName}”.`,
+          )}
+        />
       </aside>
     </section>
   );

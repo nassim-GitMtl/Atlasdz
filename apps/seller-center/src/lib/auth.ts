@@ -152,6 +152,8 @@ export const sellerAccount = (token: string) =>
         .nullable()
         .optional(),
       logoUrl: z.string().nullable().optional(),
+      /** The shop's WhatsApp (213XXXXXXXXX) customers write to; null when not set. */
+      whatsapp: z.string().nullable().optional(),
       /** OWNER manages the shop; STAFF (team member) handles orders, delivery and support. */
       role: z.enum(['OWNER', 'STAFF']).nullable().optional(),
     }),
@@ -196,6 +198,12 @@ export const changePassword = (token: string, currentPassword: string, password:
   call('/api/v1/auth/password/change', z.object({ status: z.literal('CHANGED') }), {
     token,
     body: { currentPassword, password },
+  });
+/** The shop's WhatsApp number shown to customers; null removes it. */
+export const setSellerWhatsapp = (token: string, phone: string | null) =>
+  call('/api/v1/seller/account/whatsapp', z.object({ whatsapp: z.string().nullable() }), {
+    token,
+    body: { phone },
   });
 export const setSellerHoliday = (token: string, until: string | null) =>
   call('/api/v1/seller/account/holiday', z.object({ holidayUntil: z.string().nullable() }), {

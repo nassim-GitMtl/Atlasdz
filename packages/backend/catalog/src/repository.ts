@@ -125,7 +125,7 @@ const publicProducts = (offerLimit = 50) => `
   JOIN LATERAL (
     SELECT jsonb_agg(jsonb_build_object(
       'id', o.id, 'seller', jsonb_strip_nulls(jsonb_build_object('id', o.seller_id, 'slug', o.seller_slug,
-        'name', o.seller_name, 'verifiedAt', o.seller_verified_at)),
+        'name', o.seller_name, 'verifiedAt', o.seller_verified_at, 'whatsapp', o.seller_whatsapp)),
       'priceMinor', o.effective_price, 'currency', o.currency,
       'availableQuantity', o.available_quantity, 'handlingDays', o.handling_days,
       'deliveryFeeMinor', o.delivery_fee_minor,
@@ -149,6 +149,7 @@ const publicProducts = (offerLimit = 50) => `
       bool_or(o.available_quantity > 0) AS in_stock
     FROM (
       SELECT offer.*, s.slug AS seller_slug, s.name AS seller_name, pv.label AS variant_label,
+        s.whatsapp_phone AS seller_whatsapp,
         ${VERIFIED_AT('s')} AS seller_verified_at,
         ${PROMO_ACTIVE('offer')} AS promo_active,
         CASE WHEN ${PROMO_ACTIVE('offer')} THEN offer.promo_price_minor ELSE offer.price_minor END
@@ -1186,7 +1187,8 @@ export class PostgresCatalogRepository {
           THEN jsonb_build_object('legalName', legal_name, 'registerKind', register_kind,
             'registerNumber', register_number, 'taxId', tax_id, 'address', legal_address,
             'phone', contact_phone, 'email', contact_email) END,
-        'logoUrl', logo_url, 'proBanner', CASE WHEN plan='PRO' THEN pro_banner END)
+        'logoUrl', logo_url, 'proBanner', CASE WHEN plan='PRO' THEN pro_banner END,
+        'whatsapp', whatsapp_phone)
         || jsonb_strip_nulls(jsonb_build_object('verifiedAt', ${VERIFIED_AT('s')})) AS seller
       FROM sellers.sellers s WHERE slug = $1 AND status = 'APPROVED'
     `,

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
@@ -109,6 +110,7 @@ export default function StoreScreen() {
             />
           ) : null}
           {blocked && blockedEntry ? <Notice tone="info">{t.moderation.blocked}</Notice> : null}
+          {seller.data && !blocked ? <ShopWhatsapp number={seller.data.whatsapp} /> : null}
           {blocked && blockedEntry ? (
             <Button
               label={t.moderation.unblock}

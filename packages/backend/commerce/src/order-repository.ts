@@ -98,7 +98,10 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
   || COALESCE((SELECT jsonb_build_object('courierPickup',jsonb_build_object('provider',cp.provider,
     'name',cp.stop_desk_name,'address',cp.stop_desk_address))
     FROM commerce.courier_parcels cp WHERE cp.seller_order_id=so.id AND cp.stop_desk_id IS NOT NULL),
-    '{}'::jsonb))`;
+    '{}'::jsonb)
+  -- The shop's own WhatsApp, for the customer to write to (owner, 2026-12-11).
+  || COALESCE((SELECT jsonb_build_object('sellerWhatsapp',ws.whatsapp_phone) FROM sellers.sellers ws
+    WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb))`;
 async function readOrder(
   db: Pool | PoolClient,
   customerId: string,

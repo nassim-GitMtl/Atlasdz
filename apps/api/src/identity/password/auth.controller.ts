@@ -464,6 +464,7 @@ export class SellerAccountController {
       status,
       // « Voir ma boutique » in the Espace vendeur (owner, 2026-12-11).
       slug: await this.identity.sellerSlug(principal.scope.id),
+      whatsapp: await this.identity.sellerWhatsapp(principal.scope.id),
       holidayUntil: await this.identity.sellerHoliday(principal.scope.id),
       legal: await this.identity.sellerLegal(principal.scope.id),
       /** Staff register + NIF check behind the verified badge; `current` false once changed. */
@@ -526,6 +527,36 @@ export class SellerAccountController {
       correlationId: request.correlationId,
     });
     return { holidayUntil: until };
+  }
+
+  /** The shop's own WhatsApp (owner, 2026-12-11): `{ phone }`, an Algerian mobile, or null. */
+  @Post('whatsapp')
+  @HttpCode(200)
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'seller.account.whatsapp')
+  public async whatsapp(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'seller_user' || principal.scope.type !== 'SELLER') {
+      throw new SafeApplicationError('FORBIDDEN');
+    }
+    const raw = object(body, ['phone'])['phone'];
+    let phone: string | null = null;
+    if (raw !== null) {
+      if (typeof raw !== 'string') invalid('phone', 'INVALID');
+      let digits = raw.replace(/\D/g, '');
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0') && digits.length === 10) digits = `213${digits.slice(1)}`;
+      if (!/^213[5-7][0-9]{8}$/.test(digits)) invalid('phone', 'INVALID');
+      phone = digits;
+    }
+    await this.identity.setSellerWhatsapp(principal.scope.id, phone, {
+      actorUserId: principal.userId,
+      correlationId: request.correlationId,
+    });
+    return { whatsapp: phone };
   }
 }
 

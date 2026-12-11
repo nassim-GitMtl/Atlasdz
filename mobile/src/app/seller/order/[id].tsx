@@ -235,14 +235,23 @@ export default function SellerOrderScreen() {
                 variant="secondary"
                 onPress={() => void Linking.openURL(`tel:${contact.phone}`)}
               />
-              {data && ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(data.status)
+              {data
                 ? (['fr', 'ar'] as const).map((language) => {
-                    // The seller's own WhatsApp, with a prefilled message they edit and send.
+                    // The seller's own WhatsApp, with the step's message they edit and send.
                     const link = whatsappLink(data, language);
+                    const confirm = data.status === 'AWAITING_SELLER';
                     return link ? (
                       <Button
                         key={language}
-                        label={language === 'fr' ? t.seller.whatsappFr : t.seller.whatsappAr}
+                        label={
+                          language === 'fr'
+                            ? confirm
+                              ? t.seller.whatsappFr
+                              : t.seller.tellFr
+                            : confirm
+                              ? t.seller.whatsappAr
+                              : t.seller.tellAr
+                        }
                         variant="secondary"
                         onPress={() => void Linking.openURL(link)}
                       />

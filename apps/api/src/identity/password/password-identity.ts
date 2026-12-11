@@ -930,6 +930,37 @@ export class PasswordIdentityRepository {
     });
   }
 
+  /** The shop's own WhatsApp (digits with 213), or null (owner, 2026-12-11). */
+  public async sellerWhatsapp(sellerId: string): Promise<string | null> {
+    const result = await this.pool.query<{ whatsapp_phone: string | null }>(
+      'SELECT whatsapp_phone FROM sellers.sellers WHERE id = $1',
+      [sellerId],
+    );
+    return result.rows[0]?.whatsapp_phone ?? null;
+  }
+
+  public async setSellerWhatsapp(
+    sellerId: string,
+    phone: string | null,
+    context: { actorUserId: string; correlationId: string },
+  ): Promise<void> {
+    await inTransaction(this.pool, async (client) => {
+      await client.query('UPDATE sellers.sellers SET whatsapp_phone = $2 WHERE id = $1', [
+        sellerId,
+        phone,
+      ]);
+      await audit(client, {
+        actorType: 'seller_user',
+        actorId: context.actorUserId,
+        action: 'seller.whatsapp_set',
+        outcome: 'SUCCEEDED',
+        entityType: 'seller',
+        entityId: sellerId,
+        correlationId: context.correlationId,
+      });
+    });
+  }
+
   /** The shop's public address on the shop website (/store/<slug>). */
   public async sellerSlug(sellerId: string): Promise<string | null> {
     const result = await this.pool.query<{ slug: string }>(

@@ -51,6 +51,11 @@ export const CatalogSellerSchema = z
     holidayUntil: IsoTimestampSchema.nullish(),
     /** Legal identity; null until the seller has filled it in. */
     legal: SellerLegalSchema.nullish(),
+    /** The shop's own WhatsApp, digits with 213 (owner, 2026-12-11). */
+    whatsapp: z
+      .string()
+      .regex(/^213[5-7][0-9]{8}$/)
+      .nullish(),
     /** Square store logo uploaded by the seller (`/media/<id>.webp`), or null. */
     logoUrl: SellerLogoUrlSchema.nullish(),
     proBanner: z.string().max(160).nullish(),
@@ -151,7 +156,13 @@ export const ProductVariantSchema = z
 export const CatalogOfferSchema = z
   .object({
     id: UuidSchema,
-    seller: CatalogSellerSchema.pick({ id: true, slug: true, name: true, verifiedAt: true }),
+    seller: CatalogSellerSchema.pick({
+      id: true,
+      slug: true,
+      name: true,
+      verifiedAt: true,
+      whatsapp: true,
+    }),
     priceMinor: MoneyMinorSchema.refine((value) => value > 0),
     currency: z.literal('DZD'),
     availableQuantity: QuantitySchema,

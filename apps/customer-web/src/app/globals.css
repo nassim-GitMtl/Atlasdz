@@ -2025,3 +2025,10 @@ select {
 .courier-prices .is-cheapest {
   color: #146c2e;
 }
+
+/* « Écrire sur WhatsApp » (shop's own number). */
+.shop-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

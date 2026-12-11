@@ -873,6 +873,32 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       null,
     );
 
+    // The shop's WhatsApp (owner, 2026-12-11): set by the owner, shown on the shop and offers.
+    const whatsapp = (phone: unknown, token = seller) =>
+      http().post('/api/v1/seller/account/whatsapp').set(bearer(token)).send({ phone });
+    await whatsapp('0555123456', staff).expect(403);
+    await whatsapp('021234567').expect(422);
+    await whatsapp('+33612345678').expect(422);
+    assert.equal((await whatsapp('0555 12 34 56').expect(200)).body.whatsapp, '213555123456');
+    assert.equal(
+      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.whatsapp,
+      '213555123456',
+    );
+    assert.equal(
+      (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.whatsapp,
+      '213555123456',
+    );
+    assert.equal(
+      (await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200)).body.offers[0]
+        .seller.whatsapp,
+      '213555123456',
+    );
+    await whatsapp(null).expect(200);
+    assert.equal(
+      (await http().get(`/api/v1/catalog/sellers/${sellerSlug}`).expect(200)).body.whatsapp,
+      null,
+    );
+
     // Verified badge: approval recorded the register and NIF check, shown on the store and its
     // offers. A change of declared identity hides it until staff check again; staff can remove it.
     const storeBadge = async () =>
