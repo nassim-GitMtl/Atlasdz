@@ -86,6 +86,8 @@ export interface Account {
 export interface SellerAccount {
   readonly sellerId: string;
   readonly status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+  /** The shop's public address (/store/<slug>), for « Voir ma boutique ». */
+  readonly slug?: string | null;
   /** End of the holiday while the shop is closed; null when open. */
   readonly holidayUntil?: string | null;
   /** Square store logo (`/media/<id>.webp`), or null. */

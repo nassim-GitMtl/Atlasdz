@@ -93,7 +93,22 @@ export const OfferPromotionSchema = z
 export type OfferPromotion = z.infer<typeof OfferPromotionSchema>;
 
 /** What a product's options are: one choice per product (e.g. T-shirt sizes or colours). */
-export const VARIANT_KINDS = ['size', 'color', 'style'] as const;
+/**
+ * One kind of option, or two at once (owner, 2026-12-11): each option of a combined kind is one
+ * combination written "Rouge · M" (the first kind's value, then the second's).
+ */
+export const VARIANT_KINDS = [
+  'size',
+  'color',
+  'style',
+  'color_size',
+  'color_style',
+  'size_style',
+] as const;
+/** The single kinds a seller picks from; two of them make a combined kind. */
+export const SINGLE_VARIANT_KINDS = ['color', 'size', 'style'] as const;
+/** Separator between the two values of a combined option ("Rouge · M"). */
+export const VARIANT_COMBINATION_SEPARATOR = ' · ';
 export const VariantKindSchema = z.enum(VARIANT_KINDS);
 export type VariantKind = z.infer<typeof VariantKindSchema>;
 export const VARIANT_KIND_LABELS: Readonly<
@@ -102,6 +117,9 @@ export const VARIANT_KIND_LABELS: Readonly<
   size: { fr: 'Taille', ar: 'المقاس', en: 'Size' },
   color: { fr: 'Couleur', ar: 'اللون', en: 'Colour' },
   style: { fr: 'Modèle', ar: 'الطراز', en: 'Style' },
+  color_size: { fr: 'Couleur et taille', ar: 'اللون والمقاس', en: 'Colour and size' },
+  color_style: { fr: 'Couleur et modèle', ar: 'اللون والطراز', en: 'Colour and style' },
+  size_style: { fr: 'Taille et modèle', ar: 'المقاس والطراز', en: 'Size and style' },
 };
 /** Options a product may have; each one is priced and stocked separately by sellers. */
 export const MAX_VARIANTS = 30;

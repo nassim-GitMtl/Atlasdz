@@ -1,3 +1,4 @@
+import { shopPage } from '@/lib/shop-links';
 import {
   MAX_GALLERY_PHOTOS,
   PRODUCT_SPEC_LABELS,
@@ -778,6 +779,16 @@ function SellerProducts({
                       <Link className="button secondary" href={href(`/offers/${offer.id}`, locale)}>
                         {lang(locale, 'Gérer l’offre', 'إدارة العرض', 'Manage offer')}
                       </Link>
+                    )}
+                    {s.status === 'APPROVED' && s.productId && (
+                      <a
+                        className="button secondary"
+                        href={shopPage(`/product/p-${s.productId}`, locale)}
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        {lang(locale, 'Voir la page', 'عرض الصفحة', 'View page')} ↗
+                      </a>
                     )}
                     {/* « Dupliquer » (owner, 2026-12-11): a similar product (colour, size). */}
                     <Link

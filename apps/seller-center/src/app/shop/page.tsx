@@ -4,6 +4,8 @@ import { Shell } from '@/components/shell';
 import { ShopProfileForm } from '@/components/shop-profile-form';
 import { ServiceState } from '@/components/states';
 import { getShopProfile } from '@/lib/api';
+import { sellerAccount } from '@/lib/auth';
+import { shopPage } from '@/lib/shop-links';
 import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
@@ -22,6 +24,7 @@ export default async function Shop({
   const result = await getShopProfile(token)
     .then((profile) => ({ profile, error: undefined }))
     .catch((error: unknown) => ({ profile: undefined, error }));
+  const account = await sellerAccount(token).catch(() => null);
   return (
     <Shell locale={locale} currentPath="/shop" signedIn local={local}>
       <div className="page-heading">
@@ -36,6 +39,16 @@ export default async function Shop({
             )}
           </p>
         </div>
+        {account?.status === 'APPROVED' && account.slug && (
+          <a
+            className="button secondary"
+            href={shopPage(`/store/${account.slug}`, locale)}
+            target="_blank"
+            rel="noopener"
+          >
+            {lang(locale, 'Voir ma boutique', 'عرض متجري', 'View my shop')} ↗
+          </a>
+        )}
       </div>
       {result.profile ? (
         <section className="panel panel--pad">

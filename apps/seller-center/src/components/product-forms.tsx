@@ -4,13 +4,14 @@ import { submitProductAction, reviewProductAction } from '@/app/product-actions'
 import { copy, lang, type Locale, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
 import { emptyProductValues, specField } from '@/lib/product-input';
+import { VariantPicker } from './variant-picker';
+import { clearPhotoDraft, loadPhotoDraft, putFile, savePhotoDraft } from '@/lib/photo-draft';
 import {
+  MAX_VARIANTS,
   NO_BRAND,
   PRODUCT_DESCRIPTION_MIN,
   PRODUCT_SPEC_KEYS,
   PRODUCT_SPEC_LABELS,
-  VARIANT_KIND_LABELS,
-  VARIANT_KINDS,
   type ProductSubmission,
 } from '@atlas/contracts';
 
@@ -38,6 +39,11 @@ const TEXT_FIELDS = [
   ...PRODUCT_SPEC_KEYS.map(specField),
 ] as const;
 type Fields = Readonly<Record<string, string>>;
+interface Issue {
+  readonly id: string;
+  readonly label: string;
+  readonly message: string;
+}
 
 /**
  * Proposing a product in five short steps (approved canvas A1g2GQbpfaTNDd4M1LYtke): photos,
@@ -100,7 +106,42 @@ export function ProductForm({
   const [photoNames, setPhotoNames] = useState<readonly string[]>(['', '']);
   const [hasDraft, setHasDraft] = useState(false);
   const sections = useRef<Partial<Record<StepKey, HTMLElement | null>>>({});
+  // What is missing or wrong, listed at the top and under each field (owner, 2026-12-11).
+  const [issues, setIssues] = useState<readonly Issue[]>([]);
+  const [tried, setTried] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  // The chosen photos: kept on this device and put back after a refused save.
+  const photoInputs = useRef<(HTMLInputElement | null)[]>([]);
+  const lastFiles = useRef<(File | null)[]>([]);
+  const currentFiles = () => [0, 1].map((index) => photoInputs.current[index]?.files?.[0] ?? null);
+  const showFiles = (files: readonly (File | null)[]) => {
+    setPhotos((now) => {
+      now.forEach((url) => {
+        if (url) URL.revokeObjectURL(url);
+      });
+      return [0, 1].map((index) => {
+        const file = files[index];
+        return file ? URL.createObjectURL(file) : null;
+      });
+    });
+    setPhotoNames([0, 1].map((index) => files[index]?.name ?? ''));
+  };
   const draftKey = `atlas.product-draft${revision ? `.${revision.id}` : copyOf ? `.copy.${copyOf.id}` : ''}`;
+  // Photos kept on this device come back with the text draft.
+  useEffect(() => {
+    if (revision) return;
+    let alive = true;
+    void loadPhotoDraft(draftKey).then((files) => {
+      if (!alive || !files.some(Boolean)) return;
+      files.slice(0, 2).forEach((file, index) => putFile(photoInputs.current[index] ?? null, file));
+      lastFiles.current = files;
+      showFiles(files);
+      setHasDraft(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [draftKey, revision]);
   // A draft left on this device comes back (after the first render, so the page hydrates).
   useEffect(() => {
     if (state.values) return;
@@ -126,15 +167,12 @@ export function ProductForm({
   useEffect(() => {
     if (state.error) {
       setStep(steps.length - 1);
-      // React resets native file controls after the action. Keep the preview honest too,
-      // and restore text drafts so a failed save never discards the seller's work.
-      setPhotos((now) => {
-        now.forEach((url) => {
-          if (url) URL.revokeObjectURL(url);
-        });
-        return [null, null];
-      });
-      setPhotoNames(['', '']);
+      // React resets native file controls after the action: put the chosen photos back, and
+      // restore text drafts, so a failed save never discards the seller's work.
+      const kept = lastFiles.current;
+      kept.forEach((file, index) => putFile(photoInputs.current[index] ?? null, file));
+      showFiles(kept);
+      void savePhotoDraft(draftKey, kept);
       if (state.values) {
         try {
           localStorage.setItem(draftKey, JSON.stringify(state.values));
@@ -166,6 +204,96 @@ export function ProductForm({
     setFields(Object.fromEntries(TEXT_FIELDS.map((key) => [key, String(initial[key] ?? '')])));
     setHasDraft(false);
     setStep(0);
+    void clearPhotoDraft(draftKey);
+    photoInputs.current.forEach((input) => putFile(input, null));
+    lastFiles.current = [];
+    showFiles([]);
+    setIssues([]);
+    setTried(false);
+  };
+  /** Every field still missing or wrong, in page order, plus the options' count. */
+  const collectIssues = (form: HTMLFormElement): Issue[] => {
+    const required = lang(locale, 'à remplir', 'مطلوب', 'required');
+    const found: Issue[] = [];
+    for (const element of Array.from(form.elements)) {
+      if (
+        !(
+          element instanceof HTMLInputElement ||
+          element instanceof HTMLSelectElement ||
+          element instanceof HTMLTextAreaElement
+        ) ||
+        !element.id ||
+        !element.willValidate ||
+        element.checkValidity()
+      )
+        continue;
+      const label =
+        form.querySelector(`label[for="${element.id}"]`)?.textContent?.trim() || element.name;
+      found.push({
+        id: element.id,
+        label,
+        message: element.validity.valueMissing ? required : element.validationMessage,
+      });
+    }
+    const value = (name: string) =>
+      (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '';
+    const count = value('variantLabels')
+      .split(',')
+      .map((label) => label.trim())
+      .filter(Boolean).length;
+    if (value('variantKind') && (count < 2 || count > MAX_VARIANTS))
+      found.push({
+        id: 'variant-options',
+        label: t.optionsTitle,
+        message:
+          count < 2
+            ? lang(locale, 'au moins 2 options', 'خياران على الأقل', 'at least 2 options')
+            : lang(
+                locale,
+                `${MAX_VARIANTS} options au plus`,
+                `${MAX_VARIANTS} خيارًا كحد أقصى`,
+                `${MAX_VARIANTS} options at most`,
+              ),
+      });
+    return found;
+  };
+  /** Brings the seller to a field: opens its section, scrolls to it and focuses it. */
+  const goTo = (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.closest('details')?.setAttribute('open', '');
+    const index = steps.findIndex((key) => sections.current[key]?.contains(target));
+    if (!singlePage && index !== -1) setStep(index);
+    window.setTimeout(() => {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target.focus({ preventScroll: true });
+    }, 0);
+  };
+  const errorFor = (id: string) => {
+    const issue = tried ? issues.find((item) => item.id === id) : undefined;
+    return issue ? (
+      <p className="field-error" id={`${id}-error`}>
+        {issue.message}
+      </p>
+    ) : null;
+  };
+  /** « Enregistrer le brouillon »: texts and photos kept on this device. */
+  const saveDraft = () => {
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(fields));
+    } catch {
+      // Storage refused: the texts stay in the form.
+    }
+    const files = currentFiles();
+    lastFiles.current = files;
+    void savePhotoDraft(draftKey, files);
+    setHasDraft(true);
+    setSavedAt(
+      new Intl.DateTimeFormat(locale === 'ar' ? 'ar-DZ' : 'fr-DZ', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date()),
+    );
   };
   /** The first field of a step that is not filled in correctly, shown to the seller. */
   const invalidIn = (key: StepKey) =>
@@ -254,6 +382,7 @@ export function ProductForm({
             {short ? '' : ' ✓'}
           </p>
         )}
+        {errorFor(key)}
       </div>
     );
   };
@@ -261,26 +390,33 @@ export function ProductForm({
   return (
     <form
       action={action}
-      className={`offer-form product-form product-wizard${singlePage ? ' product-editor' : ''}`}
+      className={`offer-form product-form product-wizard${singlePage ? ' product-editor' : ''}${tried ? ' was-validated' : ''}`}
       noValidate
       onSubmit={(event) => {
-        // Every step is checked again; the first one with a missing field is shown.
-        const index = steps.findIndex((key) => invalidIn(key));
-        if (index !== -1) {
+        // Nothing is sent while something is missing: the list says what, and the page goes
+        // to the first one (owner, 2026-12-11).
+        const found = collectIssues(event.currentTarget);
+        if (found.length > 0) {
           event.preventDefault();
-          setStep(index);
-          if (singlePage) {
-            const invalid = invalidIn(steps[index] ?? 'review');
-            invalid?.closest('details')?.setAttribute('open', '');
-          }
-          window.setTimeout(() => invalidIn(steps[index] ?? 'review')?.reportValidity(), 0);
+          setTried(true);
+          setIssues(found);
+          if (found[0]) goTo(found[0].id);
           return;
         }
+        setIssues([]);
+        lastFiles.current = currentFiles();
         try {
           localStorage.removeItem(draftKey);
         } catch {
           // Nothing stored.
         }
+        void clearPhotoDraft(draftKey);
+      }}
+      onChange={(event) => {
+        // The list follows the corrections (after React has applied them).
+        if (!tried) return;
+        const form = event.currentTarget;
+        window.setTimeout(() => setIssues(collectIssues(form)), 0);
       }}
     >
       <input type="hidden" name="lang" value={locale} />
@@ -311,6 +447,37 @@ export function ProductForm({
               {state.error === 'conflict' ? t.conflict : common[state.error]}
             </p>
           )}
+          {tried && issues.length > 0 && (
+            <div className="error-summary" role="alert">
+              <strong>
+                {lang(
+                  locale,
+                  issues.length === 1
+                    ? '1 chose à corriger avant l’envoi'
+                    : `${issues.length} choses à corriger avant l’envoi`,
+                  `${issues.length} أمور يجب تصحيحها قبل الإرسال`,
+                  issues.length === 1
+                    ? '1 thing to fix before sending'
+                    : `${issues.length} things to fix before sending`,
+                )}
+              </strong>
+              <ul>
+                {issues.map((issue) => (
+                  <li key={issue.id}>
+                    <a
+                      href={`#${issue.id}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        goTo(issue.id);
+                      }}
+                    >
+                      {issue.label} : {issue.message}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {revision && <p className="notice">{t.revisionBody}</p>}
           {!revision && (
             <section
@@ -332,8 +499,15 @@ export function ProductForm({
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       required={index === 0}
+                      ref={(el) => {
+                        photoInputs.current[index] = el;
+                      }}
                       onChange={(event) => {
                         const file = event.target.files?.[0];
+                        // Kept on this device at once, with the text draft.
+                        const files = currentFiles();
+                        lastFiles.current = files;
+                        void savePhotoDraft(draftKey, files);
                         setPhotoNames((now) =>
                           now.map((name, i) => (i === index ? (file?.name ?? '') : name)),
                         );
@@ -362,6 +536,7 @@ export function ProductForm({
                       </span>
                     )}
                   </div>
+                  {errorFor(name)}
                 </div>
               ))}
             </section>
@@ -392,6 +567,7 @@ export function ProductForm({
                   </option>
                 ))}
               </select>
+              {errorFor('categoryId')}
             </div>
             {text('titleFr')}
             {text('titleAr')}
@@ -447,6 +623,7 @@ export function ProductForm({
                     'e.g. Tefal, Samsung',
                   )}
                 />
+                {errorFor(specField('brand'))}
               </div>
               <div className="field">
                 <label htmlFor={specField('model')}>{PRODUCT_SPEC_LABELS.model[locale]}</label>
@@ -470,6 +647,7 @@ export function ProductForm({
                         )
                   }
                 />
+                {errorFor(specField('model'))}
               </div>
             </fieldset>
           </section>
@@ -524,6 +702,7 @@ export function ProductForm({
                       placeholder="2500"
                       pattern="[0-9]{1,8}([.,][0-9]{1,2})?"
                     />
+                    {errorFor('price')}
                   </div>
                   <div className="field">
                     <label htmlFor="quantity">{common.quantity}</label>
@@ -535,6 +714,7 @@ export function ProductForm({
                       max={1000000}
                       step={1}
                     />
+                    {errorFor('quantity')}
                   </div>
                   <div className="field">
                     <label htmlFor="handlingDays">{common.handling}</label>
@@ -546,6 +726,7 @@ export function ProductForm({
                       max={30}
                       step={1}
                     />
+                    {errorFor('handlingDays')}
                   </div>
                 </div>
                 <p className="muted">
@@ -564,31 +745,30 @@ export function ProductForm({
               open={Boolean(fields['variantKind'] || fields['variantLabels'])}
             >
               <summary>{t.optionsTitle}</summary>
-              <fieldset className="spec-fields">
+              <fieldset className="spec-fields" id="variant-options" tabIndex={-1}>
                 <legend>{t.optionsTitle}</legend>
-                <p className="muted">{t.optionsNote}</p>
-                <div className="field">
-                  <label htmlFor="variantKind">{t.optionKind}</label>
-                  <select {...field('variantKind')}>
-                    <option value="">{t.optionNone}</option>
-                    {VARIANT_KINDS.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {VARIANT_KIND_LABELS[kind][locale]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="variantLabels">{t.optionLabels}</label>
-                  <input
-                    {...field('variantLabels')}
-                    maxLength={1300}
-                    aria-describedby="variantLabels-hint"
-                  />
-                  <p className="muted" id="variantLabels-hint">
-                    {t.optionLabelsHint} {revision?.variants ? t.optionsKept : ''}
-                  </p>
-                </div>
+                <p className="muted">
+                  {lang(
+                    locale,
+                    'Le produit existe en plusieurs couleurs, tailles ou modèles ? Touchez les valeurs, ou ajoutez les vôtres. Avec deux types, chaque combinaison devient une option.',
+                    'هل للمنتج عدة ألوان أو مقاسات أو طرازات؟ اختر القيم أو أضف قيمك. مع نوعين تصبح كل تركيبة خيارًا.',
+                    'Does the product come in several colours, sizes or styles? Tap the values, or add your own. With two kinds, each combination becomes an option.',
+                  )}{' '}
+                  {revision?.variants ? t.optionsKept : ''}
+                </p>
+                <input type="hidden" name="variantKind" value={fields['variantKind'] ?? ''} />
+                <input type="hidden" name="variantLabels" value={fields['variantLabels'] ?? ''} />
+                <VariantPicker
+                  key={hasDraft ? 'draft' : 'start'}
+                  locale={locale}
+                  kind={fields['variantKind'] ?? ''}
+                  labels={labels}
+                  onChange={(kind, next) => {
+                    set('variantKind', kind);
+                    set('variantLabels', next.join(', '));
+                  }}
+                />
+                {errorFor('variant-options')}
               </fieldset>
             </details>
             <details
@@ -654,6 +834,9 @@ export function ProductForm({
                 {lang(locale, 'Annuler', 'إلغاء', 'Cancel')}
               </a>
             )}
+            <button type="button" className="button secondary" onClick={saveDraft}>
+              {lang(locale, 'Enregistrer le brouillon', 'حفظ المسودة', 'Save draft')}
+            </button>
             {!singlePage && step > 0 && (
               <button type="button" className="button secondary" onClick={() => go(step - 1)}>
                 ← {STEP_LABELS[steps[step - 1] ?? 'names'][locale]}
@@ -685,9 +868,9 @@ export function ProductForm({
             {hasDraft
               ? lang(
                   locale,
-                  'Brouillon gardé sur cet appareil : vous pouvez reprendre plus tard (les photos sont à choisir à nouveau).',
-                  'المسودة محفوظة على هذا الجهاز: يمكنك المتابعة لاحقًا (اختر الصور من جديد).',
-                  'Draft kept on this device: you can come back later (photos must be chosen again).',
+                  'Brouillon gardé sur cet appareil, textes et photos : vous pouvez reprendre plus tard.',
+                  'المسودة محفوظة على هذا الجهاز، النصوص والصور: يمكنك المتابعة لاحقًا.',
+                  'Draft kept on this device, texts and photos: you can come back later.',
                 )
               : lang(
                   locale,
@@ -695,6 +878,16 @@ export function ProductForm({
                   'تُحفظ نصوصك على هذا الجهاز أثناء الكتابة.',
                   'Your texts are kept on this device while you write.',
                 )}{' '}
+            {savedAt && (
+              <strong role="status">
+                {lang(
+                  locale,
+                  `Enregistré à ${savedAt}.`,
+                  `حُفظ على ${savedAt}.`,
+                  `Saved at ${savedAt}.`,
+                )}{' '}
+              </strong>
+            )}
             {hasDraft && (
               <button type="button" className="link-button" onClick={restart}>
                 {lang(locale, 'Recommencer', 'البدء من جديد', 'Start over')}

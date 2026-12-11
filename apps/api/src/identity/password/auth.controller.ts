@@ -462,6 +462,8 @@ export class SellerAccountController {
     return {
       sellerId: principal.scope.id,
       status,
+      // « Voir ma boutique » in the Espace vendeur (owner, 2026-12-11).
+      slug: await this.identity.sellerSlug(principal.scope.id),
       holidayUntil: await this.identity.sellerHoliday(principal.scope.id),
       legal: await this.identity.sellerLegal(principal.scope.id),
       /** Staff register + NIF check behind the verified badge; `current` false once changed. */

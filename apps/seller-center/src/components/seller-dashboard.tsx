@@ -2,6 +2,8 @@ import { Plus, Warning } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import type { SellerOrder } from '@atlas/contracts';
 import { OnboardingCard } from '@/components/onboarding';
+import { sellerAccount } from '@/lib/auth';
+import { shopPage } from '@/lib/shop-links';
 import {
   getOnboarding,
   listOfferProducts,
@@ -52,7 +54,7 @@ export async function SellerDashboard({
 }) {
   const t = dashboardCopy[locale];
   // Each block degrades on its own: one failing call never hides the others.
-  const [orders, offers, products, support, questions, onboarding] = await Promise.all([
+  const [orders, offers, products, support, questions, onboarding, account] = await Promise.all([
     listSellerOrders(token)
       .then((r) => r.items)
       .catch(() => null),
@@ -67,6 +69,8 @@ export async function SellerDashboard({
     listSellerQuestions(token).catch(() => null),
     // Shop set-up progress; hidden when unavailable or complete.
     getOnboarding(token).catch(() => null),
+    // « Voir ma boutique »: the shop's public page once approved.
+    sellerAccount(token).catch(() => null),
   ]);
   const all = orders ?? [];
   const count = (...statuses: SellerOrder['status'][]) =>
@@ -96,10 +100,22 @@ export async function SellerDashboard({
           </span>
           <h1>{t.title}</h1>
         </div>
-        <Link className="button" href={href('/offers/new', locale)}>
-          <Plus aria-hidden="true" size={16} weight="bold" />
-          {t.addOffer}
-        </Link>
+        <div className="dashboard-head-actions">
+          {account?.status === 'APPROVED' && account.slug && (
+            <a
+              className="button secondary"
+              href={shopPage(`/store/${account.slug}`, locale)}
+              target="_blank"
+              rel="noopener"
+            >
+              {lang(locale, 'Voir ma boutique', 'عرض متجري', 'View my shop')} ↗
+            </a>
+          )}
+          <Link className="button" href={href('/offers/new', locale)}>
+            <Plus aria-hidden="true" size={16} weight="bold" />
+            {t.addOffer}
+          </Link>
+        </div>
       </header>
       {(orders === null || offers === null || support === null) && (
         <p className="notice">{t.unavailable}</p>

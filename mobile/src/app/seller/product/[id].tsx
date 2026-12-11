@@ -6,7 +6,8 @@ import { Text } from '@/components/text';
 import { Photo } from '@/components/photo';
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
-import { imageUri } from '@/lib/config';
+import * as WebBrowser from 'expo-web-browser';
+import { imageUri, webPage } from '@/lib/config';
 import { fill, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -190,6 +191,17 @@ export default function SellerProductScreen() {
                 variant={missing.length > 0 ? 'primary' : 'secondary'}
                 onPress={() => router.push(`/seller/product/new?revision=${data.id}`)}
               />
+              {data.productId ? (
+                <Button
+                  label={words('Voir la page du produit', 'عرض صفحة المنتج', 'View product page')}
+                  variant="secondary"
+                  onPress={() =>
+                    void WebBrowser.openBrowserAsync(
+                      webPage(`/product/p-${data.productId}`, locale),
+                    )
+                  }
+                />
+              ) : null}
               {/* « Dupliquer » (2026-12-11): a similar product (colour, size), new photos. */}
               <Button
                 label={words('Dupliquer', 'نسخ', 'Duplicate')}

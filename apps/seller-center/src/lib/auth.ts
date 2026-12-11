@@ -141,6 +141,8 @@ export const sellerAccount = (token: string) =>
     z.object({
       sellerId: z.uuid(),
       status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED']),
+      /** The shop's public address (/store/<slug>). */
+      slug: z.string().nullable().optional(),
       /** End of the holiday while the shop is closed; null when open. */
       holidayUntil: z.string().nullable().optional(),
       legal: SellerLegalSchema.nullable().optional(),

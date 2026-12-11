@@ -930,6 +930,15 @@ export class PasswordIdentityRepository {
     });
   }
 
+  /** The shop's public address on the shop website (/store/<slug>). */
+  public async sellerSlug(sellerId: string): Promise<string | null> {
+    const result = await this.pool.query<{ slug: string }>(
+      'SELECT slug FROM sellers.sellers WHERE id = $1',
+      [sellerId],
+    );
+    return result.rows[0]?.slug ?? null;
+  }
+
   public async sellerStatus(sellerId: string): Promise<string | null> {
     const result = await this.pool.query<{ status: string }>(
       'SELECT status FROM sellers.sellers WHERE id = $1',

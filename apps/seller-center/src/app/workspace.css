@@ -4268,3 +4268,103 @@ fieldset,
   gap: 2px;
   min-width: 0;
 }
+
+/* Product form: what is missing, listed and shown under each field (owner, 2026-12-11) */
+.error-summary {
+  border: 2px solid var(--danger);
+  background: #fdf0f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 6px;
+}
+.error-summary strong {
+  color: var(--danger);
+}
+.error-summary ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.error-summary a {
+  color: var(--ink);
+}
+.field-error {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.was-validated input:invalid,
+.was-validated select:invalid,
+.was-validated textarea:invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+/* Options: chips for colours, sizes and styles */
+.variant-picker {
+  display: grid;
+  gap: 12px;
+}
+.variant-start,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.chip.is-on {
+  border-color: var(--blue);
+  background: var(--soft);
+  color: var(--blue);
+  font-weight: 700;
+}
+.chip-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.variant-group {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.variant-group legend {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 700;
+  padding: 0 6px;
+}
+.variant-custom {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.variant-custom input {
+  flex: 1 1 200px;
+  min-height: 36px;
+}
+.dashboard-head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

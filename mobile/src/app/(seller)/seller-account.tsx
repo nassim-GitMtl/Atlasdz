@@ -54,6 +54,19 @@ export default function SellerAccountScreen() {
       ) : (
         <>
           <Card>
+            {session.seller?.status === 'APPROVED' && session.seller.slug ? (
+              <ListRow
+                icon="open-outline"
+                label={
+                  locale === 'ar'
+                    ? 'عرض متجري'
+                    : locale === 'en'
+                      ? 'View my shop'
+                      : 'Voir ma boutique'
+                }
+                onPress={() => open(`/store/${session.seller?.slug ?? ''}`)}
+              />
+            ) : null}
             <ListRow
               icon="storefront-outline"
               label={

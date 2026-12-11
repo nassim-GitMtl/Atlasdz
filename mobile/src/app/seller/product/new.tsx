@@ -1,23 +1,15 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
 
 import { PlacePicker, type Place } from '@/components/place-picker';
-import {
-  Button,
-  Checkbox,
-  Field,
-  LoadState,
-  Notice,
-  Screen,
-  Segmented,
-  text,
-} from '@/components/ui';
-import { optionsValid, splitOptions } from '@/lib/collections';
+import { Button, Checkbox, Field, LoadState, Notice, Screen, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
-import { localized } from '@/lib/format';
+import { formatTime, localized } from '@/lib/format';
+import { readJson, removeJson as removeDraft, writeJson } from '@/lib/local-store';
+import { optionsProblem, VariantPicker, type Options } from '@/components/variant-picker';
 import {
   MAX_PROPOSAL_PHOTOS,
   photoBytes,
@@ -35,6 +27,16 @@ import { newRequestId } from '@/lib/uuid';
 import { SPEC_KEYS } from '@/lib/specs';
 import { DESCRIPTION_MIN, NO_BRAND } from '@/lib/product-check';
 import { CatalogSearch } from '@/components/catalog-search';
+
+/** What a draft on this phone holds (owner, 2026-12-11). */
+interface Draft {
+  readonly category: Place | null;
+  readonly form: { titleFr: string; titleAr: string; descFr: string; descAr: string };
+  readonly english: { title: string; description: string };
+  readonly specs: Partial<Record<ProductSpecKey, string>>;
+  readonly options: Options;
+  readonly photos: string[];
+}
 
 const multiline = { minHeight: 110, textAlignVertical: 'top' as const, paddingTop: 12 };
 
@@ -56,6 +58,8 @@ export default function NewProductScreen() {
   );
   // « Vous vendez déjà ce produit ? »: a new product starts with a catalogue search.
   const [creating, setCreating] = useState(Boolean(startFrom));
+  // Draft kept on this phone (owner, 2026-12-11): texts, options and photos, never lost.
+  const draftKey = `atlas.product-draft${copy ? `.copy.${copy}` : ''}`;
   const categories = useRequest('categories', () =>
     session.request<{ items: CatalogCategory[] }>('/api/v1/seller/products/categories'),
   );
@@ -69,11 +73,12 @@ export default function NewProductScreen() {
   const set = (key: keyof typeof form) => (value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   const [specs, setSpecs] = useState<Partial<Record<ProductSpecKey, string>>>({});
-  // Options (sizes, colours, styles): each one is priced and stocked separately by sellers.
-  const [optionKind, setOptionKind] = useState<'none' | 'size' | 'color' | 'style'>('none');
-  const [optionText, setOptionText] = useState('');
-  const labels = splitOptions(optionText);
-  const optionsOk = optionKind === 'none' || optionsValid(labels);
+  // Options (colours, sizes, styles, or two at once): each is priced and stocked separately.
+  const [options, setOptions] = useState<Options>({ kind: '', labels: [] });
+  const [pickerKey, setPickerKey] = useState(0);
+  // Missing fields are listed when the seller taps send (owner, 2026-12-11).
+  const [tried, setTried] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   // 1 or 2 photos go with the proposal (staff cannot approve a new product without one).
   const [photos, setPhotos] = useState<string[]>([]);
   const [denied, setDenied] = useState(false);
@@ -101,10 +106,63 @@ export default function NewProductScreen() {
     setEnglish({ title: source.title.en ?? '', description: source.description.en ?? '' });
     setSpecs(Object.fromEntries((source.specs ?? []).map((spec) => [spec.key, spec.value])));
     if (source.variants) {
-      setOptionKind(source.variants.kind);
-      setOptionText(source.variants.labels.join(', '));
+      setOptions({ kind: source.variants.kind, labels: source.variants.labels });
+      setPickerKey((key) => key + 1);
     }
   }
+
+  const [restored, setRestored] = useState(Boolean(revision));
+  useEffect(() => {
+    if (revision) return;
+    let alive = true;
+    void readJson<Draft | null>(draftKey, null).then((draft) => {
+      if (!alive) return;
+      if (draft) {
+        setCreating(true);
+        setCategory(draft.category);
+        setForm(draft.form);
+        setEnglish(draft.english);
+        setSpecs(draft.specs);
+        setOptions(draft.options);
+        setPickerKey((key) => key + 1);
+        setPhotos(draft.photos);
+      }
+      setRestored(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [draftKey, revision]);
+  const draft: Draft = { category, form, english, specs, options, photos };
+  const draftJson = JSON.stringify(draft);
+  useEffect(() => {
+    // Saved as the seller types, once the earlier draft has been read back.
+    if (!restored || revision || !creating) return;
+    const kept = JSON.parse(draftJson) as Draft;
+    const hasContent =
+      Boolean(kept.category) ||
+      Object.values(kept.form).some(Boolean) ||
+      Object.values(kept.specs).some(Boolean) ||
+      kept.options.kind !== '' ||
+      kept.photos.length > 0;
+    // An empty form is no draft: the next visit starts with the catalogue search again.
+    if (hasContent) void writeJson(draftKey, kept);
+  }, [draftJson, draftKey, restored, revision, creating]);
+  const saveDraft = () => {
+    void writeJson(draftKey, draft);
+    setSavedAt(formatTime(new Date().toISOString(), locale));
+  };
+  const restart = () => {
+    void removeDraft(draftKey);
+    setCategory(null);
+    setForm({ titleFr: '', titleAr: '', descFr: '', descAr: '' });
+    setEnglish({ title: '', description: '' });
+    setSpecs({});
+    setOptions({ kind: '', labels: [] });
+    setPickerKey((key) => key + 1);
+    setPhotos([]);
+    setTried(false);
+  };
 
   async function addPhoto(source: PhotoSource) {
     setDenied(false);
@@ -140,7 +198,7 @@ export default function NewProductScreen() {
             const value = specs[key]?.trim();
             return value ? [{ key, value }] : [];
           }),
-          ...(optionKind === 'none' ? {} : { variants: { kind: optionKind, labels } }),
+          ...(options.kind ? { variants: { kind: options.kind, labels: options.labels } } : {}),
         },
       });
       // A photo that fails here shows as missing on the proposal, where it can be added again.
@@ -155,6 +213,7 @@ export default function NewProductScreen() {
           // Shown on the next screen.
         }
       }
+      if (!revision) await removeDraft(draftKey);
       router.replace(`/seller/product/${created.id}`);
     } catch (error) {
       setFailure(errorCode(error));
@@ -176,16 +235,43 @@ export default function NewProductScreen() {
         );
   };
   const noBrand = specs.brand === NO_BRAND;
-  // Brand and model are required; descriptions need 80 characters (owner, 2026-12-11).
-  const complete =
-    category &&
-    optionsOk &&
-    (revision ? filled : photos.length > 0) &&
-    Object.values(form).every((value) => value.trim().length > 0) &&
-    form.descFr.trim().length >= DESCRIPTION_MIN &&
-    form.descAr.trim().length >= DESCRIPTION_MIN &&
-    Boolean(specs.brand?.trim()) &&
-    Boolean(specs.model?.trim());
+  // Everything still missing or wrong, listed when the seller taps send (owner, 2026-12-11).
+  const required = words('à remplir', 'مطلوب', 'required');
+  const short = (value: string) =>
+    words(
+      `${value.trim().length} / ${DESCRIPTION_MIN} caractères`,
+      `${value.trim().length} / ${DESCRIPTION_MIN} حرفًا`,
+      `${value.trim().length} / ${DESCRIPTION_MIN} characters`,
+    );
+  const issues = [
+    !revision && photos.length === 0
+      ? { key: 'photos', label: t.catalog.proposalPhotos, message: required }
+      : null,
+    !category ? { key: 'category', label: t.catalog.category, message: required } : null,
+    !form.titleFr.trim() ? { key: 'titleFr', label: t.catalog.titleFr, message: required } : null,
+    !form.titleAr.trim() ? { key: 'titleAr', label: t.catalog.titleAr, message: required } : null,
+    !specs.brand?.trim() ? { key: 'brand', label: t.specs.brand, message: required } : null,
+    !specs.model?.trim() ? { key: 'model', label: t.specs.model, message: required } : null,
+    form.descFr.trim().length < DESCRIPTION_MIN
+      ? { key: 'descFr', label: t.catalog.descFr, message: short(form.descFr) }
+      : null,
+    form.descAr.trim().length < DESCRIPTION_MIN
+      ? { key: 'descAr', label: t.catalog.descAr, message: short(form.descAr) }
+      : null,
+    optionsProblem(options)
+      ? {
+          key: 'options',
+          label: t.variants.kind,
+          message: words('2 à 30 options', 'من 2 إلى 30 خيارًا', '2 to 30 options'),
+        }
+      : null,
+  ].filter((issue): issue is { key: string; label: string; message: string } => issue !== null);
+  const problem = (key: string) =>
+    tried ? issues.find((issue) => issue.key === key)?.message : undefined;
+  const send = () => {
+    if (issues.length > 0) setTried(true);
+    else void submit();
+  };
   if (!creating)
     return (
       <Screen>
@@ -226,12 +312,16 @@ export default function NewProductScreen() {
         value={form.titleFr}
         onChangeText={set('titleFr')}
         maxLength={500}
+        error={Boolean(problem('titleFr'))}
+        hint={problem('titleFr')}
       />
       <Field
         label={t.catalog.titleAr}
         value={form.titleAr}
         onChangeText={set('titleAr')}
         maxLength={500}
+        error={Boolean(problem('titleAr'))}
+        hint={problem('titleAr')}
       />
       <Text style={text.heading}>
         {words('Marque et modèle', 'العلامة والطراز', 'Brand and model')}
@@ -254,6 +344,7 @@ export default function NewProductScreen() {
         editable={!noBrand}
         onChangeText={(brand) => setSpecs((current) => ({ ...current, brand }))}
         maxLength={120}
+        error={Boolean(problem('brand'))}
       />
       <Field
         label={t.specs.model}
@@ -269,6 +360,7 @@ export default function NewProductScreen() {
         }
         onChangeText={(model) => setSpecs((current) => ({ ...current, model }))}
         maxLength={120}
+        error={Boolean(problem('model'))}
       />
       <Field
         label={t.catalog.titleEn}
@@ -281,6 +373,7 @@ export default function NewProductScreen() {
         value={form.descFr}
         onChangeText={set('descFr')}
         hint={count(form.descFr)}
+        error={Boolean(problem('descFr'))}
         multiline
         maxLength={8000}
         style={multiline}
@@ -290,6 +383,7 @@ export default function NewProductScreen() {
         value={form.descAr}
         onChangeText={set('descAr')}
         hint={count(form.descAr)}
+        error={Boolean(problem('descAr'))}
         multiline
         maxLength={8000}
         style={multiline}
@@ -314,27 +408,14 @@ export default function NewProductScreen() {
         />
       ))}
       <Text style={text.heading}>{t.variants.kind}</Text>
-      <Segmented<'none' | 'size' | 'color' | 'style'>
-        options={[
-          ['none', t.variants.none],
-          ['size', t.variants.size],
-          ['color', t.variants.color],
-          ['style', t.variants.style],
-        ]}
-        value={optionKind}
-        onChange={setOptionKind}
-      />
-      {optionKind === 'none' ? null : (
-        <Field
-          label={t.variants.labels}
-          hint={t.variants.labelsHint}
-          value={optionText}
-          onChangeText={setOptionText}
-          autoCorrect={false}
-          maxLength={1300}
-          error={optionText.trim() !== '' && !optionsOk}
-        />
-      )}
+      <Text style={text.muted}>
+        {words(
+          'Plusieurs couleurs, tailles ou modèles ? Touchez les valeurs ou ajoutez les vôtres ; avec deux types, chaque combinaison devient une option.',
+          'عدة ألوان أو مقاسات أو طرازات؟ اختر القيم أو أضف قيمك؛ مع نوعين تصبح كل تركيبة خيارًا.',
+          'Several colours, sizes or styles? Tap the values or add your own; with two kinds, each combination becomes an option.',
+        )}
+      </Text>
+      <VariantPicker key={pickerKey} value={options} onChange={setOptions} />
       {revision ? null : (
         <>
           <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
@@ -376,6 +457,16 @@ export default function NewProductScreen() {
         </>
       )}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+      {tried && issues.length > 0 ? (
+        <Notice tone="error">
+          {words(
+            `${issues.length} chose(s) à corriger avant l’envoi :`,
+            `${issues.length} أمور يجب تصحيحها قبل الإرسال:`,
+            `${issues.length} thing(s) to fix before sending:`,
+          )}
+          {issues.map((issue) => `\n• ${issue.label} : ${issue.message}`).join('')}
+        </Notice>
+      ) : null}
       <Button
         label={
           revision
@@ -383,9 +474,35 @@ export default function NewProductScreen() {
             : t.catalog.submit
         }
         busy={busy}
-        disabled={!complete}
-        onPress={() => void submit()}
+        onPress={send}
       />
+      {revision ? null : (
+        <>
+          <Button
+            label={words('Enregistrer le brouillon', 'حفظ المسودة', 'Save draft')}
+            variant="secondary"
+            onPress={saveDraft}
+          />
+          <Text style={text.muted}>
+            {savedAt
+              ? words(
+                  `Brouillon enregistré sur ce téléphone à ${savedAt}.`,
+                  `حُفظت المسودة على هذا الهاتف على ${savedAt}.`,
+                  `Draft saved on this phone at ${savedAt}.`,
+                )
+              : words(
+                  'Vos textes, options et photos sont gardés sur ce téléphone pendant que vous écrivez.',
+                  'تُحفظ نصوصك وخياراتك وصورك على هذا الهاتف أثناء الكتابة.',
+                  'Your texts, options and photos are kept on this phone while you write.',
+                )}
+          </Text>
+          <Button
+            label={words('Recommencer à zéro', 'البدء من جديد', 'Start over')}
+            variant="secondary"
+            onPress={restart}
+          />
+        </>
+      )}
     </Screen>
   );
 }

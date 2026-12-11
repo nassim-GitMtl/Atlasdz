@@ -18,3 +18,11 @@ export async function writeJson(key: string, value: unknown): Promise<void> {
     // Losing a favorite or recent item is not worth interrupting the customer.
   }
 }
+
+export async function removeJson(key: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(key);
+  } catch {
+    // Nothing stored.
+  }
+}
