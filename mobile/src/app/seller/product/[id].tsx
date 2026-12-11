@@ -171,19 +171,11 @@ export default function SellerProductScreen() {
               {missing.length > 0 ? (
                 <Notice tone="error">
                   {words('Il manque : ', 'ينقص: ', 'Missing: ')}
-                  {missing
-                    .map((key) =>
-                      key === 'brand'
-                        ? t.specs.brand
-                        : key === 'model'
-                          ? t.specs.model
-                          : words(
-                              `description de ${DESCRIPTION_MIN} caractères`,
-                              `وصف من ${DESCRIPTION_MIN} حرفًا`,
-                              `${DESCRIPTION_MIN}-character description`,
-                            ),
-                    )
-                    .join(', ')}
+                  {words(
+                    `description de ${DESCRIPTION_MIN} caractères`,
+                    `وصف من ${DESCRIPTION_MIN} حرفًا`,
+                    `${DESCRIPTION_MIN}-character description`,
+                  )}
                 </Notice>
               ) : null}
               <Button

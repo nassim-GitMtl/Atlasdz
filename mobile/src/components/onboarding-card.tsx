@@ -50,9 +50,9 @@ const STEPS: Record<StepKey, { title: Words; route?: string }> = {
   },
   DETAILS: {
     title: [
-      'Fiches complètes (marque, modèle, description)',
-      'بطاقات كاملة (العلامة، الطراز، الوصف)',
-      'Complete pages (brand, model, description)',
+      'Descriptions complètes (40 caractères)',
+      'أوصاف كاملة (40 حرفًا)',
+      'Complete descriptions (40 characters)',
     ],
   },
 };

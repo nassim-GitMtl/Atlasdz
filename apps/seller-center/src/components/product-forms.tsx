@@ -33,6 +33,8 @@ const TEXT_FIELDS = [
   'descriptionEn',
   'variantKind',
   'variantLabels',
+  'helpRequested',
+  'optionOffers',
   'price',
   'quantity',
   'handlingDays',
@@ -331,12 +333,44 @@ export function ProductForm({
       event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
     ) => set(key, event.target.value),
   });
+  // The seller writes in their screen's language (Arabic or French); the other is optional.
+  const main = locale === 'ar' ? 'Ar' : 'Fr';
+  const other = main === 'Ar' ? 'Fr' : 'Ar';
+  const help = fields['helpRequested'] === 'yes';
+  /** Each option's own price and stock (owner, 2026-12-11), the main ones by default. */
+  const optionRows = (): Record<string, { price: string; quantity: string }> => {
+    try {
+      const rows = JSON.parse(fields['optionOffers'] || '[]') as {
+        label: string;
+        price: string;
+        quantity: string;
+      }[];
+      return Object.fromEntries(rows.map((row) => [row.label, row]));
+    } catch {
+      return {};
+    }
+  };
+  const optionRow = (label: string) => {
+    const row = optionRows()[label];
+    return {
+      price: row?.price ?? fields['price'] ?? '',
+      quantity: row?.quantity ?? fields['quantity'] ?? '',
+    };
+  };
+  const setOptionRow = (label: string, change: { price?: string; quantity?: string }) => {
+    const rows = labels.map((each) => ({ label: each, ...optionRow(each) }));
+    set(
+      'optionOffers',
+      JSON.stringify(rows.map((row) => (row.label === label ? { ...row, ...change } : row))),
+    );
+  };
   const text = (
     key: 'titleFr' | 'titleAr' | 'titleEn' | 'descriptionFr' | 'descriptionAr' | 'descriptionEn',
   ) => {
     const language = key.endsWith('Ar') ? 'ar' : key.endsWith('En') ? 'en' : 'fr';
-    // Descriptions in French and Arabic: 80 characters or more (owner, 2026-12-11).
-    const counted = key === 'descriptionFr' || key === 'descriptionAr';
+    // One language is enough; its description needs 40 characters unless « Aidez-moi ».
+    const isMain = key === `title${main}` || key === `description${main}`;
+    const counted = key === `description${main}` && !help;
     const length = (fields[key] ?? '').trim().length;
     const short = counted && length < PRODUCT_DESCRIPTION_MIN;
     // French and Arabic are required; English is optional (English pages fall back to French).
@@ -344,7 +378,7 @@ export function ProductForm({
       ...field(key),
       lang: language,
       dir: language === 'ar' ? 'rtl' : 'ltr',
-      required: language !== 'en',
+      required: isMain && (key.startsWith('title') || !help),
     } as const;
     return (
       <div className="field" key={key}>
@@ -548,15 +582,10 @@ export function ProductForm({
             hidden={!singlePage && current !== 'names'}
             aria-labelledby="step-names"
           >
-            <h2 id="step-names">{STEP_LABELS.names[locale]}</h2>
-            <p className="muted">
-              {lang(
-                locale,
-                'Le nom en arabe s’affiche aux clients qui lisent en arabe. L’anglais est facultatif.',
-                'يظهر الاسم بالعربية للزبائن الذين يقرؤون بالعربية. الإنجليزية اختيارية.',
-                'The Arabic name is shown to customers reading in Arabic. English is optional.',
-              )}
-            </p>
+            <h2 id="step-names">
+              {lang(locale, 'Nom et catégorie', 'الاسم والفئة', 'Name and category')}
+            </h2>
+            {text(`title${main}`)}
             <div className="field">
               <label htmlFor="categoryId">{t.category}</label>
               <select {...field('categoryId')} required>
@@ -569,87 +598,6 @@ export function ProductForm({
               </select>
               {errorFor('categoryId')}
             </div>
-            {text('titleFr')}
-            {text('titleAr')}
-            <details className="editor-optional" open={Boolean(fields['titleEn'])}>
-              <summary>
-                {lang(
-                  locale,
-                  'Nom en anglais (facultatif)',
-                  'الاسم بالإنجليزية (اختياري)',
-                  'English name (optional)',
-                )}
-              </summary>
-              {text('titleEn')}
-            </details>
-            <fieldset className="brand-model">
-              <legend>
-                {lang(locale, 'Marque et modèle', 'العلامة والطراز', 'Brand and model')}
-              </legend>
-              <p className="muted">
-                {lang(
-                  locale,
-                  'Obligatoires : les clients cherchent souvent par marque et modèle, et ils distinguent vos produits proches.',
-                  'إلزاميان: يبحث الزبائن غالبًا بالعلامة والطراز، ويميّزان منتجاتك المتشابهة.',
-                  'Required: customers often search by brand and model, and they tell similar products apart.',
-                )}
-              </p>
-              <label className="check-line">
-                <input
-                  type="checkbox"
-                  checked={fields[specField('brand')] === NO_BRAND}
-                  onChange={(event) =>
-                    set(specField('brand'), event.target.checked ? NO_BRAND : '')
-                  }
-                />
-                {lang(
-                  locale,
-                  'Sans marque / fait main',
-                  'بدون علامة / صنع يدوي',
-                  'No brand / handmade',
-                )}
-              </label>
-              <div className="field">
-                <label htmlFor={specField('brand')}>{PRODUCT_SPEC_LABELS.brand[locale]}</label>
-                <input
-                  {...field(specField('brand'))}
-                  maxLength={120}
-                  required
-                  readOnly={fields[specField('brand')] === NO_BRAND}
-                  placeholder={lang(
-                    locale,
-                    'ex. Tefal, Samsung',
-                    'مثال: Tefal، Samsung',
-                    'e.g. Tefal, Samsung',
-                  )}
-                />
-                {errorFor(specField('brand'))}
-              </div>
-              <div className="field">
-                <label htmlFor={specField('model')}>{PRODUCT_SPEC_LABELS.model[locale]}</label>
-                <input
-                  {...field(specField('model'))}
-                  maxLength={120}
-                  required
-                  placeholder={
-                    fields[specField('brand')] === NO_BRAND
-                      ? lang(
-                          locale,
-                          'votre référence, ex. Carafe fleur 6 verres',
-                          'مرجعك، مثال: إبريق زهور 6 كؤوس',
-                          'your reference, e.g. Flower carafe 6 glasses',
-                        )
-                      : lang(
-                          locale,
-                          'ex. Easy Fry XXL EY701',
-                          'مثال: Easy Fry XXL EY701',
-                          'e.g. Easy Fry XXL EY701',
-                        )
-                  }
-                />
-                {errorFor(specField('model'))}
-              </div>
-            </fieldset>
           </section>
           <section
             ref={(el) => {
@@ -662,24 +610,27 @@ export function ProductForm({
             <p className="muted">
               {lang(
                 locale,
-                `Au moins ${PRODUCT_DESCRIPTION_MIN} caractères en français et en arabe. Dites ce que c’est, ses dimensions ou sa taille, sa matière, à quoi il sert et ce que contient le colis.`,
-                `${PRODUCT_DESCRIPTION_MIN} حرفًا على الأقل بالفرنسية والعربية. اذكر ما هو، مقاساته أو حجمه، مادته، استعماله وما يحتويه الطرد.`,
-                `At least ${PRODUCT_DESCRIPTION_MIN} characters in French and Arabic. Say what it is, its size, material, what it is for and what is in the box.`,
+                `${PRODUCT_DESCRIPTION_MIN} caractères suffisent : ce que c’est, sa taille ou sa matière, ce que contient le colis.`,
+                `${PRODUCT_DESCRIPTION_MIN} حرفًا تكفي: ما هو، مقاسه أو مادته، وما يحتويه الطرد.`,
+                `${PRODUCT_DESCRIPTION_MIN} characters are enough: what it is, its size or material, what is in the box.`,
               )}
             </p>
-            {text('descriptionFr')}
-            {text('descriptionAr')}
-            <details className="editor-optional" open={Boolean(fields['descriptionEn'])}>
-              <summary>
-                {lang(
-                  locale,
-                  'Description en anglais (facultatif)',
-                  'الوصف بالإنجليزية (اختياري)',
-                  'English description (optional)',
-                )}
-              </summary>
-              {text('descriptionEn')}
-            </details>
+            {text(`description${main}`)}
+            <label className="check-line help-line">
+              <input
+                type="checkbox"
+                name="helpRequested"
+                value="yes"
+                checked={help}
+                onChange={(event) => set('helpRequested', event.target.checked ? 'yes' : '')}
+              />
+              {lang(
+                locale,
+                'Aidez-moi : l’équipe Atlas DZ écrit la description (vous serez prévenu).',
+                'ساعدني: يكتب فريق Atlas DZ الوصف (ستصلك إشعار).',
+                'Help me: the Atlas DZ team writes the description (you will be notified).',
+              )}
+            </label>
           </section>
           <section
             ref={(el) => {
@@ -732,18 +683,15 @@ export function ProductForm({
                 <p className="muted">
                   {lang(
                     locale,
-                    'Avec plusieurs variantes, ce prix et ce stock sont appliqués à chacune. Vous pourrez les ajuster ensuite. Les tarifs de livraison restent configurés par commune.',
-                    'مع عدة خيارات، يطبق السعر والمخزون على كل خيار. يمكنك تعديلهما لاحقًا. تحدد رسوم التوصيل حسب البلدية.',
-                    'For multiple variants, this price and stock apply to each variant. You can adjust them later. Delivery rates remain configured per commune.',
+                    'Avec des options (couleurs, tailles), le stock et le prix de chacune se règlent juste en dessous.',
+                    'مع الخيارات (الألوان، المقاسات)، يُضبط مخزون وسعر كل خيار أدناه.',
+                    'With options (colours, sizes), each one’s stock and price are set just below.',
                   )}
                 </p>
               </div>
             )}
             <h2 id="step-details">{STEP_LABELS.details[locale]}</h2>
-            <details
-              className="editor-optional"
-              open={Boolean(fields['variantKind'] || fields['variantLabels'])}
-            >
+            <details className="editor-optional" open>
               <summary>{t.optionsTitle}</summary>
               <fieldset className="spec-fields" id="variant-options" tabIndex={-1}>
                 <legend>{t.optionsTitle}</legend>
@@ -769,15 +717,171 @@ export function ProductForm({
                   }}
                 />
                 {errorFor('variant-options')}
+                {singlePage && labels.length > 1 && (
+                  <div className="option-offers">
+                    <input type="hidden" name="optionOffers" value={fields['optionOffers'] ?? ''} />
+                    <strong>
+                      {lang(
+                        locale,
+                        'Stock et prix par option',
+                        'المخزون والسعر لكل خيار',
+                        'Stock and price per option',
+                      )}
+                    </strong>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">{lang(locale, 'Option', 'الخيار', 'Option')}</th>
+                          <th scope="col">{common.price}</th>
+                          <th scope="col">{common.quantity}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {labels.map((label, index) => {
+                          const row = optionRow(label);
+                          return (
+                            <tr key={label}>
+                              <th scope="row">{label}</th>
+                              <td>
+                                <input
+                                  id={`option-price-${index}`}
+                                  aria-label={`${common.price} · ${label}`}
+                                  value={row.price}
+                                  required
+                                  inputMode="decimal"
+                                  maxLength={11}
+                                  pattern="[0-9]{1,8}([.,][0-9]{1,2})?"
+                                  onChange={(event) =>
+                                    setOptionRow(label, { price: event.target.value })
+                                  }
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  id={`option-quantity-${index}`}
+                                  aria-label={`${common.quantity} · ${label}`}
+                                  value={row.quantity}
+                                  required
+                                  type="number"
+                                  min={0}
+                                  max={1000000}
+                                  step={1}
+                                  onChange={(event) =>
+                                    setOptionRow(label, { quantity: event.target.value })
+                                  }
+                                />
+                                {row.quantity === '0' && (
+                                  <small className="muted">
+                                    {' '}
+                                    {lang(locale, 'épuisé', 'نفد', 'sold out')}
+                                  </small>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </fieldset>
             </details>
             <details
               className="editor-optional"
-              open={PRODUCT_SPEC_KEYS.some(
-                (key) => key !== 'brand' && key !== 'model' && Boolean(fields[specField(key)]),
+              open={Boolean(
+                fields[`title${other}`] ||
+                fields[`description${other}`] ||
+                fields['titleEn'] ||
+                PRODUCT_SPEC_KEYS.some((key) => Boolean(fields[specField(key)])),
               )}
             >
-              <summary>{t.specsTitle}</summary>
+              <summary>
+                {lang(
+                  locale,
+                  'Plus de détails (facultatif) : autres langues, marque, modèle, caractéristiques',
+                  'تفاصيل أخرى (اختياري): لغات أخرى، العلامة، الطراز، الخصائص',
+                  'More details (optional): other languages, brand, model, characteristics',
+                )}
+              </summary>
+              <p className="muted">
+                {lang(
+                  locale,
+                  'Une seule langue suffit : l’équipe Atlas DZ ajoute l’autre avant la validation.',
+                  'لغة واحدة تكفي: يضيف فريق Atlas DZ الأخرى قبل الموافقة.',
+                  'One language is enough: the Atlas DZ team adds the other before approval.',
+                )}
+              </p>
+              {text(`title${other}`)}
+              {text(`description${other}`)}
+              {text('titleEn')}
+              {text('descriptionEn')}
+              <fieldset className="brand-model">
+                <legend>
+                  {lang(locale, 'Marque et modèle', 'العلامة والطراز', 'Brand and model')}
+                </legend>
+                <p className="muted">
+                  {lang(
+                    locale,
+                    'Les clients cherchent souvent par marque et modèle.',
+                    'يبحث الزبائن غالبًا بالعلامة والطراز.',
+                    'Customers often search by brand and model.',
+                  )}
+                </p>
+                <label className="check-line">
+                  <input
+                    type="checkbox"
+                    checked={fields[specField('brand')] === NO_BRAND}
+                    onChange={(event) =>
+                      set(specField('brand'), event.target.checked ? NO_BRAND : '')
+                    }
+                  />
+                  {lang(
+                    locale,
+                    'Sans marque / fait main',
+                    'بدون علامة / صنع يدوي',
+                    'No brand / handmade',
+                  )}
+                </label>
+                <div className="field">
+                  <label htmlFor={specField('brand')}>{PRODUCT_SPEC_LABELS.brand[locale]}</label>
+                  <input
+                    {...field(specField('brand'))}
+                    maxLength={120}
+                    readOnly={fields[specField('brand')] === NO_BRAND}
+                    placeholder={lang(
+                      locale,
+                      'ex. Tefal, Samsung',
+                      'مثال: Tefal، Samsung',
+                      'e.g. Tefal, Samsung',
+                    )}
+                  />
+                  {errorFor(specField('brand'))}
+                </div>
+                <div className="field">
+                  <label htmlFor={specField('model')}>{PRODUCT_SPEC_LABELS.model[locale]}</label>
+                  <input
+                    {...field(specField('model'))}
+                    maxLength={120}
+                    placeholder={
+                      fields[specField('brand')] === NO_BRAND
+                        ? lang(
+                            locale,
+                            'votre référence, ex. Carafe fleur 6 verres',
+                            'مرجعك، مثال: إبريق زهور 6 كؤوس',
+                            'your reference, e.g. Flower carafe 6 glasses',
+                          )
+                        : lang(
+                            locale,
+                            'ex. Easy Fry XXL EY701',
+                            'مثال: Easy Fry XXL EY701',
+                            'e.g. Easy Fry XXL EY701',
+                          )
+                    }
+                  />
+                  {errorFor(specField('model'))}
+                </div>
+              </fieldset>
+
               <fieldset className="spec-fields">
                 <legend>{t.specsTitle}</legend>
                 <p className="muted">{t.specsNote}</p>
@@ -998,6 +1102,78 @@ export function ProductReviewForm({
           {t.rejected}
         </label>
       </fieldset>
+      {decision === 'APPROVED' && (submission.helpRequested || submission.missingLanguage) && (
+        // The team writes what the seller asked for or left out (owner, 2026-12-11).
+        <fieldset className="spec-fields team-texts">
+          <legend>
+            {lang(
+              locale,
+              'Textes à écrire par l’équipe',
+              'نصوص يكتبها الفريق',
+              'Texts for the team to write',
+            )}
+          </legend>
+          <p className="muted">
+            {submission.helpRequested
+              ? lang(
+                  locale,
+                  'Le vendeur a demandé de l’aide pour la description : écrivez-la en français et en arabe.',
+                  'طلب البائع المساعدة في الوصف: اكتبه بالفرنسية والعربية.',
+                  'The seller asked for help with the description: write it in French and Arabic.',
+                )
+              : lang(
+                  locale,
+                  'Le vendeur a écrit dans une seule langue : ajoutez l’autre.',
+                  'كتب البائع بلغة واحدة: أضف الأخرى.',
+                  'The seller wrote in one language: add the other.',
+                )}
+          </p>
+          {(
+            [
+              ['titleFr', 'Nom — français', submission.missingLanguage === 'fr', 'fr'],
+              ['titleAr', 'Nom — arabe', submission.missingLanguage === 'ar', 'ar'],
+              [
+                'descriptionFr',
+                'Description — français',
+                submission.helpRequested || submission.missingLanguage === 'fr',
+                'fr',
+              ],
+              [
+                'descriptionAr',
+                'Description — arabe',
+                submission.helpRequested || submission.missingLanguage === 'ar',
+                'ar',
+              ],
+            ] as const
+          )
+            .filter(([, , needed]) => needed)
+            .map(([key, label, , language]) => (
+              <div className="field" key={key}>
+                <label htmlFor={`team_${key}`}>{label}</label>
+                {key.startsWith('title') ? (
+                  <input
+                    id={`team_${key}`}
+                    name={`team_${key}`}
+                    required
+                    maxLength={500}
+                    lang={language}
+                    dir={language === 'ar' ? 'rtl' : 'ltr'}
+                  />
+                ) : (
+                  <textarea
+                    id={`team_${key}`}
+                    name={`team_${key}`}
+                    required
+                    rows={4}
+                    maxLength={8000}
+                    lang={language}
+                    dir={language === 'ar' ? 'rtl' : 'ltr'}
+                  />
+                )}
+              </div>
+            ))}
+        </fieldset>
+      )}
       {missingPhoto && (
         <p className="notice">
           {lang(

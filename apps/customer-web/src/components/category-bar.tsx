@@ -4,9 +4,11 @@ import {
   Books,
   Car,
   CaretDown,
+  Diamond,
   DeviceMobile,
   FirstAid,
   ForkKnife,
+  Handbag,
   House,
   List,
   Palette,
@@ -24,6 +26,9 @@ import { lang, localizedHref, text, type Locale } from '@/lib/i18n';
 
 /** An icon from the category's address (French or English words); a tag otherwise. */
 const ICONS: readonly [RegExp, Icon][] = [
+  [/bijou|montre|jewel|watch/, Diamond],
+  [/sac|chaussure|bag|shoe/, Handbag],
+  [/^mode/, TShirt],
   [/maison|home|meuble|deco/, House],
   [/cuisine|kitchen|alimentation|food|epicerie/, ForkKnife],
   [/electron|telephon|phone|informatique|tech/, DeviceMobile],

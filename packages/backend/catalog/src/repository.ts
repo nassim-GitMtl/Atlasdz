@@ -47,6 +47,8 @@ export type CatalogWriteErrorCode =
   | 'VARIANT_REQUIRED'
   /** Free plan: the shop already has as many offers as the plan allows. */
   | 'PLAN_LIMIT'
+  /** Approval needs the team's texts: the description asked for, or the language left out. */
+  | 'PRODUCT_TEXTS_REQUIRED'
   /** Options cannot be added to a product already sold without them (stock has no size). */
   | 'VARIANTS_LOCKED'
   /** A new product is approved only with at least one photo from its proposal. */
@@ -230,6 +232,7 @@ const SUBMISSION_SELECT = `SELECT jsonb_build_object(
   'status', s.status, 'rowVersion', s.row_version, 'productId', s.product_id,
   'initialOffer', s.initial_offer,
   'reviewReason', s.review_reason, 'revisionOfSubmissionId', s.revision_of_submission_id,
+  'helpRequested', s.help_requested, 'missingLanguage', s.missing_language,
   'canRevise', s.status='APPROVED' AND NOT EXISTS (
     SELECT 1 FROM catalog.product_submissions next WHERE next.revision_of_submission_id=s.id
     AND next.status IN ('PENDING_REVIEW','APPROVED')),
@@ -737,19 +740,32 @@ export class PostgresCatalogRepository {
         );
         if (pending.rows[0]) throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
       }
+      // One language is enough (owner, 2026-12-11): the other holds the seller's own text
+      // until the team adds it; « Aidez-moi » without a text keeps the name as a placeholder.
+      const titleFr = data.title.fr ?? data.title.ar;
+      const titleAr = data.title.ar ?? data.title.fr;
+      if (!titleFr || !titleAr) throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
+      const descriptionFr = data.description.fr ?? data.description.ar ?? titleFr;
+      const descriptionAr = data.description.ar ?? data.description.fr ?? titleAr;
+      const missing =
+        !data.title.fr || (!data.description.fr && !data.helpRequested)
+          ? 'fr'
+          : !data.title.ar || (!data.description.ar && !data.helpRequested)
+            ? 'ar'
+            : null;
       const result = await client.query<{ id: string }>(
         `INSERT INTO catalog.product_submissions
-        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels,initial_offer)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15::jsonb) RETURNING id`,
+        (seller_id,request_id,request_hash,category_id,title_fr,title_ar,description_fr,description_ar,revision_of_submission_id,specs,title_en,description_en,variant_kind,variant_labels,initial_offer,help_requested,missing_language)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15::jsonb,$16,$17) RETURNING id`,
         [
           sellerId,
           data.requestId,
           hash,
           data.categoryId,
-          data.title.fr,
-          data.title.ar,
-          data.description.fr,
-          data.description.ar,
+          titleFr,
+          titleAr,
+          descriptionFr,
+          descriptionAr,
           data.revisionOfSubmissionId ?? null,
           JSON.stringify(data.specs ?? []),
           data.title.en ?? null,
@@ -757,6 +773,8 @@ export class PostgresCatalogRepository {
           data.variants?.kind ?? null,
           data.variants?.labels ?? [],
           data.initialOffer ? JSON.stringify(data.initialOffer) : null,
+          data.helpRequested === true,
+          missing,
         ],
       );
       const submission = await submissionById(client, UuidSchema.parse(result.rows[0]?.id));
@@ -805,7 +823,7 @@ export class PostgresCatalogRepository {
       )
         throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
       await client.query('SELECT id FROM catalog.product_submissions WHERE id=$1 FOR UPDATE', [id]);
-      const prior = await submissionById(client, id);
+      let prior = await submissionById(client, id);
       const reason = data.decision === 'REJECTED' ? data.reason : null;
       if (
         prior.status === data.decision &&
@@ -815,6 +833,37 @@ export class PostgresCatalogRepository {
         return prior;
       if (prior.status !== 'PENDING_REVIEW' || prior.rowVersion !== data.expectedVersion)
         throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
+      if (data.decision === 'APPROVED') {
+        // The team writes what the seller asked for or left out (owner, 2026-12-11).
+        const texts = data.texts ?? {};
+        if (Object.keys(texts).length > 0)
+          await client.query(
+            `UPDATE catalog.product_submissions SET title_fr=COALESCE($2,title_fr),
+               title_ar=COALESCE($3,title_ar),description_fr=COALESCE($4,description_fr),
+               description_ar=COALESCE($5,description_ar) WHERE id=$1`,
+            [
+              id,
+              texts.titleFr ?? null,
+              texts.titleAr ?? null,
+              texts.descriptionFr ?? null,
+              texts.descriptionAr ?? null,
+            ],
+          );
+        // Not approved before: the description asked for, and the language left out.
+        if (prior.helpRequested && !(texts.descriptionFr && texts.descriptionAr))
+          throw new CatalogWriteError('PRODUCT_TEXTS_REQUIRED');
+        if (
+          prior.missingLanguage === 'fr' &&
+          !(texts.titleFr && (texts.descriptionFr || prior.helpRequested))
+        )
+          throw new CatalogWriteError('PRODUCT_TEXTS_REQUIRED');
+        if (
+          prior.missingLanguage === 'ar' &&
+          !(texts.titleAr && (texts.descriptionAr || prior.helpRequested))
+        )
+          throw new CatalogWriteError('PRODUCT_TEXTS_REQUIRED');
+        if (Object.keys(texts).length > 0) prior = await submissionById(client, id);
+      }
       let productId: string | null = null;
       if (data.decision === 'APPROVED' && prior.revisionOfSubmissionId) {
         productId = await lockRevisionSource(
@@ -887,17 +936,23 @@ export class PostgresCatalogRepository {
         );
       }
       if (productId && !prior.revisionOfSubmissionId && prior.initialOffer) {
-        const variants = await client.query<{ id: string }>(
-          `SELECT id FROM catalog.product_variants WHERE product_id=$1
+        const variants = await client.query<{ id: string; label: string | null }>(
+          `SELECT id, label FROM catalog.product_variants WHERE product_id=$1
            AND (label IS NOT NULL OR is_default) ORDER BY position, id`,
           [productId],
         );
+        const { options, ...main } = prior.initialOffer;
         for (const variant of variants.rows) {
+          // Its own price and stock when the seller gave them for this option.
+          const own = options?.find((option) => option.label === variant.label);
           await this.createOfferWithClient(
             client,
             located.sellerId,
             {
-              ...prior.initialOffer,
+              ...main,
+              ...(own
+                ? { priceMinor: own.priceMinor, availableQuantity: own.availableQuantity }
+                : {}),
               productId,
               variantId: variant.id,
               deliveryFeeMinor: 0,
@@ -932,6 +987,8 @@ export class PostgresCatalogRepository {
     const current = await this.getProductSubmission(sellerId, id);
     if (current === null) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
     if (current.status !== 'PENDING_REVIEW') return current;
+    // Texts still to write by the team (« Aidez-moi », a language left out): staff review it.
+    if (current.helpRequested || current.missingLanguage) return current;
     const client = await this.pool.connect();
     const automatic = await autoApproves(client, sellerId).finally(() => client.release());
     if (!automatic) return current;

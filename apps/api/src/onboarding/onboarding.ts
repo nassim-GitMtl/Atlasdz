@@ -52,9 +52,9 @@ export class OnboardingService {
                AND n.status IN ('PENDING_REVIEW', 'APPROVED'))
        ), missing AS (
          SELECT submission_id FROM own
-         WHERE NOT (specs @> '[{"key":"brand"}]'::jsonb AND specs @> '[{"key":"model"}]'::jsonb)
-            OR char_length(btrim(description_fr)) < $2
-            OR char_length(btrim(description_ar)) < $2
+         -- A description of 40+ characters in one language (owner, 2026-12-11).
+         WHERE char_length(btrim(description_fr)) < $2
+           AND char_length(btrim(description_ar)) < $2
        )
        SELECT s.status = 'APPROVED' AS approved,
          (s.logo_url IS NOT NULL

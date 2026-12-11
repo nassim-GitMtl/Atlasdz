@@ -88,13 +88,13 @@ export class SellerProductsController {
     const p = seller(request);
     const input = SubmitProductInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
-    // Brand, model and 80-character descriptions on every new product or change.
+    // A name, and a 40-character description or « Aidez-moi » (owner, 2026-12-11).
     const issue = productProposalIssue(input.data);
     if (issue)
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [
-          issue === 'BRAND_MODEL_REQUIRED'
-            ? { path: 'specs', reason: issue }
+          issue === 'TITLE_REQUIRED'
+            ? { path: 'title', reason: issue }
             : { path: 'description', reason: issue },
         ],
       });

@@ -1081,6 +1081,63 @@ describe('PostgreSQL seller catalog', () => {
       ]);
     }
   });
+  it('takes one language and « Aidez-moi », needs the team texts, and prices each option', async () => {
+    const sellerId = await newSeller();
+    const category = (await repository.listProductCategories(sellerId))[0];
+    assert.ok(category);
+    // Owner, 2026-12-11: a French name only, the team writes the description; own stock per option.
+    const submitted = await repository.submitProduct(
+      sellerId,
+      {
+        requestId: randomUUID(),
+        categoryId: category.id,
+        title: { fr: 'Pull fille' },
+        description: {},
+        helpRequested: true,
+        variants: { kind: 'color_size', labels: ['Marron · XS', 'Beige · XS'] },
+        initialOffer: {
+          priceMinor: 150000,
+          availableQuantity: 5,
+          handlingDays: 2,
+          options: [{ label: 'Beige · XS', priceMinor: 170000, availableQuantity: 0 }],
+        },
+      },
+      context(),
+    );
+    assert.equal(submitted.helpRequested, true);
+    assert.equal(submitted.missingLanguage, 'ar');
+    assert.equal(submitted.title.ar, 'Pull fille');
+    await assert.rejects(
+      repository.reviewProduct(
+        submitted.id,
+        { decision: 'APPROVED', expectedVersion: 1 },
+        context(),
+      ),
+      (e: unknown) => e instanceof CatalogWriteError && e.code === 'PRODUCT_TEXTS_REQUIRED',
+    );
+    const approved = await repository.reviewProduct(
+      submitted.id,
+      {
+        decision: 'APPROVED',
+        expectedVersion: 1,
+        texts: {
+          titleAr: 'كنزة بنات',
+          descriptionFr: 'Pull fille en maille douce, col rond, lavable en machine à 30 degrés.',
+          descriptionAr: 'كنزة بنات من نسيج ناعم بياقة دائرية، تغسل في الآلة على 30 درجة.',
+        },
+      },
+      context(),
+    );
+    assert.equal(approved.title.ar, 'كنزة بنات');
+    const offers = await repository.listSellerOffers(sellerId);
+    assert.deepEqual(
+      offers.map((o) => [o.variantLabel, o.priceMinor, o.availableQuantity]).sort(),
+      [
+        ['Beige · XS', 170000, 0],
+        ['Marron · XS', 150000, 5],
+      ],
+    );
+  });
   it('keeps product selling details pending and creates each variant offer exactly once on approval', async () => {
     const sellerId = await newSeller();
     const category = (await repository.listProductCategories(sellerId))[0];

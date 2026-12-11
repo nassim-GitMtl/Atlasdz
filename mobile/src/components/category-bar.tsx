@@ -14,6 +14,9 @@ type Category = {
   readonly productCount: number;
 };
 const ICONS: readonly [RegExp, keyof typeof Ionicons.glyphMap][] = [
+  [/bijou|montre|jewel|watch/, 'diamond-outline'],
+  [/sac|chaussure|bag|shoe/, 'bag-handle-outline'],
+  [/^mode/, 'shirt-outline'],
   [/maison|home|meuble|deco/, 'home-outline'],
   [/cuisine|kitchen|alimentation|food|epicerie/, 'restaurant-outline'],
   [/electron|telephon|phone|informatique|tech/, 'phone-portrait-outline'],

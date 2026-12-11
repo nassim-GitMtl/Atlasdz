@@ -63,6 +63,10 @@ export const translateWriteError = (error: unknown): never => {
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [{ path: 'variantId', reason: 'VARIANT_REQUIRED' }],
       });
+    case 'PRODUCT_TEXTS_REQUIRED':
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'texts', reason: 'PRODUCT_TEXTS_REQUIRED' }],
+      });
     case 'VARIANTS_LOCKED':
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [{ path: 'variants', reason: 'VARIANTS_LOCKED' }],

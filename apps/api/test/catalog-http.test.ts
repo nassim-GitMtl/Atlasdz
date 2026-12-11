@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import type { CatalogRepositoryPort } from '../src/catalog/catalog-infrastructure.js';
 import { createApiApplication } from '../src/bootstrap/http.js';
@@ -160,8 +161,8 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       id: ids.product,
       sellerId,
       category: { id: input.categoryId, slug: 'test', title: { fr: 'Test', ar: 'تجربة' } },
-      title: input.title,
-      description: input.description,
+      title: { fr: input.title.fr ?? 'x', ar: input.title.ar ?? 'x' },
+      description: { fr: input.description.fr ?? 'x', ar: input.description.ar ?? 'x' },
       status: 'PENDING_REVIEW',
       rowVersion: 1,
       productId: null,
@@ -323,16 +324,25 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .send(data)
       .expect(201);
     assert.equal((result.body as { sellerId: string }).sellerId, ids.seller);
-    // Brand, model and 80-character descriptions are required (owner, 2026-12-11).
-    for (const missing of [
-      { specs: [{ key: 'brand', value: 'Sans marque' }] },
-      { description: { fr: 'Court.', ar: 'ت'.repeat(80) } },
-    ])
+    // A name, and a 40-character description unless « Aidez-moi » (owner, 2026-12-11).
+    for (const missing of [{ title: {} }, { description: { fr: 'Court.', ar: 'قصير' } }])
       await request(allowed.getHttpServer())
         .post('/api/v1/seller/products')
         .set('Authorization', 'Bearer synthetic-valid')
         .send({ ...data, ...missing })
         .expect(422);
+    // One language and « Aidez-moi » are enough.
+    await request(allowed.getHttpServer())
+      .post('/api/v1/seller/products')
+      .set('Authorization', 'Bearer synthetic-valid')
+      .send({
+        ...data,
+        requestId: randomUUID(),
+        title: { fr: 'Test' },
+        description: {},
+        helpRequested: true,
+      })
+      .expect(201);
     // Product submission alone must not grant the ability to create selling offers.
     await request(allowed.getHttpServer())
       .post('/api/v1/seller/products')

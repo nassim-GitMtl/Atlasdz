@@ -28,6 +28,10 @@ export const emptyProductValues = {
   variantKind: '',
   /** Option values separated by commas or new lines: "S, M, L". */
   variantLabels: '',
+  /** « Aidez-moi »: 'yes' when the team should write the description. */
+  helpRequested: '',
+  /** Price and stock per option: JSON [{ label, price, quantity }] (owner, 2026-12-11). */
+  optionOffers: '',
   ...(Object.fromEntries(PRODUCT_SPEC_KEYS.map((key) => [specField(key), ''])) as Record<
     ReturnType<typeof specField>,
     string
@@ -46,6 +50,7 @@ export function parseProductValues(values: ProductValues) {
             handlingDays: /^\d{1,2}$/.test(values.handlingDays.trim())
               ? Number(values.handlingDays)
               : undefined,
+            ...optionOffers(values),
           },
         }
       : {}),
@@ -54,17 +59,14 @@ export function parseProductValues(values: ProductValues) {
       ? { revisionOfSubmissionId: values.revisionOfSubmissionId }
       : {}),
     categoryId: values.categoryId,
-    // English is optional: empty fields are left out and English pages show French.
-    title: {
-      fr: values.titleFr,
-      ar: values.titleAr,
-      ...(values.titleEn.trim() ? { en: values.titleEn } : {}),
-    },
-    description: {
+    // One language is enough (owner, 2026-12-11): empty fields are left out.
+    title: present({ fr: values.titleFr, ar: values.titleAr, en: values.titleEn }),
+    description: present({
       fr: values.descriptionFr,
       ar: values.descriptionAr,
-      ...(values.descriptionEn.trim() ? { en: values.descriptionEn } : {}),
-    },
+      en: values.descriptionEn,
+    }),
+    ...(values.helpRequested === 'yes' ? { helpRequested: true } : {}),
     // Empty characteristics are left out: only what the seller states is published.
     specs: PRODUCT_SPEC_KEYS.flatMap((key) => {
       const value = values[specField(key)].trim();
@@ -74,6 +76,31 @@ export function parseProductValues(values: ProductValues) {
       ? { variants: { kind: values.variantKind, labels: splitOptions(values.variantLabels) } }
       : {}),
   });
+}
+/** Only the languages written in. */
+const present = (texts: Record<'fr' | 'ar' | 'en', string>) =>
+  Object.fromEntries(Object.entries(texts).filter(([, text]) => text.trim() !== ''));
+/** The options' own prices and stocks, when the seller changed some. */
+function optionOffers(values: ProductValues) {
+  if (!values.optionOffers.trim()) return {};
+  try {
+    const rows = JSON.parse(values.optionOffers) as {
+      label: string;
+      price: string;
+      quantity: string;
+    }[];
+    const labels = splitOptions(values.variantLabels);
+    const options = rows
+      .filter((row) => labels.includes(row.label))
+      .map((row) => ({
+        label: row.label,
+        priceMinor: moneyToMinor(row.price),
+        availableQuantity: /^\d{1,7}$/.test(row.quantity.trim()) ? Number(row.quantity) : undefined,
+      }));
+    return options.length ? { options } : {};
+  } catch {
+    return {};
+  }
 }
 /** "S, M,  L" or one per line → ['S', 'M', 'L'] (empty entries dropped). */
 export const splitOptions = (text: string) =>
@@ -87,5 +114,15 @@ export function parseProductReview(form: FormData) {
     decision: form.get('decision'),
     expectedVersion: /^\d{1,10}$/.test(version) ? Number(version) : undefined,
     ...(form.get('decision') === 'REJECTED' ? { reason: form.get('reason') } : {}),
+    ...(form.get('decision') === 'APPROVED' ? teamTexts(form) : {}),
   });
+}
+/** Texts the team wrote while approving (« Aidez-moi », a language left out). */
+function teamTexts(form: FormData) {
+  const texts = Object.fromEntries(
+    (['titleFr', 'titleAr', 'descriptionFr', 'descriptionAr'] as const)
+      .map((key) => [key, String(form.get(`team_${key}`) ?? '').trim()] as const)
+      .filter(([, value]) => value !== ''),
+  );
+  return Object.keys(texts).length ? { texts } : {};
 }

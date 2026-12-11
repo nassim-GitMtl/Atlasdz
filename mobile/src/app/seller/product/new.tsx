@@ -28,6 +28,14 @@ import { SPEC_KEYS } from '@/lib/specs';
 import { DESCRIPTION_MIN, NO_BRAND } from '@/lib/product-check';
 import { CatalogSearch } from '@/components/catalog-search';
 
+/** Only the languages written in. */
+const present = (texts: Record<'fr' | 'ar' | 'en', string>) =>
+  Object.fromEntries(
+    Object.entries(texts)
+      .map(([key, value]) => [key, value.trim()] as const)
+      .filter(([, value]) => value !== ''),
+  );
+
 /** What a draft on this phone holds (owner, 2026-12-11). */
 interface Draft {
   readonly category: Place | null;
@@ -78,6 +86,10 @@ export default function NewProductScreen() {
   const [pickerKey, setPickerKey] = useState(0);
   // Missing fields are listed when the seller taps send (owner, 2026-12-11).
   const [tried, setTried] = useState(false);
+  // « Aidez-moi » and the folded « Plus de détails ».
+  const [help, setHelp] = useState(false);
+  const [more, setMore] = useState(false);
+  const main = locale === 'ar' ? 'Ar' : 'Fr';
   const [savedAt, setSavedAt] = useState<string | null>(null);
   // 1 or 2 photos go with the proposal (staff cannot approve a new product without one).
   const [photos, setPhotos] = useState<string[]>([]);
@@ -183,16 +195,14 @@ export default function NewProductScreen() {
           requestId,
           ...(revision ? { revisionOfSubmissionId: revision } : {}),
           categoryId: category.id,
-          title: {
-            fr: form.titleFr.trim(),
-            ar: form.titleAr.trim(),
-            ...(english.title.trim() ? { en: english.title.trim() } : {}),
-          },
-          description: {
-            fr: form.descFr.trim(),
-            ar: form.descAr.trim(),
-            ...(english.description.trim() ? { en: english.description.trim() } : {}),
-          },
+          // One language is enough; empty ones are left out (owner, 2026-12-11).
+          title: present({ fr: form.titleFr, ar: form.titleAr, en: english.title }),
+          description: present({
+            fr: form.descFr,
+            ar: form.descAr,
+            en: english.description,
+          }),
+          ...(help ? { helpRequested: true } : {}),
           // Only what the seller filled in is sent; empty characteristics stay unpublished.
           specs: SPEC_KEYS.flatMap((key) => {
             const value = specs[key]?.trim();
@@ -248,15 +258,19 @@ export default function NewProductScreen() {
       ? { key: 'photos', label: t.catalog.proposalPhotos, message: required }
       : null,
     !category ? { key: 'category', label: t.catalog.category, message: required } : null,
-    !form.titleFr.trim() ? { key: 'titleFr', label: t.catalog.titleFr, message: required } : null,
-    !form.titleAr.trim() ? { key: 'titleAr', label: t.catalog.titleAr, message: required } : null,
-    !specs.brand?.trim() ? { key: 'brand', label: t.specs.brand, message: required } : null,
-    !specs.model?.trim() ? { key: 'model', label: t.specs.model, message: required } : null,
-    form.descFr.trim().length < DESCRIPTION_MIN
-      ? { key: 'descFr', label: t.catalog.descFr, message: short(form.descFr) }
+    !form.titleFr.trim() && !form.titleAr.trim()
+      ? {
+          key: 'title',
+          label: main === 'Ar' ? t.catalog.titleAr : t.catalog.titleFr,
+          message: required,
+        }
       : null,
-    form.descAr.trim().length < DESCRIPTION_MIN
-      ? { key: 'descAr', label: t.catalog.descAr, message: short(form.descAr) }
+    !help && Math.max(form.descFr.trim().length, form.descAr.trim().length) < DESCRIPTION_MIN
+      ? {
+          key: 'description',
+          label: main === 'Ar' ? t.catalog.descAr : t.catalog.descFr,
+          message: short(main === 'Ar' ? form.descAr : form.descFr),
+        }
       : null,
     optionsProblem(options)
       ? {
@@ -307,106 +321,134 @@ export default function NewProductScreen() {
         }))}
         onChange={setCategory}
       />
+      {/* One language is enough (owner, 2026-12-11): the screen's language, the other below. */}
       <Field
-        label={t.catalog.titleFr}
-        value={form.titleFr}
-        onChangeText={set('titleFr')}
+        label={main === 'Ar' ? t.catalog.titleAr : t.catalog.titleFr}
+        value={main === 'Ar' ? form.titleAr : form.titleFr}
+        onChangeText={set(main === 'Ar' ? 'titleAr' : 'titleFr')}
         maxLength={500}
-        error={Boolean(problem('titleFr'))}
-        hint={problem('titleFr')}
+        error={Boolean(problem('title'))}
+        hint={problem('title')}
       />
       <Field
-        label={t.catalog.titleAr}
-        value={form.titleAr}
-        onChangeText={set('titleAr')}
-        maxLength={500}
-        error={Boolean(problem('titleAr'))}
-        hint={problem('titleAr')}
+        label={main === 'Ar' ? t.catalog.descAr : t.catalog.descFr}
+        value={main === 'Ar' ? form.descAr : form.descFr}
+        onChangeText={set(main === 'Ar' ? 'descAr' : 'descFr')}
+        hint={help ? undefined : count(main === 'Ar' ? form.descAr : form.descFr)}
+        error={Boolean(problem('description'))}
+        multiline
+        maxLength={8000}
+        style={multiline}
       />
-      <Text style={text.heading}>
-        {words('Marque et modèle', 'العلامة والطراز', 'Brand and model')}
-      </Text>
-      <Text style={text.muted}>
-        {words(
-          'Obligatoires : les clients cherchent par marque et modèle.',
-          'إلزاميان: يبحث الزبائن بالعلامة والطراز.',
-          'Required: customers search by brand and model.',
-        )}
-      </Text>
       <Checkbox
-        checked={noBrand}
-        label={words('Sans marque / fait main', 'بدون علامة / صنع يدوي', 'No brand / handmade')}
-        onToggle={() => setSpecs((current) => ({ ...current, brand: noBrand ? '' : NO_BRAND }))}
+        checked={help}
+        label={words(
+          'Aidez-moi : l’équipe Atlas DZ écrit la description (vous serez prévenu).',
+          'ساعدني: يكتب فريق Atlas DZ الوصف (ستصلك إشعار).',
+          'Help me: the Atlas DZ team writes the description (you will be notified).',
+        )}
+        onToggle={() => setHelp((now) => !now)}
       />
-      <Field
-        label={t.specs.brand}
-        value={specs.brand ?? ''}
-        editable={!noBrand}
-        onChangeText={(brand) => setSpecs((current) => ({ ...current, brand }))}
-        maxLength={120}
-        error={Boolean(problem('brand'))}
-      />
-      <Field
-        label={t.specs.model}
-        value={specs.model ?? ''}
-        hint={
-          noBrand
-            ? words(
-                'Votre référence, ex. Carafe fleur 6 verres',
-                'مرجعك، مثال: إبريق زهور 6 كؤوس',
-                'Your reference, e.g. Flower carafe 6 glasses',
+      <Button
+        label={
+          more
+            ? words('Masquer les détails', 'إخفاء التفاصيل', 'Hide details')
+            : words(
+                'Plus de détails (facultatif) : autre langue, marque, modèle…',
+                'تفاصيل أخرى (اختياري): لغة أخرى، العلامة، الطراز…',
+                'More details (optional): other language, brand, model…',
               )
-            : undefined
         }
-        onChangeText={(model) => setSpecs((current) => ({ ...current, model }))}
-        maxLength={120}
-        error={Boolean(problem('model'))}
+        variant="secondary"
+        onPress={() => setMore((now) => !now)}
       />
-      <Field
-        label={t.catalog.titleEn}
-        value={english.title}
-        onChangeText={(title) => setEnglish((current) => ({ ...current, title }))}
-        maxLength={500}
-      />
-      <Field
-        label={t.catalog.descFr}
-        value={form.descFr}
-        onChangeText={set('descFr')}
-        hint={count(form.descFr)}
-        error={Boolean(problem('descFr'))}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
-      <Field
-        label={t.catalog.descAr}
-        value={form.descAr}
-        onChangeText={set('descAr')}
-        hint={count(form.descAr)}
-        error={Boolean(problem('descAr'))}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
-      <Field
-        label={t.catalog.descEn}
-        value={english.description}
-        onChangeText={(description) => setEnglish((current) => ({ ...current, description }))}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
-      <Text style={text.heading}>{t.specs.formTitle}</Text>
-      <Text style={text.muted}>{t.specs.formNote}</Text>
-      {SPEC_KEYS.filter((key) => key !== 'brand' && key !== 'model').map((key) => (
-        <Field
-          key={key}
-          label={t.specs[key]}
-          value={specs[key] ?? ''}
-          onChangeText={(value) => setSpecs((current) => ({ ...current, [key]: value }))}
-          maxLength={120}
-        />
-      ))}
+      {more ? (
+        <>
+          <Text style={text.muted}>
+            {words(
+              'Une seule langue suffit : l’équipe Atlas DZ ajoute l’autre avant la validation.',
+              'لغة واحدة تكفي: يضيف فريق Atlas DZ الأخرى قبل الموافقة.',
+              'One language is enough: the Atlas DZ team adds the other before approval.',
+            )}
+          </Text>
+          <Field
+            label={main === 'Ar' ? t.catalog.titleFr : t.catalog.titleAr}
+            value={main === 'Ar' ? form.titleFr : form.titleAr}
+            onChangeText={set(main === 'Ar' ? 'titleFr' : 'titleAr')}
+            maxLength={500}
+          />
+          <Field
+            label={main === 'Ar' ? t.catalog.descFr : t.catalog.descAr}
+            value={main === 'Ar' ? form.descFr : form.descAr}
+            onChangeText={set(main === 'Ar' ? 'descFr' : 'descAr')}
+            multiline
+            maxLength={8000}
+            style={multiline}
+          />
+          <Text style={text.heading}>
+            {words('Marque et modèle', 'العلامة والطراز', 'Brand and model')}
+          </Text>
+          <Text style={text.muted}>
+            {words(
+              'Les clients cherchent souvent par marque et modèle.',
+              'يبحث الزبائن غالبًا بالعلامة والطراز.',
+              'Customers often search by brand and model.',
+            )}
+          </Text>
+          <Checkbox
+            checked={noBrand}
+            label={words('Sans marque / fait main', 'بدون علامة / صنع يدوي', 'No brand / handmade')}
+            onToggle={() => setSpecs((current) => ({ ...current, brand: noBrand ? '' : NO_BRAND }))}
+          />
+          <Field
+            label={t.specs.brand}
+            value={specs.brand ?? ''}
+            editable={!noBrand}
+            onChangeText={(brand) => setSpecs((current) => ({ ...current, brand }))}
+            maxLength={120}
+          />
+          <Field
+            label={t.specs.model}
+            value={specs.model ?? ''}
+            hint={
+              noBrand
+                ? words(
+                    'Votre référence, ex. Carafe fleur 6 verres',
+                    'مرجعك، مثال: إبريق زهور 6 كؤوس',
+                    'Your reference, e.g. Flower carafe 6 glasses',
+                  )
+                : undefined
+            }
+            onChangeText={(model) => setSpecs((current) => ({ ...current, model }))}
+            maxLength={120}
+          />
+          <Field
+            label={t.catalog.titleEn}
+            value={english.title}
+            onChangeText={(title) => setEnglish((current) => ({ ...current, title }))}
+            maxLength={500}
+          />
+          <Field
+            label={t.catalog.descEn}
+            value={english.description}
+            onChangeText={(description) => setEnglish((current) => ({ ...current, description }))}
+            multiline
+            maxLength={8000}
+            style={multiline}
+          />
+          <Text style={text.heading}>{t.specs.formTitle}</Text>
+          <Text style={text.muted}>{t.specs.formNote}</Text>
+          {SPEC_KEYS.filter((key) => key !== 'brand' && key !== 'model').map((key) => (
+            <Field
+              key={key}
+              label={t.specs[key]}
+              value={specs[key] ?? ''}
+              onChangeText={(value) => setSpecs((current) => ({ ...current, [key]: value }))}
+              maxLength={120}
+            />
+          ))}
+        </>
+      ) : null}
       <Text style={text.heading}>{t.variants.kind}</Text>
       <Text style={text.muted}>
         {words(

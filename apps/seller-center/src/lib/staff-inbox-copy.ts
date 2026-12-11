@@ -20,6 +20,9 @@ const TITLES: Record<StaffInboxType, Words> = {
   ],
 };
 const REASONS: Record<string, Words> = {
+  // Product proposals the team has to complete (owner, 2026-12-11).
+  DESCRIPTION_HELP: ['Description à écrire', 'وصف للكتابة', 'Description to write'],
+  TRANSLATION: ['Traduction à faire', 'ترجمة مطلوبة', 'Translation to do'],
   COUNTERFEIT: ['Contrefaçon', 'تقليد', 'Counterfeit'],
   PROHIBITED: ['Produit interdit', 'منتج محظور', 'Prohibited product'],
   MISLEADING: ['Trompeur', 'مضلل', 'Misleading'],

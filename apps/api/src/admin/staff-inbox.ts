@@ -22,7 +22,10 @@ const SOURCES: Record<StaffInboxType, { permission: string; sql: string }> = {
     permission: 'admin.products.view',
     sql: `SELECT p.id, ${time('p.created_at')}, s.name,
             jsonb_strip_nulls(jsonb_build_object('fr', p.title_fr, 'ar', p.title_ar, 'en', p.title_en)),
-            NULL, NULL::int, NULL::float8
+            -- What the team has to write (owner, 2026-12-11).
+            CASE WHEN p.help_requested THEN 'DESCRIPTION_HELP'
+                 WHEN p.missing_language IS NOT NULL THEN 'TRANSLATION' END,
+            NULL::int, NULL::float8
           FROM catalog.product_submissions p JOIN sellers.sellers s ON s.id = p.seller_id
           WHERE p.status = 'PENDING_REVIEW'`,
   },

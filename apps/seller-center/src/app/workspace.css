@@ -4379,3 +4379,29 @@ fieldset,
   font-weight: 700;
   padding: 0 6px;
 }
+/* Simple product page (owner, 2026-12-11): stock and price per option, « Aidez-moi » */
+.option-offers {
+  display: grid;
+  gap: 8px;
+  overflow-x: auto;
+}
+.option-offers table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.option-offers th,
+.option-offers td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.option-offers input {
+  width: 110px;
+  min-height: 36px;
+}
+.help-line {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}

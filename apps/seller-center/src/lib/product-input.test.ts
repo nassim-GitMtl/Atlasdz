@@ -39,7 +39,7 @@ test('one-save product includes validated selling details and keeps legacy propo
   assert.ok(legacy.success);
   assert.equal(legacy.data.initialOffer, undefined);
 });
-test('validates both languages, identifiers and text bounds without losing entered text', () => {
+test('accepts one language, validates identifiers and text bounds without losing entered text', () => {
   const values = {
     ...emptyProductValues,
     requestId: randomUUID(),
@@ -58,9 +58,11 @@ test('validates both languages, identifiers and text bounds without losing enter
   assert.ok(parsed.success);
   assert.equal(parsed.data.title.fr, 'Test');
   assert.equal(values.titleFr, ' Test ');
+  // One language is enough (owner, 2026-12-11): an empty one is left out.
+  const arabicOnly = parseProductValues({ ...values, titleFr: ' ', descriptionFr: '' });
+  assert.ok(arabicOnly.success);
+  assert.equal(arabicOnly.data.title.fr, undefined);
   for (const patch of [
-    { titleFr: ' ' },
-    { titleAr: '' },
     { titleFr: 'x'.repeat(501) },
     { descriptionAr: 'x'.repeat(8001) },
     { requestId: 'bad' },
@@ -110,16 +112,21 @@ test('publishes only the characteristics the seller filled in', () => {
     { key: 'model', value: 'P-1' },
     { key: 'material', value: 'Cuivre' },
   ]);
-  // Brand and model are required; descriptions need 80 characters (owner, 2026-12-11).
   const issue = (patch: Partial<typeof values>) => {
     const result = parseProductValues({ ...values, ...patch });
     assert.ok(result.success);
     return productProposalIssue(result.data);
   };
   assert.equal(issue({}), null);
-  assert.equal(issue({ spec_brand: '  ' }), 'BRAND_MODEL_REQUIRED');
-  assert.equal(issue({ spec_model: '' }), 'BRAND_MODEL_REQUIRED');
-  assert.equal(issue({ descriptionAr: 'قصير' }), 'DESCRIPTION_TOO_SHORT');
+  // Brand and model are optional; one 40-character description is enough (owner, 2026-12-11).
+  assert.equal(issue({ spec_brand: '  ', spec_model: '' }), null);
+  assert.equal(issue({ descriptionAr: 'قصير' }), null);
+  assert.equal(issue({ descriptionFr: 'Court', descriptionAr: 'قصير' }), 'DESCRIPTION_TOO_SHORT');
+  assert.equal(
+    issue({ descriptionFr: 'Court', descriptionAr: 'قصير', helpRequested: 'yes' }),
+    null,
+  );
+  assert.equal(issue({ titleFr: '', titleAr: '' }), 'TITLE_REQUIRED');
   assert.equal(parseProductValues({ ...values, spec_color: 'x'.repeat(121) }).success, false);
   assert.equal(parseProductValues({ ...values, spec_color: 'Rouge\u0007' }).success, false);
 });

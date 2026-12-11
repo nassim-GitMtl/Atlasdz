@@ -428,10 +428,24 @@ export const InitialProductOfferSchema = CreateOfferInputSchema.pick({
   priceMinor: true,
   availableQuantity: true,
   handlingDays: true,
+}).extend({
+  /** Its own price and stock per option (owner, 2026-12-11); others use the main ones. */
+  options: z
+    .array(
+      z
+        .object({
+          label: VariantLabelSchema,
+          priceMinor: MoneyMinorSchema.refine((value) => value > 0),
+          availableQuantity: QuantitySchema,
+        })
+        .strict(),
+    )
+    .max(MAX_VARIANTS)
+    .optional(),
 });
 
-/** New products and changes (owner, 2026-12-11): French and Arabic descriptions of 80+ characters. */
-export const PRODUCT_DESCRIPTION_MIN = 80;
+/** New products and changes (owner, 2026-12-11): a description of 40+ characters, or « Aidez-moi ». */
+export const PRODUCT_DESCRIPTION_MIN = 40;
 /** Brand written for handmade or unbranded items ("Sans marque / fait main" in the forms). */
 export const NO_BRAND = 'Sans marque';
 export const SubmitProductInputSchema = z
@@ -439,15 +453,24 @@ export const SubmitProductInputSchema = z
     requestId: UuidSchema,
     revisionOfSubmissionId: UuidSchema.optional(),
     categoryId: UuidSchema,
+    // One language is enough (owner, 2026-12-11): the team adds the other before approval.
     title: z
       .object({
-        fr: z.string().trim().min(1).max(500),
-        ar: z.string().trim().min(1).max(500),
+        fr: z.string().trim().min(1).max(500).optional(),
+        ar: z.string().trim().min(1).max(500).optional(),
         /** Optional; English pages fall back to French. */
         en: z.string().trim().min(1).max(500).optional(),
       })
       .strict(),
-    description: CatalogLocalizedTextSchema,
+    description: z
+      .object({
+        fr: z.string().trim().min(1).max(8000).optional(),
+        ar: z.string().trim().min(1).max(8000).optional(),
+        en: z.string().trim().min(1).max(8000).optional(),
+      })
+      .strict(),
+    /** « Aidez-moi »: the Atlas DZ team writes the description before approval. */
+    helpRequested: z.boolean().optional(),
     specs: ProductSpecsSchema.optional(),
     /** Sizes, colours or styles; a revision lists them all (values already sold stay). */
     variants: ProductVariantsInputSchema.optional(),
@@ -459,6 +482,16 @@ export const ReviewProductInputSchema = z.discriminatedUnion('decision', [
     .object({
       decision: z.literal('APPROVED'),
       expectedVersion: z.number().int().positive().max(2_147_483_646),
+      /** Texts written by the team (description asked for, missing language). */
+      texts: z
+        .object({
+          titleFr: z.string().trim().min(1).max(500).optional(),
+          titleAr: z.string().trim().min(1).max(500).optional(),
+          descriptionFr: z.string().trim().min(1).max(8000).optional(),
+          descriptionAr: z.string().trim().min(1).max(8000).optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
@@ -473,18 +506,30 @@ export const ReviewProductInputSchema = z.discriminatedUnion('decision', [
 const SubmittedVariantsSchema = z
   .object({ kind: VariantKindSchema, labels: z.array(VariantLabelSchema).max(MAX_VARIANTS) })
   .strict();
+/** A proposal's names as stored: both languages (the team fills one left out). */
+const StoredTitleSchema = z
+  .object({
+    fr: z.string().trim().min(1).max(500),
+    ar: z.string().trim().min(1).max(500),
+    en: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
 export const ProductSubmissionSchema = z
   .object({
     id: UuidSchema,
     sellerId: UuidSchema,
     category: CatalogCategorySchema,
-    title: SubmitProductInputSchema.shape.title,
+    title: StoredTitleSchema,
     description: CatalogLocalizedTextSchema,
     status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED']),
     rowVersion: z.number().int().positive(),
     productId: UuidSchema.nullable(),
     initialOffer: InitialProductOfferSchema.nullish(),
     reviewReason: z.string().max(1000).nullable(),
+    /** The seller asked the team to write the description (« Aidez-moi »). */
+    helpRequested: z.boolean().optional(),
+    /** The language the seller left out, for the team to add before approval. */
+    missingLanguage: z.enum(['fr', 'ar']).nullish(),
     revisionOfSubmissionId: UuidSchema.nullable(),
     canRevise: z.boolean(),
     /** The product's cover photo and extra photos, once the product exists. */
@@ -499,7 +544,7 @@ export const ProductSubmissionSchema = z
     variants: SubmittedVariantsSchema.nullish(),
     previous: z
       .object({
-        title: SubmitProductInputSchema.shape.title,
+        title: StoredTitleSchema,
         description: CatalogLocalizedTextSchema,
         specs: ProductSpecsSchema.optional(),
         variants: SubmittedVariantsSchema.nullish(),
@@ -522,16 +567,16 @@ export type SubmitProductInput = z.infer<typeof SubmitProductInputSchema>;
  * characters in French and Arabic. Checked by the API, the Seller Center and the phone app.
  */
 export function productProposalIssue(
-  input: Pick<SubmitProductInput, 'description' | 'specs'>,
-): 'BRAND_MODEL_REQUIRED' | 'DESCRIPTION_TOO_SHORT' | null {
-  const stated = (key: ProductSpecKey) =>
-    (input.specs ?? []).some((spec) => spec.key === key && spec.value.trim() !== '');
-  if (!stated('brand') || !stated('model')) return 'BRAND_MODEL_REQUIRED';
-  if (
-    input.description.fr.trim().length < PRODUCT_DESCRIPTION_MIN ||
-    input.description.ar.trim().length < PRODUCT_DESCRIPTION_MIN
-  )
-    return 'DESCRIPTION_TOO_SHORT';
+  input: Pick<SubmitProductInput, 'title' | 'description' | 'helpRequested'>,
+): 'TITLE_REQUIRED' | 'DESCRIPTION_TOO_SHORT' | null {
+  // A name in French or Arabic; a description of 40+ characters in one of them, unless the
+  // seller asked the team to write it (« Aidez-moi »).
+  if (!input.title.fr?.trim() && !input.title.ar?.trim()) return 'TITLE_REQUIRED';
+  const longest = Math.max(
+    input.description.fr?.trim().length ?? 0,
+    input.description.ar?.trim().length ?? 0,
+  );
+  if (!input.helpRequested && longest < PRODUCT_DESCRIPTION_MIN) return 'DESCRIPTION_TOO_SHORT';
   return null;
 }
 export type ReviewProductInput = z.infer<typeof ReviewProductInputSchema>;
