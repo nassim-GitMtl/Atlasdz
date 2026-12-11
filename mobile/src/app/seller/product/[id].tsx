@@ -190,6 +190,12 @@ export default function SellerProductScreen() {
                 variant={missing.length > 0 ? 'primary' : 'secondary'}
                 onPress={() => router.push(`/seller/product/new?revision=${data.id}`)}
               />
+              {/* « Dupliquer » (2026-12-11): a similar product (colour, size), new photos. */}
+              <Button
+                label={words('Dupliquer', 'نسخ', 'Duplicate')}
+                variant="secondary"
+                onPress={() => router.push(`/seller/product/new?copy=${data.id}`)}
+              />
             </Card>
           ) : null}
           {proposal ? (

@@ -20,9 +20,9 @@ export const onboardingSteps: Readonly<Record<OnboardingStepKey, StepCopy>> = {
       en: 'Shop approved by Atlas DZ',
     },
     why: {
-      fr: 'L’équipe vérifie chaque nouvelle boutique. Vous serez prévenu dans la cloche ; en attendant, préparez la suite.',
-      ar: 'يراجع الفريق كل متجر جديد. ستصلك إشعارًا في الجرس؛ وفي الأثناء جهّز الخطوات التالية.',
-      en: 'The team checks every new shop. You will be told in the bell; meanwhile, prepare the next steps.',
+      fr: 'L’équipe valide votre boutique dès que la présentation et les informations légales sont remplies. Vous serez prévenu dans la cloche ; en attendant, préparez la livraison et vos produits.',
+      ar: 'يوافق الفريق على متجرك بمجرد ملء التقديم والمعلومات القانونية. ستصلك إشعار في الجرس؛ وفي الأثناء جهّز التوصيل ومنتجاتك.',
+      en: 'The team approves your shop once the presentation and legal details are filled in. You will be told in the bell; meanwhile, set up delivery and your products.',
     },
   },
   PROFILE: {

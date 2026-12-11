@@ -143,7 +143,11 @@ export async function createOfferAction(_state: ActionState, form: FormData): Pr
   if (!parsed.success) return { error: 'invalid', values };
   let created: Awaited<ReturnType<typeof createOffer>>;
   try {
-    created = await createOffer(token, parsed.data);
+    // Chosen in « Vous vendez déjà ce produit ? »: another shop's published product.
+    created = await createOffer(token, {
+      ...parsed.data,
+      ...(form.get('fromCatalog') === 'yes' ? { fromCatalog: true as const } : {}),
+    });
   } catch (error) {
     if (error instanceof SellerApiError && error.reason === 'VARIANT_REQUIRED')
       return { error: 'variantRequired', values };

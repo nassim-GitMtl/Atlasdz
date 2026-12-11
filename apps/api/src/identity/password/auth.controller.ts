@@ -195,8 +195,10 @@ export class AuthController {
     const origin = this.allowedOrigin(raw['origin']);
     // Law 18-05 tools (when switched on): the seller's register number, NIF, address and
     // contacts are shown to buyers. Off: nothing is asked; a legal block sent anyway is kept.
+    // Short sign-up (owner, 2026-12-11): legal details may come later, from the set-up
+    // steps; staff approve a shop only once they are complete (law 18-05).
     const legal =
-      this.sellerLegalRequired || raw['legal'] !== undefined
+      raw['legal'] !== undefined
         ? SellerLegalSchema.safeParse(raw['legal'])
         : { success: true as const, data: null };
     if (!legal.success) invalid('legal', 'INVALID');
@@ -205,13 +207,16 @@ export class AuthController {
       password: password(raw),
       locale: locale(raw),
       storeName: text(raw, 'storeName', 160),
-      descriptionFr: text(raw, 'descriptionFr', 8000, true),
-      descriptionAr: text(raw, 'descriptionAr', 8000, true),
+      // Optional at sign-up: written later in « Ma boutique » (40+ characters when given).
+      descriptionFr:
+        raw['descriptionFr'] === undefined ? '' : text(raw, 'descriptionFr', 8000, true),
+      descriptionAr:
+        raw['descriptionAr'] === undefined ? '' : text(raw, 'descriptionAr', 8000, true),
       legal: legal.data,
     };
-    // Shop descriptions: 40 characters or more in French and Arabic (owner, 2026-12-11).
     for (const key of ['descriptionFr', 'descriptionAr'] as const)
-      if (input[key].trim().length < ONBOARDING_SHOP_DESCRIPTION_MIN) invalid(key, 'TOO_SHORT');
+      if (input[key] !== '' && input[key].trim().length < ONBOARDING_SHOP_DESCRIPTION_MIN)
+        invalid(key, 'TOO_SHORT');
     const violation = passwordPolicyViolation(input.password, input.email);
     if (violation) policyFailure(violation);
     const result = await this.identity.registerSeller(input, {
@@ -588,6 +593,7 @@ export class AdminSellersController {
     );
     if (outcome === 'CONFLICT') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     if (outcome === 'LEGAL_MISSING') invalid('legal', 'LEGAL_MISSING');
+    if (outcome === 'PROFILE_MISSING') invalid('description', 'PROFILE_MISSING');
     this.notifier.sellerReviewed(sellerId, input.decision === 'APPROVE', input.reason ?? null);
     return { sellerId, status: input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED' };
   }

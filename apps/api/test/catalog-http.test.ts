@@ -134,6 +134,7 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
     listOfferProducts: async () => [],
     listSellerProducts: async () => [],
     sellsOrProposed: async () => true,
+    isPublicProduct: async () => true,
     listProductSubmissions: async () => [],
     getProductSubmission: async () => null,
     listPendingProducts: async () => [],

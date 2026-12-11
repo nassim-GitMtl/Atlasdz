@@ -6,9 +6,10 @@ import { UuidSchema } from './primitives.js';
  * all steps are done. Computed from the shop's data on each read; nothing is stored.
  */
 export const ONBOARDING_STEPS = [
-  'APPROVED',
+  // Short sign-up: presentation and legal details first, then the team approves the shop.
   'PROFILE',
   'LEGAL',
+  'APPROVED',
   'DELIVERY',
   'PRODUCTS',
   'DETAILS',

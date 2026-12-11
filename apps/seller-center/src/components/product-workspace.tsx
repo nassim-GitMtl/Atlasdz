@@ -779,6 +779,13 @@ function SellerProducts({
                         {lang(locale, 'Gérer l’offre', 'إدارة العرض', 'Manage offer')}
                       </Link>
                     )}
+                    {/* « Dupliquer » (owner, 2026-12-11): a similar product (colour, size). */}
+                    <Link
+                      className="button secondary"
+                      href={`${href('/products/new', locale)}&copy=${s.id}`}
+                    >
+                      {lang(locale, 'Dupliquer', 'نسخ', 'Duplicate')}
+                    </Link>
                     {kind === 'refused' && s.canRevise && (
                       <Link className="button" href={href(`/products/${s.id}/edit`, locale)}>
                         {lang(

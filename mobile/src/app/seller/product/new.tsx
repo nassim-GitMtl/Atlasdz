@@ -34,6 +34,7 @@ import { useRequest } from '@/lib/use-request';
 import { newRequestId } from '@/lib/uuid';
 import { SPEC_KEYS } from '@/lib/specs';
 import { DESCRIPTION_MIN, NO_BRAND } from '@/lib/product-check';
+import { CatalogSearch } from '@/components/catalog-search';
 
 const multiline = { minHeight: 110, textAlignVertical: 'top' as const, paddingTop: 12 };
 
@@ -45,12 +46,16 @@ const multiline = { minHeight: 110, textAlignVertical: 'top' as const, paddingTo
 export default function NewProductScreen() {
   const { t, locale } = useI18n();
   const session = useSession();
-  const { revision } = useLocalSearchParams<{ revision?: string }>();
-  const original = useRequest(revision ? `submission:${revision}` : null, () =>
+  // `copy`: « Dupliquer » (owner, 2026-12-11), a new product starting from one of the shop's.
+  const { revision, copy } = useLocalSearchParams<{ revision?: string; copy?: string }>();
+  const startFrom = revision ?? copy;
+  const original = useRequest(startFrom ? `submission:${startFrom}` : null, () =>
     session.request<ProductSubmission>(
-      `/api/v1/seller/products/${encodeURIComponent(revision ?? '')}`,
+      `/api/v1/seller/products/${encodeURIComponent(startFrom ?? '')}`,
     ),
   );
+  // « Vous vendez déjà ce produit ? »: a new product starts with a catalogue search.
+  const [creating, setCreating] = useState(Boolean(startFrom));
   const categories = useRequest('categories', () =>
     session.request<{ items: CatalogCategory[] }>('/api/v1/seller/products/categories'),
   );
@@ -79,9 +84,17 @@ export default function NewProductScreen() {
   if (source && !filled) {
     setFilled(true);
     setCategory({ id: source.category.id, label: localized(source.category.title, locale) });
+    // A copy is a new product: its name is marked so the seller changes it.
+    const mark = copy
+      ? locale === 'ar'
+        ? ' (نسخة)'
+        : locale === 'en'
+          ? ' (copy)'
+          : ' (copie)'
+      : '';
     setForm({
-      titleFr: source.title.fr,
-      titleAr: source.title.ar,
+      titleFr: `${source.title.fr}${mark}`,
+      titleAr: `${source.title.ar}${mark}`,
       descFr: source.description.fr,
       descAr: source.description.ar,
     });
@@ -173,6 +186,12 @@ export default function NewProductScreen() {
     form.descAr.trim().length >= DESCRIPTION_MIN &&
     Boolean(specs.brand?.trim()) &&
     Boolean(specs.model?.trim());
+  if (!creating)
+    return (
+      <Screen>
+        <CatalogSearch onCreate={() => setCreating(true)} />
+      </Screen>
+    );
   return (
     <Screen>
       {revision ? (

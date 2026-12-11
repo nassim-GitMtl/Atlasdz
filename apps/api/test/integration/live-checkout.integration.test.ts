@@ -241,7 +241,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
 
   it('runs registration → approvals → COD order → seller delivery → customer confirmation', async () => {
     // Seller onboarding and staff approval.
-    // Law 18-05: the register number, NIF, address and contacts are required at registration.
+    // Short sign-up (owner, 2026-12-11): e-mail, password and shop name only. The legal
+    // identity (law 18-05) and the presentation come next; staff approve only then.
     const legal = {
       legalName: 'Ahmed Benali',
       registerKind: 'ARTISAN',
@@ -251,35 +252,64 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       phone: '+213550000002',
       email: 'contact@boutique.example.dz',
     };
-    const registration = {
-      email: 'boutique@example.dz',
-      password,
-      storeName: 'Boutique Tlemcen',
-      descriptionFr: 'Artisanat de Tlemcen — produits choisis, emballés avec soin.',
-      descriptionAr:
-        'صناعة تقليدية من تلمسان — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
+    const presentation = {
+      name: 'Boutique Tlemcen',
+      description: {
+        fr: 'Artisanat de Tlemcen — produits choisis, emballés avec soin.',
+        ar: 'صناعة تقليدية من تلمسان — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
+      },
     };
-    await http().post('/api/v1/auth/register/seller').send(registration).expect(422);
     await http()
       .post('/api/v1/auth/register/seller')
-      .send({ ...registration, legal: { ...legal, taxId: '12AB' } })
+      .send({
+        email: 'boutique@example.dz',
+        password,
+        storeName: 'Boutique Tlemcen',
+        legal: { ...legal, taxId: '12AB' },
+      })
       .expect(422);
     await http()
       .post('/api/v1/auth/register/seller')
-      .send({ ...registration, legal })
+      .send({ email: 'boutique@example.dz', password, storeName: 'Boutique Tlemcen' })
       .expect(201);
     await identity.createStaff('ops@example.dz', password);
     const seller = await mfaLogin('boutique@example.dz');
     const staff = await mfaLogin('ops@example.dz');
     const account = await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200);
-    assert.deepEqual(account.body.legal, legal);
-    // The seller corrects its address; buyers see the update once the store is approved.
-    const corrected = { ...legal, address: '7 boulevard Colonel Lotfi, Tlemcen' };
+    const approve = () =>
+      http()
+        .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
+        .set(bearer(staff))
+        .send({ decision: 'APPROVE', checks: { register: true, taxId: true } });
+    // Nothing filled in yet: approval waits for the legal identity.
+    await approve().expect(422);
     await http()
       .post('/api/v1/seller/account/legal')
       .set(bearer(seller))
-      .send({ ...corrected, phone: 'x' })
+      .send({ ...legal, phone: 'x' })
       .expect(422);
+    await http().post('/api/v1/seller/account/legal').set(bearer(seller)).send(legal).expect(200);
+    assert.deepEqual(
+      (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.legal,
+      legal,
+    );
+    // Still no presentation: approval refused until it is written.
+    await approve().expect(422);
+    // A shop waiting for approval saves its presentation directly (not public yet).
+    await http()
+      .post('/api/v1/seller/profile')
+      .set(bearer(seller))
+      .send({ name: presentation.name, description: { fr: 'Court', ar: 'قصير' } })
+      .expect(422);
+    const saved = await http()
+      .post('/api/v1/seller/profile')
+      .set(bearer(seller))
+      .send(presentation)
+      .expect(200);
+    assert.equal(saved.body.pending, null);
+    assert.equal(saved.body.current.description.fr, presentation.description.fr);
+    // The seller corrects its address; buyers see the update once the store is approved.
+    const corrected = { ...legal, address: '7 boulevard Colonel Lotfi, Tlemcen' };
     await http()
       .post('/api/v1/seller/account/legal')
       .set(bearer(seller))
@@ -290,11 +320,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .address,
       corrected.address,
     );
-    await http()
-      .post(`/api/v1/admin/sellers/${account.body.sellerId}/review`)
-      .set(bearer(staff))
-      .send({ decision: 'APPROVE', checks: { register: true, taxId: true } })
-      .expect(200);
+    await approve().expect(200);
 
     // Product proposal on a real launch category, approved by staff.
     const categories = await http()
@@ -1091,7 +1117,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       spaces: ['customer', 'staff'],
     });
     // Opening a shop with the same address needs that account's password; one shop per account.
-    const ownShop = { ...registration, legal, email: everyone, storeName: 'Tout Atlas' };
+    const ownShop = { password, legal, email: everyone, storeName: 'Tout Atlas' };
     await http()
       .post('/api/v1/auth/register/seller')
       .send({ ...ownShop, password: wrongPassword })
@@ -2686,6 +2712,24 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         })
         .expect(200);
       assert.equal(passwordLogin.body.status, 'AUTHENTICATED');
+      // « Vous vendez déjà ce produit ? » (owner, 2026-12-11): another shop's product is sold
+      // only when chosen from the catalogue search, and only while it is published.
+      const sellIt = (extra: Record<string, unknown>) =>
+        pilot()
+          .post('/api/v1/seller/offers')
+          .set(bearer(passwordLogin.body.accessToken))
+          .send({
+            productId,
+            priceMinor: 420000,
+            availableQuantity: 1,
+            handlingDays: 2,
+            deliveryFeeMinor: 0,
+            ...extra,
+          });
+      await sellIt({}).expect(404);
+      await sellIt({ productId: randomUUID(), fromCatalog: true }).expect(404);
+      const second = await sellIt({ fromCatalog: true }).expect(201);
+      assert.equal(second.body.productId, productId);
       await pilot()
         .get('/api/v1/seller/couriers')
         .set(bearer(passwordLogin.body.accessToken))

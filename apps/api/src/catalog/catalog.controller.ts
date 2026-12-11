@@ -190,9 +190,12 @@ export class SellerOffersController {
     }
     const input = CreateOfferInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
-    // A shop adds offers to its own products only (proposed by it, or already sold by it).
-    if (!(await this.catalog.sellsOrProposed(principal.scope.id, input.data.productId)))
-      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    // A shop adds offers to its own products (proposed by it, or already sold by it), or to a
+    // published product it chose in « Vous vendez déjà ce produit ? » (owner, 2026-12-11).
+    const allowed = input.data.fromCatalog
+      ? await this.catalog.isPublicProduct(input.data.productId)
+      : await this.catalog.sellsOrProposed(principal.scope.id, input.data.productId);
+    if (!allowed) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     try {
       return SellerOfferSchema.parse(
         await this.catalog.createOffer(principal.scope.id, input.data, {

@@ -1,8 +1,6 @@
 'use client';
-import { LegalFields } from './legal-fields';
 
-import { MAX_PROPOSAL_PHOTOS, ONBOARDING_SHOP_DESCRIPTION_MIN } from '@atlas/contracts';
-import { CountedTextarea } from './counted-textarea';
+import { MAX_PROPOSAL_PHOTOS } from '@atlas/contracts';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import {
@@ -160,14 +158,8 @@ export function SellerLoginForm({
   );
 }
 
-export function SellerRegisterForm({
-  locale,
-  legal = false,
-}: {
-  readonly locale: Locale;
-  /** Ask the legal identity (register, NIF, address…): only when switched on. */
-  readonly legal?: boolean;
-}) {
+/** Short sign-up (owner, 2026-12-11): shop name, e-mail and password; the rest in « Démarrage ». */
+export function SellerRegisterForm({ locale }: { readonly locale: Locale }) {
   const [state, action, pending] = useActionState(sellerRegisterAction, {});
   const t = authCopy[locale];
   return (
@@ -207,33 +199,14 @@ export function SellerRegisterForm({
           aria-describedby="reg-password-hint"
         />
       </Field>
-      <Field id="reg-fr" label={t.descriptionFr}>
-        <CountedTextarea
-          id="reg-fr"
-          name="descriptionFr"
-          dir="ltr"
-          lang="fr"
-          required
-          maxLength={8000}
-          min={ONBOARDING_SHOP_DESCRIPTION_MIN}
-          locale={locale}
-          defaultValue={state.values?.descriptionFr}
-        />
-      </Field>
-      <Field id="reg-ar" label={t.descriptionAr}>
-        <CountedTextarea
-          id="reg-ar"
-          name="descriptionAr"
-          dir="rtl"
-          lang="ar"
-          required
-          maxLength={8000}
-          min={ONBOARDING_SHOP_DESCRIPTION_MIN}
-          locale={locale}
-          defaultValue={state.values?.descriptionAr}
-        />
-      </Field>
-      {legal && <LegalFields locale={locale} prefix="reg" values={state.values?.legal} />}
+      <p className="muted">
+        {lang(
+          locale,
+          'La présentation de la boutique et les informations légales se remplissent ensuite, dans « Démarrage ».',
+          'يُملأ تقديم المتجر والمعلومات القانونية لاحقًا في «البداية».',
+          'The shop presentation and legal details are filled in next, in « Getting started ».',
+        )}
+      </p>
       {state.error && (
         <p className="notice error" role="alert">
           {t[state.error]}
@@ -303,9 +276,9 @@ export function SellerReviewForm({
               : state.error === 'legal'
                 ? lang(
                     locale,
-                    'Identité légale incomplète : le vendeur doit la compléter (Statut de la boutique) avant validation.',
-                    'الهوية القانونية ناقصة: على البائع إكمالها قبل الموافقة.',
-                    'Legal identity incomplete: the seller must complete it before approval.',
+                    'Boutique incomplète : le vendeur doit d’abord remplir ses informations légales et la présentation de la boutique (40 caractères en français et en arabe), depuis « Démarrage ».',
+                    'المتجر غير مكتمل: على البائع أولًا إدخال معلوماته القانونية وتقديم المتجر (40 حرفًا بالفرنسية والعربية) من «البداية».',
+                    'Shop incomplete: the seller must first fill in the legal details and the shop presentation (40 characters in French and Arabic), from « Getting started ».',
                   )
                 : common[state.error]}
         </p>

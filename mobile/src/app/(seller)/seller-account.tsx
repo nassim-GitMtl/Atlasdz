@@ -80,7 +80,9 @@ export default function SellerAccountScreen() {
             />
           </Card>
           <HolidayCard />
-          {session.seller?.status === 'APPROVED' ? <LogoCard /> : null}
+          {session.seller?.status === 'APPROVED' || session.seller?.status === 'PENDING_REVIEW' ? (
+            <LogoCard />
+          ) : null}
         </>
       )}
       <Card>

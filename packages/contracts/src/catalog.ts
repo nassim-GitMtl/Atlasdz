@@ -309,6 +309,11 @@ export const CreateOfferInputSchema = z
     promotion: OfferPromotionSchema.nullish(),
     /** Required for a product with options: which one this offer sells. Fixed once created. */
     variantId: UuidSchema.optional(),
+    /**
+     * « Vous vendez déjà ce produit ? » (owner, 2026-12-11): the shop chose this published
+     * product from the catalogue search, so it may sell it although another shop proposed it.
+     */
+    fromCatalog: z.literal(true).optional(),
   })
   .strict();
 

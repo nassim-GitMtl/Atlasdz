@@ -55,9 +55,6 @@ export interface RegisterState {
   readonly values?: {
     readonly storeName: string;
     readonly email: string;
-    readonly descriptionFr: string;
-    readonly descriptionAr: string;
-    readonly legal: LegalDraft;
   };
 }
 export interface ReviewState {
@@ -160,25 +157,11 @@ export async function sellerRegisterAction(
     password: str(form, 'password'),
     locale,
     storeName: str(form, 'storeName').trim(),
-    descriptionFr: str(form, 'descriptionFr').trim(),
-    descriptionAr: str(form, 'descriptionAr').trim(),
   };
-  const values = {
-    storeName: input.storeName,
-    email: input.email,
-    descriptionFr: input.descriptionFr,
-    descriptionAr: input.descriptionAr,
-    legal: legalDraft(form),
-  };
+  const values = { storeName: input.storeName, email: input.email };
   if (Object.values(input).some((value) => value === '')) return { error: 'format', values };
-  // The legal identity is asked only when switched on (see lib/seller-legal.ts).
-  const legal = sellerLegalRequired() ? legalFromForm(form) : undefined;
-  if (legal === null) return { error: 'legal', values };
   try {
-    await registerSeller(
-      { ...input, ...(legal ? { legal } : {}) },
-      forwardedClientIp((await headers()).get('x-forwarded-for')),
-    );
+    await registerSeller(input, forwardedClientIp((await headers()).get('x-forwarded-for')));
   } catch (error) {
     return { error: authFailure(error), values };
   }

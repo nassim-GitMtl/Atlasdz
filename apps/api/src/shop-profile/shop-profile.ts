@@ -151,6 +151,26 @@ export class ShopProfileService {
 
   /** Sends (or updates) the change for staff; the logo part stays as it was asked. */
   public async submit(sellerId: string, userId: string, input: SubmitShopProfileInput) {
+    // A shop waiting for approval is not public yet: its presentation is saved directly, and
+    // staff read it when they approve the shop (short sign-up, owner, 2026-12-11).
+    const waiting = await this.tx(async (client) => {
+      const seller = await this.seller(client, sellerId, true);
+      if (!seller) throw new ShopProfileError('NOT_FOUND');
+      if (seller.status !== 'PENDING_REVIEW') return false;
+      await client.query(
+        `UPDATE sellers.sellers SET name = $2, description_fr = $3, description_ar = $4,
+           description_en = $5, row_version = row_version + 1 WHERE id = $1`,
+        [
+          sellerId,
+          input.name.trim(),
+          input.description.fr.trim(),
+          input.description.ar.trim(),
+          input.description.en?.trim() || null,
+        ],
+      );
+      return true;
+    });
+    if (waiting) return this.view(sellerId);
     const dropped = await this.tx(async (client) => {
       const change = await this.ensurePending(client, sellerId, userId);
       const removing = input.removeLogo === true;
@@ -184,6 +204,15 @@ export class ShopProfileService {
     let replaced: string | null;
     try {
       replaced = await this.tx(async (client) => {
+        // A shop waiting for approval sets its logo directly (not public yet).
+        const seller = await this.seller(client, sellerId, true);
+        if (seller?.status === 'PENDING_REVIEW') {
+          await client.query(`UPDATE sellers.sellers SET logo_url = $2 WHERE id = $1`, [
+            sellerId,
+            `/media/${file}`,
+          ]);
+          return seller.logo_url;
+        }
         const change = await this.ensurePending(client, sellerId, userId);
         await client.query(
           `UPDATE sellers.profile_changes SET logo_action = 'REPLACE', logo_url = $2,

@@ -51,35 +51,41 @@ export function ProductForm({
   requestId,
   categories,
   revision,
+  copyOf,
   singlePage = false,
 }: {
   readonly locale: Locale;
   readonly requestId: string;
   readonly categories: readonly ProductSubmission['category'][];
   readonly revision?: ProductSubmission;
+  /** « Dupliquer » (owner, 2026-12-11): a new product starting from this one (new photos). */
+  readonly copyOf?: ProductSubmission;
   readonly singlePage?: boolean;
 }) {
   const [state, action, pending] = useActionState(submitProductAction, {});
   const t = productsCopy[locale];
   const common = copy[locale];
+  const source = revision ?? copyOf;
+  const copySuffix = lang(locale, ' (copie)', ' (نسخة)', ' (copy)');
   const initial = state.values ?? {
     ...emptyProductValues,
     requestId,
-    ...(revision
+    ...(source
       ? {
-          revisionOfSubmissionId: revision.id,
-          categoryId: revision.category.id,
-          titleFr: revision.title.fr,
-          titleAr: revision.title.ar,
-          descriptionFr: revision.description.fr,
-          descriptionAr: revision.description.ar,
-          titleEn: revision.title.en ?? '',
-          descriptionEn: revision.description.en ?? '',
+          revisionOfSubmissionId: revision ? revision.id : '',
+          categoryId: source.category.id,
+          // A copy is a new product: its name is marked so the seller changes it.
+          titleFr: revision ? source.title.fr : `${source.title.fr}${copySuffix}`,
+          titleAr: revision ? source.title.ar : `${source.title.ar}${copySuffix}`,
+          descriptionFr: source.description.fr,
+          descriptionAr: source.description.ar,
+          titleEn: source.title.en ?? '',
+          descriptionEn: source.description.en ?? '',
           ...Object.fromEntries(
-            (revision.specs ?? []).map((spec) => [specField(spec.key), spec.value]),
+            (source.specs ?? []).map((spec) => [specField(spec.key), spec.value]),
           ),
-          variantKind: revision.variants?.kind ?? '',
-          variantLabels: revision.variants?.labels.join(', ') ?? '',
+          variantKind: source.variants?.kind ?? '',
+          variantLabels: source.variants?.labels.join(', ') ?? '',
         }
       : {}),
   };
@@ -94,7 +100,7 @@ export function ProductForm({
   const [photoNames, setPhotoNames] = useState<readonly string[]>(['', '']);
   const [hasDraft, setHasDraft] = useState(false);
   const sections = useRef<Partial<Record<StepKey, HTMLElement | null>>>({});
-  const draftKey = `atlas.product-draft${revision ? `.${revision.id}` : ''}`;
+  const draftKey = `atlas.product-draft${revision ? `.${revision.id}` : copyOf ? `.copy.${copyOf.id}` : ''}`;
   // A draft left on this device comes back (after the first render, so the page hydrates).
   useEffect(() => {
     if (state.values) return;

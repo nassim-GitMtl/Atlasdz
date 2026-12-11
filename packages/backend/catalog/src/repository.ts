@@ -591,6 +591,18 @@ export class PostgresCatalogRepository {
     return result.rows.map((row) => CatalogEntrySchema.parse(row.product));
   }
 
+  /** Whether the product is published: approved, active, in an approved standard category. */
+  public async isPublicProduct(productId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `SELECT 1 FROM catalog.products p JOIN catalog.categories c ON c.id = p.category_id
+       WHERE p.id = $1 AND p.status = 'ACTIVE' AND p.moderation_status = 'APPROVED'
+         AND c.status = 'ACTIVE' AND c.moderation_status = 'APPROVED'
+         AND c.restriction_class = 'STANDARD'`,
+      [UuidSchema.parse(productId)],
+    );
+    return result.rowCount === 1;
+  }
+
   /** Whether the product is one of the shop's own (see SELLER_PRODUCT). */
   public async sellsOrProposed(sellerId: string, productId: string): Promise<boolean> {
     const result = await this.pool.query(

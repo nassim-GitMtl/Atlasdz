@@ -1,4 +1,5 @@
 import {
+  CatalogProductSchema,
   OnboardingSchema,
   ShopProfileSchema,
   type SubmitShopProfileInput,
@@ -207,6 +208,16 @@ export const setDeliveryRate = (token: string, id: string, input: SetSellerDeliv
     token,
     input,
   );
+/** « Vous vendez déjà ce produit ? »: published products matching the words (first page). */
+export const searchCatalog = (token: string, query: string) =>
+  request(
+    `/api/v1/catalog/products?query=${encodeURIComponent(query)}`,
+    CatalogProductListSchema,
+    token,
+  );
+/** One published product, by its address. */
+export const getCatalogProduct = (token: string, slug: string) =>
+  request(`/api/v1/catalog/products/${encodeURIComponent(slug)}`, CatalogProductSchema, token);
 /** Shop set-up progress (Tableau de bord card and « Démarrage »). */
 export const getOnboarding = (token: string) =>
   request('/api/v1/seller/onboarding', OnboardingSchema, token);

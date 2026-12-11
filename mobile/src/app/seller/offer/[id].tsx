@@ -27,7 +27,12 @@ import { parsePreorder } from '@/lib/preorder';
 
 /** Creates an offer on a catalogue product (`/seller/offer/new?productId=`) or edits one. */
 export default function OfferScreen() {
-  const { id, productId } = useLocalSearchParams<{ id: string; productId?: string }>();
+  // `slug`: a published product chosen in « Vous vendez déjà ce produit ? » (2026-12-11).
+  const { id, productId, slug } = useLocalSearchParams<{
+    id: string;
+    productId?: string;
+    slug?: string;
+  }>();
   const { t, locale } = useI18n();
   const session = useSession();
   const isNew = id === 'new';
@@ -37,9 +42,17 @@ export default function OfferScreen() {
   const catalog = useRequest('catalog-entries', () =>
     session.request<{ items: CatalogEntry[] }>('/api/v1/seller/products/catalog'),
   );
-  const product = catalog.data?.items.find(
-    (item) => item.id === (offer.data?.productId ?? productId),
+  const published = useRequest(isNew && slug ? `published:${slug}` : null, () =>
+    session.request<CatalogEntry & { offers?: unknown }>(
+      `/api/v1/catalog/products/${encodeURIComponent(slug ?? '')}`,
+    ),
   );
+  const own = catalog.data?.items.find(
+    (item) => item.id === (offer.data?.productId ?? productId ?? published.data?.id),
+  );
+  const product = own ?? published.data;
+  // Another shop's product: the API checks it is published before taking the offer.
+  const fromCatalog = isNew && Boolean(published.data) && !own && Boolean(catalog.data);
 
   return (
     <Screen>
@@ -67,14 +80,15 @@ export default function OfferScreen() {
           {fill(t.catalog.rejectedReason, { reason: offer.data.rejectionReason })}
         </Notice>
       ) : null}
-      {isNew || offer.data ? (
+      {(isNew && (!slug || product)) || offer.data ? (
         // Keyed by offer (not version): after a save the form keeps its "saved" confirmation
         // and the next save uses the reloaded version.
         <OfferForm
           key={offer.data ? offer.data.id : 'new'}
           offer={offer.data ?? null}
-          productId={offer.data?.productId ?? productId ?? ''}
+          productId={offer.data?.productId ?? productId ?? published.data?.id ?? ''}
           product={product}
+          fromCatalog={fromCatalog}
           onSaved={(saved) => {
             if (isNew) router.replace(`/seller/offer/${saved.id}`);
             else void offer.reload();
@@ -89,10 +103,12 @@ function OfferForm({
   offer,
   productId,
   product,
+  fromCatalog,
   onSaved,
 }: {
   readonly offer: SellerOffer | null;
   readonly productId: string;
+  readonly fromCatalog: boolean;
   /** The catalogue product: its options (sizes, colours) when it has some. */
   readonly product: CatalogEntry | undefined;
   readonly onSaved: (offer: SellerOffer) => void;
@@ -165,6 +181,7 @@ function OfferForm({
         : await session.request<SellerOffer>('/api/v1/seller/offers', {
             body: {
               productId,
+              ...(fromCatalog ? { fromCatalog: true } : {}),
               ...(variantId ? { variantId } : {}),
               priceMinor,
               availableQuantity: quantity,

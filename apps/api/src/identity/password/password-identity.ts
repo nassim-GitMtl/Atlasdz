@@ -1,4 +1,4 @@
-import type { SellerLegal } from '@atlas/contracts';
+import { ONBOARDING_SHOP_DESCRIPTION_MIN, type SellerLegal } from '@atlas/contracts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type {
   AccessCredentialVerifierPort,
@@ -867,7 +867,7 @@ export class PasswordIdentityRepository {
       legalRequired?: boolean;
     },
     context: AuditContext,
-  ): Promise<'UPDATED' | 'CONFLICT' | 'LEGAL_MISSING'> {
+  ): Promise<'UPDATED' | 'CONFLICT' | 'LEGAL_MISSING' | 'PROFILE_MISSING'> {
     return inTransaction(this.pool, async (client) => {
       const status = input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
       if (input.decision === 'APPROVE' && input.legalRequired !== false) {
@@ -881,6 +881,17 @@ export class PasswordIdentityRepository {
         );
         if (legal.rows[0] === undefined) return 'CONFLICT';
         if (!legal.rows[0].complete) return 'LEGAL_MISSING';
+      }
+      if (input.decision === 'APPROVE') {
+        // Short sign-up (2026-12-11): the shop's presentation is written before it goes live.
+        const described = await client.query<{ ok: boolean }>(
+          `SELECT char_length(btrim(description_fr)) >= $2
+             AND char_length(btrim(description_ar)) >= $2 AS ok
+           FROM sellers.sellers WHERE id = $1 AND status = 'PENDING_REVIEW'`,
+          [input.sellerId, ONBOARDING_SHOP_DESCRIPTION_MIN],
+        );
+        if (described.rows[0] === undefined) return 'CONFLICT';
+        if (!described.rows[0].ok) return 'PROFILE_MISSING';
       }
       const updated = await client.query<{ row_version: number }>(
         `UPDATE sellers.sellers

@@ -13,10 +13,18 @@ const Description = z
     en: z.string().trim().min(1).max(8000).optional(),
   })
   .strict();
+/** What the shop shows now: empty descriptions only while a new shop waits for approval. */
+const CurrentDescription = z
+  .object({
+    fr: z.string().max(8000),
+    ar: z.string().max(8000),
+    en: z.string().max(8000).optional(),
+  })
+  .strict();
 const Profile = z
   .object({
     name: z.string().trim().min(2).max(160),
-    description: Description,
+    description: CurrentDescription,
     logoUrl: SellerLogoUrlSchema.nullable(),
   })
   .strict();

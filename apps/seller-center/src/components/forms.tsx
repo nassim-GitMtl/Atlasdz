@@ -48,11 +48,14 @@ export function OfferForm({
   locale,
   offer,
   preselectedProductId = '',
+  fromCatalog = false,
 }: {
   readonly products: readonly CatalogEntry[];
   readonly locale: Locale;
   readonly offer?: SellerOffer;
   readonly preselectedProductId?: string;
+  /** The product was chosen in « Vous vendez déjà ce produit ? » (another shop's). */
+  readonly fromCatalog?: boolean;
 }) {
   const [state, action, pending] = useActionState(
     offer ? updateOfferAction : createOfferAction,
@@ -89,6 +92,7 @@ export function OfferForm({
   const preorderOrigin = values.preorderOrigin ?? '';
   return (
     <form action={action} className="offer-form offer-editor">
+      {fromCatalog && <input type="hidden" name="fromCatalog" value="yes" />}
       <input type="hidden" name="lang" value={locale} />
       {offer && (
         <>
