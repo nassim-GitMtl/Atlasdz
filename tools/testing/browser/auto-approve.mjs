@@ -103,8 +103,14 @@ try {
     await sp.fill('#titleAr', `سلة مضفورة ${tag}`);
     await sp.locator('.wizard-preview', { hasText: `Panier tressé ${tag}` }).waitFor();
     await sp.getByRole('button', { name: /Continuer/ }).click();
-    await sp.fill('#descriptionFr', 'Panier en osier tressé à la main. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.');
-    await sp.fill('#descriptionAr', 'سلة من الخيزران مضفورة يدويًا. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.');
+    await sp.fill(
+      '#descriptionFr',
+      'Panier en osier tressé à la main. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.',
+    );
+    await sp.fill(
+      '#descriptionAr',
+      'سلة من الخيزران مضفورة يدويًا. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.',
+    );
     // Brand and model are required (owner, 2026-12-11).
     await sp.fill('#spec_brand', 'Sans marque');
     await sp.fill('#spec_model', 'Test');
