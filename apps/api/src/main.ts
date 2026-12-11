@@ -86,6 +86,11 @@ const expiryTimer = liveCheckout
         .then((count) => {
           if (count > 0) logger.info({ count }, 'expired unaccepted seller orders');
         })
+        // Reported deliveries nobody confirmed in 7 days (owner, 2026-12-11).
+        .then(() => app.get<OrderRepositoryPort>(ORDER_REPOSITORY).confirmDueDeliveries())
+        .then((count) => {
+          if (count > 0) logger.info({ count }, 'confirmed reported deliveries');
+        })
         .catch(() =>
           logger.warn({ code: 'ORDER_EXPIRY_FAILED' }, 'order expiry failed; will retry'),
         )

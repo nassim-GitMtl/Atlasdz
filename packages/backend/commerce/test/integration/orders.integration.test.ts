@@ -642,6 +642,45 @@ describe('transactional synthetic order routing', () => {
       failure('ORDER_STATE_CONFLICT'),
     );
   });
+  it('lets the shop confirm a checked delivery and confirms the others after 7 days', async () => {
+    const before = await stock();
+    const ship = async () => {
+      const { repo, sellerOrder } = await placed();
+      let so = await processOrder(repo, sellerOrder, { action: 'ACCEPT', expectedVersion: 1 });
+      so = await processOrder(repo, so, { action: 'PREPARE', expectedVersion: 2 });
+      so = await processOrder(repo, so, { action: 'SHIP', expectedVersion: 3, shipment });
+      return {
+        repo,
+        so: await processOrder(repo, so, { action: 'REPORT_DELIVERY', expectedVersion: 4 }),
+      };
+    };
+    // The shop confirms only after ticking that it checked (owner, 2026-12-11).
+    const first = await ship();
+    await assert.rejects(
+      processOrder(first.repo, first.so, {
+        action: 'CONFIRM_DELIVERY',
+        expectedVersion: 5,
+      } as unknown as ProcessSellerOrderInput),
+    );
+    const confirmed = await processOrder(first.repo, first.so, {
+      action: 'CONFIRM_DELIVERY',
+      expectedVersion: 5,
+      verified: true,
+    });
+    assert.equal(confirmed.status, 'DELIVERED');
+    assert.equal(confirmed.history.at(-1)?.attribution, 'SELLER');
+    // Nobody confirms: nothing before 7 days, delivered (by the system) after.
+    const second = await ship();
+    assert.equal(await second.repo.confirmDueDeliveries(), 0);
+    const later = new Date(Date.now() + 8 * 86_400_000);
+    assert.ok((await second.repo.confirmDueDeliveries(later)) >= 1);
+    const auto = await second.repo.getSellerOrder(second.so.snapshot.sellerId, second.so.id);
+    assert.equal(auto?.status, 'DELIVERED');
+    assert.equal(auto?.history.at(-1)?.attribution, 'SYSTEM');
+    assert.equal(auto?.history.at(-1)?.reason, 'AUTO_CONFIRMED');
+    // Later tests share this offer: give back the two units sold here.
+    await pool.query('UPDATE offers.offers SET available_quantity=$2 WHERE id=$1', [offer, before]);
+  });
   it('requires a rejection reason, preserves it and refuses history-free status writes', async () => {
     const { repo, customerId, sellerOrder } = await placed();
     await assert.rejects(

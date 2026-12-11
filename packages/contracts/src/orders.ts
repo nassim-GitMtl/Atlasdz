@@ -117,7 +117,14 @@ export const ProcessSellerOrderInputSchema = z.discriminatedUnion('action', [
   }).strict(),
   CloseSellerOrderInputSchema.extend({ action: z.literal('REPORT_DELIVERY') }).strict(),
   CloseSellerOrderInputSchema.extend({ action: z.literal('REPORT_DELIVERY_FAILED') }).strict(),
+  // The shop confirms a reported delivery itself, after checking it (owner, 2026-12-11).
+  CloseSellerOrderInputSchema.extend({
+    action: z.literal('CONFIRM_DELIVERY'),
+    verified: z.literal(true),
+  }).strict(),
 ]);
+/** A reported delivery nobody confirmed is confirmed automatically after this many days. */
+export const DELIVERY_AUTO_CONFIRM_DAYS = 7;
 export const OrderItemSnapshotSchema = z
   .object({
     offerId: UuidSchema,

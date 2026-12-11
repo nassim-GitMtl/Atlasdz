@@ -10,6 +10,7 @@ import {
   SellerLegalSchema,
   SellerRejectionReasonSchema,
   ProcessSellerOrderInputSchema,
+  DELIVERY_AUTO_CONFIRM_DAYS,
   UuidSchema,
   type CheckoutQuote,
   type CourierChoice,
@@ -921,6 +922,8 @@ export class PostgresOrderRepository {
     actor: Actor;
     command: ProcessSellerOrderInput | { action: 'CONFIRM_DELIVERY'; expectedVersion: number };
     correlationId: string;
+    /** Recorded in the history instead of the action (the automatic confirmation). */
+    reason?: 'AUTO_CONFIRMED';
   }): Promise<SellerOrder> {
     if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
     UuidSchema.parse(input.id);
@@ -944,8 +947,14 @@ export class PostgresOrderRepository {
         customer_id: string;
         payment_state: string;
       }>(
-        `SELECT so.order_id,so.seller_id,o.customer_id,o.payment_state FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id WHERE so.id=$1 AND (($2='customer' AND o.customer_id=$3) OR ($2='seller_user' AND so.seller_id=$4))`,
-        [input.id, input.actor.type, input.actor.id, input.scopeId ?? null],
+        `SELECT so.order_id,so.seller_id,o.customer_id,o.payment_state FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id WHERE so.id=$1 AND (($2='customer' AND o.customer_id=$3) OR ($2='seller_user' AND so.seller_id=$4) OR ($2='service' AND $5::boolean))`,
+        [
+          input.id,
+          input.actor.type,
+          input.actor.id,
+          input.scopeId ?? null,
+          input.reason === 'AUTO_CONFIRMED',
+        ],
       );
       const owner = located.rows[0];
       if (!owner || !this.owns(owner.customer_id, owner.payment_state))
@@ -1003,9 +1012,60 @@ export class PostgresOrderRepository {
       );
       const updated = await readSellerOrder(client, owner.seller_id, current.id);
       if (!updated) throw new Error('Order transition missing');
-      await evidence(client, updated, input.actor, input.correlationId, input.command.action);
+      await evidence(
+        client,
+        updated,
+        input.actor,
+        input.correlationId,
+        input.reason ?? input.command.action,
+      );
       return (await readSellerOrder(client, owner.seller_id, current.id)) as SellerOrder;
     });
+  }
+  /**
+   * Reported deliveries nobody confirmed within 7 days become delivered (owner, 2026-12-11).
+   * Not while the customer has an open help case on the order: the problem is settled first.
+   */
+  async confirmDueDeliveries(asOf?: Date): Promise<number> {
+    if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
+    const policy = this.policy;
+    const scope =
+      policy.environment === 'live'
+        ? `o.payment_state='CASH_ON_DELIVERY'`
+        : policy.environment === 'pilot'
+          ? `o.payment_state='NOT_APPLICABLE_TEST'`
+          : `o.payment_state='NOT_APPLICABLE_TEST' AND o.customer_id=$3`;
+    const due = await this.pool.query<{ id: string; row_version: number }>(
+      `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+       JOIN commerce.seller_order_history h ON h.seller_order_id=so.id AND h.version=so.row_version
+       WHERE so.status='DELIVERY_REPORTED' AND h.status='DELIVERY_REPORTED'
+         AND h.occurred_at <= COALESCE($2::timestamptz, clock_timestamp()) - make_interval(days => $1)
+         AND NOT EXISTS (SELECT 1 FROM commerce.support_cases c
+           WHERE c.seller_order_id=so.id AND c.status<>'RESOLVED')
+         AND ${scope}
+       ORDER BY h.occurred_at,so.id LIMIT 100`,
+      // `asOf` (tests only) stands for the current time.
+      policy.environment === 'local' || policy.environment === 'test'
+        ? [DELIVERY_AUTO_CONFIRM_DAYS, asOf ?? null, policy.customerId]
+        : [DELIVERY_AUTO_CONFIRM_DAYS, asOf ?? null],
+    );
+    let count = 0;
+    for (const row of due.rows) {
+      try {
+        await this.transition({
+          id: row.id,
+          actor: { type: 'service', id: '70000000-0000-4000-8000-000000000090' },
+          command: { action: 'CONFIRM_DELIVERY', expectedVersion: row.row_version },
+          correlationId: randomUUID(),
+          reason: 'AUTO_CONFIRMED',
+        });
+        count++;
+      } catch (error) {
+        if (!(error instanceof OrderWriteError && error.code === 'ORDER_STATE_CONFLICT'))
+          throw error;
+      }
+    }
+    return count;
   }
   async expireDue(): Promise<number> {
     if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');

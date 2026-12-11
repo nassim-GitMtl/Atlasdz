@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Field,
   LoadState,
   Notice,
@@ -52,6 +53,14 @@ const defaultCarrier = (data: SellerOrder, locale: string) =>
       ? 'Shop delivery'
       : 'Livraison par la boutique');
 
+/** The day a reported delivery is confirmed automatically (7 days after the report). */
+function autoConfirmOn(data: SellerOrder, locale: 'fr' | 'ar' | 'en') {
+  const reported = [...data.history].reverse().find((h) => h.status === 'DELIVERY_REPORTED');
+  const at = new Date(reported?.occurredAt ?? Date.now());
+  at.setDate(at.getDate() + 7);
+  return formatDate(at.toISOString(), locale);
+}
+
 export default function SellerOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
@@ -68,6 +77,8 @@ export default function SellerOrderScreen() {
   const [carrier, setCarrier] = useState('');
   const [tracking, setTracking] = useState('');
   const [reason, setReason] = useState<Reason>('OUT_OF_STOCK');
+  // Confirming a reported delivery: the shop ticks that it checked it (owner, 2026-12-11).
+  const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -104,6 +115,7 @@ export default function SellerOrderScreen() {
                   },
                 }
               : {}),
+            ...(action === 'CONFIRM_DELIVERY' ? { verified: true } : {}),
           },
         });
       }
@@ -324,6 +336,31 @@ export default function SellerOrderScreen() {
                   />
                 </>
               ) : null}
+              {pending === 'CONFIRM_DELIVERY' ? (
+                <>
+                  <Text style={text.muted}>
+                    {fill(
+                      locale === 'ar'
+                        ? 'يؤكد الزبون الاستلام، وإلا يُؤكَّد تلقائيًا في {date}.'
+                        : locale === 'en'
+                          ? 'The customer confirms receipt; otherwise it is confirmed automatically on {date}.'
+                          : 'Le client confirme la réception ; sinon elle est confirmée automatiquement le {date}.',
+                      { date: autoConfirmOn(data, locale) },
+                    )}
+                  </Text>
+                  <Checkbox
+                    checked={verified}
+                    label={
+                      locale === 'ar'
+                        ? 'تحققت: سُلّم الطرد ودُفع ثمنه (حالة الناقل «سُلّم» أو استلام المال).'
+                        : locale === 'en'
+                          ? 'I have checked: parcel handed over and paid (courier status “delivered” or cash received).'
+                          : 'J’ai vérifié : colis remis et payé (statut transporteur « livré » ou argent reçu).'
+                    }
+                    onToggle={() => setVerified((now) => !now)}
+                  />
+                </>
+              ) : null}
               {pending === 'REJECT' ? (
                 <>
                   <Text style={text.heading}>{t.seller.rejectReason}</Text>
@@ -347,7 +384,10 @@ export default function SellerOrderScreen() {
                     : 'primary'
                 }
                 busy={busy}
-                disabled={pending === 'SHIP' && !shipReady}
+                disabled={
+                  (pending === 'SHIP' && !shipReady) ||
+                  (pending === 'CONFIRM_DELIVERY' && !verified)
+                }
                 onPress={() => void confirm(data, pending)}
               />
               <Button

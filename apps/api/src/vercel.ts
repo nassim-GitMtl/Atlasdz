@@ -100,6 +100,8 @@ async function build(): Promise<Ready> {
       emails: await dispatcher.drain(),
       reminders: await dispatcher.remind(),
       expired: live || pilot ? await orders.expireDue() : 0,
+      // Reported deliveries nobody confirmed in 7 days (owner, 2026-12-11).
+      autoConfirmed: live || pilot ? await orders.confirmDueDeliveries() : 0,
       parcels: (await couriers.syncStatuses()).read,
       // Atlas DZ's courier prices: a few seconds of reading per tick (couriers limit the pace).
       courierPrices: await app

@@ -2,9 +2,22 @@
 import { useActionState } from 'react';
 import type { SellerOrder } from '@atlas/contracts';
 import { processOrderAction } from '@/app/orders/actions';
-import { copy, href, lang, type Locale } from '@/lib/i18n';
+import { copy, href, intlLocale, lang, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
+import { fill } from '@/lib/dashboard-copy';
+import { DELIVERY_AUTO_CONFIRM_DAYS } from '@atlas/contracts';
+/** When a reported delivery is confirmed automatically (7 days after the shop's report). */
+function autoConfirmDate(order: SellerOrder, locale: Locale) {
+  const reported = [...order.history].reverse().find((h) => h.status === 'DELIVERY_REPORTED');
+  const at = new Date(reported?.occurredAt ?? Date.now());
+  at.setDate(at.getDate() + DELIVERY_AUTO_CONFIRM_DAYS);
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Africa/Algiers',
+  }).format(at);
+}
 export function ProcessOrderForm({
   order,
   locale,
@@ -20,7 +33,7 @@ export function ProcessOrderForm({
   const live = order.dataClass === 'live';
   const t = orderText(locale, live);
   const next = orderNextStep(order.status);
-  if (next === 'WAIT' || next === 'DONE' || next === 'CLOSED') return null;
+  if (next === 'DONE' || next === 'CLOSED') return null;
   return (
     <form action={action} className="order-reject-form">
       <input name="sellerOrderId" type="hidden" value={order.id} />
@@ -68,6 +81,15 @@ export function ProcessOrderForm({
             defaultValue={shipDefaults?.trackingReference}
             placeholder={live ? undefined : 'TEST-001'}
           />
+        </>
+      )}
+      {next === 'CONFIRM_DELIVERY' && (
+        <>
+          <p>{fill(t.autoConfirm, { date: autoConfirmDate(order, locale) })}</p>
+          <label className="check-line">
+            <input type="checkbox" name="verified" value="yes" required />
+            {t.confirmVerified}
+          </label>
         </>
       )}
       <button className="button" name="action" value={next} type="submit" disabled={pending}>

@@ -38,6 +38,11 @@ export const orderCopy = {
     SHIP: 'Enregistrer l’expédition test',
     REPORT_DELIVERY: 'Déclarer la livraison test',
     REPORT_DELIVERY_FAILED: 'Déclarer un échec de livraison test',
+    CONFIRM_DELIVERY: 'Confirmer la livraison',
+    confirmVerified:
+      'J’ai vérifié : colis remis et payé (statut transporteur « livré » ou argent reçu).',
+    autoConfirm:
+      'Livraison déclarée. Le client confirme la réception ; sinon elle est confirmée automatiquement le {date}.',
     ACCEPTED: 'Acceptée par le vendeur',
     PREPARING: 'En préparation',
     SHIPPED: 'Expédiée (déclaration vendeur)',
@@ -97,6 +102,11 @@ export const orderCopy = {
     SHIP: 'Record the test shipment',
     REPORT_DELIVERY: 'Report test delivery',
     REPORT_DELIVERY_FAILED: 'Report a failed test delivery',
+    CONFIRM_DELIVERY: 'Confirm the delivery',
+    confirmVerified:
+      'I have checked: parcel handed over and paid (courier status “delivered” or cash received).',
+    autoConfirm:
+      'Delivery reported. The customer confirms receipt; otherwise it is confirmed automatically on {date}.',
     ACCEPTED: 'Accepted by the seller',
     PREPARING: 'Being prepared',
     SHIPPED: 'Shipped (seller statement)',
@@ -155,6 +165,9 @@ export const orderCopy = {
     SHIP: 'تسجيل الشحن التجريبي',
     REPORT_DELIVERY: 'التصريح بالتوصيل التجريبي',
     REPORT_DELIVERY_FAILED: 'التصريح بفشل التوصيل التجريبي',
+    CONFIRM_DELIVERY: 'تأكيد التسليم',
+    confirmVerified: 'تحققت: سُلّم الطرد ودُفع ثمنه (حالة الناقل «سُلّم» أو استلام المال).',
+    autoConfirm: 'تم التصريح بالتسليم. يؤكد الزبون الاستلام، وإلا يُؤكَّد تلقائيًا في {date}.',
     ACCEPTED: 'قبله البائع',
     PREPARING: 'قيد التحضير',
     SHIPPED: 'تم الشحن بحسب البائع',
@@ -190,7 +203,7 @@ const liveOverrides = {
       'Coordonnées saisies par le client à la commande. Utilisez-les uniquement pour livrer cette commande.',
     contactMissing: 'Aucune coordonnée enregistrée pour cette commande.',
     notice:
-      'Paiement à la livraison : vous (ou votre transporteur) livrez et encaissez le montant total. Atlas DZ ne collecte aucun paiement. La réception est confirmée par le client.',
+      'Paiement à la livraison : vous (ou votre transporteur) livrez et encaissez le montant total. Atlas DZ ne collecte aucun paiement. La réception est confirmée par le client, ou par vous après vérification, sinon automatiquement 7 jours après votre déclaration.',
     total: 'Total à encaisser',
     shipping: 'Livraison',
     reject: 'Refuser cette commande',
@@ -210,7 +223,7 @@ const liveOverrides = {
       'Details entered by the customer at checkout. Use them only to deliver this order.',
     contactMissing: 'No details saved for this order.',
     notice:
-      'Cash on delivery: you (or your courier) deliver and collect the full amount. Atlas DZ collects no payment. Receipt is confirmed by the customer.',
+      'Cash on delivery: you (or your courier) deliver and collect the full amount. Atlas DZ collects no payment. Receipt is confirmed by the customer, or by you after checking, otherwise automatically 7 days after your report.',
     total: 'Total to collect',
     shipping: 'Delivery',
     reject: 'Refuse this order',
@@ -228,7 +241,7 @@ const liveOverrides = {
     contactHint: 'بيانات أدخلها العميل عند الطلب. استخدمها فقط لتوصيل هذا الطلب.',
     contactMissing: 'لا توجد بيانات توصيل مسجلة لهذا الطلب.',
     notice:
-      'الدفع عند الاستلام: تتولى أنت (أو ناقلك) التوصيل وتحصيل المبلغ الكامل. لا يحصّل أطلس دي زد أي مبلغ. يؤكد العميل الاستلام.',
+      'الدفع عند الاستلام: تتولى أنت (أو ناقلك) التوصيل وتحصيل المبلغ الكامل. لا يحصّل أطلس دي زد أي مبلغ. يؤكد العميل الاستلام، أو أنت بعد التحقق، وإلا يُؤكَّد تلقائيًا بعد 7 أيام من تصريحك.',
     total: 'المبلغ المطلوب تحصيله',
     shipping: 'التوصيل',
     reject: 'رفض هذا الطلب',

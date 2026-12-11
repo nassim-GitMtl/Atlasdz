@@ -29,6 +29,7 @@ export type OrderRepositoryPort = Pick<
   | 'getSellerOrder'
   | 'closeSellerOrder'
   | 'expireDue'
+  | 'confirmDueDeliveries'
   | 'processSellerOrder'
   | 'confirmDelivery'
   | 'listDestinations'

@@ -1,6 +1,11 @@
 import { OrderSteps } from '@/components/order-steps';
 import Link from 'next/link';
-import { COURIER_STAGE_LABELS, UuidSchema, isPlaceholderEmail } from '@atlas/contracts';
+import {
+  COURIER_STAGE_LABELS,
+  DELIVERY_AUTO_CONFIRM_DAYS,
+  UuidSchema,
+  isPlaceholderEmail,
+} from '@atlas/contracts';
 import { SiteChrome } from '@/components/site-chrome';
 import { ReorderForm } from '@/components/reorder-form';
 import { OrderForm } from '@/components/order-forms';
@@ -15,7 +20,29 @@ import { getOrderReviews } from '@/lib/reviews-api';
 import { liveCheckoutEnabled, orderText, orderDate } from '@/lib/orders-copy';
 import { orderProgress } from '@/lib/order-progress';
 import { formatMoney } from '@/lib/catalog-view';
-import { localizedHref, type SearchParams, lang, resolveLocale } from '@/lib/i18n';
+import {
+  intlLocale,
+  localizedHref,
+  type Locale,
+  type SearchParams,
+  lang,
+  resolveLocale,
+} from '@/lib/i18n';
+
+/** The day a reported delivery is confirmed automatically (7 days after the shop's report). */
+function autoConfirmOn(
+  history: readonly { status: string; occurredAt: string }[],
+  locale: Locale,
+): string {
+  const reported = [...history].reverse().find((h) => h.status === 'DELIVERY_REPORTED');
+  const at = new Date(reported?.occurredAt ?? Date.now());
+  at.setDate(at.getDate() + DELIVERY_AUTO_CONFIRM_DAYS);
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Africa/Algiers',
+  }).format(at);
+}
 export default async function OrderDetail({
   params,
   searchParams,
@@ -187,6 +214,17 @@ export default async function OrderDetail({
                           {' — '}
                           <bdi>{seller.courierPickup.address}</bdi>
                         </>
+                      )}
+                    </p>
+                  )}
+                  {seller.status === 'DELIVERY_REPORTED' && (
+                    // Confirmed automatically 7 days after the shop's report (owner, 2026-12-11).
+                    <p className="muted">
+                      {lang(
+                        locale,
+                        `Sans réponse de votre part, la réception sera confirmée automatiquement le ${autoConfirmOn(seller.history, locale)}. Un problème ? Ouvrez une demande dans Aide et retours.`,
+                        `إن لم تؤكد، سيُؤكَّد الاستلام تلقائيًا في ${autoConfirmOn(seller.history, locale)}. هل هناك مشكلة؟ افتح طلبًا في المساعدة والإرجاع.`,
+                        `Without your answer, receipt is confirmed automatically on ${autoConfirmOn(seller.history, locale)}. A problem? Open a request in Help and returns.`,
                       )}
                     </p>
                   )}

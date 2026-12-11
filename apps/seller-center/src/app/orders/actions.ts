@@ -63,6 +63,8 @@ export async function processOrderAction(
           },
         }
       : {}),
+    // The shop confirms a reported delivery only after ticking that it checked it.
+    ...(action === 'CONFIRM_DELIVERY' && form.get('verified') === 'yes' ? { verified: true } : {}),
   });
   if (!id.success || !input.success || form.get('confirm') !== 'yes') return { error: 'invalid' };
   try {

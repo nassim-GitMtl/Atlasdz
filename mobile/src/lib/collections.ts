@@ -85,7 +85,7 @@ export function categoryImage(slug: string): string {
 }
 
 type Status = SellerOrder['status'];
-export type SellerAction = 'ACCEPT' | 'PREPARE' | 'SHIP' | 'REPORT_DELIVERY';
+export type SellerAction = 'ACCEPT' | 'PREPARE' | 'SHIP' | 'REPORT_DELIVERY' | 'CONFIRM_DELIVERY';
 
 /** The seller's next step for an order (same order of steps as Seller Center). */
 export function nextSellerAction(status: Status): SellerAction | null {
@@ -93,6 +93,8 @@ export function nextSellerAction(status: Status): SellerAction | null {
   // Simple steps (owner, 2026-12-10): accepted orders ship in one tap (prepared on the way).
   if (status === 'ACCEPTED' || status === 'PREPARING') return 'SHIP';
   if (status === 'SHIPPED') return 'REPORT_DELIVERY';
+  // The customer confirms, or the shop after checking (owner, 2026-12-11).
+  if (status === 'DELIVERY_REPORTED') return 'CONFIRM_DELIVERY';
   return null;
 }
 

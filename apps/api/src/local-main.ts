@@ -99,6 +99,7 @@ const expiryTimer =
         expiryRun = app
           .get<OrderRepositoryPort>(ORDER_REPOSITORY)
           .expireDue()
+          .then(() => app.get<OrderRepositoryPort>(ORDER_REPOSITORY).confirmDueDeliveries())
           .catch(() =>
             logger.warn(
               { code: 'LOCAL_ORDER_EXPIRY_FAILED' },

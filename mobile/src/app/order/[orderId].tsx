@@ -24,6 +24,17 @@ import { courierLine, pickupLine } from '@/lib/courier-status';
 
 type Action = { readonly sellerOrderId: string; readonly kind: 'cancel' | 'confirm-delivery' };
 
+/** The day a reported delivery is confirmed automatically (7 days after the shop's report). */
+function autoConfirmOn(
+  order: { readonly history: readonly { status: string; occurredAt: string }[] },
+  locale: 'fr' | 'ar' | 'en',
+) {
+  const reported = [...order.history].reverse().find((h) => h.status === 'DELIVERY_REPORTED');
+  const at = new Date(reported?.occurredAt ?? Date.now());
+  at.setDate(at.getDate() + 7);
+  return formatDate(at.toISOString(), locale);
+}
+
 export default function OrderScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const { t, locale } = useI18n();
@@ -233,6 +244,19 @@ export default function OrderScreen() {
                   </>
                 ) : (
                   <>
+                    {canConfirmReceipt(sellerOrder.status) ? (
+                      // Confirmed automatically 7 days after the shop's report (2026-12-11).
+                      <Text style={text.muted}>
+                        {fill(
+                          locale === 'ar'
+                            ? 'إن لم تؤكد، سيُؤكَّد الاستلام تلقائيًا في {date}. هل هناك مشكلة؟ افتح طلب مساعدة.'
+                            : locale === 'en'
+                              ? 'Without your answer, receipt is confirmed automatically on {date}. A problem? Open a help request.'
+                              : 'Sans réponse de votre part, la réception sera confirmée automatiquement le {date}. Un problème ? Ouvrez une demande d’aide.',
+                          { date: autoConfirmOn(sellerOrder, locale) },
+                        )}
+                      </Text>
+                    ) : null}
                     {canConfirmReceipt(sellerOrder.status) ? (
                       <Button
                         label={t.order.confirmReceipt}

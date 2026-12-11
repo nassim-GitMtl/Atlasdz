@@ -139,21 +139,14 @@ export default async function OrderDetail({
                 </time>
               </p>
             )}
-            {['WAIT', 'DONE', 'CLOSED'].includes(orderNextStep(result.order.status)) ? (
+            {['DONE', 'CLOSED'].includes(orderNextStep(result.order.status)) ? (
               <p>
-                {result.order.status === 'DELIVERY_REPORTED'
-                  ? lang(
-                      locale,
-                      'Livraison déclarée. La confirmation du client reste distincte.',
-                      'تم التصريح بالتسليم. تأكيد الزبون خطوة منفصلة.',
-                      'Delivery reported. Customer confirmation remains separate.',
-                    )
-                  : lang(
-                      locale,
-                      'Aucune étape de traitement vendeur disponible. Consultez l’historique ou le support pour le suivi.',
-                      'لا توجد خطوة معالجة متاحة للبائع. راجع السجل أو الدعم للمتابعة.',
-                      'No seller processing step is available. Review history or support for follow-up.',
-                    )}
+                {lang(
+                  locale,
+                  'Aucune étape de traitement vendeur disponible. Consultez l’historique ou le support pour le suivi.',
+                  'لا توجد خطوة معالجة متاحة للبائع. راجع السجل أو الدعم للمتابعة.',
+                  'No seller processing step is available. Review history or support for follow-up.',
+                )}
               </p>
             ) : (
               <ProcessOrderForm

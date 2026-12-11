@@ -10,8 +10,9 @@ export function orderNextStep(status: SellerOrder['status']) {
       return 'SHIP';
     case 'SHIPPED':
       return 'REPORT_DELIVERY';
+    // The customer confirms, or the shop after checking (owner, 2026-12-11).
     case 'DELIVERY_REPORTED':
-      return 'WAIT';
+      return 'CONFIRM_DELIVERY';
     case 'DELIVERED':
       return 'DONE';
     default:
