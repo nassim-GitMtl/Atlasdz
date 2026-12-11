@@ -97,6 +97,58 @@ describe('reference wilayas and commune shipping', () => {
       await carts.setItem(customerId, ids.offers[1] as string, { quantity: 1, expectedVersion: 1 });
     return { customerId, orders, carts, version: split ? 2 : 1 };
   }
+  it('gives every new shop the default delivery grid, switched on, without replacing its own prices', async () => {
+    const created = await pool.query<{ id: string }>(
+      `INSERT INTO sellers.sellers (slug, name, description_fr, description_ar, status)
+       VALUES ('grille-par-defaut', 'Grille par défaut', '', '', 'PENDING_REVIEW') RETURNING id`,
+    );
+    const shop = created.rows[0]?.id as string;
+    const wilayas = await pool.query<{
+      code: string;
+      enabled: boolean;
+      fee: number;
+      desk: number | null;
+      days: number | null;
+    }>(
+      `SELECT w.code, r.enabled, r.shipping_fee_minor AS fee, r.stop_desk_fee_minor AS desk,
+         r.delivery_min_days AS days
+       FROM sellers.wilaya_delivery_rates r JOIN locations.wilayas w ON w.id = r.wilaya_id
+       WHERE r.seller_id = $1 ORDER BY w.code`,
+      [shop],
+    );
+    // The reference register's wilayas that are on the grid; 33, 50, 54 and 56 stay off.
+    assert.ok(wilayas.rows.length >= 58, `wilayas ${wilayas.rows.length}`);
+    const alger = wilayas.rows.find((row) => row.code === '16');
+    assert.deepEqual(alger && { ...alger }, {
+      code: '16',
+      enabled: true,
+      fee: 63800,
+      desk: 33800,
+      days: 1,
+    });
+    assert.equal(wilayas.rows.find((row) => row.code === '01')?.desk, null);
+    const illizi = wilayas.rows.find((row) => row.code === '33');
+    if (illizi) assert.equal(illizi.enabled, false);
+    const communes = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM sellers.delivery_rates WHERE seller_id = $1 AND use_wilaya_rate`,
+      [shop],
+    );
+    assert.ok((communes.rows[0]?.n ?? 0) > 1000, `communes ${communes.rows[0]?.n}`);
+    // A price the shop set is kept when the grid is applied again.
+    await pool.query(
+      `UPDATE sellers.wilaya_delivery_rates r SET shipping_fee_minor = 50000, row_version = r.row_version + 1,
+         updated_at = date_trunc('milliseconds', clock_timestamp())
+       FROM locations.wilayas w WHERE w.id = r.wilaya_id AND w.code = '16' AND r.seller_id = $1`,
+      [shop],
+    );
+    await pool.query('SELECT sellers.apply_default_delivery($1)', [shop]);
+    const kept = await pool.query<{ fee: number }>(
+      `SELECT r.shipping_fee_minor AS fee FROM sellers.wilaya_delivery_rates r
+       JOIN locations.wilayas w ON w.id = r.wilaya_id WHERE w.code = '16' AND r.seller_id = $1`,
+      [shop],
+    );
+    assert.equal(kept.rows[0]?.fee, 50000);
+  });
   it('imports all 69 wilayas and 1541 bilingual communes without inventing rates or enabling commerce', async () => {
     const before = await rates.listDestinations();
     assert.equal(before.filter((d) => d.dataClass === 'reference').length, 1541);

@@ -691,11 +691,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const searched = await http().get('/api/v1/catalog/products?query=Tlemcen').expect(200);
     assert.equal(searched.body.items.length, 1, 'search matches product descriptions');
     const destination = destinations.body.items[0];
+    // Shops start with the default delivery grid (owner, 2026-12-11): change its price.
+    const defaultRate = (
+      await http().get('/api/v1/seller/delivery').set(bearer(seller)).expect(200)
+    ).body.items.find(
+      (rate: { destination: { id: string }; version: number }) =>
+        rate.destination.id === destination.id,
+    );
+    const rateBase: number = defaultRate?.version ?? 0;
     await http()
       .post(`/api/v1/seller/delivery/${destination.id}`)
       .set(bearer(seller))
       .send({
-        expectedVersion: 0,
+        expectedVersion: rateBase,
         enabled: true,
         shippingFeeMinor: 60000,
         codCollector: 'SELLER_COURIER',
@@ -721,21 +729,26 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
           ...body,
         });
     assert.equal(
-      (await rate({ expectedVersion: 1, deliveryDays: { min: 4, max: 2 } })).status,
+      (await rate({ expectedVersion: rateBase + 1, deliveryDays: { min: 4, max: 2 } })).status,
       422,
     );
-    const timed = await rate({ expectedVersion: 1, deliveryDays: { min: 2, max: 4 } });
+    const timed = await rate({ expectedVersion: rateBase + 1, deliveryDays: { min: 2, max: 4 } });
     assert.ok([200, 201].includes(timed.status));
     assert.deepEqual(timed.body.deliveryDays, { min: 2, max: 4 });
-    const kept = await rate({ expectedVersion: 2, shippingFeeMinor: 60000, enabled: true });
+    const kept = await rate({
+      expectedVersion: rateBase + 2,
+      shippingFeeMinor: 60000,
+      enabled: true,
+    });
     assert.deepEqual(kept.body.deliveryDays, { min: 2, max: 4 });
     const timedFees = await http()
       .get(`/api/v1/delivery/fees?destinationId=${destination.id}&sellerIds=${sellerId}`)
       .expect(200);
     assert.deepEqual(timedFees.body.items[0].deliveryDays, { min: 2, max: 4 });
+    // Illizi (33) is not on the default grid (owner, 2026-12-11): not delivered by default.
     const elsewhere = destinations.body.items.find(
-      (item: { id: string; wilaya?: { id: string } }) =>
-        item.id !== destination.id && item.wilaya?.id !== destination.id,
+      (item: { id: string; wilaya?: { id: string; code: string } }) =>
+        item.id !== destination.id && item.wilaya?.code === '33',
     );
     const none = await http()
       .get(`/api/v1/delivery/fees?destinationId=${elsewhere.id}&sellerIds=${sellerId}`)

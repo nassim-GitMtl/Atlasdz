@@ -102,6 +102,15 @@ export default async function Delivery({
           <p>{t.body}</p>
         </div>
       </div>
+      {/* Default grid (owner, 2026-12-11): every shop starts with these prices, switched on. */}
+      <p className="notice">
+        {lang(
+          locale,
+          'Des prix de livraison par défaut sont déjà remplis et activés pour vos wilayas (domicile, bureau quand il existe, délai). Modifiez ou désactivez ceux qui ne vous conviennent pas ; vos changements sont gardés.',
+          'أسعار توصيل افتراضية مملوءة ومفعّلة لولاياتك (المنزل، المكتب إن وُجد، المدة). عدّل أو عطّل ما لا يناسبك؛ تُحفظ تغييراتك.',
+          'Default delivery prices are already filled in and switched on for your wilayas (home, office where available, delay). Change or switch off those that do not suit you; your changes are kept.',
+        )}
+      </p>
       {pickup && result.destinations && (
         <PickupForm
           locale={locale}
