@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
@@ -11,7 +12,12 @@ import { useRequest } from '@/lib/use-request';
 
 type StepKey = 'APPROVED' | 'PROFILE' | 'LEGAL' | 'DELIVERY' | 'PRODUCTS' | 'DETAILS';
 interface Onboarding {
-  readonly steps: readonly { key: StepKey; done: boolean; count?: number }[];
+  readonly steps: readonly {
+    key: StepKey;
+    done: boolean;
+    count?: number;
+    fixSubmissionId?: string | null;
+  }[];
   readonly done: number;
   readonly total: number;
 }
@@ -31,9 +37,12 @@ const STEPS: Record<StepKey, { title: Words; route?: string }> = {
       'ملف المتجر (الشعار، الوصف)',
       'Shop profile (logo, description)',
     ],
-    route: '/seller-account',
+    route: '/seller/profile',
   },
-  LEGAL: { title: ['Informations légales', 'المعلومات القانونية', 'Legal details'] },
+  LEGAL: {
+    title: ['Informations légales', 'المعلومات القانونية', 'Legal details'],
+    route: '/seller/legal',
+  },
   DELIVERY: { title: ['Livraison', 'التوصيل', 'Delivery'], route: '/seller/delivery' },
   PRODUCTS: {
     title: ['3 produits en vente', '3 منتجات معروضة للبيع', '3 products on sale'],
@@ -56,6 +65,13 @@ export function OnboardingCard() {
     locale === 'ar' ? words[1] : locale === 'en' ? words[2] : words[0];
   const progress = useRequest('seller-onboarding', () =>
     session.request<Onboarding>('/api/v1/seller/onboarding'),
+  );
+  // Back on the dashboard after a step: read the progress again.
+  const reload = progress.reload;
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
   );
   const data = progress.data;
   if (!data || data.done >= data.total) return null;
@@ -80,16 +96,15 @@ export function OnboardingCard() {
         .filter((step) => !step.done)
         .map((step) => {
           const info = STEPS[step.key];
-          const route = info.route;
-          const where = route
-            ? null
-            : step.key === 'APPROVED'
-              ? pick(['En attente', 'قيد الانتظار', 'Waiting'])
-              : pick([
-                  'Sur l’Espace vendeur (site)',
-                  'في مساحة البائع (الموقع)',
-                  'On the Espace vendeur website',
-                ]);
+          // Complete pages: open the first product still to complete.
+          const route =
+            step.key === 'DETAILS'
+              ? step.fixSubmissionId
+                ? `/seller/product/${step.fixSubmissionId}`
+                : '/catalog'
+              : info.route;
+          // Only approval has nothing to do in the app: the shop waits for the team.
+          const where = route ? null : pick(['En attente', 'قيد الانتظار', 'Waiting']);
           return (
             <Pressable
               key={step.key}

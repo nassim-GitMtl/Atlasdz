@@ -11,6 +11,7 @@ import { withVariant } from '@/lib/collections';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { colors, radius } from '@/lib/theme';
+import { missingDetails } from '@/lib/product-check';
 import type { CatalogEntry, ProductSubmission, SellerOffer } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 
@@ -92,6 +93,20 @@ export default function SellerCatalogScreen() {
                               : 'wait'
                         }
                       />
+                      {submission.status === 'APPROVED' &&
+                      submission.canRevise &&
+                      missingDetails(submission).length > 0 ? (
+                        <Badge
+                          label={
+                            locale === 'ar'
+                              ? 'يحتاج إكمالًا'
+                              : locale === 'en'
+                                ? 'To complete'
+                                : 'À compléter'
+                          }
+                          tone="wait"
+                        />
+                      ) : null}
                     </View>
                   </View>
                 </Card>

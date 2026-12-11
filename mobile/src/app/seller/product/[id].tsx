@@ -16,6 +16,7 @@ import {
   PROPOSAL_PHOTO_SIDE,
   type PhotoSource,
 } from '@/lib/photo';
+import { DESCRIPTION_MIN, missingDetails } from '@/lib/product-check';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { colors, radius } from '@/lib/theme';
@@ -40,6 +41,9 @@ export default function SellerProductScreen() {
   const [denied, setDenied] = useState(false);
 
   const data = submission.data;
+  const missing = data ? missingDetails(data) : [];
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
   const productId = data?.status === 'APPROVED' ? data.productId : null;
   const entry = productId ? catalog.data?.items.find((item) => item.id === productId) : undefined;
 
@@ -161,6 +165,33 @@ export default function SellerProductScreen() {
             ) : null}
             <Text style={text.body}>{localized(data.description, locale)}</Text>
           </Card>
+          {data.status === 'APPROVED' && data.canRevise ? (
+            <Card>
+              {missing.length > 0 ? (
+                <Notice tone="error">
+                  {words('Il manque : ', 'ينقص: ', 'Missing: ')}
+                  {missing
+                    .map((key) =>
+                      key === 'brand'
+                        ? t.specs.brand
+                        : key === 'model'
+                          ? t.specs.model
+                          : words(
+                              `description de ${DESCRIPTION_MIN} caractères`,
+                              `وصف من ${DESCRIPTION_MIN} حرفًا`,
+                              `${DESCRIPTION_MIN}-character description`,
+                            ),
+                    )
+                    .join(', ')}
+                </Notice>
+              ) : null}
+              <Button
+                label={words('Modifier le produit', 'تعديل المنتج', 'Edit the product')}
+                variant={missing.length > 0 ? 'primary' : 'secondary'}
+                onPress={() => router.push(`/seller/product/new?revision=${data.id}`)}
+              />
+            </Card>
+          ) : null}
           {proposal ? (
             <Card>
               <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>

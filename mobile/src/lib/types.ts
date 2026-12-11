@@ -16,6 +16,7 @@ export type {
   SellerOffer,
 } from '../../../packages/contracts/src/catalog';
 export type { CartLine, CustomerCart } from '../../../packages/contracts/src/cart';
+export type { ShopProfile } from '../../../packages/contracts/src/shop-profile';
 export type {
   DeliveryDestination,
   DeliveryFees,

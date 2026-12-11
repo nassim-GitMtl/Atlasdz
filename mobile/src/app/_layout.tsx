@@ -66,6 +66,28 @@ function Navigator() {
           <Stack.Screen name="seller/coupons" options={{ title: t.coupons.title }} />
           <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
           <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
+          <Stack.Screen
+            name="seller/legal"
+            options={{
+              title:
+                locale === 'ar'
+                  ? 'المعلومات القانونية'
+                  : locale === 'en'
+                    ? 'Legal details'
+                    : 'Informations légales',
+            }}
+          />
+          <Stack.Screen
+            name="seller/profile"
+            options={{
+              title:
+                locale === 'ar'
+                  ? 'تقديم المتجر'
+                  : locale === 'en'
+                    ? 'Shop presentation'
+                    : 'Présentation de la boutique',
+            }}
+          />
         </Stack.Protected>
         <Stack.Screen name="login" options={{ presentation: 'modal', title: t.login.title }} />
         <Stack.Screen name="product/[slug]" options={{ title: '' }} />

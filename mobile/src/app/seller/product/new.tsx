@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/photo';
@@ -33,18 +33,24 @@ import { colors } from '@/lib/theme';
 import { useRequest } from '@/lib/use-request';
 import { newRequestId } from '@/lib/uuid';
 import { SPEC_KEYS } from '@/lib/specs';
+import { DESCRIPTION_MIN, NO_BRAND } from '@/lib/product-check';
 
 const multiline = { minHeight: 110, textAlignVertical: 'top' as const, paddingTop: 12 };
 
-/** French and Arabic descriptions: 80 characters or more (same rule as the API). */
-const DESCRIPTION_MIN = 80;
-/** Brand written for handmade or unbranded items. */
-const NO_BRAND = 'Sans marque';
-
-/** A new product for the shared catalogue, in French and Arabic, reviewed by the team. */
+/**
+ * A new product for the shared catalogue, in French and Arabic, reviewed by the team. With
+ * `?revision=<id>` the same form opens an approved product filled in and sends a change
+ * (« Proposer une modification »), also reviewed; photos are managed on the product screen.
+ */
 export default function NewProductScreen() {
   const { t, locale } = useI18n();
   const session = useSession();
+  const { revision } = useLocalSearchParams<{ revision?: string }>();
+  const original = useRequest(revision ? `submission:${revision}` : null, () =>
+    session.request<ProductSubmission>(
+      `/api/v1/seller/products/${encodeURIComponent(revision ?? '')}`,
+    ),
+  );
   const categories = useRequest('categories', () =>
     session.request<{ items: CatalogCategory[] }>('/api/v1/seller/products/categories'),
   );
@@ -66,6 +72,26 @@ export default function NewProductScreen() {
   // 1 or 2 photos go with the proposal (staff cannot approve a new product without one).
   const [photos, setPhotos] = useState<string[]>([]);
   const [denied, setDenied] = useState(false);
+  // A change starts from the product as approved (once, when it has loaded).
+  const [filled, setFilled] = useState(false);
+  const source = original.data;
+  // Filled once, while rendering, when the data arrives (no effect needed).
+  if (source && !filled) {
+    setFilled(true);
+    setCategory({ id: source.category.id, label: localized(source.category.title, locale) });
+    setForm({
+      titleFr: source.title.fr,
+      titleAr: source.title.ar,
+      descFr: source.description.fr,
+      descAr: source.description.ar,
+    });
+    setEnglish({ title: source.title.en ?? '', description: source.description.en ?? '' });
+    setSpecs(Object.fromEntries((source.specs ?? []).map((spec) => [spec.key, spec.value])));
+    if (source.variants) {
+      setOptionKind(source.variants.kind);
+      setOptionText(source.variants.labels.join(', '));
+    }
+  }
 
   async function addPhoto(source: PhotoSource) {
     setDenied(false);
@@ -84,6 +110,7 @@ export default function NewProductScreen() {
       const created = await session.request<ProductSubmission>('/api/v1/seller/products', {
         body: {
           requestId,
+          ...(revision ? { revisionOfSubmissionId: revision } : {}),
           categoryId: category.id,
           title: {
             fr: form.titleFr.trim(),
@@ -140,7 +167,7 @@ export default function NewProductScreen() {
   const complete =
     category &&
     optionsOk &&
-    photos.length > 0 &&
+    (revision ? filled : photos.length > 0) &&
     Object.values(form).every((value) => value.trim().length > 0) &&
     form.descFr.trim().length >= DESCRIPTION_MIN &&
     form.descAr.trim().length >= DESCRIPTION_MIN &&
@@ -148,7 +175,19 @@ export default function NewProductScreen() {
     Boolean(specs.model?.trim());
   return (
     <Screen>
+      {revision ? (
+        <Stack.Screen
+          options={{ title: words('Modifier le produit', 'تعديل المنتج', 'Edit the product') }}
+        />
+      ) : null}
       <Text style={text.muted}>{t.catalog.reviewNote}</Text>
+      {revision ? (
+        <LoadState
+          loading={original.loading && !source}
+          error={source ? undefined : original.error}
+          onRetry={() => void original.reload()}
+        />
+      ) : null}
       <LoadState
         loading={categories.loading && !categories.data}
         error={categories.data ? undefined : categories.error}
@@ -277,45 +316,53 @@ export default function NewProductScreen() {
           error={optionText.trim() !== '' && !optionsOk}
         />
       )}
-      <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
-      <Text style={text.muted}>{t.catalog.proposalNote}</Text>
-      {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
-      {photos.map((photo, index) => (
-        <View key={photo} style={styles.photoRow}>
-          <Photo
-            uri={photo}
-            label={`${t.catalog.proposalPhotos} ${index + 1}`}
-            style={styles.thumb}
-          />
-          <View style={styles.photoActions}>
-            <Button
-              label={t.catalog.removeExtra}
-              variant="secondary"
-              disabled={busy}
-              onPress={() => setPhotos((current) => current.filter((item) => item !== photo))}
-            />
-          </View>
-        </View>
-      ))}
-      {photos.length < MAX_PROPOSAL_PHOTOS ? (
+      {revision ? null : (
         <>
-          <Button
-            label={t.catalog.takePhoto}
-            variant="secondary"
-            disabled={busy}
-            onPress={() => void addPhoto('camera')}
-          />
-          <Button
-            label={t.catalog.choosePhoto}
-            variant="secondary"
-            disabled={busy}
-            onPress={() => void addPhoto('library')}
-          />
+          <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
+          <Text style={text.muted}>{t.catalog.proposalNote}</Text>
+          {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
+          {photos.map((photo, index) => (
+            <View key={photo} style={styles.photoRow}>
+              <Photo
+                uri={photo}
+                label={`${t.catalog.proposalPhotos} ${index + 1}`}
+                style={styles.thumb}
+              />
+              <View style={styles.photoActions}>
+                <Button
+                  label={t.catalog.removeExtra}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => setPhotos((current) => current.filter((item) => item !== photo))}
+                />
+              </View>
+            </View>
+          ))}
+          {photos.length < MAX_PROPOSAL_PHOTOS ? (
+            <>
+              <Button
+                label={t.catalog.takePhoto}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => void addPhoto('camera')}
+              />
+              <Button
+                label={t.catalog.choosePhoto}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => void addPhoto('library')}
+              />
+            </>
+          ) : null}
         </>
-      ) : null}
+      )}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       <Button
-        label={t.catalog.submit}
+        label={
+          revision
+            ? words('Proposer la modification', 'اقتراح التعديل', 'Propose the change')
+            : t.catalog.submit
+        }
         busy={busy}
         disabled={!complete}
         onPress={() => void submit()}

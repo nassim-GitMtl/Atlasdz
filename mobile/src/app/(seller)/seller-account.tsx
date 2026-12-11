@@ -9,6 +9,7 @@ import { Badge, Button, Card, ListRow, Screen, text, Notice } from '@/components
 import { webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
+import { useRequest } from '@/lib/use-request';
 import { colors } from '@/lib/theme';
 import type { Locale } from '@/lib/types';
 
@@ -16,6 +17,18 @@ export default function SellerAccountScreen() {
   const { t, locale, setLocale } = useI18n();
   const session = useSession();
   const status = session.seller?.status;
+  // Which set-up steps are left: shown next to the profile and legal rows.
+  const progress = useRequest(session.seller?.role === 'STAFF' ? null : 'seller-onboarding', () =>
+    session.request<{ steps: { key: string; done: boolean }[] }>('/api/v1/seller/onboarding'),
+  );
+  const todo = (key: string) =>
+    progress.data?.steps.some((step) => step.key === key && !step.done)
+      ? locale === 'ar'
+        ? 'يحتاج إكمالًا'
+        : locale === 'en'
+          ? 'To complete'
+          : 'À compléter'
+      : undefined;
   const open = (path: string) => void WebBrowser.openBrowserAsync(webPage(path, locale));
   const languages: [Locale, string][] = [
     ['fr', 'Français'],
@@ -40,6 +53,32 @@ export default function SellerAccountScreen() {
         <Notice tone="info">{t.seller.teamMember}</Notice>
       ) : (
         <>
+          <Card>
+            <ListRow
+              icon="storefront-outline"
+              label={
+                locale === 'ar'
+                  ? 'تقديم المتجر'
+                  : locale === 'en'
+                    ? 'Shop presentation'
+                    : 'Présentation de la boutique'
+              }
+              detail={todo('PROFILE')}
+              onPress={() => router.push('/seller/profile')}
+            />
+            <ListRow
+              icon="document-text-outline"
+              label={
+                locale === 'ar'
+                  ? 'المعلومات القانونية'
+                  : locale === 'en'
+                    ? 'Legal details'
+                    : 'Informations légales'
+              }
+              detail={todo('LEGAL')}
+              onPress={() => router.push('/seller/legal')}
+            />
+          </Card>
           <HolidayCard />
           {session.seller?.status === 'APPROVED' ? <LogoCard /> : null}
         </>

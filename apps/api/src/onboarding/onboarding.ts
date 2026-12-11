@@ -41,18 +41,20 @@ export class OnboardingService {
       fix_submission_id: string | null;
     }>(
       `WITH own AS (
+         -- Each product once: its latest approved version, unless a change is waiting
+         -- (a change already sent counts as handled while staff review it).
          SELECT s.id AS submission_id, p.specs, p.description_fr, p.description_ar
          FROM catalog.product_submissions s
          JOIN catalog.products p ON p.id = s.product_id
          WHERE s.seller_id = $1 AND s.status = 'APPROVED'
+           AND NOT EXISTS (SELECT 1 FROM catalog.product_submissions n
+             WHERE n.revision_of_submission_id = s.id
+               AND n.status IN ('PENDING_REVIEW', 'APPROVED'))
        ), missing AS (
          SELECT submission_id FROM own
-         -- A change already sent counts as handled while staff review it.
-         WHERE NOT EXISTS (SELECT 1 FROM catalog.product_submissions r
-             WHERE r.revision_of_submission_id = own.submission_id AND r.status = 'PENDING_REVIEW')
-           AND (NOT (specs @> '[{"key":"brand"}]'::jsonb AND specs @> '[{"key":"model"}]'::jsonb)
+         WHERE NOT (specs @> '[{"key":"brand"}]'::jsonb AND specs @> '[{"key":"model"}]'::jsonb)
             OR char_length(btrim(description_fr)) < $2
-            OR char_length(btrim(description_ar)) < $2)
+            OR char_length(btrim(description_ar)) < $2
        )
        SELECT s.status = 'APPROVED' AS approved,
          (s.logo_url IS NOT NULL
