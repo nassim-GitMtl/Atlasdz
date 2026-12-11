@@ -57,6 +57,9 @@ export interface ActionState {
     | 'localDisabled'
     /** A product with options: the offer must say which option it sells. */
     | 'variantRequired'
+    /** Product proposals: brand and model, 80-character descriptions (owner, 2026-12-11). */
+    | 'brandModel'
+    | 'descriptionShort'
     | 'planLimit'
     /** Options cannot be added to a product already sold without them. */
     | 'variantsLocked'

@@ -212,8 +212,11 @@ await step('seller proposes a product', sp, async () => {
   // Optional English title, reviewed with the product.
   await sp.fill('#titleEn', productEn);
   await sp.getByRole('button', { name: /Continuer/ }).click();
-  await sp.fill('#descriptionFr', 'Tapis en laine, 120 × 180 cm, motifs traditionnels.');
-  await sp.fill('#descriptionAr', 'زربية من الصوف، 120 × 180 سم، بزخارف تقليدية.');
+  await sp.fill('#descriptionFr', 'Tapis en laine, 120 × 180 cm, motifs traditionnels. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.');
+  await sp.fill('#descriptionAr', 'زربية من الصوف، 120 × 180 سم، بزخارف تقليدية. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.');
+  // Brand and model are required (owner, 2026-12-11).
+  await sp.fill('#spec_brand', 'Sans marque');
+  await sp.fill('#spec_model', 'Test');
   await sp.getByRole('button', { name: /Continuer/ }).click();
   // Two sizes: buyers choose one, each size is an offer of its own; a seller-stated detail.
   await sp.selectOption('#variantKind', 'size');

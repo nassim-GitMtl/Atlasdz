@@ -82,8 +82,11 @@ await check('seller proposes a product in sizes S, M, L', async () => {
   await sc.fill('#titleFr', title);
   await sc.fill('#titleAr', `قميص قطني ${tag}`);
   await sc.getByRole('button', { name: /Continuer/ }).click();
-  await sc.fill('#descriptionFr', 'Coton peigné, coupe droite.');
-  await sc.fill('#descriptionAr', 'قطن ممشط، قصة مستقيمة.');
+  await sc.fill('#descriptionFr', 'Coton peigné, coupe droite. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.');
+  await sc.fill('#descriptionAr', 'قطن ممشط، قصة مستقيمة. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.');
+  // Brand and model are required (owner, 2026-12-11).
+  await sc.fill('#spec_brand', 'Sans marque');
+  await sc.fill('#spec_model', 'Test');
   await sc.getByRole('button', { name: /Continuer/ }).click();
   await sc.selectOption('#variantKind', 'size');
   await sc.fill('#variantLabels', 'S, M, L');

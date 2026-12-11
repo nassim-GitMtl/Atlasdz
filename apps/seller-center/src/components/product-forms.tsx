@@ -5,6 +5,8 @@ import { copy, lang, type Locale, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
 import { emptyProductValues, specField } from '@/lib/product-input';
 import {
+  NO_BRAND,
+  PRODUCT_DESCRIPTION_MIN,
   PRODUCT_SPEC_KEYS,
   PRODUCT_SPEC_LABELS,
   VARIANT_KIND_LABELS,
@@ -199,6 +201,10 @@ export function ProductForm({
     key: 'titleFr' | 'titleAr' | 'titleEn' | 'descriptionFr' | 'descriptionAr' | 'descriptionEn',
   ) => {
     const language = key.endsWith('Ar') ? 'ar' : key.endsWith('En') ? 'en' : 'fr';
+    // Descriptions in French and Arabic: 80 characters or more (owner, 2026-12-11).
+    const counted = key === 'descriptionFr' || key === 'descriptionAr';
+    const length = (fields[key] ?? '').trim().length;
+    const short = counted && length < PRODUCT_DESCRIPTION_MIN;
     // French and Arabic are required; English is optional (English pages fall back to French).
     const props = {
       ...field(key),
@@ -212,7 +218,35 @@ export function ProductForm({
         {key.startsWith('title') ? (
           <input {...props} maxLength={500} />
         ) : (
-          <textarea {...props} maxLength={8000} rows={singlePage ? 4 : 6} />
+          <textarea
+            {...props}
+            maxLength={8000}
+            rows={singlePage ? 4 : 6}
+            aria-describedby={counted ? `${key}-count` : undefined}
+            // Checked by the browser even for text filled in before (a change, a draft).
+            ref={(el) => {
+              el?.setCustomValidity(
+                short
+                  ? lang(
+                      locale,
+                      `Au moins ${PRODUCT_DESCRIPTION_MIN} caractères (${length} pour l’instant).`,
+                      `${PRODUCT_DESCRIPTION_MIN} حرفًا على الأقل (${length} حاليًا).`,
+                      `At least ${PRODUCT_DESCRIPTION_MIN} characters (${length} so far).`,
+                    )
+                  : '',
+              );
+            }}
+          />
+        )}
+        {counted && (
+          <p
+            id={`${key}-count`}
+            className={`char-count${short ? '' : ' is-ok'}`}
+            aria-live="polite"
+          >
+            {length} / {PRODUCT_DESCRIPTION_MIN}
+            {short ? '' : ' ✓'}
+          </p>
         )}
       </div>
     );
@@ -366,6 +400,72 @@ export function ProductForm({
               </summary>
               {text('titleEn')}
             </details>
+            <fieldset className="brand-model">
+              <legend>
+                {lang(locale, 'Marque et modèle', 'العلامة والطراز', 'Brand and model')}
+              </legend>
+              <p className="muted">
+                {lang(
+                  locale,
+                  'Obligatoires : les clients cherchent souvent par marque et modèle, et ils distinguent vos produits proches.',
+                  'إلزاميان: يبحث الزبائن غالبًا بالعلامة والطراز، ويميّزان منتجاتك المتشابهة.',
+                  'Required: customers often search by brand and model, and they tell similar products apart.',
+                )}
+              </p>
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  checked={fields[specField('brand')] === NO_BRAND}
+                  onChange={(event) =>
+                    set(specField('brand'), event.target.checked ? NO_BRAND : '')
+                  }
+                />
+                {lang(
+                  locale,
+                  'Sans marque / fait main',
+                  'بدون علامة / صنع يدوي',
+                  'No brand / handmade',
+                )}
+              </label>
+              <div className="field">
+                <label htmlFor={specField('brand')}>{PRODUCT_SPEC_LABELS.brand[locale]}</label>
+                <input
+                  {...field(specField('brand'))}
+                  maxLength={120}
+                  required
+                  readOnly={fields[specField('brand')] === NO_BRAND}
+                  placeholder={lang(
+                    locale,
+                    'ex. Tefal, Samsung',
+                    'مثال: Tefal، Samsung',
+                    'e.g. Tefal, Samsung',
+                  )}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={specField('model')}>{PRODUCT_SPEC_LABELS.model[locale]}</label>
+                <input
+                  {...field(specField('model'))}
+                  maxLength={120}
+                  required
+                  placeholder={
+                    fields[specField('brand')] === NO_BRAND
+                      ? lang(
+                          locale,
+                          'votre référence, ex. Carafe fleur 6 verres',
+                          'مرجعك، مثال: إبريق زهور 6 كؤوس',
+                          'your reference, e.g. Flower carafe 6 glasses',
+                        )
+                      : lang(
+                          locale,
+                          'ex. Easy Fry XXL EY701',
+                          'مثال: Easy Fry XXL EY701',
+                          'e.g. Easy Fry XXL EY701',
+                        )
+                  }
+                />
+              </div>
+            </fieldset>
           </section>
           <section
             ref={(el) => {
@@ -375,6 +475,14 @@ export function ProductForm({
             aria-labelledby="step-description"
           >
             <h2 id="step-description">{STEP_LABELS.description[locale]}</h2>
+            <p className="muted">
+              {lang(
+                locale,
+                `Au moins ${PRODUCT_DESCRIPTION_MIN} caractères en français et en arabe. Dites ce que c’est, ses dimensions ou sa taille, sa matière, à quoi il sert et ce que contient le colis.`,
+                `${PRODUCT_DESCRIPTION_MIN} حرفًا على الأقل بالفرنسية والعربية. اذكر ما هو، مقاساته أو حجمه، مادته، استعماله وما يحتويه الطرد.`,
+                `At least ${PRODUCT_DESCRIPTION_MIN} characters in French and Arabic. Say what it is, its size, material, what it is for and what is in the box.`,
+              )}
+            </p>
             {text('descriptionFr')}
             {text('descriptionAr')}
             <details className="editor-optional" open={Boolean(fields['descriptionEn'])}>
@@ -479,18 +587,22 @@ export function ProductForm({
             </details>
             <details
               className="editor-optional"
-              open={PRODUCT_SPEC_KEYS.some((key) => Boolean(fields[specField(key)]))}
+              open={PRODUCT_SPEC_KEYS.some(
+                (key) => key !== 'brand' && key !== 'model' && Boolean(fields[specField(key)]),
+              )}
             >
               <summary>{t.specsTitle}</summary>
               <fieldset className="spec-fields">
                 <legend>{t.specsTitle}</legend>
                 <p className="muted">{t.specsNote}</p>
-                {PRODUCT_SPEC_KEYS.map((key) => (
-                  <div className="field" key={key}>
-                    <label htmlFor={specField(key)}>{PRODUCT_SPEC_LABELS[key][locale]}</label>
-                    <input {...field(specField(key))} maxLength={120} />
-                  </div>
-                ))}
+                {PRODUCT_SPEC_KEYS.filter((key) => key !== 'brand' && key !== 'model').map(
+                  (key) => (
+                    <div className="field" key={key}>
+                      <label htmlFor={specField(key)}>{PRODUCT_SPEC_LABELS[key][locale]}</label>
+                      <input {...field(specField(key))} maxLength={120} />
+                    </div>
+                  ),
+                )}
               </fieldset>
             </details>
           </section>

@@ -311,14 +311,21 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         requestId: randomUUID(),
         categoryId: category.id,
         title: { fr: 'Plateau en cuivre', ar: 'صينية نحاسية' },
-        description: { fr: 'Fait main à Tlemcen.', ar: 'مصنوعة يدويًا في تلمسان.' },
+        description: {
+          fr: 'Fait main à Tlemcen. Plateau rond en cuivre martelé, 40 cm, poignées en laiton, à poser au salon.',
+          ar: 'مصنوعة يدويًا في تلمسان. صينية دائرية من النحاس المطروق بقطر 40 سم ومقابض نحاسية، للزينة في الصالون.',
+        },
         specs: [
+          { key: 'brand', value: 'Sans marque' },
+          { key: 'model', value: 'Plateau 40 cm' },
           { key: 'material', value: 'Cuivre martelé' },
           { key: 'dimensions', value: '40 cm de diamètre' },
         ],
       })
       .expect(201);
     assert.deepEqual(submission.body.specs, [
+      { key: 'brand', value: 'Sans marque' },
+      { key: 'model', value: 'Plateau 40 cm' },
       { key: 'material', value: 'Cuivre martelé' },
       { key: 'dimensions', value: '40 cm de diamètre' },
     ]);
@@ -432,7 +439,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         requestId: randomUUID(),
         categoryId: category.id,
         title: { fr: 'Plateau gravé', ar: 'صينية منقوشة' },
-        description: { fr: 'Avec photos.', ar: 'بالصور.' },
+        description: {
+          fr: 'Avec photos. Fait main à Tlemcen. Plateau rond en cuivre martelé, 40 cm, poignées en laiton, à poser au salon.',
+          ar: 'بالصور. مصنوعة يدويًا في تلمسان. صينية دائرية من النحاس المطروق بقطر 40 سم ومقابض نحاسية، للزينة في الصالون.',
+        },
+        specs: [
+          { key: 'brand', value: 'Sans marque' },
+          { key: 'model', value: 'Plateau gravé' },
+        ],
       });
     assert.ok([200, 201].includes(proposal.status));
     const proposalPhotos = `/api/v1/seller/product-submissions/${proposal.body.id}/photos`;
@@ -2394,6 +2408,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal((await page()).gallery.length, 7);
     // Approved characteristics are shown on the product page.
     assert.deepEqual((await page()).specs, [
+      { key: 'brand', value: 'Sans marque' },
+      { key: 'model', value: 'Plateau 40 cm' },
       { key: 'material', value: 'Cuivre martelé' },
       { key: 'dimensions', value: '40 cm de diamètre' },
     ]);
@@ -2463,24 +2479,34 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         categoryId: category.id,
         title: { fr: 'Plateau en cuivre', ar: 'صينية نحاسية', en: 'Copper tray' },
         description: {
-          fr: 'Fait main à Tlemcen.',
-          ar: 'مصنوعة يدويًا في تلمسان.',
+          fr: 'Fait main à Tlemcen. Plateau rond en cuivre martelé, 40 cm, poignées en laiton, à poser au salon.',
+          ar: 'مصنوعة يدويًا في تلمسان. صينية دائرية من النحاس المطروق بقطر 40 سم ومقابض نحاسية، للزينة في الصالون.',
           en: 'Handmade in Tlemcen.',
         },
-        specs: [{ key: 'origin', value: 'Algérie' }],
+        specs: [
+          { key: 'brand', value: 'Sans marque' },
+          { key: 'model', value: 'Plateau 40 cm' },
+          { key: 'origin', value: 'Algérie' },
+        ],
       })
       .expect(201);
     assert.deepEqual(revision.body.previous.specs, [
+      { key: 'brand', value: 'Sans marque' },
+      { key: 'model', value: 'Plateau 40 cm' },
       { key: 'material', value: 'Cuivre martelé' },
       { key: 'dimensions', value: '40 cm de diamètre' },
     ]);
-    assert.equal((await page()).specs?.length, 2);
+    assert.equal((await page()).specs?.length, 4);
     await http()
       .post(`/api/v1/admin/products/${revision.body.id}/review`)
       .set(bearer(staff))
       .send({ decision: 'APPROVED', expectedVersion: revision.body.rowVersion })
       .expect((response) => assert.ok([200, 201].includes(response.status)));
-    assert.deepEqual((await page()).specs, [{ key: 'origin', value: 'Algérie' }]);
+    assert.deepEqual((await page()).specs, [
+      { key: 'brand', value: 'Sans marque' },
+      { key: 'model', value: 'Plateau 40 cm' },
+      { key: 'origin', value: 'Algérie' },
+    ]);
     // Optional English texts are published with the approved revision, and searchable.
     const english = (await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200)).body;
     assert.equal(english.title.en, 'Copper tray');

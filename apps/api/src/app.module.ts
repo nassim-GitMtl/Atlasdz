@@ -5,6 +5,7 @@ import {
 import { BILLING, BillingService } from './billing/billing.js';
 import { SPEED, SpeedService } from './speed/speed.js';
 import { SHOP_PROFILE, ShopProfileService } from './shop-profile/shop-profile.js';
+import { OnboardingService, SellerOnboardingController } from './onboarding/onboarding.js';
 import { ROLES, RolesService } from './roles/roles.js';
 import {
   AccessController,
@@ -411,6 +412,7 @@ export class AppModule {
               PromotionsController,
               SpeedController,
               SellerProfileController,
+              SellerOnboardingController,
               AdminProfileChangesController,
               AdminRolesController,
               SellerRolesController,
@@ -570,6 +572,8 @@ export class AppModule {
           inject: [SharedDatabasePool],
           useFactory: (database: SharedDatabasePool) => new RolesService(database.pool),
         },
+        // Shop set-up progress (owner, 2026-12-11).
+        OnboardingService,
         // Shop profile changes (logo uploads go there too); photo storage when configured.
         {
           provide: SHOP_PROFILE,

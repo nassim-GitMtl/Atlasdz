@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
+import { OnboardingCard } from '@/components/onboarding-card';
 import { RatingLine } from '@/components/reviews';
 import { SalesChart } from '@/components/sales-chart';
 import { Badge, Card, ListRow, Notice, Screen, text } from '@/components/ui';
@@ -187,6 +188,7 @@ export default function DashboardScreen() {
           </Pressable>
         ) : null}
       </View>
+      <OnboardingCard />
       {summary.toAccept > 0 ? (
         <View style={styles.priority}>
           <Text style={styles.priorityEyebrow}>{t.seller.acceptNow}</Text>

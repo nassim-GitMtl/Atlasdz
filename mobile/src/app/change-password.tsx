@@ -82,7 +82,7 @@ export default function ChangePasswordScreen() {
       <Button
         label={t.changePassword.submit}
         busy={busy}
-        disabled={!current || next.length < 10 || !confirm}
+        disabled={!current || next.length < 6 || !confirm}
         onPress={() => void change()}
       />
     </Screen>

@@ -395,6 +395,10 @@ export const InitialProductOfferSchema = CreateOfferInputSchema.pick({
   handlingDays: true,
 });
 
+/** New products and changes (owner, 2026-12-11): French and Arabic descriptions of 80+ characters. */
+export const PRODUCT_DESCRIPTION_MIN = 80;
+/** Brand written for handmade or unbranded items ("Sans marque / fait main" in the forms). */
+export const NO_BRAND = 'Sans marque';
 export const SubmitProductInputSchema = z
   .object({
     requestId: UuidSchema,
@@ -477,6 +481,24 @@ export const ProductSubmissionChangedV1PayloadSchema = ProductSubmissionSchema.p
 });
 export type CatalogEntry = z.infer<typeof CatalogEntrySchema>;
 export type SubmitProductInput = z.infer<typeof SubmitProductInputSchema>;
+/**
+ * What a seller must state on every new product or change (owner, 2026-12-11): brand and
+ * model (customers search by them and tell similar products apart) and descriptions of 80+
+ * characters in French and Arabic. Checked by the API, the Seller Center and the phone app.
+ */
+export function productProposalIssue(
+  input: Pick<SubmitProductInput, 'description' | 'specs'>,
+): 'BRAND_MODEL_REQUIRED' | 'DESCRIPTION_TOO_SHORT' | null {
+  const stated = (key: ProductSpecKey) =>
+    (input.specs ?? []).some((spec) => spec.key === key && spec.value.trim() !== '');
+  if (!stated('brand') || !stated('model')) return 'BRAND_MODEL_REQUIRED';
+  if (
+    input.description.fr.trim().length < PRODUCT_DESCRIPTION_MIN ||
+    input.description.ar.trim().length < PRODUCT_DESCRIPTION_MIN
+  )
+    return 'DESCRIPTION_TOO_SHORT';
+  return null;
+}
 export type ReviewProductInput = z.infer<typeof ReviewProductInputSchema>;
 export type ProductSubmission = z.infer<typeof ProductSubmissionSchema>;
 

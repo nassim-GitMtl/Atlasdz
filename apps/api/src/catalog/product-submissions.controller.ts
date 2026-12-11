@@ -3,6 +3,7 @@ import {
   CatalogEntrySchema,
   ProductSubmissionSchema,
   SubmitProductInputSchema,
+  productProposalIssue,
   ReviewProductInputSchema,
   SafeApplicationError,
   UuidSchema,
@@ -87,6 +88,16 @@ export class SellerProductsController {
     const p = seller(request);
     const input = SubmitProductInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    // Brand, model and 80-character descriptions on every new product or change.
+    const issue = productProposalIssue(input.data);
+    if (issue)
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [
+          issue === 'BRAND_MODEL_REQUIRED'
+            ? { path: 'specs', reason: issue }
+            : { path: 'description', reason: issue },
+        ],
+      });
     if (input.data.initialOffer) {
       const principal = getRequestPrincipal(request);
       if (

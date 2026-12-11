@@ -14,7 +14,9 @@ const SCRYPT_P = 1;
 const KEY_LENGTH = 32;
 const SCRYPT_MAXMEM = 64 * 1024 * 1024;
 
-export const PASSWORD_MIN_LENGTH = 10;
+/** Customers and shops (owner, 2026-12-11: short and simple for now). Staff keep 10. */
+export const PASSWORD_MIN_LENGTH = 6;
+export const STAFF_PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
 
 function deriveKey(password: string, salt: Buffer, logN: number, r: number, p: number) {
@@ -71,9 +73,16 @@ export async function verifyPassword(password: string, encoded: string): Promise
 export const DUMMY_PASSWORD_HASH =
   'scrypt$15$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
-export function passwordPolicyViolation(password: string, email: string): string | null {
-  if (password.length < PASSWORD_MIN_LENGTH) return 'PASSWORD_TOO_SHORT';
+/** Customers and shops: 6 characters, nothing else. Staff: 10 varied, without the email. */
+export function passwordPolicyViolation(
+  password: string,
+  email: string,
+  staff = false,
+): string | null {
+  if (password.length < (staff ? STAFF_PASSWORD_MIN_LENGTH : PASSWORD_MIN_LENGTH))
+    return 'PASSWORD_TOO_SHORT';
   if (password.length > PASSWORD_MAX_LENGTH) return 'PASSWORD_TOO_LONG';
+  if (!staff) return null;
   const lower = password.toLowerCase();
   const local = email.split('@')[0] ?? '';
   if (local.length >= 4 && lower.includes(local)) return 'PASSWORD_CONTAINS_EMAIL';

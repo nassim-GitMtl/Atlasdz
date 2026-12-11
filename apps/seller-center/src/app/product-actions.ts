@@ -1,5 +1,5 @@
 'use server';
-import { UuidSchema } from '@atlas/contracts';
+import { PRODUCT_DESCRIPTION_MIN, UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -7,6 +7,7 @@ import { SellerApiError, autoApproveProduct, submitProduct, reviewProduct } from
 import { uploadProductPhoto } from '@/lib/auth';
 import {
   parseProductValues,
+  specField,
   parseProductReview,
   emptyProductValues,
   type ProductValues,
@@ -36,6 +37,13 @@ export async function submitProductAction(
   if (!(await originAllowed())) return { error: 'csrf', values };
   const token = await accessToken();
   if (!token) return { error: 'unauthorized', values };
+  if (!values[specField('brand')].trim() || !values[specField('model')].trim())
+    return { error: 'brandModel', values };
+  if (
+    values.descriptionFr.trim().length < PRODUCT_DESCRIPTION_MIN ||
+    values.descriptionAr.trim().length < PRODUCT_DESCRIPTION_MIN
+  )
+    return { error: 'descriptionShort', values };
   const parsed = parseProductValues(values);
   if (!parsed.success) return { error: 'invalid', values };
   // A new product is sent with 1 or 2 photos (a revision keeps the product's photos).

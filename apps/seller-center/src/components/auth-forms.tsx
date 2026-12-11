@@ -201,7 +201,7 @@ export function SellerRegisterForm({
           autoComplete="new-password"
           dir="ltr"
           required
-          minLength={10}
+          minLength={6}
           maxLength={128}
           aria-describedby="reg-password-hint"
         />
@@ -385,7 +385,7 @@ export function ResetPasswordForm({
           autoComplete="new-password"
           dir="ltr"
           required
-          minLength={10}
+          minLength={6}
           maxLength={128}
           aria-describedby="reset-password-hint"
         />

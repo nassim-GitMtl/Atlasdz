@@ -16,5 +16,6 @@ export * from './billing.js';
 export * from './speed.js';
 export * from './moderation.js';
 export * from './shop-profile.js';
+export * from './onboarding.js';
 export * from './roles.js';
 export * from './staff-inbox.js';

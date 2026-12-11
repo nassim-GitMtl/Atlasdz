@@ -5,7 +5,16 @@ import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
 
 import { PlacePicker, type Place } from '@/components/place-picker';
-import { Button, Field, LoadState, Notice, Screen, Segmented, text } from '@/components/ui';
+import {
+  Button,
+  Checkbox,
+  Field,
+  LoadState,
+  Notice,
+  Screen,
+  Segmented,
+  text,
+} from '@/components/ui';
 import { optionsValid, splitOptions } from '@/lib/collections';
 import { errorCode } from '@/lib/api';
 import { localized } from '@/lib/format';
@@ -26,6 +35,11 @@ import { newRequestId } from '@/lib/uuid';
 import { SPEC_KEYS } from '@/lib/specs';
 
 const multiline = { minHeight: 110, textAlignVertical: 'top' as const, paddingTop: 12 };
+
+/** French and Arabic descriptions: 80 characters or more (same rule as the API). */
+const DESCRIPTION_MIN = 80;
+/** Brand written for handmade or unbranded items. */
+const NO_BRAND = 'Sans marque';
 
 /** A new product for the shared catalogue, in French and Arabic, reviewed by the team. */
 export default function NewProductScreen() {
@@ -109,11 +123,29 @@ export default function NewProductScreen() {
     }
   }
 
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  const count = (value: string) => {
+    const n = value.trim().length;
+    return n >= DESCRIPTION_MIN
+      ? `${n} / ${DESCRIPTION_MIN} ✓`
+      : words(
+          `${n} / ${DESCRIPTION_MIN} caractères minimum`,
+          `${n} / ${DESCRIPTION_MIN} حرفًا على الأقل`,
+          `${n} / ${DESCRIPTION_MIN} characters minimum`,
+        );
+  };
+  const noBrand = specs.brand === NO_BRAND;
+  // Brand and model are required; descriptions need 80 characters (owner, 2026-12-11).
   const complete =
     category &&
     optionsOk &&
     photos.length > 0 &&
-    Object.values(form).every((value) => value.trim().length > 0);
+    Object.values(form).every((value) => value.trim().length > 0) &&
+    form.descFr.trim().length >= DESCRIPTION_MIN &&
+    form.descAr.trim().length >= DESCRIPTION_MIN &&
+    Boolean(specs.brand?.trim()) &&
+    Boolean(specs.model?.trim());
   return (
     <Screen>
       <Text style={text.muted}>{t.catalog.reviewNote}</Text>
@@ -143,6 +175,43 @@ export default function NewProductScreen() {
         onChangeText={set('titleAr')}
         maxLength={500}
       />
+      <Text style={text.heading}>
+        {words('Marque et modèle', 'العلامة والطراز', 'Brand and model')}
+      </Text>
+      <Text style={text.muted}>
+        {words(
+          'Obligatoires : les clients cherchent par marque et modèle.',
+          'إلزاميان: يبحث الزبائن بالعلامة والطراز.',
+          'Required: customers search by brand and model.',
+        )}
+      </Text>
+      <Checkbox
+        checked={noBrand}
+        label={words('Sans marque / fait main', 'بدون علامة / صنع يدوي', 'No brand / handmade')}
+        onToggle={() => setSpecs((current) => ({ ...current, brand: noBrand ? '' : NO_BRAND }))}
+      />
+      <Field
+        label={t.specs.brand}
+        value={specs.brand ?? ''}
+        editable={!noBrand}
+        onChangeText={(brand) => setSpecs((current) => ({ ...current, brand }))}
+        maxLength={120}
+      />
+      <Field
+        label={t.specs.model}
+        value={specs.model ?? ''}
+        hint={
+          noBrand
+            ? words(
+                'Votre référence, ex. Carafe fleur 6 verres',
+                'مرجعك، مثال: إبريق زهور 6 كؤوس',
+                'Your reference, e.g. Flower carafe 6 glasses',
+              )
+            : undefined
+        }
+        onChangeText={(model) => setSpecs((current) => ({ ...current, model }))}
+        maxLength={120}
+      />
       <Field
         label={t.catalog.titleEn}
         value={english.title}
@@ -153,6 +222,7 @@ export default function NewProductScreen() {
         label={t.catalog.descFr}
         value={form.descFr}
         onChangeText={set('descFr')}
+        hint={count(form.descFr)}
         multiline
         maxLength={8000}
         style={multiline}
@@ -161,6 +231,7 @@ export default function NewProductScreen() {
         label={t.catalog.descAr}
         value={form.descAr}
         onChangeText={set('descAr')}
+        hint={count(form.descAr)}
         multiline
         maxLength={8000}
         style={multiline}
@@ -175,7 +246,7 @@ export default function NewProductScreen() {
       />
       <Text style={text.heading}>{t.specs.formTitle}</Text>
       <Text style={text.muted}>{t.specs.formNote}</Text>
-      {SPEC_KEYS.map((key) => (
+      {SPEC_KEYS.filter((key) => key !== 'brand' && key !== 'model').map((key) => (
         <Field
           key={key}
           label={t.specs[key]}

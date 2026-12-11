@@ -24,7 +24,7 @@ for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
 const password = Buffer.concat(chunks)
   .toString('utf8')
   .replace(/\r?\n$/, '');
-const violation = passwordPolicyViolation(password, email);
+const violation = passwordPolicyViolation(password, email, true);
 if (violation !== null) {
   process.stderr.write(`Password rejected: ${violation}\n`);
   process.exit(2);

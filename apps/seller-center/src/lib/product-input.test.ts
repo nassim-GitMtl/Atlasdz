@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { productProposalIssue } from '@atlas/contracts';
 import { emptyProductValues, parseProductValues, parseProductReview } from './product-input.ts';
 test('one-save product includes validated selling details and keeps legacy proposals unchanged', () => {
   const values = {
@@ -9,8 +10,12 @@ test('one-save product includes validated selling details and keeps legacy propo
     categoryId: randomUUID(),
     titleFr: 'Panier',
     titleAr: 'سلة',
-    descriptionFr: 'Panier tressé',
-    descriptionAr: 'سلة مضفورة',
+    descriptionFr:
+      'Panier tressé à la main en fibre de palmier, 40 cm de large, idéal pour le marché et le rangement.',
+    descriptionAr:
+      'سلة مضفورة يدويًا من سعف النخيل بعرض 40 سم، مثالية للسوق وللتخزين في البيت وللهدايا أيضًا وللمطبخ.',
+    spec_brand: 'Sans marque',
+    spec_model: 'Panier 40 cm',
     selling: 'yes',
     price: '2500,50',
     quantity: '4',
@@ -42,8 +47,12 @@ test('validates both languages, identifiers and text bounds without losing enter
     categoryId: randomUUID(),
     titleFr: ' Test ',
     titleAr: ' تجربة ',
-    descriptionFr: 'Description',
-    descriptionAr: 'وصف',
+    descriptionFr:
+      'Panier tressé à la main en fibre de palmier, 40 cm de large, idéal pour le marché et le rangement.',
+    descriptionAr:
+      'سلة مضفورة يدويًا من سعف النخيل بعرض 40 سم، مثالية للسوق وللتخزين في البيت وللهدايا أيضًا وللمطبخ.',
+    spec_brand: 'Sans marque',
+    spec_model: 'Panier 40 cm',
   };
   const parsed = parseProductValues(values);
   assert.ok(parsed.success);
@@ -66,8 +75,12 @@ test('accepts an immutable revision source, rejects malformed identifiers and pr
     categoryId: randomUUID(),
     titleFr: 'Corrigé',
     titleAr: 'تصحيح',
-    descriptionFr: 'Description',
-    descriptionAr: 'وصف',
+    descriptionFr:
+      'Panier tressé à la main en fibre de palmier, 40 cm de large, idéal pour le marché et le rangement.',
+    descriptionAr:
+      'سلة مضفورة يدويًا من سعف النخيل بعرض 40 سم، مثالية للسوق وللتخزين في البيت وللهدايا أيضًا وللمطبخ.',
+    spec_brand: 'Sans marque',
+    spec_model: 'Panier 40 cm',
   };
   const parsed = parseProductValues(values);
   assert.ok(parsed.success);
@@ -82,14 +95,31 @@ test('publishes only the characteristics the seller filled in', () => {
     categoryId: randomUUID(),
     titleFr: 'Plateau',
     titleAr: 'صينية',
-    descriptionFr: 'Description',
-    descriptionAr: 'وصف',
+    descriptionFr:
+      'Panier tressé à la main en fibre de palmier, 40 cm de large, idéal pour le marché et le rangement.',
+    descriptionAr:
+      'سلة مضفورة يدويًا من سعف النخيل بعرض 40 سم، مثالية للسوق وللتخزين في البيت وللهدايا أيضًا وللمطبخ.',
     spec_material: ' Cuivre ',
-    spec_brand: '   ',
+    spec_brand: ' Atlas ',
+    spec_model: 'P-1',
   };
   const parsed = parseProductValues(values);
   assert.ok(parsed.success);
-  assert.deepEqual(parsed.data.specs, [{ key: 'material', value: 'Cuivre' }]);
+  assert.deepEqual(parsed.data.specs, [
+    { key: 'brand', value: 'Atlas' },
+    { key: 'model', value: 'P-1' },
+    { key: 'material', value: 'Cuivre' },
+  ]);
+  // Brand and model are required; descriptions need 80 characters (owner, 2026-12-11).
+  const issue = (patch: Partial<typeof values>) => {
+    const result = parseProductValues({ ...values, ...patch });
+    assert.ok(result.success);
+    return productProposalIssue(result.data);
+  };
+  assert.equal(issue({}), null);
+  assert.equal(issue({ spec_brand: '  ' }), 'BRAND_MODEL_REQUIRED');
+  assert.equal(issue({ spec_model: '' }), 'BRAND_MODEL_REQUIRED');
+  assert.equal(issue({ descriptionAr: 'قصير' }), 'DESCRIPTION_TOO_SHORT');
   assert.equal(parseProductValues({ ...values, spec_color: 'x'.repeat(121) }).success, false);
   assert.equal(parseProductValues({ ...values, spec_color: 'Rouge\u0007' }).success, false);
 });
@@ -100,8 +130,12 @@ test('English texts are optional and left out when empty', () => {
     categoryId: randomUUID(),
     titleFr: 'Plateau',
     titleAr: 'صينية',
-    descriptionFr: 'Description',
-    descriptionAr: 'وصف',
+    descriptionFr:
+      'Panier tressé à la main en fibre de palmier, 40 cm de large, idéal pour le marché et le rangement.',
+    descriptionAr:
+      'سلة مضفورة يدويًا من سعف النخيل بعرض 40 سم، مثالية للسوق وللتخزين في البيت وللهدايا أيضًا وللمطبخ.',
+    spec_brand: 'Sans marque',
+    spec_model: 'Panier 40 cm',
   };
   const without = parseProductValues({ ...values, titleEn: '  ' });
   assert.ok(without.success);

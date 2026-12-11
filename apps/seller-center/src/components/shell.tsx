@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Star,
   SquaresFour,
+  RocketLaunch,
   List,
   Storefront,
   Tag,
@@ -69,6 +70,7 @@ const SHOP_ACCESS: Record<string, string> = {
   '/coupons': 'shop.coupons.view',
   '/products': 'shop.products.view',
   '/shop': 'shop.profile.view',
+  '/start': 'shop.profile.view',
   '/delivery': 'delivery.read',
   '/promote': 'shop.billing.view',
   '/billing': 'shop.billing.view',
@@ -305,6 +307,12 @@ export async function Shell({
   const switchTo = signedIn ? await otherSpace() : undefined;
   const shop: NavItem[] = [
     { path: '/', label: g.dashboard, Icon: SquaresFour },
+    // Shop set-up steps and progress (owner, 2026-12-11).
+    {
+      path: '/start',
+      label: lang(locale, 'Démarrage', 'البداية', 'Getting started'),
+      Icon: RocketLaunch,
+    },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
     // Order messages with customers (owner, 2026-12-10).
     {

@@ -301,7 +301,11 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       requestId: ids.offer,
       categoryId: ids.product,
       title: { fr: 'Test', ar: 'تجربة' },
-      description: { fr: 'Test', ar: 'تجربة' },
+      description: { fr: 'T'.repeat(80), ar: 'ت'.repeat(80) },
+      specs: [
+        { key: 'brand', value: 'Sans marque' },
+        { key: 'model', value: 'Test' },
+      ],
     };
     await request(publicApp.getHttpServer()).get('/api/v1/seller/products').expect(401);
     await request(sellerApp.getHttpServer())
@@ -318,6 +322,16 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .send(data)
       .expect(201);
     assert.equal((result.body as { sellerId: string }).sellerId, ids.seller);
+    // Brand, model and 80-character descriptions are required (owner, 2026-12-11).
+    for (const missing of [
+      { specs: [{ key: 'brand', value: 'Sans marque' }] },
+      { description: { fr: 'Court.', ar: 'ت'.repeat(80) } },
+    ])
+      await request(allowed.getHttpServer())
+        .post('/api/v1/seller/products')
+        .set('Authorization', 'Bearer synthetic-valid')
+        .send({ ...data, ...missing })
+        .expect(422);
     // Product submission alone must not grant the ability to create selling offers.
     await request(allowed.getHttpServer())
       .post('/api/v1/seller/products')

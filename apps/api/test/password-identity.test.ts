@@ -56,10 +56,14 @@ describe('credential crypto', () => {
   });
 
   it('applies the password policy', () => {
-    assert.equal(passwordPolicyViolation('short', 'a@b.dz'), 'PASSWORD_TOO_SHORT');
-    assert.equal(passwordPolicyViolation('aaaaaaaaaaaa', 'a@b.dz'), 'PASSWORD_TOO_SIMPLE');
+    // Customers and shops: 6 characters, nothing else (owner, 2026-12-11).
+    assert.equal(passwordPolicyViolation('abc12', 'a@b.dz'), 'PASSWORD_TOO_SHORT');
+    assert.equal(passwordPolicyViolation('aaaaaa', 'a@b.dz'), null);
+    // Staff keep 10 varied characters without the email.
+    assert.equal(passwordPolicyViolation('short-pw1', 'a@b.dz', true), 'PASSWORD_TOO_SHORT');
+    assert.equal(passwordPolicyViolation('aaaaaaaaaaaa', 'a@b.dz', true), 'PASSWORD_TOO_SIMPLE');
     assert.equal(
-      passwordPolicyViolation('amina-is-great-1', 'amina@b.dz'),
+      passwordPolicyViolation('amina-is-great-1', 'amina@b.dz', true),
       'PASSWORD_CONTAINS_EMAIL',
     );
     assert.equal(passwordPolicyViolation('correct horse battery 42', 'amina@b.dz'), null);

@@ -64,8 +64,11 @@ try {
     await page.fill('#titleFr', tag);
     await page.fill('#titleAr', 'منتج تجريبي');
     await page.getByRole('button', { name: /Continuer/ }).click();
-    await page.fill('#descriptionFr', 'Proposition de test avec photo.');
-    await page.fill('#descriptionAr', 'اقتراح تجريبي بصورة.');
+    await page.fill('#descriptionFr', 'Proposition de test avec photo. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.');
+    await page.fill('#descriptionAr', 'اقتراح تجريبي بصورة. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.');
+    // Brand and model are required (owner, 2026-12-11).
+    await page.fill('#spec_brand', 'Sans marque');
+    await page.fill('#spec_model', 'Test');
     await page.getByRole('button', { name: /Continuer/ }).click();
     await page.getByRole('button', { name: /Continuer/ }).click();
     await page.screenshot({ path: join(OUT, 'proposal-form.png'), fullPage: true });

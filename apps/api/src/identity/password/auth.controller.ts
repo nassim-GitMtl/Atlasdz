@@ -314,6 +314,7 @@ export class AuthController {
       correlationId: request.correlationId,
     });
     if (outcome === 'INVALID') invalid('token', 'RESET_TOKEN_INVALID');
+    if (outcome === 'WEAK') policyFailure('PASSWORD_TOO_SHORT');
     return { status: 'RESET' };
   }
 }
@@ -418,7 +419,7 @@ export class PasswordChangeController {
     if (next === current) policyFailure('PASSWORD_UNCHANGED');
     const account = await this.identity.emailForUser(principal.userId);
     if (account === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
-    const violation = passwordPolicyViolation(next, account.email);
+    const violation = passwordPolicyViolation(next, account.email, actor === 'staff');
     if (violation) policyFailure(violation);
     const outcome = await this.identity.changePassword(principal.userId, actor, current, next, {
       correlationId: request.correlationId,

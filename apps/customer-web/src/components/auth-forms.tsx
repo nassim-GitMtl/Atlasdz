@@ -55,7 +55,7 @@ export function AuthForm({
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             dir="ltr"
             required
-            minLength={mode === 'register' ? 10 : 1}
+            minLength={mode === 'register' ? 6 : 1}
             maxLength={128}
             aria-describedby={mode === 'register' ? id('hint') : undefined}
           />
@@ -164,7 +164,7 @@ export function ResetPasswordForm({
           autoComplete="new-password"
           dir="ltr"
           required
-          minLength={10}
+          minLength={6}
           maxLength={128}
           aria-describedby="reset-hint"
         />

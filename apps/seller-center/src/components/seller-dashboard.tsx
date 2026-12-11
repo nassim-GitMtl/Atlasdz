@@ -1,7 +1,9 @@
 import { Plus, Warning } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import type { SellerOrder } from '@atlas/contracts';
+import { OnboardingCard } from '@/components/onboarding';
 import {
+  getOnboarding,
   listOfferProducts,
   listOffers,
   listSellerOrders,
@@ -50,7 +52,7 @@ export async function SellerDashboard({
 }) {
   const t = dashboardCopy[locale];
   // Each block degrades on its own: one failing call never hides the others.
-  const [orders, offers, products, support, questions] = await Promise.all([
+  const [orders, offers, products, support, questions, onboarding] = await Promise.all([
     listSellerOrders(token)
       .then((r) => r.items)
       .catch(() => null),
@@ -63,6 +65,8 @@ export async function SellerDashboard({
     listSupport(token, false).catch(() => null),
     // Optional: an outage only hides the question count.
     listSellerQuestions(token).catch(() => null),
+    // Shop set-up progress; hidden when unavailable or complete.
+    getOnboarding(token).catch(() => null),
   ]);
   const all = orders ?? [];
   const count = (...statuses: SellerOrder['status'][]) =>
@@ -100,6 +104,7 @@ export async function SellerDashboard({
       {(orders === null || offers === null || support === null) && (
         <p className="notice">{t.unavailable}</p>
       )}
+      {onboarding && <OnboardingCard onboarding={onboarding} locale={locale} />}
 
       <div className="priority-grid">
         <Link className="priority-card priority-card--main" href={href('/orders', locale)}>

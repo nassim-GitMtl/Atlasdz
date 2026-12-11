@@ -1,4 +1,5 @@
 import {
+  OnboardingSchema,
   ShopProfileSchema,
   type SubmitShopProfileInput,
   BillAlertSchema,
@@ -206,6 +207,9 @@ export const setDeliveryRate = (token: string, id: string, input: SetSellerDeliv
     token,
     input,
   );
+/** Shop set-up progress (Tableau de bord card and « Démarrage »). */
+export const getOnboarding = (token: string) =>
+  request('/api/v1/seller/onboarding', OnboardingSchema, token);
 /** Ma boutique: the shop's profile and its change waiting for staff. */
 export const getShopProfile = (token: string) =>
   request('/api/v1/seller/profile', ShopProfileSchema, token);

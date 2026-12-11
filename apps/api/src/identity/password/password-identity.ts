@@ -13,6 +13,7 @@ import {
   hashPassword,
   openSecret,
   otpauthUri,
+  passwordPolicyViolation,
   base32Encode,
   sealSecret,
   verifyPassword,
@@ -1474,9 +1475,10 @@ export class PasswordIdentityRepository {
     token: string,
     newPassword: string,
     context: AuditContext,
-  ): Promise<'RESET' | 'INVALID'> {
+  ): Promise<'RESET' | 'INVALID' | 'WEAK'> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return 'INVALID';
     const passwordHash = await hashPassword(newPassword);
+    const weak = new Error('staff password too weak');
     return inTransaction(this.pool, async (client) => {
       const used = await client.query<{ user_id: string }>(
         `UPDATE identity.password_reset_tokens SET used_at = clock_timestamp()
@@ -1486,6 +1488,17 @@ export class PasswordIdentityRepository {
       );
       const userId = used.rows[0]?.user_id;
       if (userId === undefined) return 'INVALID';
+      // Staff keep the stronger rule (10 varied characters); the token stays usable.
+      const staff = await client.query<{ email: string }>(
+        `SELECT c.email FROM identity.password_credentials c
+         WHERE c.user_id = $1 AND EXISTS (SELECT 1 FROM identity.user_role_assignments a
+           JOIN identity.roles r ON r.id = a.role_id AND r.actor_type = 'staff'
+           WHERE a.user_id = c.user_id AND a.revoked_at IS NULL)`,
+        [userId],
+      );
+      const staffEmail = staff.rows[0]?.email;
+      if (staffEmail !== undefined && passwordPolicyViolation(newPassword, staffEmail, true))
+        throw weak;
       await client.query(
         // Opening the emailed link proves the inbox: the address counts as confirmed.
         `UPDATE identity.password_credentials
@@ -1516,7 +1529,10 @@ export class PasswordIdentityRepository {
         entityId: userId,
         correlationId: context.correlationId,
       });
-      return 'RESET';
+      return 'RESET' as const;
+    }).catch((error: unknown) => {
+      if (error === weak) return 'WEAK' as const;
+      throw error;
     });
   }
 
