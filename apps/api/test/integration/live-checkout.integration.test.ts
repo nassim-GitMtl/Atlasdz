@@ -2289,6 +2289,33 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .set(bearer(seller))
         .send(body)
         .expect(status);
+    // No « Accepter » before the client confirmed (owner, 2026-12-12): 48 h to confirm.
+    const early = await transition({ action: 'ACCEPT', expectedVersion: 1 }, 409);
+    assert.equal(early.body.code, 'CUSTOMER_CONFIRMATION_REQUIRED');
+    const waiting = (
+      await http().get(`/api/v1/seller/orders/${sellerOrder.id}`).set(bearer(seller)).expect(200)
+    ).body;
+    assert.deepEqual(waiting.customerConfirmation, {
+      confirmedAt: null,
+      by: null,
+      disowned: false,
+    });
+    assert.equal(
+      Date.parse(waiting.acceptanceDeadline) - Date.parse(waiting.createdAt),
+      48 * 3_600_000,
+    );
+    const shopConfirms = `/api/v1/seller/orders/${sellerOrder.id}/customer-confirmed`;
+    await http().post(shopConfirms).set(bearer(customer)).send({}).expect(403);
+    const confirmedByShop = (
+      await http().post(shopConfirms).set(bearer(seller)).send({}).expect(200)
+    ).body;
+    assert.equal(confirmedByShop.customerConfirmation.by, 'SELLER');
+    assert.ok(confirmedByShop.customerConfirmation.confirmedAt);
+    // The shop's usual window now runs from the confirmation.
+    assert.ok(
+      Date.parse(confirmedByShop.acceptanceDeadline) >
+        Date.parse(confirmedByShop.customerConfirmation.confirmedAt),
+    );
     await transition({ action: 'ACCEPT', expectedVersion: 1 });
     // The buyer's phone hears it in the buyer's language and opens the order.
     await flush();
@@ -2443,6 +2470,15 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(200);
     assert.equal(confirmedSignal.body.buyerConfirmation.answer, 'CONFIRMED');
     assert.equal(confirmedSignal.body.buyerConfirmation.smsSent, true);
+    // From their account the client answers the same way; the first answer stays.
+    const fromAccount = `/api/v1/orders/${sellerOrder.orderId}/confirmation`;
+    await http().post(fromAccount).set(bearer(seller)).send({ answer: 'CONFIRMED' }).expect(403);
+    await http().post(fromAccount).set(bearer(customer)).send({ answer: 'MAYBE' }).expect(422);
+    const keptAnswer = (
+      await http().post(fromAccount).set(bearer(customer)).send({ answer: 'DISOWNED' }).expect(200)
+    ).body;
+    assert.equal(keptAnswer.sellerOrders[0].customerConfirmation.disowned, false);
+    assert.equal(keptAnswer.sellerOrders[0].customerConfirmation.by, 'CUSTOMER');
     // Another flush never texts the link twice.
     const textsBefore = texts.length;
     await flush();

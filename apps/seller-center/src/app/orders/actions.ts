@@ -6,7 +6,12 @@ import {
 } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { SellerApiError, rejectSellerOrder, processSellerOrder } from '@/lib/api';
+import {
+  SellerApiError,
+  confirmForCustomer,
+  rejectSellerOrder,
+  processSellerOrder,
+} from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
 import type { ActionState } from '@/app/actions';
@@ -77,6 +82,27 @@ export async function processOrderAction(
       version = prepared.version;
     }
     await processSellerOrder(token, id.data, { ...input.data, expectedVersion: version });
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/orders');
+  revalidatePath(`/orders/${id.data}`);
+  return {};
+}
+
+/** The shop ticks that the client confirmed by phone or WhatsApp (2026-12-12). */
+export async function customerConfirmedAction(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const id = UuidSchema.safeParse(form.get('sellerOrderId'));
+  if (!id.success || form.get('confirmed') !== 'yes') return { error: 'invalid' };
+  try {
+    await confirmForCustomer(token, id.data);
   } catch (error) {
     return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
   }

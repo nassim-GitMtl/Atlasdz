@@ -1,3 +1,4 @@
+import { CLIENT_CONFIRMED_AT_SQL } from '@atlas/commerce';
 import type { StaffInboxType } from '@atlas/contracts';
 import { staffInbox } from './staff-inbox.js';
 import type { Pool, PoolClient } from 'pg';
@@ -314,7 +315,9 @@ export class AdminService {
             AND so.closed_at > clock_timestamp() - interval '30 days') AS expired_orders_30d,
         (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
           WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'AWAITING_SELLER'
-            AND so.created_at < clock_timestamp() - interval '6 hours') AS late_orders,
+          AND (NOT o.confirmation_required OR ${CLIENT_CONFIRMED_AT_SQL} IS NOT NULL)
+          AND COALESCE(CASE WHEN o.confirmation_required THEN ${CLIENT_CONFIRMED_AT_SQL} END,
+            so.created_at) < clock_timestamp() - interval '6 hours') AS late_orders,
         (SELECT count(*) FROM commerce.support_cases WHERE status = 'ESCALATED') AS open_escalations,
         (SELECT count(*) FROM sellers.sellers WHERE holiday_until > now()) AS sellers_on_holiday,
         (SELECT count(*) FROM commerce.stock_alerts WHERE notified_at IS NULL) AS waiting_stock_alerts,
@@ -374,7 +377,9 @@ export async function staffQueues(pool: Pool): Promise<Record<string, number>> {
       (SELECT count(*) FROM commerce.support_cases WHERE status = 'ESCALATED') AS escalations,
       (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
         WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'AWAITING_SELLER'
-          AND so.created_at < clock_timestamp() - interval '6 hours') AS late_orders,
+          AND (NOT o.confirmation_required OR ${CLIENT_CONFIRMED_AT_SQL} IS NOT NULL)
+          AND COALESCE(CASE WHEN o.confirmation_required THEN ${CLIENT_CONFIRMED_AT_SQL} END,
+            so.created_at) < clock_timestamp() - interval '6 hours') AS late_orders,
       (SELECT count(*) FROM sellers.profile_changes WHERE status = 'PENDING') AS profiles`,
   );
   const row = result.rows[0] ?? {};

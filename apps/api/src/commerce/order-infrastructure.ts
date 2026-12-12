@@ -32,6 +32,8 @@ export type OrderRepositoryPort = Pick<
   | 'confirmDueDeliveries'
   | 'processSellerOrder'
   | 'confirmDelivery'
+  | 'confirmForCustomer'
+  | 'answerConfirmation'
   | 'listDestinations'
   | 'sellerFees'
   | 'deliveryCoverage'

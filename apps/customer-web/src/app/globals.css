@@ -2032,3 +2032,26 @@ select {
   align-items: center;
   gap: 6px;
 }
+
+/* « Confirmez votre commande » (owner, 2026-12-12). */
+.order-confirm-box {
+  display: grid;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 16px;
+  border: 2px solid #f5c26b;
+  border-radius: 14px;
+  background: #fff8ea;
+}
+.order-confirm-box h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.order-confirm-box p {
+  margin: 0;
+}
+.order-confirm-box__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

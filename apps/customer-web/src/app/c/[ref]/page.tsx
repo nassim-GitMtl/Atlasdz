@@ -106,9 +106,9 @@ export default async function ConfirmOrder({
                   <p>
                     {lang(
                       locale,
-                      'Votre réponse est transmise aux vendeurs. Elle ne peut plus être modifiée ensuite.',
-                      'يُرسَل ردّك إلى البائعين، ولا يمكن تعديله بعد ذلك.',
-                      'Your answer goes to the sellers. It cannot be changed afterwards.',
+                      'Les boutiques préparent votre commande dès que vous la confirmez. Sans réponse, elle est annulée au bout de 48 h. Votre réponse ne peut plus être modifiée ensuite.',
+                      'تحضّر المتاجر طلبك بمجرد تأكيده. بدون رد، يُلغى بعد 48 ساعة. لا يمكن تعديل ردّك بعد ذلك.',
+                      'Shops prepare your order as soon as you confirm it. Without an answer, it is cancelled after 48 h. Your answer cannot be changed afterwards.',
                     )}
                   </p>
                 </form>
@@ -117,15 +117,15 @@ export default async function ConfirmOrder({
                   {view.answer === 'CONFIRMED'
                     ? lang(
                         locale,
-                        'Merci : votre confirmation est transmise aux vendeurs.',
-                        'شكرًا: تم إرسال تأكيدك إلى البائعين.',
-                        'Thank you: your confirmation has been passed to the sellers.',
+                        'Merci : votre commande est confirmée, les boutiques peuvent la préparer.',
+                        'شكرًا: تم تأكيد طلبك، ويمكن للمتاجر تحضيره.',
+                        'Thank you: your order is confirmed, the shops can prepare it.',
                       )
                     : lang(
                         locale,
-                        'C’est noté : les vendeurs sont prévenus que vous n’avez pas passé cette commande. Avec le paiement à la livraison, vous ne payez que si vous acceptez un colis.',
-                        'تم التسجيل: أُبلغ البائعون بأنك لم تقم بهذا الطلب. مع الدفع عند الاستلام، لا تدفع إلا إذا قبلت الطرد.',
-                        'Noted: the sellers are told you did not place this order. With cash on delivery, you only pay if you accept a parcel.',
+                        'C’est noté : cette commande ne sera pas préparée et les vendeurs sont prévenus. Avec le paiement à la livraison, vous ne payez que si vous acceptez un colis.',
+                        'تم التسجيل: لن يُحضَّر هذا الطلب وأُبلغ البائعون. مع الدفع عند الاستلام، لا تدفع إلا إذا قبلت الطرد.',
+                        'Noted: this order will not be prepared and the sellers are told. With cash on delivery, you only pay if you accept a parcel.',
                       )}
                 </p>
               )}

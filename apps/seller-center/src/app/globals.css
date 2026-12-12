@@ -1686,3 +1686,8 @@ dd small {
   font-size: 0.75rem;
   opacity: 0.75;
 }
+.notice.warning {
+  background: #fff4e5;
+  color: #8a4b00;
+  border-color: #f5d7a6;
+}

@@ -1,7 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import type { SellerOrder } from '@atlas/contracts';
-import { processOrderAction } from '@/app/orders/actions';
+import { customerConfirmedAction, processOrderAction } from '@/app/orders/actions';
 import { copy, href, intlLocale, lang, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
@@ -34,6 +34,13 @@ export function ProcessOrderForm({
   const t = orderText(locale, live);
   const next = orderNextStep(order.status);
   if (next === 'DONE' || next === 'CLOSED') return null;
+  // No « Accepter » before the client confirmed (owner, 2026-12-12).
+  const waiting =
+    next === 'ACCEPT' &&
+    order.customerConfirmation !== undefined &&
+    (order.customerConfirmation.confirmedAt === null || order.customerConfirmation.disowned);
+  if (waiting && order.customerConfirmation)
+    return <CustomerConfirmation order={order} locale={locale} />;
   return (
     <form action={action} className="order-reject-form">
       <input name="sellerOrderId" type="hidden" value={order.id} />
@@ -112,6 +119,88 @@ export function ProcessOrderForm({
           <a href={href(state.error === 'unauthorized' ? '/login' : `/orders/${order.id}`, locale)}>
             {state.error === 'unauthorized' ? copy[locale].reconnect : copy[locale].retry}
           </a>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** Waiting for the client's confirmation: the shop can record a phone/WhatsApp confirmation. */
+function CustomerConfirmation({
+  order,
+  locale,
+}: {
+  readonly order: SellerOrder;
+  readonly locale: Locale;
+}) {
+  const [state, action, pending] = useActionState(customerConfirmedAction, {});
+  const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
+  if (order.customerConfirmation?.disowned)
+    return (
+      <div className="notice error customer-confirmation" role="status">
+        <p>
+          <strong>
+            {say(
+              'Le client a répondu « Ce n’est pas moi ».',
+              'أجاب الزبون «لست أنا».',
+              'The client answered “This is not me”.',
+            )}
+          </strong>{' '}
+          {say(
+            'Cette commande ne peut pas être acceptée : refusez-la ci-dessous.',
+            'لا يمكن قبول هذا الطلب: ارفضه أدناه.',
+            'This order cannot be accepted: refuse it below.',
+          )}
+        </p>
+      </div>
+    );
+  const until = new Intl.DateTimeFormat(intlLocale(locale), {
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Africa/Algiers',
+  }).format(new Date(order.acceptanceDeadline));
+  return (
+    <form action={action} className="order-reject-form customer-confirmation">
+      <input name="sellerOrderId" type="hidden" value={order.id} />
+      <p className="notice warning" role="status">
+        <strong>
+          {say(
+            'En attente de la confirmation du client.',
+            'في انتظار تأكيد الزبون.',
+            'Waiting for the client’s confirmation.',
+          )}
+        </strong>{' '}
+        {say(
+          `Vous pourrez accepter dès que le client confirme (lien reçu ou son compte). Sans confirmation, la commande est annulée ${until}.`,
+          `يمكنك القبول بمجرد أن يؤكد الزبون (الرابط أو حسابه). بدون تأكيد، يُلغى الطلب ${until}.`,
+          `You can accept as soon as the client confirms (their link or account). Without it, the order is cancelled ${until}.`,
+        )}
+      </p>
+      <p>
+        {say(
+          'Vous l’avez appelé ou écrit sur WhatsApp et il a confirmé ?',
+          'اتصلت به أو راسلته على واتساب وأكّد؟',
+          'You called or messaged them on WhatsApp and they confirmed?',
+        )}
+      </p>
+      <label className="check-line">
+        <input type="checkbox" name="confirmed" value="yes" required />
+        {say(
+          'Le client m’a confirmé la commande par téléphone / WhatsApp',
+          'أكّد لي الزبون الطلب عبر الهاتف / واتساب',
+          'The client confirmed the order to me by phone / WhatsApp',
+        )}
+      </label>
+      <button className="button" type="submit" disabled={pending}>
+        {say('Enregistrer la confirmation', 'تسجيل التأكيد', 'Record the confirmation')}
+      </button>
+      <button className="button" type="button" disabled aria-disabled="true">
+        {say('Accepter (après confirmation)', 'قبول (بعد التأكيد)', 'Accept (after confirmation)')}
+      </button>
+      {state.error && (
+        <div className="notice error" role="alert">
+          <p>{copy[locale][state.error]}</p>
         </div>
       )}
     </form>

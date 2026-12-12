@@ -273,6 +273,8 @@ export const CheckoutQuoteSchema = z
         message: 'Shipping policy and immutable destination/rates must match',
       });
   });
+/** Hours a real order waits for the client's confirmation before it expires (2026-12-12). */
+export const CUSTOMER_CONFIRMATION_HOURS = 48;
 export const SellerOrderStatusSchema = z.enum([
   'AWAITING_SELLER',
   'ACCEPTED',
@@ -297,6 +299,19 @@ export const SellerOrderHistorySchema = z
 export const SellerOrderSchema = z
   .object({
     id: UuidSchema,
+    /**
+     * Orders placed under the client-confirmation rule (2026-12-12): when the client confirmed
+     * (`by` CUSTOMER: their link or order page; SELLER: the shop recorded a phone/WhatsApp
+     * confirmation), or that they answered « Ce n'est pas moi ». Absent on older orders.
+     */
+    customerConfirmation: z
+      .object({
+        confirmedAt: IsoTimestampSchema.nullable(),
+        by: z.enum(['CUSTOMER', 'SELLER']).nullable(),
+        disowned: z.boolean(),
+      })
+      .strict()
+      .optional(),
     /** The shop's own WhatsApp now (not part of the order snapshot), for the customer. */
     sellerWhatsapp: z
       .string()

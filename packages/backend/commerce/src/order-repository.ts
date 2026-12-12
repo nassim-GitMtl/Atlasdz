@@ -23,6 +23,7 @@ import {
   type ProcessSellerOrderInput,
   type SellerRejectionReason,
   type SetSellerDeliveryRateInput,
+  CUSTOMER_CONFIRMATION_HOURS,
 } from '@atlas/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { readCartSnapshot } from './cart-repository.js';
@@ -46,7 +47,8 @@ export class OrderWriteError extends Error {
       | 'QUOTE_CHANGED'
       | 'QUOTE_EXPIRED'
       | 'ORDER_NOT_FOUND'
-      | 'ORDER_STATE_CONFLICT',
+      | 'ORDER_STATE_CONFLICT'
+      | 'CUSTOMER_CONFIRMATION_REQUIRED',
     // Shipping coverage is evaluated before any order or reservation is written.
   ) {
     super(code);
@@ -73,10 +75,30 @@ async function transaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T
     client.release(broken);
   }
 }
+/**
+ * Client confirmation before acceptance (owner, 2026-12-12), for the seller order `so`: when the
+ * client confirmed (their link or order page) or the shop recorded it (phone / WhatsApp).
+ */
+export const CLIENT_CONFIRMED_AT_SQL = `least(
+  (SELECT soc.confirmed_at FROM commerce.seller_order_confirmations soc WHERE soc.seller_order_id=so.id),
+  (SELECT oc.answered_at FROM commerce.order_confirmations oc
+     WHERE oc.order_id=so.order_id AND oc.answer='CONFIRMED'))`;
+const CONFIRMATION_REQUIRED_SQL = `(SELECT ro.confirmation_required FROM commerce.orders ro WHERE ro.id=so.order_id)`;
+const DISOWNED_SQL = `EXISTS (SELECT 1 FROM commerce.order_confirmations oc
+  WHERE oc.order_id=so.order_id AND oc.answer='DISOWNED')`;
+/**
+ * The shop's real acceptance deadline: unchanged for orders without the rule; otherwise 48 h to
+ * get the client's confirmation, then the usual window from the moment it came.
+ */
+export const EFFECTIVE_DEADLINE_SQL = `(CASE WHEN ${CONFIRMATION_REQUIRED_SQL} THEN
+  CASE WHEN ${CLIENT_CONFIRMED_AT_SQL} IS NULL THEN so.created_at + interval '48 hours'
+  ELSE least(so.acceptance_deadline, ${CLIENT_CONFIRMED_AT_SQL}
+    + (so.acceptance_deadline - so.created_at - interval '48 hours')) END
+  ELSE so.acceptance_deadline END)`;
 // The courier's last reading is added only once a parcel was read (absent otherwise).
 const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 'status', so.status,
   'version', so.row_version, 'createdAt', to_char(so.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-  'acceptanceDeadline', to_char(so.acceptance_deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+  'acceptanceDeadline', to_char(${EFFECTIVE_DEADLINE_SQL} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
   'snapshot', so.snapshot,
   'dataClass',(SELECT CASE po.payment_state WHEN 'CASH_ON_DELIVERY' THEN 'live' ELSE 'synthetic' END
     FROM commerce.orders po WHERE po.id=so.order_id),
@@ -99,6 +121,16 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
     'name',cp.stop_desk_name,'address',cp.stop_desk_address))
     FROM commerce.courier_parcels cp WHERE cp.seller_order_id=so.id AND cp.stop_desk_id IS NOT NULL),
     '{}'::jsonb)
+  -- Whether the client confirmed the order (only on orders placed under the rule).
+  || CASE WHEN ${CONFIRMATION_REQUIRED_SQL} THEN jsonb_build_object('customerConfirmation',
+    jsonb_build_object(
+      'confirmedAt', to_char(${CLIENT_CONFIRMED_AT_SQL} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+      'by', CASE
+        WHEN EXISTS (SELECT 1 FROM commerce.order_confirmations oc
+          WHERE oc.order_id=so.order_id AND oc.answer='CONFIRMED') THEN 'CUSTOMER'
+        WHEN EXISTS (SELECT 1 FROM commerce.seller_order_confirmations soc
+          WHERE soc.seller_order_id=so.id) THEN 'SELLER' END,
+      'disowned', ${DISOWNED_SQL})) ELSE '{}'::jsonb END
   -- The shop's own WhatsApp, for the customer to write to (owner, 2026-12-11).
   || COALESCE((SELECT jsonb_build_object('sellerWhatsapp',ws.whatsapp_phone) FROM sellers.sellers ws
     WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb))`;
@@ -685,8 +717,9 @@ export class PostgresOrderRepository {
       }
       const id = randomUUID();
       await client.query(
-        'INSERT INTO commerce.orders(id,customer_id,quote_id,payment_state) VALUES($1,$2,$3,$4)',
-        [id, customerId, quoteId, live ? 'CASH_ON_DELIVERY' : 'NOT_APPLICABLE_TEST'],
+        // Real orders wait for the client's confirmation before the shop accepts (2026-12-12).
+        'INSERT INTO commerce.orders(id,customer_id,quote_id,payment_state,confirmation_required) VALUES($1,$2,$3,$4,$5)',
+        [id, customerId, quoteId, live ? 'CASH_ON_DELIVERY' : 'NOT_APPLICABLE_TEST', live],
       );
       for (const seller of quote.sellers) {
         const sellerOrder = SellerOrderSchema.parse({
@@ -695,8 +728,11 @@ export class PostgresOrderRepository {
           status: 'AWAITING_SELLER',
           version: 1,
           createdAt: now.toISOString(),
+          // Live: up to 48 h for the client's confirmation, then the shop's usual window.
           acceptanceDeadline: new Date(
-            now.getTime() + quote.policy.acceptanceWindowSeconds * 1000,
+            now.getTime() +
+              quote.policy.acceptanceWindowSeconds * 1000 +
+              (live ? CUSTOMER_CONFIRMATION_HOURS * 3_600_000 : 0),
           ).toISOString(),
           snapshot: seller,
           deliveryContact: quote.deliveryContact,
@@ -806,7 +842,7 @@ export class PostgresOrderRepository {
     actor: Actor;
     scopeId?: string;
     expectedVersion: number;
-    reason: 'CUSTOMER_CANCELLED' | 'SELLER_REJECTED' | 'DEADLINE_EXPIRED';
+    reason: 'CUSTOMER_CANCELLED' | 'SELLER_REJECTED' | 'DEADLINE_EXPIRED' | 'NOT_CONFIRMED';
     rejectionReason?: SellerRejectionReason;
     correlationId: string;
   }): Promise<SellerOrder> {
@@ -824,7 +860,8 @@ export class PostgresOrderRepository {
     if (
       (input.reason === 'CUSTOMER_CANCELLED' && input.actor.type !== 'customer') ||
       (input.reason === 'SELLER_REJECTED' && input.actor.type !== 'seller_user') ||
-      (input.reason === 'DEADLINE_EXPIRED' && input.actor.type !== 'service')
+      ((input.reason === 'DEADLINE_EXPIRED' || input.reason === 'NOT_CONFIRMED') &&
+        input.actor.type !== 'service')
     )
       throw new OrderWriteError('ORDER_NOT_FOUND');
     return transaction(this.pool, async (client) => {
@@ -996,6 +1033,13 @@ export class PostgresOrderRepository {
         new Date(current.acceptanceDeadline).getTime() <= now.getTime()
       )
         throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      // No acceptance before the client confirmed, nor after « Ce n'est pas moi » (2026-12-12).
+      if (
+        input.command.action === 'ACCEPT' &&
+        current.customerConfirmation &&
+        (current.customerConfirmation.confirmedAt === null || current.customerConfirmation.disowned)
+      )
+        throw new OrderWriteError('CUSTOMER_CONFIRMATION_REQUIRED');
       if (input.command.action === 'SHIP') {
         const expectedMethod =
           current.dataClass === 'live' ? 'SELLER_ARRANGED' : 'SELLER_ARRANGED_TEST';
@@ -1076,20 +1120,104 @@ export class PostgresOrderRepository {
     }
     return count;
   }
+  /**
+   * The shop records that the client confirmed the order by phone or WhatsApp (2026-12-12):
+   * only on its own order still waiting, placed under the rule, and not disowned by the client.
+   */
+  async confirmForCustomer(input: {
+    sellerOrderId: string;
+    sellerId: string;
+    actorId: string;
+    correlationId: string;
+  }): Promise<SellerOrder> {
+    UuidSchema.parse(input.sellerOrderId);
+    UuidSchema.parse(input.actorId);
+    CorrelationIdSchema.parse(input.correlationId);
+    return transaction(this.pool, async (client) => {
+      await client.query(
+        'SELECT id FROM commerce.seller_orders WHERE id=$1 AND seller_id=$2 FOR UPDATE',
+        [input.sellerOrderId, input.sellerId],
+      );
+      const current = await readSellerOrder(client, input.sellerId, input.sellerOrderId);
+      if (!current) throw new OrderWriteError('ORDER_NOT_FOUND');
+      if (current.customerConfirmation?.confirmedAt) return current;
+      if (
+        current.status !== 'AWAITING_SELLER' ||
+        !current.customerConfirmation ||
+        current.customerConfirmation.disowned
+      )
+        throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      await client.query(
+        `INSERT INTO commerce.seller_order_confirmations (seller_order_id, confirmed_by)
+         VALUES ($1, $2) ON CONFLICT (seller_order_id) DO NOTHING`,
+        [current.id, input.actorId],
+      );
+      await client.query(
+        `INSERT INTO platform.audit_events
+           (actor_type,actor_id,scope_snapshot,action,outcome,entity_type,entity_id,correlation_id)
+         VALUES ('seller_user',$1,$2,'seller_order.customer_confirmed_by_shop','SUCCEEDED',
+           'seller_order',$3,$4)`,
+        [
+          input.actorId,
+          JSON.stringify({ type: 'SELLER', id: input.sellerId }),
+          current.id,
+          input.correlationId,
+        ],
+      );
+      return (await readSellerOrder(client, input.sellerId, current.id)) as SellerOrder;
+    });
+  }
+
+  /**
+   * The client answers from their own order (site or app), like the link they received: the
+   * first answer stays. Only on their order placed under the rule.
+   */
+  async answerConfirmation(input: {
+    orderId: string;
+    customerId: string;
+    answer: 'CONFIRMED' | 'DISOWNED';
+  }): Promise<CustomerOrder> {
+    UuidSchema.parse(input.orderId);
+    UuidSchema.parse(input.customerId);
+    const owned = await this.pool.query<{ payment_state: string; required: boolean }>(
+      `SELECT payment_state, confirmation_required AS required FROM commerce.orders
+       WHERE id=$1 AND customer_id=$2`,
+      [input.orderId, input.customerId],
+    );
+    const row = owned.rows[0];
+    if (!row || !this.owns(input.customerId, row.payment_state))
+      throw new OrderWriteError('ORDER_NOT_FOUND');
+    if (!row.required) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+    await this.pool.query(
+      `INSERT INTO commerce.order_confirmations (order_id, answer, answered_at)
+       VALUES ($1, $2, clock_timestamp())
+       ON CONFLICT (order_id) DO UPDATE SET answer = EXCLUDED.answer,
+         answered_at = EXCLUDED.answered_at
+         WHERE order_confirmations.answer IS NULL`,
+      [input.orderId, input.answer],
+    );
+    const order = await readOrder(this.pool, input.customerId, input.orderId);
+    if (!order) throw new OrderWriteError('ORDER_NOT_FOUND');
+    return order;
+  }
+
   async expireDue(): Promise<number> {
     if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
     const policy = this.policy;
-    const due = await this.pool.query<{ id: string; row_version: number }>(
+    const due = await this.pool.query<{ id: string; row_version: number; unconfirmed: boolean }>(
       policy.environment === 'live'
-        ? `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
-          WHERE so.status='AWAITING_SELLER' AND so.acceptance_deadline<=clock_timestamp()
+        ? `SELECT so.id,so.row_version,
+            (${CONFIRMATION_REQUIRED_SQL} AND ${CLIENT_CONFIRMED_AT_SQL} IS NULL) AS unconfirmed FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+          WHERE so.status='AWAITING_SELLER' AND ${EFFECTIVE_DEADLINE_SQL}<=clock_timestamp()
             AND o.payment_state='CASH_ON_DELIVERY' ORDER BY so.acceptance_deadline,so.id LIMIT 100`
         : policy.environment === 'pilot'
-          ? `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
-          WHERE so.status='AWAITING_SELLER' AND so.acceptance_deadline<=clock_timestamp()
+          ? `SELECT so.id,so.row_version,
+            (${CONFIRMATION_REQUIRED_SQL} AND ${CLIENT_CONFIRMED_AT_SQL} IS NULL) AS unconfirmed FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+          WHERE so.status='AWAITING_SELLER' AND ${EFFECTIVE_DEADLINE_SQL}<=clock_timestamp()
             AND o.payment_state='NOT_APPLICABLE_TEST' ORDER BY so.acceptance_deadline,so.id LIMIT 100`
-          : `SELECT so.id,so.row_version FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
-          WHERE so.status='AWAITING_SELLER' AND so.acceptance_deadline<=clock_timestamp() AND o.customer_id=$1
+          : `SELECT so.id,so.row_version,
+            (${CONFIRMATION_REQUIRED_SQL} AND ${CLIENT_CONFIRMED_AT_SQL} IS NULL) AS unconfirmed FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+          WHERE so.status='AWAITING_SELLER' AND ${EFFECTIVE_DEADLINE_SQL}<=clock_timestamp() AND o.customer_id=$1
             AND o.payment_state='NOT_APPLICABLE_TEST' ORDER BY so.acceptance_deadline,so.id LIMIT 100`,
       policy.environment === 'local' || policy.environment === 'test' ? [policy.customerId] : [],
     );
@@ -1099,7 +1227,8 @@ export class PostgresOrderRepository {
         await this.closeSellerOrder({
           sellerOrderId: row.id,
           expectedVersion: row.row_version,
-          reason: 'DEADLINE_EXPIRED',
+          // Nobody confirmed within 48 h: closed as « non confirmée » (2026-12-12).
+          reason: row.unconfirmed ? 'NOT_CONFIRMED' : 'DEADLINE_EXPIRED',
           actor: { type: 'service', id: '70000000-0000-4000-8000-000000000090' },
           correlationId: randomUUID(),
         });

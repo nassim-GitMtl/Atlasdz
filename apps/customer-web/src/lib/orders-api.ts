@@ -227,6 +227,18 @@ export const cancelOrder = (token: string, id: string, expectedVersion: number) 
     token,
     { expectedVersion },
   );
+/** The client confirms their order, or says it is not theirs (2026-12-12). */
+export const answerOrderConfirmation = (
+  token: string,
+  orderId: string,
+  answer: 'CONFIRMED' | 'DISOWNED',
+) =>
+  request(
+    `/api/v1/orders/${encodeURIComponent(orderId)}/confirmation`,
+    CustomerOrderSchema,
+    token,
+    { answer },
+  );
 export const confirmDelivery = (token: string, id: string, expectedVersion: number) =>
   request(
     `/api/v1/orders/seller-orders/${encodeURIComponent(id)}/confirm-delivery`,

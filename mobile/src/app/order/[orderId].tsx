@@ -69,6 +69,21 @@ export default function OrderScreen() {
     }
   }
 
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  async function answer(data: CustomerOrder, value: 'CONFIRMED' | 'DISOWNED') {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request(`/api/v1/orders/${data.id}/confirmation`, { body: { answer: value } });
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+      await order.reload();
+    }
+  }
+
   async function reorder(data: CustomerOrder) {
     setBusy(true);
     setFailure(null);
@@ -133,6 +148,37 @@ export default function OrderScreen() {
               />
             )}
           </Card>
+          {data.sellerOrders.some(
+            (sellerOrder) =>
+              sellerOrder.status === 'AWAITING_SELLER' &&
+              sellerOrder.customerConfirmation?.confirmedAt === null &&
+              !sellerOrder.customerConfirmation.disowned,
+          ) ? (
+            // « Confirmez votre commande » (owner, 2026-12-12): shops accept only after it.
+            <Card>
+              <Text style={text.heading}>
+                {words('Confirmez votre commande', 'أكّد طلبك', 'Confirm your order')}
+              </Text>
+              <Text style={text.body}>
+                {words(
+                  `La boutique prépare votre commande dès que vous la confirmez. À payer à la livraison : ${formatMoney(data.quote.totalMinor, locale)}.`,
+                  `يحضّر المتجر طلبك بمجرد تأكيده. المبلغ عند الاستلام: ${formatMoney(data.quote.totalMinor, locale)}.`,
+                  `The shop prepares your order as soon as you confirm it. To pay on delivery: ${formatMoney(data.quote.totalMinor, locale)}.`,
+                )}
+              </Text>
+              <Button
+                label={words('Oui, je confirme', 'نعم، أؤكد', 'Yes, I confirm')}
+                busy={busy}
+                onPress={() => void answer(data, 'CONFIRMED')}
+              />
+              <Button
+                label={words('Ce n’est pas moi', 'لست أنا', 'This is not me')}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => void answer(data, 'DISOWNED')}
+              />
+            </Card>
+          ) : null}
           {data.sellerOrders.map((sellerOrder) => {
             const asking = pending?.sellerOrderId === sellerOrder.id ? pending : null;
             const supportCase = caseFor(sellerOrder.id);

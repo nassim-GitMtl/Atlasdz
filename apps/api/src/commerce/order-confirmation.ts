@@ -28,7 +28,7 @@ const smsText = (locale: Locale, totalDzd: string, link: string) =>
 /**
  * The buyer's confirmation of a live cash-on-delivery order: a link signed with a key derived
  * from the identity key (never stored), sent by email and, when a gateway exists, by SMS. The
- * buyer confirms or says they did not order; the first answer is final and only informs the
+ * buyer confirms or says they did not order; the first answer is final; shops accept only confirmed orders (2026-12-12), and the
  * seller (the order's state never changes here).
  */
 export class OrderConfirmationService {

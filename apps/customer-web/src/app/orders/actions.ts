@@ -17,6 +17,7 @@ import { clientIp, keepCustomerSession } from '@/lib/customer-session';
 import { mergeGuestCart } from '@/lib/guest-cart';
 import { customerCheckoutEnabled, customerTrustedOrigin } from '@/lib/customer-security';
 import {
+  answerOrderConfirmation,
   cancelOrder,
   confirmDelivery,
   createQuote,
@@ -244,5 +245,26 @@ export async function reviewAction(
     return { saved: true };
   } catch (error) {
     return { error: error instanceof ReviewApiError ? error.code : 'unavailable' };
+  }
+}
+
+/** The client confirms the order from their account, or says it is not theirs (2026-12-12). */
+export async function answerConfirmationAction(
+  _state: OrderActionState,
+  form: FormData,
+): Promise<OrderActionState> {
+  if (!(await authorized())) return { error: 'csrf' };
+  const token = await customerToken();
+  if (!token) return { error: 'auth' };
+  const id = UuidSchema.safeParse(form.get('orderId'));
+  const answer = form.get('answer');
+  if (!id.success || (answer !== 'CONFIRMED' && answer !== 'DISOWNED')) return { error: 'invalid' };
+  try {
+    await answerOrderConfirmation(token, id.data, answer);
+    revalidatePath(`/orders/${id.data}`);
+    revalidatePath('/orders');
+    return { confirmed: true };
+  } catch (error) {
+    return failure(error);
   }
 }

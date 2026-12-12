@@ -1,3 +1,4 @@
+import { CLIENT_CONFIRMED_AT_SQL } from '@atlas/commerce';
 import type { StaffInbox, StaffInboxItem, StaffInboxType } from '@atlas/contracts';
 import type { Pool } from 'pg';
 
@@ -73,7 +74,10 @@ const SOURCES: Record<StaffInboxType, { permission: string; sql: string }> = {
             NULL::int, (so.snapshot->>'totalMinor')::float8
           FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
           WHERE o.payment_state = 'CASH_ON_DELIVERY' AND so.status = 'AWAITING_SELLER'
-            AND so.created_at < clock_timestamp() - interval '6 hours'`,
+            -- Waiting for the client's confirmation is not late (2026-12-12).
+            AND (NOT o.confirmation_required OR ${CLIENT_CONFIRMED_AT_SQL} IS NOT NULL)
+            AND COALESCE(CASE WHEN o.confirmation_required THEN ${CLIENT_CONFIRMED_AT_SQL} END,
+              so.created_at) < clock_timestamp() - interval '6 hours'`,
   },
 };
 

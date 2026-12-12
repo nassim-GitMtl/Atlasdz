@@ -79,6 +79,8 @@ export default function SellerOrderScreen() {
   const [reason, setReason] = useState<Reason>('OUT_OF_STOCK');
   // Confirming a reported delivery: the shop ticks that it checked it (owner, 2026-12-11).
   const [verified, setVerified] = useState(false);
+  // The client confirmed by phone / WhatsApp, ticked by the shop (owner, 2026-12-12).
+  const [clientSaid, setClientSaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -120,6 +122,22 @@ export default function SellerOrderScreen() {
         });
       }
       setPending(null);
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+      await order.reload();
+    }
+  }
+
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  async function recordClientConfirmation(data: SellerOrder) {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request(`/api/v1/seller/orders/${data.id}/customer-confirmed`, { body: {} });
+      setClientSaid(false);
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -407,7 +425,53 @@ export default function SellerOrderScreen() {
             </Card>
           ) : (
             <>
-              {next ? <Button label={t.seller[next]} onPress={() => setPending(next)} /> : null}
+              {next === 'ACCEPT' &&
+              data.customerConfirmation &&
+              (data.customerConfirmation.confirmedAt === null ||
+                data.customerConfirmation.disowned) ? (
+                <Card>
+                  {data.customerConfirmation.disowned ? (
+                    <Notice tone="error">
+                      {words(
+                        'Le client a répondu « Ce n’est pas moi » : cette commande ne peut pas être acceptée. Refusez-la.',
+                        'أجاب الزبون «لست أنا»: لا يمكن قبول هذا الطلب. ارفضه.',
+                        'The client answered “This is not me”: this order cannot be accepted. Refuse it.',
+                      )}
+                    </Notice>
+                  ) : (
+                    <>
+                      <Notice>
+                        {words(
+                          `En attente de la confirmation du client. Sans confirmation, la commande est annulée le ${formatDate(data.acceptanceDeadline, locale)}.`,
+                          `في انتظار تأكيد الزبون. بدون تأكيد، يُلغى الطلب في ${formatDate(data.acceptanceDeadline, locale)}.`,
+                          `Waiting for the client's confirmation. Without it, the order is cancelled on ${formatDate(data.acceptanceDeadline, locale)}.`,
+                        )}
+                      </Notice>
+                      <Checkbox
+                        checked={clientSaid}
+                        label={words(
+                          'Le client m’a confirmé la commande par téléphone / WhatsApp',
+                          'أكّد لي الزبون الطلب عبر الهاتف / واتساب',
+                          'The client confirmed the order to me by phone / WhatsApp',
+                        )}
+                        onToggle={() => setClientSaid((now) => !now)}
+                      />
+                      <Button
+                        label={words(
+                          'Enregistrer la confirmation',
+                          'تسجيل التأكيد',
+                          'Record the confirmation',
+                        )}
+                        busy={busy}
+                        disabled={!clientSaid}
+                        onPress={() => void recordClientConfirmation(data)}
+                      />
+                    </>
+                  )}
+                </Card>
+              ) : next ? (
+                <Button label={t.seller[next]} onPress={() => setPending(next)} />
+              ) : null}
               {canReportFailure(data.status) ? (
                 <Button
                   label={t.seller.REPORT_DELIVERY_FAILED}

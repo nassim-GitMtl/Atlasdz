@@ -255,6 +255,31 @@ function OrderList({
               <span className={`badge badge--${statusTone(order.status)}`} title={t[order.status]}>
                 {stepLabel(simpleOrderStep(order.status), locale)}
               </span>
+              {order.status === 'AWAITING_SELLER' &&
+                order.customerConfirmation &&
+                (order.customerConfirmation.disowned ? (
+                  <span className="badge badge--bad">
+                    {lang(locale, 'Client : « pas moi »', 'الزبون: «لست أنا»', 'Client: “not me”')}
+                  </span>
+                ) : order.customerConfirmation.confirmedAt === null ? (
+                  <span className="badge badge--wait">
+                    {lang(
+                      locale,
+                      'À confirmer par le client',
+                      'بانتظار تأكيد الزبون',
+                      'Client to confirm',
+                    )}
+                  </span>
+                ) : (
+                  <span className="badge badge--good">
+                    {lang(
+                      locale,
+                      'Confirmée par le client',
+                      'أكّدها الزبون',
+                      'Confirmed by client',
+                    )}
+                  </span>
+                ))}
             </div>
             <p className="order-row__meta">
               {t.recorded}: {orderDate(order.createdAt, locale)} · {t.total}:{' '}

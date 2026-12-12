@@ -1,4 +1,5 @@
 import { OrderSteps } from '@/components/order-steps';
+import { OrderConfirmBox } from '@/components/order-confirm-box';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import Link from 'next/link';
 import {
@@ -108,6 +109,19 @@ export default async function OrderDetail({
               </strong>
             </p>
             <p role="status">{t[orderProgress(result.order.sellerOrders)]}</p>
+            {result.order.sellerOrders.some(
+              (seller) =>
+                seller.status === 'AWAITING_SELLER' &&
+                seller.customerConfirmation &&
+                seller.customerConfirmation.confirmedAt === null &&
+                !seller.customerConfirmation.disowned,
+            ) && (
+              <OrderConfirmBox
+                orderId={orderId}
+                locale={locale}
+                total={formatMoney(result.order.quote.totalMinor, locale)}
+              />
+            )}
             <ReorderForm orderId={orderId} locale={locale} />
             <div className="order-groups">
               <DeliveryContactSummary

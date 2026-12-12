@@ -1,5 +1,6 @@
 import { DeliveryWriteError, OrderWriteError } from '@atlas/commerce';
 import {
+  AnswerOrderConfirmationInputSchema,
   CheckoutQuoteSchema,
   CloseSellerOrderInputSchema,
   CreateCheckoutQuoteInputSchema,
@@ -160,6 +161,29 @@ export class CustomerOrdersController {
     @Inject(ORDER_CONFIRMATION)
     private readonly confirmations: OrderConfirmationService | null = null,
   ) {}
+  /** The client confirms the order (or says it is not theirs) from their account (2026-12-12). */
+  @Post(':orderId/confirmation')
+  @HttpCode(200)
+  @RequirePermission('order.confirm_delivery')
+  @RateLimited('authenticated', 'commerce.order.confirmation')
+  async confirmOrder(
+    @Req() req: OrderRequest,
+    @Param('orderId') orderId: string,
+    @Body() body: unknown,
+  ) {
+    const owner = customer(req);
+    const input = AnswerOrderConfirmationInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      CustomerOrderSchema.parse(
+        await this.orders.answerConfirmation({
+          orderId: id(orderId),
+          customerId: owner,
+          answer: input.data.answer,
+        }),
+      ),
+    );
+  }
   @Post('seller-orders/:sellerOrderId/confirm-delivery')
   @HttpCode(200)
   @RequirePermission('order.confirm_delivery')
@@ -264,6 +288,24 @@ export class SellerOrdersController {
   }
   private notify(order: SellerOrder): SellerOrder {
     return order;
+  }
+  /** The shop records that the client confirmed by phone or WhatsApp (2026-12-12). */
+  @Post(':sellerOrderId/customer-confirmed')
+  @HttpCode(200)
+  @RequirePermission('order.process', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_order.customer_confirmed')
+  async customerConfirmed(@Req() req: OrderRequest, @Param('sellerOrderId') sellerOrderId: string) {
+    const actor = seller(req);
+    return mapped(async () =>
+      SellerOrderSchema.parse(
+        await this.orders.confirmForCustomer({
+          sellerOrderId: id(sellerOrderId),
+          sellerId: actor.sellerId,
+          actorId: actor.userId,
+          correlationId: req.correlationId,
+        }),
+      ),
+    );
   }
   @Post(':sellerOrderId/transition')
   @HttpCode(200)

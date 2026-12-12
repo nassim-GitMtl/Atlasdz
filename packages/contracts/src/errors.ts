@@ -33,6 +33,7 @@ export const SafeErrorCodeSchema = z.enum([
   'QUOTE_EXPIRED',
   'ORDER_NOT_FOUND',
   'ORDER_STATE_CONFLICT',
+  'CUSTOMER_CONFIRMATION_REQUIRED',
   'DELIVERY_UNAVAILABLE',
   'DELIVERY_CONFLICT',
   'METHOD_NOT_ALLOWED',
@@ -86,6 +87,10 @@ export const SAFE_ERROR_DEFINITIONS: Readonly<
     status: 422,
     message:
       'This discount code does not apply to the cart (unknown, ended, used up or below its minimum).',
+  },
+  CUSTOMER_CONFIRMATION_REQUIRED: {
+    status: 409,
+    message: 'The client has not confirmed this order yet: it cannot be accepted before.',
   },
   PREORDER_ACCEPTANCE_REQUIRED: {
     status: 422,

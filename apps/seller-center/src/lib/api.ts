@@ -536,6 +536,14 @@ export const rejectSellerOrder = (
     expectedVersion,
     reasonCode,
   });
+/** The shop records that the client confirmed the order by phone or WhatsApp (2026-12-12). */
+export const confirmForCustomer = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(id)}/customer-confirmed`,
+    SellerOrderSchema,
+    token,
+    {},
+  );
 export const processSellerOrder = (token: string, id: string, command: ProcessSellerOrderInput) =>
   request(
     `/api/v1/seller/orders/${encodeURIComponent(id)}/transition`,
