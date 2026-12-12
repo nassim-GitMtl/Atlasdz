@@ -962,6 +962,63 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(rechecked.body.seller.verification.current, true);
     assert.equal(rechecked.body.seller.verification.verifiedBy, 'ops@example.dz');
 
+    // Staff edit everything on a product (owner, 2026-12-11): texts, category, specs.
+    {
+      const page = `/api/v1/catalog/products/${productSlug}`;
+      const before = (await http().get(page).expect(200)).body;
+      const productId = productSlug.replace(/^p-/, '');
+      const categories = (
+        await http().get('/api/v1/admin/categories').set(bearer(staff)).expect(200)
+      ).body.items as { id: string; slug: string }[];
+      const categoryId = categories.find((c) => c.slug === before.category.slug)?.id;
+      assert.ok(categoryId);
+      const content = `/api/v1/admin/products/${productId}/content`;
+      const edit = {
+        titleFr: 'Titre corrigé par l’équipe',
+        titleAr: 'عنوان صححه الفريق',
+        titleEn: 'Title fixed by the team',
+        descriptionFr: before.description.fr,
+        descriptionAr: before.description.ar,
+        descriptionEn: null,
+        categoryId,
+        specs: [
+          { key: 'brand', value: 'Atlas' },
+          { key: 'model', value: 'X1' },
+        ],
+      };
+      await http().post(content).set(bearer(seller)).send(edit).expect(403);
+      await http()
+        .post(content)
+        .set(bearer(staff))
+        .send({ ...edit, titleFr: '' })
+        .expect(422);
+      await http().post(content).set(bearer(staff)).send(edit).expect(200);
+      const after = (await http().get(page).expect(200)).body;
+      assert.equal(after.title.fr, 'Titre corrigé par l’équipe');
+      assert.equal(after.title.en, 'Title fixed by the team');
+      assert.deepEqual(
+        after.specs?.map((spec: { key: string }) => spec.key),
+        ['brand', 'model'],
+      );
+      // The shop's own copy follows, so its next change starts from the team's text.
+      const own = (await http().get('/api/v1/seller/products').set(bearer(seller)).expect(200)).body
+        .items as { productId: string | null; title: { fr: string } }[];
+      const mine = own.find((item) => item.productId === productId);
+      if (mine) assert.equal(mine.title.fr, 'Titre corrigé par l’équipe');
+      await http()
+        .post(content)
+        .set(bearer(staff))
+        .send({
+          ...edit,
+          titleFr: before.title.fr,
+          titleAr: before.title.ar,
+          titleEn: before.title.en ?? null,
+          specs: before.specs ?? [],
+        })
+        .expect(200);
+      assert.equal((await http().get(page).expect(200)).body.title.fr, before.title.fr);
+    }
+
     // Staff edit what the shop edits itself (owner, 2026-12-11), recorded as staff.
     {
       const shopAdmin = `/api/v1/admin/sellers/${account.body.sellerId}`;

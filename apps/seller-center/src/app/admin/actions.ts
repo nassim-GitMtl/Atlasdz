@@ -1,6 +1,6 @@
 'use server';
 
-import type { SellerTermsInput } from '@atlas/contracts';
+import { PRODUCT_SPEC_KEYS, type SellerTermsInput } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import {
@@ -48,6 +48,9 @@ import {
   adminSetSellerHoliday,
   adminSetSellerLegal,
   adminCreateCoupon,
+  adminEditProduct,
+  adminMakeCover,
+  adminUploadProductPhoto,
 } from '@/lib/admin';
 import { legalFromForm } from '@/lib/legal';
 import { whatsappNumber } from '@/lib/whatsapp';
@@ -744,4 +747,87 @@ export async function deliveryBulkAction(
   });
   if (result.error) return { ...result, saved, failed };
   return failed > 0 ? { error: 'conflict', saved, failed } : { done: true, saved, failed };
+}
+
+/** Staff edit a published product: names, descriptions, category, characteristics. */
+export async function adminProductContentAction(
+  _s: AdminState,
+  form: FormData,
+): Promise<AdminState> {
+  const productId = str(form, 'productId');
+  const categoryId = str(form, 'categoryId');
+  const text = (key: string, max: number) => {
+    const value = str(form, key);
+    return value.length >= 1 && value.length <= max ? value : undefined;
+  };
+  const optional = (key: string, max: number) => (str(form, key) ? text(key, max) : null);
+  const input = {
+    titleFr: text('titleFr', 500),
+    titleAr: text('titleAr', 500),
+    titleEn: optional('titleEn', 500),
+    descriptionFr: text('descriptionFr', 8000),
+    descriptionAr: text('descriptionAr', 8000),
+    descriptionEn: optional('descriptionEn', 8000),
+  };
+  const specs = PRODUCT_SPEC_KEYS.flatMap((key) => {
+    const value = str(form, `spec-${key}`);
+    return value ? [{ key, value: value.slice(0, 120) }] : [];
+  });
+  if (
+    !UUID.test(productId) ||
+    !UUID.test(categoryId) ||
+    Object.values(input).some((value) => value === undefined)
+  )
+    return { error: 'invalid' };
+  const result = await run((token) =>
+    adminEditProduct(token, productId, {
+      ...(input as {
+        titleFr: string;
+        titleAr: string;
+        titleEn: string | null;
+        descriptionFr: string;
+        descriptionAr: string;
+        descriptionEn: string | null;
+      }),
+      categoryId,
+      specs,
+    }),
+  );
+  revalidatePath('/moderation/products', 'layout');
+  return result;
+}
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** Staff photos on a published product: add (cover or extra), make cover, remove. */
+export async function adminProductPhotoAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const productId = str(form, 'productId');
+  const op = str(form, 'op');
+  const mediaId = str(form, 'mediaId');
+  if (!UUID.test(productId)) return { error: 'invalid' };
+  let result: AdminState;
+  if (op === 'add-cover' || op === 'add-gallery') {
+    const file = form.get('photo');
+    if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024)
+      return { error: 'invalid' };
+    if (!PHOTO_TYPES.includes(file.type)) return { error: 'invalid' };
+    const bytes = await file.arrayBuffer();
+    result = await run((token) =>
+      adminUploadProductPhoto(
+        token,
+        productId,
+        bytes,
+        file.type,
+        op === 'add-cover' ? 'image' : 'gallery',
+      ),
+    );
+  } else if (op === 'cover' && UUID.test(mediaId)) {
+    result = await run((token) => adminMakeCover(token, productId, mediaId));
+  } else if (op === 'remove' && UUID.test(mediaId)) {
+    result = await run((token) => removeGalleryPhoto(token, productId, mediaId));
+  } else if (op === 'remove-cover') {
+    result = await run((token) => removePhoto(token, productId));
+  } else return { error: 'invalid' };
+  revalidatePath('/moderation/products', 'layout');
+  return result;
 }

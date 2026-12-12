@@ -1,4 +1,5 @@
 import {
+  AdminEditProductInputSchema,
   CatalogCategorySchema,
   CatalogEntrySchema,
   ProductSubmissionSchema,
@@ -191,6 +192,26 @@ export class AdminProductsController {
     const submission = await this.catalog.getReviewSubmission(id);
     if (!submission) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     return ProductSubmissionSchema.parse(submission);
+  }
+  /** Staff edit a published product: names, descriptions, category, characteristics. */
+  @Post(':id/content')
+  @HttpCode(200)
+  @RequirePermission('catalog.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.products.edit')
+  async edit(@Req() request: ProductRequest, @Param('id') id: string, @Body() body: unknown) {
+    const actorUserId = staff(request);
+    if (!UuidSchema.safeParse(id).success) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const input = AdminEditProductInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    try {
+      return await this.catalog.staffEditProduct(id, input.data, {
+        actorUserId,
+        correlationId: request.correlationId,
+        staff: true,
+      });
+    } catch (error) {
+      return translateWriteError(error);
+    }
   }
   @Post(':id/review')
   @RequirePermission('product.review', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })

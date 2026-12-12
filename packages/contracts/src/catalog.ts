@@ -706,3 +706,21 @@ export const AdminOfferTermsInputSchema = z
     expectedVersion: z.number().int().min(1).max(2_147_483_646),
   })
   .strict();
+
+/**
+ * Staff edit everything on a published product (owner, 2026-12-11): names, descriptions,
+ * category and characteristics (brand, model…). Options keep their own offers.
+ */
+export const AdminEditProductInputSchema = z
+  .object({
+    titleFr: z.string().trim().min(1).max(500),
+    titleAr: z.string().trim().min(1).max(500),
+    titleEn: z.string().trim().min(1).max(500).nullable().optional(),
+    descriptionFr: z.string().trim().min(1).max(8000),
+    descriptionAr: z.string().trim().min(1).max(8000),
+    descriptionEn: z.string().trim().min(1).max(8000).nullable().optional(),
+    categoryId: UuidSchema,
+    specs: ProductSpecsSchema,
+  })
+  .strict();
+export type AdminEditProductInput = z.infer<typeof AdminEditProductInputSchema>;

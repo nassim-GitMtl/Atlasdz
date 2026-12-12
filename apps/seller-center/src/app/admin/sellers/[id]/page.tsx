@@ -111,6 +111,12 @@ export default async function AdminSeller({
             ? offer.availableQuantity === 0
             : true,
   );
+  // Each product's latest approved version, where staff edit it.
+  const productPages = new Map(
+    (d?.products ?? [])
+      .filter((p) => p.status === 'APPROVED' && p.productId)
+      .map((p) => [p.productId as string, p.submissionId]),
+  );
   const pendingProducts = (d?.products ?? []).filter((p) => p.status === 'PENDING_REVIEW').length;
   const tabs: { id: Tab; label: string; count?: number | string }[] = d
     ? [
@@ -427,6 +433,23 @@ export default async function AdminSeller({
                                   <td>
                                     <details className="admin-edit">
                                       <summary>{lang(locale, 'Modifier', 'تعديل', 'Edit')}</summary>
+                                      {productPages.get(offer.productId) && (
+                                        <p>
+                                          <Link
+                                            href={href(
+                                              `/moderation/products/${productPages.get(offer.productId)}`,
+                                              locale,
+                                            )}
+                                          >
+                                            {lang(
+                                              locale,
+                                              'Modifier le produit (textes, photos)',
+                                              'تعديل المنتج (النصوص، الصور)',
+                                              'Edit the product (texts, photos)',
+                                            )}
+                                          </Link>
+                                        </p>
+                                      )}
                                       {offer.version !== undefined && !closed && (
                                         <OfferTermsForm
                                           locale={locale}
@@ -520,8 +543,18 @@ export default async function AdminSeller({
                                 {statusLabel(p.status, locale).label}
                               </span>
                               {p.status === 'PENDING_REVIEW' && (
-                                <Link href={href('/moderation/products', locale)}>
+                                <Link href={href(`/moderation/products/${p.submissionId}`, locale)}>
                                   {lang(locale, 'Examiner', 'مراجعة', 'Review')}
+                                </Link>
+                              )}
+                              {p.status === 'APPROVED' && p.productId && (
+                                <Link href={href(`/moderation/products/${p.submissionId}`, locale)}>
+                                  {lang(
+                                    locale,
+                                    'Modifier le produit',
+                                    'تعديل المنتج',
+                                    'Edit product',
+                                  )}
                                 </Link>
                               )}
                               {admin && p.productId && (

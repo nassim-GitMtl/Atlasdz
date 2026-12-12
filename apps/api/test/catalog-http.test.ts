@@ -171,6 +171,9 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       canRevise: false,
       previous: null,
     }),
+    staffEditProduct: async () => {
+      throw new Error('not used');
+    },
     reviewProduct: async () => {
       throw new Error('Unexpected product review');
     },

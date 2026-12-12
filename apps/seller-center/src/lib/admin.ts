@@ -127,6 +127,68 @@ export const removeGalleryPhoto = (token: string, productId: string, mediaId: st
     token,
     {},
   );
+/** Staff edit a published product (owner, 2026-12-11). */
+export const adminEditProduct = (
+  token: string,
+  productId: string,
+  input: {
+    titleFr: string;
+    titleAr: string;
+    titleEn: string | null;
+    descriptionFr: string;
+    descriptionAr: string;
+    descriptionEn: string | null;
+    categoryId: string;
+    specs: { key: string; value: string }[];
+  },
+) =>
+  call(
+    `/api/v1/admin/products/${encodeURIComponent(productId)}/content`,
+    z.object({ productId: z.string(), slug: z.string() }),
+    token,
+    input,
+  );
+export const adminMakeCover = (token: string, productId: string, mediaId: string) =>
+  call(
+    `/api/v1/admin/products/${encodeURIComponent(productId)}/gallery/${encodeURIComponent(mediaId)}/cover`,
+    z.object({ imageUrl: z.string() }),
+    token,
+    {},
+  );
+/** A photo added by staff: `image` replaces the cover, `gallery` adds one. */
+export async function adminUploadProductPhoto(
+  token: string,
+  productId: string,
+  bytes: ArrayBuffer,
+  contentType: string,
+  target: 'image' | 'gallery',
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(
+      new URL(
+        `/api/v1/admin/products/${encodeURIComponent(productId)}/${target}`,
+        apiOrigin(process.env),
+      ),
+      {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+        headers: { authorization: `Bearer ${token}`, 'content-type': contentType },
+        body: bytes,
+      },
+    );
+  } catch {
+    throw new AdminApiError('unavailable');
+  }
+  if (response.ok) return;
+  if (response.status === 401) throw new AdminApiError('unauthorized');
+  if (response.status === 403) throw new AdminApiError('forbidden');
+  if (response.status === 409) throw new AdminApiError('conflict');
+  if ([404, 413, 415, 422].includes(response.status)) throw new AdminApiError('invalid');
+  throw new AdminApiError('unavailable');
+}
 export const removePhoto = (token: string, productId: string) =>
   call(
     `/api/v1/admin/products/${encodeURIComponent(productId)}/photo/remove`,

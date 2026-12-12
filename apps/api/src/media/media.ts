@@ -460,6 +460,8 @@ export class ProductMediaService {
     sellerId: string;
     userId: string;
     correlationId: string;
+    /** Staff changing the cover from Admin are recorded as staff (owner, 2026-12-11). */
+    actorType?: 'seller_user' | 'staff';
   }): Promise<string | null> {
     const client = await this.pool.connect();
     let broken = false;
@@ -500,7 +502,7 @@ export class ProductMediaService {
         `INSERT INTO platform.audit_events
            (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
             correlation_id, before_data, after_data)
-         VALUES ('seller_user', $1, $2, 'product.cover_changed', 'SUCCEEDED', 'product', $3, $4, $5, $6)`,
+         VALUES ($7, $1, $2, 'product.cover_changed', 'SUCCEEDED', 'product', $3, $4, $5, $6)`,
         [
           input.userId,
           JSON.stringify({ type: 'SELLER', id: input.sellerId }),
@@ -508,6 +510,7 @@ export class ProductMediaService {
           input.correlationId,
           JSON.stringify({ imageUrl: row.previous }),
           JSON.stringify({ imageUrl }),
+          input.actorType ?? 'seller_user',
         ],
       );
       await client.query('COMMIT');
@@ -692,6 +695,17 @@ export class ProductMediaService {
     return url;
   }
 
+  /** The shop that proposed the product (its photos are stored under that shop). */
+  public async productOwner(productId: string): Promise<string | null> {
+    const result = await this.pool.query<{ seller_id: string }>(
+      `SELECT seller_id FROM catalog.product_submissions
+       WHERE product_id = $1 AND status = 'APPROVED' AND revision_of_submission_id IS NULL
+       LIMIT 1`,
+      [productId],
+    );
+    return result.rows[0]?.seller_id ?? null;
+  }
+
   public async attach(input: {
     productId: string;
     sellerId: string;
@@ -703,6 +717,7 @@ export class ProductMediaService {
     correlationId: string;
     /** Adds an extra photo instead of replacing the cover. */
     gallery?: boolean;
+    actorType?: 'seller_user' | 'staff';
   }): Promise<{ outcome: AttachOutcome; imageUrl?: string; mediaId?: string }> {
     const gallery = input.gallery === true;
     const id = randomUUID();
@@ -774,7 +789,7 @@ export class ProductMediaService {
         `INSERT INTO platform.audit_events
            (actor_type, actor_id, scope_snapshot, action, outcome, entity_type, entity_id,
             correlation_id, after_data)
-         VALUES ('seller_user', $1, $2, $6, 'SUCCEEDED', 'product', $3, $4, $5)`,
+         VALUES ($7, $1, $2, $6, 'SUCCEEDED', 'product', $3, $4, $5)`,
         [
           input.userId,
           JSON.stringify({ type: 'SELLER', id: input.sellerId }),
@@ -782,6 +797,7 @@ export class ProductMediaService {
           input.correlationId,
           JSON.stringify({ mediaId: id, sha256, bytes: input.bytes.length }),
           gallery ? 'product.gallery_photo_added' : 'product.photo_uploaded',
+          input.actorType ?? 'seller_user',
         ],
       );
       // Publish the files before committing so a committed URL always resolves.

@@ -254,6 +254,98 @@ export class SellerProductGalleryController {
   }
 }
 
+/** Staff add a photo to any product, or choose its cover (owner, 2026-12-11). */
+@Controller('api/v1/admin/products/:productId')
+export class AdminProductPhotosController {
+  public constructor(@Inject(MEDIA_SERVICE) private readonly media: ProductMediaService) {}
+
+  /** Raw image body: replaces the cover. */
+  @Post('image')
+  @HttpCode(201)
+  @RequirePermission('catalog.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.products.photo_add')
+  public async cover(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('productId') productId: string,
+  ) {
+    return this.add(request, productId, 'image');
+  }
+
+  /** Raw image body: adds an extra photo. */
+  @Post('gallery')
+  @HttpCode(201)
+  @RequirePermission('catalog.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.products.photo_add')
+  public async gallery(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('productId') productId: string,
+  ) {
+    return this.add(request, productId, 'gallery');
+  }
+
+  private async add(
+    request: AuthenticatedRequest & CorrelatedRequest,
+    productId: string,
+    target: 'image' | 'gallery',
+  ) {
+    const { sellerId, userId } = await this.staffFor(request, productId);
+    const normalized = await uploadedImage(request.body);
+    const result = await this.media.attach({
+      productId,
+      sellerId,
+      userId,
+      bytes: normalized.large,
+      smallBytes: normalized.small,
+      image: WEBP,
+      correlationId: request.correlationId,
+      gallery: target === 'gallery',
+      actorType: 'staff',
+    });
+    if (result.outcome === 'NOT_FOUND') throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    if (result.outcome === 'SELLER_NOT_APPROVED') throw new SafeApplicationError('FORBIDDEN');
+    if (result.outcome === 'LIMIT_REACHED') throw new SafeApplicationError('PHOTO_LIMIT_REACHED');
+    return { productId, photo: { id: result.mediaId ?? null, url: result.imageUrl } };
+  }
+
+  @Post('gallery/:mediaId/cover')
+  @HttpCode(200)
+  @RequirePermission('catalog.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.products.photo_add')
+  public async makeCover(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('productId') productId: string,
+    @Param('mediaId') mediaId: string,
+  ) {
+    const { sellerId, userId } = await this.staffFor(request, productId);
+    if (!UuidSchema.safeParse(mediaId).success) {
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    }
+    const imageUrl = await this.media.makeCover({
+      productId,
+      mediaId,
+      sellerId,
+      userId,
+      correlationId: request.correlationId,
+      actorType: 'staff',
+    });
+    if (imageUrl === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { productId, imageUrl };
+  }
+
+  private async staffFor(request: AuthenticatedRequest, productId: string) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'staff' || principal.scope.type !== 'GLOBAL') {
+      throw new SafeApplicationError('FORBIDDEN');
+    }
+    if (!UuidSchema.safeParse(productId).success) {
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    }
+    const sellerId = await this.media.productOwner(productId);
+    if (sellerId === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    return { sellerId, userId: principal.userId };
+  }
+}
+
 /** The approved seller's square store logo (raw image body, at most 5 MiB). */
 @Controller('api/v1/seller/logo')
 export class SellerLogoController {

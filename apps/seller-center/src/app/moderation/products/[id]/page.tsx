@@ -8,6 +8,8 @@ import { ModerationGallery } from '@/components/moderation-gallery';
 import { ProductReviewForm } from '@/components/product-forms';
 import { OptionList, SpecList, written } from '@/components/product-workspace';
 import { getReviewSubmission } from '@/lib/api';
+import { getCategories } from '@/lib/admin';
+import { AdminProductEditor } from '@/components/admin-product-editor';
 import { accessToken } from '@/lib/session';
 import { localAccountsEnabled } from '@/lib/security';
 import { href, lang, localeFrom, localized, money, type SearchParams } from '@/lib/i18n';
@@ -31,6 +33,26 @@ export default async function ProductInspection({
     .then((submission) => ({ submission, error: undefined }))
     .catch((error: unknown) => ({ submission: undefined, error }));
   const s = result.submission;
+  // Staff edit everything on a published product (owner, 2026-12-11).
+  const editable = s?.status === 'APPROVED' && s.productId ? s.productId : null;
+  const listed = editable
+    ? ((await getCategories(token).catch(() => null))?.items ?? [])
+        .filter((c) => c.status === 'ACTIVE' && c.restrictionClass === 'STANDARD')
+        .map((c) => ({
+          id: c.id,
+          title:
+            locale === 'ar'
+              ? c.title.ar
+              : locale === 'en'
+                ? (c.title.en ?? c.title.fr)
+                : c.title.fr,
+        }))
+    : [];
+  // The product's own category always stays a choice, so saving never moves it silently.
+  const categories =
+    s && editable && !listed.some((c) => c.id === s.category.id)
+      ? [{ id: s.category.id, title: localized(s.category.title, locale) }, ...listed]
+      : listed;
   const tr = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
   const t = productsCopy[locale];
   const photos = s
@@ -110,6 +132,26 @@ export default async function ProductInspection({
                     title={t.optionsReview}
                   />
                 </details>
+              )}
+              {editable && categories.length > 0 && (
+                <section className="panel" aria-labelledby="admin-edit-product">
+                  <h2 id="admin-edit-product">
+                    {tr('Modifier le produit', 'تعديل المنتج', 'Edit the product')}
+                  </h2>
+                  <p className="muted">
+                    {tr(
+                      'Vos changements sont publiés tout de suite et enregistrés au journal ; la boutique les voit dans ses produits.',
+                      'تُنشر تعديلاتك فورًا وتُسجَّل في السجل؛ يراها المتجر في منتجاته.',
+                      'Your changes are published at once and recorded in the audit log; the shop sees them in its products.',
+                    )}
+                  </p>
+                  <AdminProductEditor
+                    locale={locale}
+                    productId={editable}
+                    submission={s}
+                    categories={categories}
+                  />
+                </section>
               )}
             </div>
             <aside className="moderation-decision">
@@ -198,14 +240,14 @@ export default async function ProductInspection({
                 </p>
                 <Link
                   className="button secondary"
-                  href={`${href(`/admin/sellers/${s.sellerId}`, locale)}#offers`}
+                  href={`${href(`/admin/sellers/${s.sellerId}`, locale)}&tab=products`}
                 >
                   {tr('Gérer les offres', 'إدارة العروض', 'Manage offers')}
                 </Link>
                 {s.productId && (
                   <Link
                     className="button secondary"
-                    href={`${href(`/admin/sellers/${s.sellerId}`, locale)}#products`}
+                    href={`${href(`/admin/sellers/${s.sellerId}`, locale)}&tab=products`}
                   >
                     {tr(
                       'Gérer le produit et les photos',

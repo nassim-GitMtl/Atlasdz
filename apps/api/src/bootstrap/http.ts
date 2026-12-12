@@ -97,6 +97,9 @@ export async function createApiApplication(
     '/api/v1/seller/products/:productId/gallery',
     '/api/v1/seller/product-submissions/:submissionId/photos',
     '/api/v1/seller/logo',
+    // Staff adding a product's photo from Admin (owner, 2026-12-11).
+    '/api/v1/admin/products/:productId/image',
+    '/api/v1/admin/products/:productId/gallery',
   ]) {
     app.use(
       path,

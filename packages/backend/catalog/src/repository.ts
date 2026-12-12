@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import {
+  AdminEditProductInputSchema,
+  type AdminEditProductInput,
   CatalogCategoryListSchema,
   CatalogProductListSchema,
   CatalogCategorySchema,
@@ -781,6 +783,94 @@ export class PostgresCatalogRepository {
       const submission = await submissionById(client, UuidSchema.parse(result.rows[0]?.id));
       await recordSubmission(client, submission, context, false);
       return submission;
+    });
+  }
+
+  /**
+   * Staff edit a published product (owner, 2026-12-11): names, descriptions, category and
+   * characteristics. The shop's latest approved version follows, so its next change starts
+   * from what staff wrote. Recorded as staff, with the text before and after.
+   */
+  public async staffEditProduct(
+    productId: string,
+    input: AdminEditProductInput,
+    context: CatalogWriteContext,
+  ): Promise<{ productId: string; slug: string }> {
+    UuidSchema.parse(productId);
+    UuidSchema.parse(context.actorUserId);
+    CorrelationIdSchema.parse(context.correlationId);
+    const data = AdminEditProductInputSchema.parse(input);
+    return transaction(this.pool, async (client) => {
+      const before = await client.query<{
+        slug: string;
+        title_fr: string;
+        title_ar: string;
+        title_en: string | null;
+        description_fr: string;
+        description_ar: string;
+        description_en: string | null;
+        category_id: string;
+        specs: unknown;
+      }>(
+        `SELECT slug,title_fr,title_ar,title_en,description_fr,description_ar,description_en,
+           category_id,specs FROM catalog.products WHERE id=$1 FOR UPDATE`,
+        [productId],
+      );
+      const row = before.rows[0];
+      if (!row) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
+      // A new category must be open to sellers; keeping the current one is always allowed.
+      if (data.categoryId !== row.category_id) {
+        const category = await client.query<{ ok: boolean }>(
+          `SELECT status='ACTIVE' AND moderation_status='APPROVED' AND restriction_class='STANDARD' AS ok
+           FROM catalog.categories WHERE id=$1 FOR SHARE`,
+          [data.categoryId],
+        );
+        if (!category.rows[0]?.ok) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
+      }
+      const values = [
+        data.titleFr,
+        data.titleAr,
+        data.titleEn ?? null,
+        data.descriptionFr,
+        data.descriptionAr,
+        data.descriptionEn ?? null,
+        data.categoryId,
+        JSON.stringify(data.specs),
+      ];
+      await client.query(
+        `UPDATE catalog.products SET title_fr=$2,title_ar=$3,title_en=$4,description_fr=$5,
+           description_ar=$6,description_en=$7,category_id=$8,specs=$9::jsonb WHERE id=$1`,
+        [productId, ...values],
+      );
+      await client.query(
+        `UPDATE catalog.product_submissions SET title_fr=$2,title_ar=$3,title_en=$4,
+           description_fr=$5,description_ar=$6,description_en=$7,category_id=$8,specs=$9::jsonb,
+           row_version=row_version+1
+         WHERE id=(SELECT id FROM catalog.product_submissions
+                   WHERE product_id=$1 AND status='APPROVED'
+                   ORDER BY reviewed_at DESC NULLS LAST, created_at DESC LIMIT 1)`,
+        [productId, ...values],
+      );
+      await client.query(
+        `INSERT INTO platform.audit_events
+           (actor_type,actor_id,scope_snapshot,action,outcome,entity_type,entity_id,
+            correlation_id,before_data,after_data)
+         VALUES ('staff',$1,'{"type":"GLOBAL"}'::jsonb,'product.edited_by_staff','SUCCEEDED',
+           'product',$2,$3,$4,$5)`,
+        [
+          context.actorUserId,
+          productId,
+          context.correlationId,
+          JSON.stringify({
+            title: { fr: row.title_fr, ar: row.title_ar, en: row.title_en },
+            description: { fr: row.description_fr, ar: row.description_ar, en: row.description_en },
+            categoryId: row.category_id,
+            specs: row.specs,
+          }),
+          JSON.stringify(data),
+        ],
+      );
+      return { productId, slug: row.slug };
     });
   }
 

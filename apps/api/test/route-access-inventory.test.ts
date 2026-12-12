@@ -104,6 +104,7 @@ describe('route access inventory', () => {
       'AdminOffersController.terms:permission-protected',
       'AdminProductsController.catalogProducts:permission-protected',
       'AdminProductsController.detail:permission-protected',
+      'AdminProductsController.edit:permission-protected',
       'AdminProductsController.list:permission-protected',
       'AdminProductsController.review:permission-protected',
       'AdminQuestionsController.hide:permission-protected',
