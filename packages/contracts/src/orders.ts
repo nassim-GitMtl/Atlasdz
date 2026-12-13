@@ -197,6 +197,8 @@ export const SellerOrderSnapshotSchema = z
       })
       .strict()
       .optional(),
+    /** The shop's free shipping applied (owner, 2026-12-12): shippingFeeMinor is 0. */
+    freeShipping: z.literal(true).optional(),
   })
   .strict();
 export const CheckoutQuoteSchema = z

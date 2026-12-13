@@ -9,6 +9,20 @@
 On "continue": do the first unchecked non-owner step, tick it, commit, push.
 **[owner]** items wait for the owner: never fake them.
 
+## Shipping + customer redesign (owner, 2026-12-12)
+
+Decisions in memory: shipping-choices, order-client-confirmation. Canvas approved: claude.ai/artifact/NDfjGJBBAqaw2ay9QXtjkH ("use it").
+
+- [x] Phones + phone-friendly forms (fc661a5, Supabase 000088)
+- [x] S1 Free shipping « dès X DA » (Supabase 000089)
+- [ ] S2 Courier chosen by the shop at acceptance + default courier; client picks home/office only
+- [ ] R1 Header (2 rows: deliver-to, category search, account, orders, cart; rayons bar)
+- [ ] R2 Home rows (tiles, recently viewed, promotions, best sellers; COD banner)
+- [ ] R3 Product page (gallery, specs table, buy box: delivery price/date, courier, sold by)
+- [ ] R4 Search filters sidebar + sort
+- [ ] R5 Cart (per-shop delivery line, saved for later, summary)
+- [ ] R6 Store page, R7 Account + footer, R8 phone product (sticky buy bar)
+
 ## Done
 
 - [x] Couriers: Yalidine/EcoTrack parcels, status sync, stop desk (000050–53)

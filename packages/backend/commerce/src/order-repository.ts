@@ -24,6 +24,8 @@ import {
   type SellerRejectionReason,
   type SetSellerDeliveryRateInput,
   CUSTOMER_CONFIRMATION_HOURS,
+  FreeShippingSchema,
+  type FreeShipping,
 } from '@atlas/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { readCartSnapshot } from './cart-repository.js';
@@ -329,8 +331,25 @@ async function lockedTerms(
         ? await resolveSellerStopDesk(client, group.sellerId, destinationId)
         : await resolveSellerDeliveryRate(client, group.sellerId, destinationId);
     if (!rate?.enabled) throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
-    group.shippingFeeMinor = rate.shippingFeeMinor;
-    group.totalMinor = group.itemsSubtotalMinor + rate.shippingFeeMinor;
+    // The shop's free shipping « dès X DA » (owner, 2026-12-12): its fee is 0 once reached.
+    const free = await client.query<{ ok: boolean }>(
+      `SELECT $2::bigint >= fs.min_subtotal_minor
+         AND (fs.modes = 'BOTH' OR fs.modes = $3)
+         AND (cardinality(fs.wilaya_ids) = 0 OR $4::uuid = ANY(fs.wilaya_ids)) AS ok
+       FROM sellers.free_shipping fs WHERE fs.seller_id = $1 AND fs.enabled`,
+      [
+        group.sellerId,
+        group.itemsSubtotalMinor,
+        mode === 'STOP_DESK' ? 'DESK' : 'HOME',
+        rate.destination.kind === 'WILAYA'
+          ? rate.destination.id
+          : (rate.destination.wilaya?.id ?? null),
+      ],
+    );
+    const freeShipping = free.rows[0]?.ok === true;
+    const fee = freeShipping ? 0 : rate.shippingFeeMinor;
+    group.shippingFeeMinor = fee;
+    group.totalMinor = group.itemsSubtotalMinor + fee;
     group.deliveryRate = {
       id: rate.id,
       version: rate.version,
@@ -340,6 +359,7 @@ async function lockedTerms(
       // Last, as in the snapshot schema (quotes compare as JSON); absent for home delivery.
       ...(mode === 'STOP_DESK' ? { mode: 'STOP_DESK' as const } : {}),
     };
+    if (freeShipping) group.freeShipping = true;
   }
   // The seller's legal identity at quote time, printed on the order summary (law 18-05).
   const legal = await client.query<{ id: string; legal: SellerOrderSnapshot['sellerLegal'] }>(
@@ -1203,6 +1223,75 @@ export class PostgresOrderRepository {
     const order = await readOrder(this.pool, input.customerId, input.orderId);
     if (!order) throw new OrderWriteError('ORDER_NOT_FOUND');
     return order;
+  }
+
+  /** A shop's free shipping (owner, 2026-12-12); off when never set. */
+  async getFreeShipping(sellerId: string): Promise<FreeShipping> {
+    UuidSchema.parse(sellerId);
+    const row = await this.pool.query<{
+      enabled: boolean;
+      min: string;
+      modes: 'BOTH' | 'HOME' | 'DESK';
+      wilaya_ids: string[];
+    }>(
+      `SELECT enabled, min_subtotal_minor AS min, modes, wilaya_ids
+       FROM sellers.free_shipping WHERE seller_id = $1`,
+      [sellerId],
+    );
+    const found = row.rows[0];
+    return found
+      ? {
+          enabled: found.enabled,
+          minSubtotalMinor: Number(found.min),
+          modes: found.modes,
+          wilayaIds: found.wilaya_ids,
+        }
+      : { enabled: false, minSubtotalMinor: 0, modes: 'BOTH', wilayaIds: [] };
+  }
+
+  async setFreeShipping(
+    sellerId: string,
+    input: FreeShipping,
+    actor: { type: 'seller_user' | 'staff'; id: string },
+    correlationId: string,
+  ): Promise<FreeShipping> {
+    UuidSchema.parse(sellerId);
+    const data = FreeShippingSchema.parse(input);
+    CorrelationIdSchema.parse(correlationId);
+    return transaction(this.pool, async (client) => {
+      const wilayas = [...new Set(data.wilayaIds)];
+      if (wilayas.length > 0) {
+        const known = await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM locations.wilayas WHERE id = ANY($1::uuid[])',
+          [wilayas],
+        );
+        if (known.rows[0]?.n !== wilayas.length) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      }
+      await client.query(
+        `INSERT INTO sellers.free_shipping (seller_id, enabled, min_subtotal_minor, modes, wilaya_ids)
+         VALUES ($1, $2, $3, $4, $5::uuid[])
+         ON CONFLICT (seller_id) DO UPDATE SET enabled = EXCLUDED.enabled,
+           min_subtotal_minor = EXCLUDED.min_subtotal_minor, modes = EXCLUDED.modes,
+           wilaya_ids = EXCLUDED.wilaya_ids, updated_at = clock_timestamp()`,
+        [sellerId, data.enabled, data.minSubtotalMinor, data.modes, wilayas],
+      );
+      await client.query(
+        `INSERT INTO platform.audit_events
+           (actor_type,actor_id,scope_snapshot,action,outcome,entity_type,entity_id,correlation_id,after_data)
+         VALUES ($1,$2,$3,'seller.free_shipping_set','SUCCEEDED','seller',$4,$5,$6)`,
+        [
+          actor.type,
+          actor.id,
+          JSON.stringify(
+            actor.type === 'staff' ? { type: 'GLOBAL' } : { type: 'SELLER', id: sellerId },
+          ),
+          sellerId,
+          correlationId,
+          JSON.stringify(data),
+        ],
+      );
+      return { ...data, wilayaIds: wilayas };
+    });
   }
 
   async expireDue(): Promise<number> {

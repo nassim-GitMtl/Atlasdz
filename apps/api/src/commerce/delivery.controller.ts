@@ -7,6 +7,7 @@ import {
   SellerDeliveryRateSchema,
   SetSellerDeliveryRateInputSchema,
   UuidSchema,
+  FreeShippingSchema,
 } from '@atlas/contracts';
 import {
   Body,
@@ -119,6 +120,31 @@ export class SellerDeliveryController {
       ),
     }));
   }
+  /** « Livraison gratuite dès X DA » (owner, 2026-12-12). Declared before :destinationId. */
+  @Get('free-shipping')
+  @RequirePermission('delivery.read')
+  @RateLimited('authenticated', 'commerce.seller_delivery.read')
+  async freeShipping(@Req() req: Request) {
+    const actor = seller(req);
+    return mapped(async () => this.orders.getFreeShipping(actor.sellerId));
+  }
+  @Post('free-shipping')
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_delivery.write')
+  async setFreeShipping(@Req() req: Request, @Body() body: unknown) {
+    const actor = seller(req);
+    const input = FreeShippingSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      this.orders.setFreeShipping(
+        actor.sellerId,
+        input.data,
+        { type: 'seller_user', id: actor.actorId },
+        req.correlationId,
+      ),
+    );
+  }
   @Post(':destinationId')
   @HttpCode(200)
   @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
@@ -150,6 +176,31 @@ export class SellerDeliveryController {
 @Controller('api/v1/admin/sellers/:sellerId/delivery')
 export class AdminDeliveryController {
   constructor(@Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort) {}
+  /** Staff set a shop's free shipping too (admin edits everything on shops). */
+  @Post('free-shipping')
+  @HttpCode(200)
+  @RequirePermission('delivery.admin', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.seller_delivery.write')
+  async setFreeShipping(
+    @Req() req: Request,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const p = getRequestPrincipal(req);
+    if (p.actorType !== 'staff' || p.scope.type !== 'GLOBAL')
+      throw new SafeApplicationError('FORBIDDEN');
+    const shop = UuidSchema.safeParse(sellerId);
+    const input = FreeShippingSchema.safeParse(body);
+    if (!shop.success || !input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      this.orders.setFreeShipping(
+        shop.data,
+        input.data,
+        { type: 'staff', id: p.userId },
+        req.correlationId,
+      ),
+    );
+  }
   @Post(':destinationId')
   @HttpCode(200)
   @RequirePermission('delivery.admin', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })

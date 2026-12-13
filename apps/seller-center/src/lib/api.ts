@@ -46,6 +46,8 @@ import {
   CourierStopDeskSchema,
   type ConnectCourierInput,
   type CourierProvider,
+  FreeShippingSchema,
+  type FreeShipping,
 } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
@@ -195,6 +197,11 @@ export const listDeliveryDestinations = (token: string) =>
     z.object({ items: DeliveryDestinationSchema.array().max(2000) }).strict(),
     token,
   );
+/** « Livraison gratuite dès X DA » (owner, 2026-12-12). */
+export const getFreeShipping = (token: string) =>
+  request('/api/v1/seller/delivery/free-shipping', FreeShippingSchema, token);
+export const setFreeShipping = (token: string, input: FreeShipping) =>
+  request('/api/v1/seller/delivery/free-shipping', FreeShippingSchema, token, input);
 export const listDeliveryRates = (token: string) =>
   request(
     '/api/v1/seller/delivery',

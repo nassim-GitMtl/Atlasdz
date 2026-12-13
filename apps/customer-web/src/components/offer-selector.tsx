@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useHidden } from './hidden-context';
 import { PromoPrice } from './promo-price';
-import { AutoDiscountNote } from './auto-discount';
+import { AutoDiscountNote, FreeShippingNote } from './auto-discount';
 import { VerifiedBadge } from './verified-badge';
 import { ShopWhatsapp } from './shop-whatsapp';
 
@@ -210,6 +210,13 @@ export function OfferSelector({
           <AutoDiscountNote
             discount={selected.autoDiscount}
             priceMinor={selected.priceMinor}
+            sellerName={selected.seller.name}
+            locale={locale}
+          />
+        )}
+        {selected.freeShipping && (
+          <FreeShippingNote
+            free={selected.freeShipping}
             sellerName={selected.seller.name}
             locale={locale}
           />

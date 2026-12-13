@@ -2,6 +2,7 @@ import { liveCheckoutEnabled } from '@/lib/orders-copy';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
+import { FreeShippingForm } from '@/components/free-shipping-form';
 import { ServiceState } from '@/components/states';
 import { DeliveryRateForm } from '@/components/delivery-rate-form';
 import { DeliveryCoverage } from '@/components/delivery-coverage';
@@ -11,6 +12,7 @@ import {
   listCouriers,
   listDeliveryDestinations,
   listDeliveryRates,
+  getFreeShipping,
   getPickup,
 } from '@/lib/api';
 import { CourierAccounts } from '@/components/courier-forms';
@@ -46,6 +48,8 @@ export default async function Delivery({
       error: undefined,
     }))
     .catch((error: unknown) => ({ destinations: undefined, rates: undefined, error }));
+  // Optional: the free-shipping card hides when it cannot be read.
+  const freeShipping = await getFreeShipping(token).catch(() => null);
   const wilayas = [
     ...new Map(
       (result.destinations ?? []).flatMap((d) =>
@@ -111,6 +115,16 @@ export default async function Delivery({
           'Default delivery prices are already filled in and switched on for your wilayas (home, office where available, delay). Change or switch off those that do not suit you; your changes are kept.',
         )}
       </p>
+      {freeShipping && (
+        <FreeShippingForm
+          locale={locale}
+          current={freeShipping}
+          wilayas={wilayas.map((w) => ({
+            id: w.id,
+            label: `${w.code} ${localized(w.name, locale)}`,
+          }))}
+        />
+      )}
       {pickup && result.destinations && (
         <PickupForm
           locale={locale}

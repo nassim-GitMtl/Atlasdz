@@ -49,7 +49,14 @@ export default async function CheckoutPage({
           ? [
               [
                 line.offer.seller.id,
-                { id: line.offer.seller.id, name: line.offer.seller.name },
+                {
+                  id: line.offer.seller.id,
+                  name: line.offer.seller.name,
+                  // This shop's items, for its free shipping « dès X DA » (2026-12-12).
+                  subtotalMinor: lines
+                    .filter((other) => other.offer?.seller.id === line.offer?.seller.id)
+                    .reduce((sum, other) => sum + (other.lineSubtotalMinor ?? 0), 0),
+                },
               ] as const,
             ]
           : [],

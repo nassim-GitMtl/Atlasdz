@@ -125,7 +125,11 @@ export function SellerSummary({
         <div>
           <dt>{t.shipping}</dt>
           <dd>
-            <bdi>{formatMoney(snapshot.shippingFeeMinor, locale)}</bdi>
+            {snapshot.freeShipping ? (
+              lang(locale, 'Gratuite', 'مجاني', 'Free')
+            ) : (
+              <bdi>{formatMoney(snapshot.shippingFeeMinor, locale)}</bdi>
+            )}
           </dd>
         </div>
         {snapshot.discount && (

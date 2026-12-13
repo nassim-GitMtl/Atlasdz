@@ -71,3 +71,46 @@ export function AutoDiscountNote({
     </div>
   );
 }
+
+/** « Livraison gratuite dès X DA » on a shop's offer (owner, 2026-12-12). */
+export function FreeShippingNote({
+  free,
+  sellerName,
+  locale,
+}: {
+  readonly free: {
+    minSubtotalMinor: number;
+    modes: 'BOTH' | 'HOME' | 'DESK';
+    someWilayas: boolean;
+  };
+  readonly sellerName: string;
+  readonly locale: Locale;
+}) {
+  const where =
+    free.modes === 'HOME'
+      ? lang(locale, ' (à domicile)', ' (إلى المنزل)', ' (home delivery)')
+      : free.modes === 'DESK'
+        ? lang(locale, ' (au bureau)', ' (في المكتب)', ' (office pickup)')
+        : '';
+  return (
+    <div className="free-shipping-note" role="note">
+      <strong>
+        {free.minSubtotalMinor > 0
+          ? lang(
+              locale,
+              `Livraison gratuite dès ${formatMoney(free.minSubtotalMinor, locale)}`,
+              `توصيل مجاني ابتداءً من ${formatMoney(free.minSubtotalMinor, locale)}`,
+              `Free shipping from ${formatMoney(free.minSubtotalMinor, locale)}`,
+            )
+          : lang(locale, 'Livraison gratuite', 'توصيل مجاني', 'Free shipping')}
+        {where}
+      </strong>
+      <span>
+        {lang(locale, 'chez', 'لدى', 'at')} {sellerName}
+        {free.someWilayas
+          ? lang(locale, ' · dans certaines wilayas', ' · في بعض الولايات', ' · in some wilayas')
+          : ''}
+      </span>
+    </div>
+  );
+}

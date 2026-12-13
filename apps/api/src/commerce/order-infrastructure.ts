@@ -33,6 +33,8 @@ export type OrderRepositoryPort = Pick<
   | 'processSellerOrder'
   | 'confirmDelivery'
   | 'confirmForCustomer'
+  | 'getFreeShipping'
+  | 'setFreeShipping'
   | 'answerConfirmation'
   | 'listDestinations'
   | 'sellerFees'

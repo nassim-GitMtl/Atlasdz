@@ -223,7 +223,11 @@ export function OrderDocument({
               {lang(locale, 'Livraison', 'التوصيل', 'Delivery')}
             </th>
             <td>
-              <bdi>{formatMoney(snapshot.shippingFeeMinor, locale)}</bdi>
+              {snapshot.freeShipping ? (
+                lang(locale, 'Gratuite', 'مجاني', 'Free')
+              ) : (
+                <bdi>{formatMoney(snapshot.shippingFeeMinor, locale)}</bdi>
+              )}
             </td>
           </tr>
           <tr className="order-document__total">

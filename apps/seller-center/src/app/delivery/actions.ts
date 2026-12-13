@@ -19,6 +19,7 @@ import {
   removeCourier,
   setDeliveryRate,
   setPickup,
+  setFreeShipping,
 } from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
@@ -272,6 +273,46 @@ export async function savePickupAction(_state: PickupState, form: FormData): Pro
     await setPickup(token, communeId.data);
   } catch (error) {
     return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/delivery');
+  return { done: true };
+}
+
+export interface FreeShippingState {
+  readonly error?: 'invalid' | 'csrf' | 'unauthorized' | 'unavailable';
+  readonly done?: boolean;
+}
+
+/** « Livraison gratuite dès X DA » (owner, 2026-12-12): on/off, amount, home/office, wilayas. */
+export async function freeShippingAction(
+  _state: FreeShippingState,
+  form: FormData,
+): Promise<FreeShippingState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const enabled = form.get('enabled') === 'on';
+  const amount = String(form.get('min') ?? '').trim();
+  const minSubtotalMinor = amount === '' ? (enabled ? undefined : 0) : moneyToMinor(amount);
+  const modes = String(form.get('modes') ?? 'BOTH');
+  const everywhere = form.get('where') !== 'some';
+  const wilayaIds = everywhere ? [] : form.getAll('wilaya').map(String);
+  if (
+    minSubtotalMinor === undefined ||
+    (modes !== 'BOTH' && modes !== 'HOME' && modes !== 'DESK') ||
+    (!everywhere && wilayaIds.length === 0)
+  )
+    return { error: 'invalid' };
+  try {
+    await setFreeShipping(token, { enabled, minSubtotalMinor, modes, wilayaIds });
+  } catch (error) {
+    return {
+      error:
+        error instanceof SellerApiError && error.code === 'unauthorized'
+          ? 'unauthorized'
+          : 'unavailable',
+    };
   }
   revalidatePath('/delivery');
   return { done: true };

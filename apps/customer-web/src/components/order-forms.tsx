@@ -62,6 +62,8 @@ type Fee = {
   deliveryDays?: DeliveryDays | null;
   /** Present only when the seller offers stop desk in the commune's wilaya. */
   stopDeskFeeMinor?: number | null;
+  /** The shop's free shipping when the commune qualifies (owner, 2026-12-12). */
+  freeShipping?: { minSubtotalMinor: number; modes: 'BOTH' | 'HOME' | 'DESK' };
 };
 
 export function OrderForm({
@@ -89,7 +91,11 @@ export function OrderForm({
   /** Pre-order items in the cart: the buyer must accept this delivery window. */
   readonly preorder?: { readonly min: number; readonly max: number } | null;
   /** Sellers in the cart: their delivery fee to the chosen commune is shown before review. */
-  readonly sellers?: readonly { readonly id: string; readonly name: string }[];
+  readonly sellers?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly subtotalMinor?: number;
+  }[];
   /**
    * One-page checkout: the cart beside the fields, the total with delivery and the button that
    * places the order at once (no separate review step).
@@ -180,8 +186,23 @@ export function OrderForm({
   const shopFee = (sellerId: string): number | null => {
     const fee = feeOf(sellerId);
     if (!fee) return null;
-    if (chosenMode === 'STOP_DESK') return fee.stopDeskFeeMinor ?? null;
-    return fee.available ? fee.shippingFeeMinor : null;
+    const base =
+      chosenMode === 'STOP_DESK'
+        ? (fee.stopDeskFeeMinor ?? null)
+        : fee.available
+          ? fee.shippingFeeMinor
+          : null;
+    // Free shipping once this shop's items reach its amount (the quote applies it too).
+    const free = fee.freeShipping;
+    const subtotal = sellers.find((seller) => seller.id === sellerId)?.subtotalMinor ?? 0;
+    if (
+      base !== null &&
+      free &&
+      subtotal >= free.minSubtotalMinor &&
+      (free.modes === 'BOTH' || free.modes === (chosenMode === 'STOP_DESK' ? 'DESK' : 'HOME'))
+    )
+      return 0;
+    return base;
   };
   const byCourier = (sellerId: string) => {
     const choice = parcels[sellerId];
@@ -312,7 +333,11 @@ export function OrderForm({
                         <span>{seller.name}</span>
                         <strong>
                           {fee?.available && fee.shippingFeeMinor !== null ? (
-                            <bdi>{formatMoney(fee.shippingFeeMinor, locale)}</bdi>
+                            shopFee(seller.id) === 0 && fee.freeShipping ? (
+                              lang(locale, 'Gratuite', 'مجاني', 'Free')
+                            ) : (
+                              <bdi>{formatMoney(fee.shippingFeeMinor, locale)}</bdi>
+                            )
                           ) : (
                             c.unavailable
                           )}

@@ -2055,3 +2055,17 @@ select {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* « Livraison gratuite dès X DA » (owner, 2026-12-12). */
+.free-shipping-note {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e7f6ec;
+  color: #0f5f37;
+  font-size: 0.9rem;
+}
+.selected-offer > .free-shipping-note {
+  display: grid;
+}

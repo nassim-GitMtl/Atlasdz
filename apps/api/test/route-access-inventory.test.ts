@@ -98,6 +98,7 @@ describe('route access inventory', () => {
 
     assert.deepEqual(inventory.sort(), [
       'AdminDeliveryController.set:permission-protected',
+      'AdminDeliveryController.setFreeShipping:permission-protected',
       'AdminOffersController.approve:permission-protected',
       'AdminOffersController.list:permission-protected',
       'AdminOffersController.reject:permission-protected',
@@ -159,8 +160,10 @@ describe('route access inventory', () => {
       'SellerCouponsController.create:permission-protected',
       'SellerCouponsController.list:permission-protected',
       'SellerCouponsController.setActive:permission-protected',
+      'SellerDeliveryController.freeShipping:permission-protected',
       'SellerDeliveryController.list:permission-protected',
       'SellerDeliveryController.set:permission-protected',
+      'SellerDeliveryController.setFreeShipping:permission-protected',
       'SellerOffersController.create:permission-protected',
       'SellerOffersController.get:permission-protected',
       'SellerOffersController.list:permission-protected',

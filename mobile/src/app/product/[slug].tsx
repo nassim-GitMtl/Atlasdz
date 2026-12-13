@@ -216,6 +216,41 @@ export default function ProductScreen() {
                   })()}
                 </Notice>
               ) : null}
+              {offer.freeShipping ? (
+                // « Livraison gratuite dès X DA » (owner, 2026-12-12), applied at checkout.
+                <Notice tone="success">
+                  {(() => {
+                    const f = offer.freeShipping;
+                    const amount = formatMoney(f.minSubtotalMinor, locale);
+                    const where =
+                      f.modes === 'HOME'
+                        ? locale === 'ar'
+                          ? ' (إلى المنزل)'
+                          : locale === 'en'
+                            ? ' (home)'
+                            : ' (à domicile)'
+                        : f.modes === 'DESK'
+                          ? locale === 'ar'
+                            ? ' (في المكتب)'
+                            : locale === 'en'
+                              ? ' (office)'
+                              : ' (au bureau)'
+                          : '';
+                    const some = f.someWilayas
+                      ? locale === 'ar'
+                        ? ' · في بعض الولايات'
+                        : locale === 'en'
+                          ? ' · in some wilayas'
+                          : ' · dans certaines wilayas'
+                      : '';
+                    return locale === 'ar'
+                      ? `توصيل مجاني ابتداءً من ${amount}${where} لدى ${offer.seller.name}${some}`
+                      : locale === 'en'
+                        ? `Free shipping from ${amount}${where} at ${offer.seller.name}${some}`
+                        : `Livraison gratuite dès ${amount}${where} chez ${offer.seller.name}${some}`;
+                  })()}
+                </Notice>
+              ) : null}
               <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push(`/store/${offer.seller.slug}`)}

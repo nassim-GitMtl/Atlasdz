@@ -184,6 +184,18 @@ export const CatalogOfferSchema = z
       })
       .strict()
       .nullish(),
+    /**
+     * The shop's free shipping (owner, 2026-12-12): free from minSubtotalMinor of this shop's
+     * items, on home, office (DESK) or both; someWilayas when only chosen wilayas qualify.
+     */
+    freeShipping: z
+      .object({
+        minSubtotalMinor: z.number().int().min(0),
+        modes: z.enum(['BOTH', 'HOME', 'DESK']),
+        someWilayas: z.boolean(),
+      })
+      .strict()
+      .nullish(),
     /** The option this offer sells (absent for products without options). */
     variantId: UuidSchema.optional(),
     variantLabel: VariantLabelSchema.nullish(),

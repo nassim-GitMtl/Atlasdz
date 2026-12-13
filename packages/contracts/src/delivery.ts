@@ -95,6 +95,14 @@ export const DeliveryFeesSchema = z
             deliveryDays: DeliveryDaysSchema.nullable().optional(),
             /** Stop desk fee in the destination's wilaya; null when not offered. */
             stopDeskFeeMinor: z.number().int().min(0).max(2_000_000_000).nullable().optional(),
+            /** The shop's free shipping, when this destination qualifies (2026-12-12). */
+            freeShipping: z
+              .object({
+                minSubtotalMinor: z.number().int().min(0),
+                modes: z.enum(['BOTH', 'HOME', 'DESK']),
+              })
+              .strict()
+              .optional(),
           })
           .strict(),
       )
@@ -102,3 +110,17 @@ export const DeliveryFeesSchema = z
   })
   .strict();
 export type DeliveryFees = z.infer<typeof DeliveryFeesSchema>;
+
+/**
+ * A shop's free shipping (owner, 2026-12-12): « Livraison gratuite dès X DA » on home delivery,
+ * office (stop desk) delivery or both, in every wilaya (empty list) or chosen ones.
+ */
+export const FreeShippingSchema = z
+  .object({
+    enabled: z.boolean(),
+    minSubtotalMinor: z.number().int().min(0).max(2_000_000_000),
+    modes: z.enum(['BOTH', 'HOME', 'DESK']),
+    wilayaIds: z.array(UuidSchema).max(69),
+  })
+  .strict();
+export type FreeShipping = z.infer<typeof FreeShippingSchema>;

@@ -348,6 +348,23 @@ export class PostgresDeliveryRepository {
         const desk = await resolveSellerStopDesk(this.pool, UuidSchema.parse(sellerId), id);
         // Only when offered (older clients see the same reply as before).
         const stopDesk = desk ? { stopDeskFeeMinor: desk.shippingFeeMinor } : {};
+        // The shop's free shipping when this destination qualifies (owner, 2026-12-12).
+        const wilayaId =
+          destination.kind === 'WILAYA' ? destination.id : (destination.wilaya?.id ?? null);
+        const free = await this.pool.query<{ min: string; modes: 'BOTH' | 'HOME' | 'DESK' }>(
+          `SELECT min_subtotal_minor AS min, modes FROM sellers.free_shipping
+           WHERE seller_id = $1 AND enabled
+             AND (cardinality(wilaya_ids) = 0 OR $2::uuid = ANY(wilaya_ids))`,
+          [sellerId, wilayaId],
+        );
+        const freeShipping = free.rows[0]
+          ? {
+              freeShipping: {
+                minSubtotalMinor: Number(free.rows[0].min),
+                modes: free.rows[0].modes,
+              },
+            }
+          : {};
         return rate?.enabled
           ? {
               sellerId,
@@ -355,8 +372,9 @@ export class PostgresDeliveryRepository {
               shippingFeeMinor: rate.shippingFeeMinor,
               deliveryDays: rate.deliveryDays ?? null,
               ...stopDesk,
+              ...freeShipping,
             }
-          : { sellerId, available: false, shippingFeeMinor: null, ...stopDesk };
+          : { sellerId, available: false, shippingFeeMinor: null, ...stopDesk, ...freeShipping };
       }),
     );
   }

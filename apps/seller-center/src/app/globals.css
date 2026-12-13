@@ -1732,3 +1732,30 @@ button[data-sending]::after {
   display: grid;
   gap: 4px;
 }
+.free-shipping__form {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+.free-shipping__form label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.free-shipping__form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border: 1px solid #e3e7ee;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.free-shipping__wilayas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px 12px;
+  width: 100%;
+  max-height: 280px;
+  overflow: auto;
+}

@@ -1670,6 +1670,74 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       [['MERCI10', false, 0]],
     );
 
+    // Free shipping « dès X DA » (owner, 2026-12-12): 0 once the shop's items reach it.
+    {
+      const freeUrl = '/api/v1/seller/delivery/free-shipping';
+      const plainQuote = () =>
+        http()
+          .post('/api/v1/checkout/quotes')
+          .set(bearer(customer))
+          .send({
+            expectedCartVersion: filled.body.version,
+            destinationId: destination.id,
+            deliveryContact: {
+              recipientName: 'Amina B.',
+              phone: '+213555000000',
+              addressLine: '12 rue des Oliviers',
+              city: 'Tlemcen',
+            },
+          })
+          .expect(201);
+      assert.equal((await http().get(freeUrl).set(bearer(seller)).expect(200)).body.enabled, false);
+      await http()
+        .post(freeUrl)
+        .set(bearer(seller))
+        .send({ enabled: true, minSubtotalMinor: -1, modes: 'BOTH', wilayaIds: [] })
+        .expect(422);
+      await http()
+        .post(freeUrl)
+        .set(bearer(seller))
+        .send({ enabled: true, minSubtotalMinor: 500000, modes: 'BOTH', wilayaIds: [] })
+        .expect(200);
+      const free = await plainQuote();
+      assert.equal(free.body.sellers[0].shippingFeeMinor, 0);
+      assert.equal(free.body.sellers[0].freeShipping, true);
+      assert.equal(free.body.totalMinor, 2 * 450000);
+      const fees = await http()
+        .get(
+          `/api/v1/delivery/fees?destinationId=${destination.id}&sellerIds=${offer.body.sellerId}`,
+        )
+        .expect(200);
+      assert.deepEqual(fees.body.items[0].freeShipping, {
+        minSubtotalMinor: 500000,
+        modes: 'BOTH',
+      });
+      const product = await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200);
+      assert.deepEqual(product.body.offers[0].freeShipping, {
+        minSubtotalMinor: 500000,
+        modes: 'BOTH',
+        someWilayas: false,
+      });
+      // Not reached, or office only: the shop's usual price.
+      await http()
+        .post(freeUrl)
+        .set(bearer(seller))
+        .send({ enabled: true, minSubtotalMinor: 1000000, modes: 'BOTH', wilayaIds: [] })
+        .expect(200);
+      assert.equal((await plainQuote()).body.sellers[0].shippingFeeMinor, 60000);
+      await http()
+        .post(freeUrl)
+        .set(bearer(seller))
+        .send({ enabled: true, minSubtotalMinor: 0, modes: 'DESK', wilayaIds: [] })
+        .expect(200);
+      assert.equal((await plainQuote()).body.sellers[0].shippingFeeMinor, 60000);
+      await http()
+        .post(freeUrl)
+        .set(bearer(seller))
+        .send({ enabled: false, minSubtotalMinor: 0, modes: 'BOTH', wilayaIds: [] })
+        .expect(200);
+    }
+
     // The courier note is optional and single-line.
     await http()
       .post('/api/v1/checkout/quotes')

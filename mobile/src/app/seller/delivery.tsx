@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { FreeShippingCard } from '@/components/free-shipping-card';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
@@ -68,6 +69,7 @@ export default function DeliveryScreen() {
   return (
     <Screen refreshing={rates.loading && !!rates.data} onRefresh={reload}>
       <Text style={text.muted}>{t.delivery.intro}</Text>
+      <FreeShippingCard />
       <LoadState
         loading={(destinations.loading && !destinations.data) || (rates.loading && !rates.data)}
         error={destinations.error ?? rates.error}
