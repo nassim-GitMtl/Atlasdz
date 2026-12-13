@@ -38,8 +38,96 @@ export default async function Account({
     <SiteChrome locale={locale} pathname="/account" searchParams={params}>
       <section className="page-container auth-page">
         <h1>{t.title}</h1>
+        {/* Redesign R7 (canvas approved 2026-12-12): one tile per account area. */}
+        <nav className="account-tiles" aria-label={t.title}>
+          {(
+            [
+              [
+                '/orders',
+                'Vos commandes',
+                'طلباتك',
+                'Your orders',
+                'Suivre, annuler avant acceptation, confirmer la réception',
+                'تتبع، إلغاء قبل القبول، تأكيد الاستلام',
+                'Track, cancel before acceptance, confirm receipt',
+              ],
+              [
+                '/support',
+                'Retours et aide',
+                'الإرجاع والمساعدة',
+                'Returns and help',
+                'Ouvrir une demande sur une commande, suivre vos dossiers',
+                'فتح طلب بخصوص طلبية، متابعة ملفاتك',
+                'Open a request about an order, follow your cases',
+              ],
+              [
+                '/messages',
+                'Messages',
+                'الرسائل',
+                'Messages',
+                'Vos échanges avec les boutiques, commande par commande',
+                'محادثاتك مع المتاجر، طلبًا بطلب',
+                'Your chats with shops, order by order',
+              ],
+              [
+                '/favorites',
+                'Favoris',
+                'المفضلة',
+                'Favourites',
+                'Les produits que vous avez gardés',
+                'المنتجات التي حفظتها',
+                'Products you saved',
+              ],
+              [
+                '/notifications',
+                'Notifications',
+                'الإشعارات',
+                'Notifications',
+                'Toutes les nouvelles de vos commandes',
+                'كل مستجدات طلباتك',
+                'All news about your orders',
+              ],
+              [
+                '#security',
+                'Connexion et sécurité',
+                'الدخول والأمان',
+                'Sign-in and security',
+                'E-mail, téléphone et mot de passe',
+                'البريد والهاتف وكلمة المرور',
+                'Email, phone and password',
+              ],
+              [
+                '/account/blocked',
+                'Boutiques bloquées',
+                'المتاجر المحظورة',
+                'Blocked shops',
+                'Les boutiques que vous ne voulez plus voir',
+                'المتاجر التي لا تريد رؤيتها',
+                'Shops you no longer want to see',
+              ],
+              [
+                '#privacy',
+                'Vos données',
+                'بياناتك',
+                'Your data',
+                'Télécharger vos données ou supprimer le compte',
+                'تنزيل بياناتك أو حذف الحساب',
+                'Download your data or delete the account',
+              ],
+            ] as const
+          ).map(([target, fr, ar, en, bodyFr, bodyAr, bodyEn]) => (
+            <Link
+              key={target}
+              className="account-tile"
+              href={target.startsWith('#') ? target : localizedHref(target, locale)}
+            >
+              <strong>{lang(locale, fr, ar, en)}</strong>
+              <span>{lang(locale, bodyFr, bodyAr, bodyEn)}</span>
+            </Link>
+          ))}
+        </nav>
         <div className="auth-grid">
-          <div className="cart-empty">
+          <div className="cart-empty" id="security">
             <h2>{t.email}</h2>
             {noEmail ? (
               // Ordered with a name and a phone only: the order's private link follows it.
@@ -123,7 +211,7 @@ export default async function Account({
             <h2>{lang(locale, 'Suivi par WhatsApp', 'المتابعة عبر واتساب', 'WhatsApp updates')}</h2>
             <WhatsAppForm locale={locale} optedIn={whatsapp} />
           </div>
-          <div className="cart-empty">
+          <div className="cart-empty" id="privacy">
             <h2>{t.privacyTitle}</h2>
             <p>{t.privacyBody}</p>
             <a className="button button--secondary" href="/account/export" download>

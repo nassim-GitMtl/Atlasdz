@@ -478,7 +478,11 @@ export function SiteChrome({
             );
           })}
         </ul>
-        <div className="footer-main">
+        {/* Redesign R7 (canvas approved 2026-12-12): back to top, then four columns. */}
+        <a className="footer-top" href="#main-content">
+          {lang(locale, 'Retour en haut', 'العودة إلى الأعلى', 'Back to top')}
+        </a>
+        <div className="footer-main footer-main--r7">
           <div>
             <Link className="footer-brand" href={localizedHref('/', locale)}>
               atlas dz
@@ -486,12 +490,32 @@ export function SiteChrome({
             <p>{t.footerScope}</p>
             <InstallApp locale={locale} />
           </div>
-          <nav className="footer-links" aria-label={nav.services}>
+          <nav className="footer-links" aria-label={lang(locale, 'Découvrir', 'اكتشف', 'Discover')}>
+            <strong>
+              {lang(locale, 'Découvrir Atlas DZ', 'اكتشف Atlas DZ', 'Discover Atlas DZ')}
+            </strong>
             <Link href={localizedHref('/search', locale)}>{nav.all}</Link>
-            <Link href={localizedHref('/orders', locale)}>{nav.orders}</Link>
+            <Link href={localizedHref('/categories', locale)}>
+              {lang(locale, 'Toutes les catégories', 'كل الفئات', 'All categories')}
+            </Link>
+          </nav>
+          {process.env['SELLER_CENTER_ORIGIN'] ? (
+            <nav className="footer-links" aria-label={lang(locale, 'Vendre', 'البيع', 'Sell')}>
+              <strong>{lang(locale, 'Vendre', 'البيع', 'Sell')}</strong>
+              <a href={`${process.env['SELLER_CENTER_ORIGIN']}/?lang=${locale}`}>
+                {lang(locale, 'Vendre sur Atlas DZ', 'بِع على Atlas DZ', 'Sell on Atlas DZ')}
+              </a>
+            </nav>
+          ) : null}
+          <nav className="footer-links" aria-label={nav.services}>
+            <strong>{lang(locale, 'Besoin d’aide ?', 'تحتاج مساعدة؟', 'Need help?')}</strong>
             <Link href={localizedHref('/support', locale)}>{nav.help}</Link>
+            <Link href={localizedHref('/orders', locale)}>
+              {lang(locale, 'Suivre une commande', 'تتبع طلبًا', 'Track an order')}
+            </Link>
           </nav>
           <nav className="footer-links" aria-label={nav.legal}>
+            <strong>{lang(locale, 'Informations', 'معلومات', 'Information')}</strong>
             {LEGAL_PAGES.map((page) => (
               <Link key={page} href={localizedHref(`/legal/${page}`, locale)}>
                 {legalTitles[locale][page]}

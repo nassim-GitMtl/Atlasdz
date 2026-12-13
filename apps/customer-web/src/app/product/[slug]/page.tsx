@@ -187,7 +187,7 @@ export default async function ProductPage({
             alt={title}
             label={lang(locale, 'Photos du produit', 'صور المنتج', 'Product photos')}
           />
-          <div className="product-detail__content">
+          <div className="product-detail__content product-detail__head">
             <p className="product-byline">
               {brand && (
                 <>
@@ -214,39 +214,12 @@ export default async function ProductPage({
               path={sharePath(`/product/${product.slug}`, locale)}
               origin={process.env['CUSTOMER_WEB_ORIGIN']}
             />
-            <h2 className="product-about__title">
-              {lang(locale, 'À propos de cet article', 'حول هذا المنتج', 'About this item')}
-            </h2>
-            <p className="product-description">{text(product.description, locale)}</p>
-            {product.specs && product.specs.length > 0 && (
-              <>
-                <h2 className="product-about__title">
-                  {lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}
-                </h2>
-                <table className="product-specs-table">
-                  <tbody>
-                    {product.specs.map((spec) => (
-                      <tr key={spec.key}>
-                        <th scope="row">{PRODUCT_SPEC_LABELS[spec.key][locale]}</th>
-                        <td>
-                          <bdi>{spec.value}</bdi>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="product-specs__note">
-                  {lang(
-                    locale,
-                    'Caractéristiques indiquées par le vendeur.',
-                    'مواصفات كما ذكرها البائع.',
-                    'Characteristics as stated by the seller.',
-                  )}
-                </p>
-              </>
-            )}
           </div>
-          <aside className="product-buybox" aria-label={lang(locale, 'Acheter', 'شراء', 'Buy')}>
+          <aside
+            id="buybox"
+            className="product-buybox"
+            aria-label={lang(locale, 'Acheter', 'شراء', 'Buy')}
+          >
             <OfferSelector
               offers={product.offers}
               productSlug={product.slug}
@@ -309,7 +282,53 @@ export default async function ProductPage({
               <span>{facts.shipping}</span>
             </p>
           </aside>
+          <div className="product-detail__content product-detail__details">
+            <h2 className="product-about__title">
+              {lang(locale, 'À propos de cet article', 'حول هذا المنتج', 'About this item')}
+            </h2>
+            <p className="product-description">{text(product.description, locale)}</p>
+            {product.specs && product.specs.length > 0 && (
+              <>
+                <h2 className="product-about__title">
+                  {lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}
+                </h2>
+                <table className="product-specs-table">
+                  <tbody>
+                    {product.specs.map((spec) => (
+                      <tr key={spec.key}>
+                        <th scope="row">{PRODUCT_SPEC_LABELS[spec.key][locale]}</th>
+                        <td>
+                          <bdi>{spec.value}</bdi>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="product-specs__note">
+                  {lang(
+                    locale,
+                    'Caractéristiques indiquées par le vendeur.',
+                    'مواصفات كما ذكرها البائع.',
+                    'Characteristics as stated by the seller.',
+                  )}
+                </p>
+              </>
+            )}
+          </div>
         </section>
+        {/* Phones (canvas R8): price and « Ajouter au panier » stay at hand. */}
+        {product.offers[0] && (
+          <div className="phone-buy-bar">
+            <strong>
+              <bdi>
+                {formatMoney(Math.min(...product.offers.map((offer) => offer.priceMinor)), locale)}
+              </bdi>
+            </strong>
+            <a className="phone-buy-bar__cta" href="#buybox">
+              {lang(locale, 'Ajouter au panier', 'أضف إلى السلة', 'Add to cart')}
+            </a>
+          </div>
+        )}
         <div className="product-lower product-lower--r3">
           {reviews && <ReviewsSection page={reviews} locale={locale} />}
           {questions && (

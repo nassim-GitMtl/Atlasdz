@@ -21,7 +21,9 @@ Decisions in memory: shipping-choices, order-client-confirmation. Canvas approve
 - [x] R3 Product page: gallery · details (brand, shop, about, specs table) · sticky buy box; reviews + Q&A side by side
 - [x] R4 Search: filter sidebar (categories, in stock, price ranges, commune), sort applies at once, chips, 5 per row; phone: products first
 - [x] R5 Cart: white cards on grey, amber order button, per-shop free-shipping progress (saved-for-later needs a backend: not built)
-- [x] R6 Shop page: meta under name, in-shop rayon chips, search in shop, 5 per row, about; R7 Account + footer, R8 phone product: todo
+- [x] R6 Shop page: meta under name, in-shop rayon chips, search in shop, 5 per row, about
+- [x] R7 Account tiles (8, real pages; no Addresses page yet) + footer (back to top, 4 columns)
+- [x] R8 Phone product: title, photos, buy box, details; sticky price + « Ajouter au panier » bar
 
 ## Done
 

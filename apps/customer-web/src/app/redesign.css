@@ -4232,3 +4232,151 @@ body:has(.cart-page) {
     width: 100%;
   }
 }
+
+/* ── R7 account tiles and footer (canvas approved 2026-12-12). ── */
+.account-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 16px 24px;
+}
+.account-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid #d6dbe6;
+  border-radius: 12px;
+  background: #fff;
+  color: #101522;
+  text-decoration: none;
+}
+.account-tile:hover {
+  background: #f7f8fb;
+}
+.account-tile strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+.account-tile span {
+  color: #5a6378;
+  font-size: 13px;
+}
+.footer-top {
+  display: block;
+  padding: 14px;
+  background: #1b2a52;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.footer-top:hover {
+  background: #24376a;
+}
+.site-footer .footer-main--r7 {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+.footer-main--r7 .footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.footer-main--r7 .footer-links strong {
+  font-size: 15px;
+}
+@media (max-width: 900px) {
+  .account-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .site-footer .footer-main--r7 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .account-tiles,
+  .site-footer .footer-main--r7 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── R8 product on phones (canvas approved 2026-12-12): title, photos, buy box, details. ── */
+.product-detail--r3 {
+  grid-template-areas:
+    'gallery head buy'
+    'gallery details buy';
+}
+.product-detail--r3 > .product-gallery,
+.product-detail--r3 > :first-child {
+  grid-area: gallery;
+}
+.product-detail__head {
+  grid-area: head;
+}
+.product-detail__details {
+  grid-area: details;
+}
+.product-detail--r3 > .product-buybox {
+  grid-area: buy;
+  grid-row: 1 / span 2;
+}
+.phone-buy-bar {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .product-detail--r3 {
+    grid-template-areas:
+      'gallery head'
+      'gallery details'
+      'buy buy';
+  }
+  .product-detail--r3 > .product-buybox {
+    grid-row: auto;
+  }
+}
+@media (max-width: 760px) {
+  .product-detail--r3 {
+    grid-template-areas: 'head' 'gallery' 'buy' 'details';
+    gap: 16px;
+  }
+  .phone-buy-bar {
+    position: sticky;
+    bottom: 72px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-inline: -16px;
+    padding: 10px 16px;
+    border-top: 1px solid #e3e7ef;
+    background: #fff;
+    box-shadow: 0 -6px 16px rgba(16, 21, 34, 0.08);
+  }
+  .phone-buy-bar strong {
+    font-size: 20px;
+  }
+  .phone-buy-bar__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: #ffb020;
+    color: #101522;
+    font-weight: 800;
+    text-decoration: none;
+  }
+}
+/* R8: on computers the title block keeps its height; details follow right under it. */
+@media (min-width: 761px) {
+  .product-detail--r3 {
+    grid-template-rows: auto 1fr;
+  }
+  .product-detail__details {
+    align-self: start;
+  }
+}
