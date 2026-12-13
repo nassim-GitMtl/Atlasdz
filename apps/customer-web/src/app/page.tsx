@@ -1,7 +1,9 @@
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import Image from 'next/image';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { ProductGrid } from '@/components/product-card';
+import { ProductPhoto } from '@/components/product-photo';
 import { RecentStrip } from '@/components/recent-strip';
 import { jsonForScript, websiteJsonLd } from '@/lib/structured-data';
 import { SiteChrome } from '@/components/site-chrome';
@@ -14,7 +16,7 @@ import {
   getSponsoredProducts,
 } from '@/lib/catalog-api';
 import { FeaturedShops, SponsoredProducts } from '@/components/sponsored';
-import { copy, lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+import { lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 
 const editorial = {
   fr: {
@@ -43,29 +45,11 @@ const editorial = {
   },
 } as const;
 
-/** Editorial headings shared by a real category and its demo twin. */
-const FEATURED_THEME: Record<string, 'phones' | 'beauty' | 'kitchen'> = {
-  electronique: 'phones',
-  phones: 'phones',
-  'beaute-soins': 'beauty',
-  beauty: 'beauty',
-  'maison-cuisine': 'kitchen',
-  kitchen: 'kitchen',
-};
 const FEATURED_ORDER = ['beaute-soins', 'electronique', 'maison-cuisine', 'mode-vetements'];
 const featuredRank = (slug: string) => {
   const rank = FEATURED_ORDER.indexOf(slug);
   return rank === -1 ? FEATURED_ORDER.length : rank;
 };
-
-function productCount(count: number, locale: 'fr' | 'ar' | 'en'): string {
-  if (count === 0) return locale === 'ar' ? 'قريبًا' : locale === 'en' ? 'Coming soon' : 'Bientôt';
-  if (locale === 'fr') return `${count} produit${count > 1 ? 's' : ''}`;
-  if (locale === 'en') return `${count} product${count > 1 ? 's' : ''}`;
-  if (count === 1) return 'منتج واحد';
-  if (count === 2) return 'منتجان';
-  return count <= 10 ? `${count} منتجات` : `${count} منتجًا`;
-}
 
 export default async function HomePage({
   searchParams,
@@ -74,7 +58,6 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const locale = resolveLocale(params.lang);
-  const t = copy[locale];
   const c = editorial[locale];
   const [page, categories, sponsored, shops] = await Promise.all([
     getProductPage({ limit: 12 }),
@@ -83,70 +66,84 @@ export default async function HomePage({
     getSponsoredProducts('HOME'),
     getFeaturedShops(),
   ]);
-  // Three departments in pictures: the busiest first, then the usual favourites (real
-  // categories, or the demo ones when they are the ones selling).
-  const featured = [...categories]
+  // Redesign R2 (canvas approved 2026-12-12): four department tiles with real product photos,
+  // then rows in white cards. Only real data: no invented "best sellers".
+  const departments = [...categories]
+    .filter((category) => category.productCount > 0)
     .sort(
       (a, b) =>
         b.productCount - a.productCount ||
         featuredRank(a.slug) - featuredRank(b.slug) ||
         a.slug.localeCompare(b.slug),
     )
-    .slice(0, 3)
-    .map((category) => {
-      const theme = FEATURED_THEME[category.slug];
-      return { ...category, heading: theme ? c[theme] : text(category.title, locale) };
-    });
+    .slice(0, 4);
+  const [tiles, newest] = await Promise.all([
+    Promise.all(
+      departments.map((category) =>
+        getProductPage({ category: category.slug, limit: 4 })
+          .then((result) => ({ category, products: result.items }))
+          .catch(() => ({ category, products: [] })),
+      ),
+    ),
+    Promise.all(
+      departments.slice(0, 2).map((category) =>
+        getProductPage({ category: category.slug, sort: 'newest', limit: 6 })
+          .then((result) => ({ category, products: result.items }))
+          .catch(() => ({ category, products: [] })),
+      ),
+    ),
+  ]);
+  const deals = page.items
+    .filter((product) =>
+      product.offers.some((offer) => offer.autoDiscount || offer.regularPriceMinor),
+    )
+    .slice(0, 6);
+  const sellerCenter = process.env['SELLER_CENTER_ORIGIN'];
   return (
     <SiteChrome locale={locale} pathname="/" searchParams={params}>
-      <div className="home-shell">
-        {/* Paid placement first, as sold to sellers (canvas 3aACCQeZwK9xED3GoxDK39). */}
-        <FeaturedShops shops={shops} locale={locale} />
-        <section className="discovery" aria-labelledby="hero-title">
-          <div className="discovery-heading">
-            <div>
-              <h1 id="hero-title">{c.title}</h1>
-              <p>{c.body}</p>
-            </div>
-            <Link className="section-link" href={localizedHref('/search', locale)}>
-              {t.allOffers}
-              <ArrowRight aria-hidden="true" size={18} />
-            </Link>
-          </div>
-          <div className="discovery-tiles">
-            {featured.map((category, index) => (
+      <div className="home-shell home-shell--r2">
+        <h1 className="sr-only">{c.title}</h1>
+        {tiles.length > 0 && (
+          <section
+            className="home-tiles"
+            aria-label={lang(locale, 'Rayons', 'الأقسام', 'Departments')}
+          >
+            {tiles.map(({ category, products }) => (
               <Link
-                className={`discovery-tile discovery-tile--${category.slug} ${index === 0 ? 'discovery-tile--lead' : ''}`}
-                href={localizedHref(`/category/${category.slug}`, locale)}
                 key={category.slug}
+                className="home-tile"
+                href={localizedHref(`/category/${category.slug}`, locale)}
               >
-                <Image
-                  src={categoryImage(category.slug)}
-                  alt=""
-                  width={600}
-                  height={600}
-                  priority
-                  sizes={
-                    index === 0 ? '(max-width: 760px) 100vw, 45vw' : '(max-width: 760px) 50vw, 25vw'
-                  }
-                />
-                <div className="discovery-tile__copy">
-                  <span>
-                    {index === 0
-                      ? `${text(category.title, locale)} · ${productCount(category.productCount, locale)}`
-                      : productCount(category.productCount, locale)}
-                  </span>
-                  <h2>{index === 0 ? category.heading : text(category.title, locale)}</h2>
-                  {index === 0 && (
-                    <span className="discovery-arrow">
-                      <ArrowRight aria-hidden="true" size={22} weight="bold" />
-                    </span>
+                <h2>{text(category.title, locale)}</h2>
+                <div className="home-tile__grid">
+                  {(products.length ? products : [null]).slice(0, 4).map((product, index) =>
+                    product ? (
+                      <span className="home-tile__part" key={product.slug}>
+                        <ProductPhoto
+                          src={product.imageUrl}
+                          alt=""
+                          width={240}
+                          height={240}
+                          sizes="(max-width: 760px) 40vw, 12vw"
+                        />
+                        <span>{text(product.title, locale)}</span>
+                      </span>
+                    ) : (
+                      <span className="home-tile__part" key={index}>
+                        <Image src={categoryImage(category.slug)} alt="" width={240} height={240} />
+                      </span>
+                    ),
                   )}
                 </div>
+                <span className="home-tile__cta">
+                  {lang(locale, 'Découvrir', 'اكتشف', 'Discover')} {text(category.title, locale)}
+                </span>
               </Link>
             ))}
-          </div>
-        </section>
+          </section>
+        )}
+        {/* Paid placement, as sold to sellers (canvas 3aACCQeZwK9xED3GoxDK39). */}
+        <FeaturedShops shops={shops} locale={locale} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -161,47 +158,111 @@ export default async function HomePage({
           locale={locale}
           title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
         />
-        {(() => {
-          // « Promotions du jour » (owner, 2026-12-11): only products with a real running
-          // promotion price or a shop's automatic discount.
-          const deals = page.items
-            .filter((product) =>
-              product.offers.some((offer) => offer.autoDiscount || offer.regularPriceMinor),
-            )
-            .slice(0, 8);
-          return deals.length ? (
-            <section className="home-section home-section--products" aria-labelledby="deals-title">
-              <div className="section-heading">
-                <h2 id="deals-title">
-                  {lang(locale, 'Promotions du jour', 'عروض اليوم', 'Today’s deals')}
-                </h2>
-              </div>
-              <ProductGrid locale={locale} products={deals} />
-            </section>
-          ) : null;
-        })()}
-        <section className="home-section home-section--products" aria-labelledby="catalog-title">
-          <div className="section-heading">
-            <h2 id="catalog-title">
-              {c.all} <span className="result-count">· {page.total}</span>
-            </h2>
-          </div>
+        {deals.length > 0 && (
+          <HomeRow
+            id="deals-title"
+            title={lang(locale, 'Promotions du jour', 'عروض اليوم', 'Today’s deals')}
+            hint={lang(
+              locale,
+              'Prix en promotion et remises des boutiques',
+              'أسعار مخفّضة وتخفيضات المتاجر',
+              'Promotion prices and shop discounts',
+            )}
+            more={localizedHref('/search', locale)}
+            locale={locale}
+          >
+            <ProductGrid locale={locale} products={deals} />
+          </HomeRow>
+        )}
+        {newest
+          .filter((row) => row.products.length > 0)
+          .map((row) => (
+            <HomeRow
+              key={row.category.slug}
+              id={`new-${row.category.slug}`}
+              title={lang(
+                locale,
+                `Nouveautés en ${text(row.category.title, locale)}`,
+                `جديد ${text(row.category.title, locale)}`,
+                `New in ${text(row.category.title, locale)}`,
+              )}
+              more={localizedHref(`/category/${row.category.slug}`, locale)}
+              locale={locale}
+            >
+              <ProductGrid locale={locale} products={row.products} />
+            </HomeRow>
+          ))}
+        <HomeRow
+          id="catalog-title"
+          title={`${c.all} · ${page.total}`}
+          more={page.total > page.items.length ? localizedHref('/search', locale) : null}
+          locale={locale}
+        >
           {page.items.length ? (
             <ProductGrid locale={locale} products={page.items} />
           ) : (
             <EmptyState locale={locale} />
           )}
-          {page.total > page.items.length && (
-            <Link
-              className="button button--secondary catalog-more"
-              href={localizedHref('/search', locale)}
-            >
-              {t.allOffers}
-              <ArrowRight aria-hidden="true" size={18} />
-            </Link>
-          )}
+        </HomeRow>
+        <section className="home-cod" aria-labelledby="cod-title">
+          <div>
+            <h2 id="cod-title">
+              {lang(
+                locale,
+                'Paiement à la livraison, partout en Algérie',
+                'الدفع عند الاستلام، في كل الجزائر',
+                'Cash on delivery, everywhere in Algeria',
+              )}
+            </h2>
+            <p>
+              {lang(
+                locale,
+                'Chaque boutique prépare et livre sa commande avec son transporteur. Vous payez à la réception.',
+                'كل متجر يحضّر طلبه ويوصله مع شركة التوصيل الخاصة به. تدفع عند الاستلام.',
+                'Each shop prepares and ships its order with its courier. You pay on receipt.',
+              )}
+            </p>
+          </div>
+          {sellerCenter ? (
+            <a className="home-cod__sell" href={`${sellerCenter}/?lang=${locale}`}>
+              {lang(locale, 'Vendre sur Atlas DZ', 'بِع على Atlas DZ', 'Sell on Atlas DZ')}
+            </a>
+          ) : null}
         </section>
       </div>
     </SiteChrome>
+  );
+}
+
+/** A white card row with its title and « Voir plus » (redesign R2). */
+function HomeRow({
+  id,
+  title,
+  hint,
+  more,
+  locale,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly hint?: string;
+  readonly more: string | null;
+  readonly locale: 'fr' | 'ar' | 'en';
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="home-row" aria-labelledby={id}>
+      <div className="home-row__head">
+        <h2 id={id}>{title}</h2>
+        {hint && <span>{hint}</span>}
+        {more && (
+          <Link href={more}>
+            {lang(locale, 'Voir plus', 'عرض المزيد', 'See more')}
+            <ArrowRight aria-hidden="true" size={16} className="flip-rtl" />
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
   );
 }
