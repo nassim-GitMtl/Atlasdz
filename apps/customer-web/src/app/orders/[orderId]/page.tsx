@@ -137,6 +137,22 @@ export default async function OrderDetail({
                     locale={locale}
                     placedAt={seller.createdAt}
                   />
+                  {seller.carrier && (
+                    // The courier the shop chose when accepting (owner, 2026-12-12).
+                    <p className="order-card__carrier">
+                      {lang(locale, 'Expédié avec', 'يُشحن مع', 'Shipped with')}{' '}
+                      <strong>
+                        {seller.carrier.choice.kind === 'SHOP'
+                          ? lang(
+                              locale,
+                              'la livraison de la boutique',
+                              'توصيل المتجر',
+                              'the shop’s own delivery',
+                            )
+                          : seller.carrier.label}
+                      </strong>
+                    </p>
+                  )}
                   <p className="order-card__contact">
                     <Link
                       className="button button--primary"

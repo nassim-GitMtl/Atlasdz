@@ -108,8 +108,45 @@ export const TestShipmentSchema = z
       .regex(/^[A-Za-z0-9_-]+$/),
   })
   .strict();
+/**
+ * The courier a shop ships an order with (owner, 2026-12-12), chosen at acceptance: its own
+ * Yalidine/EcoTrack account, an Atlas DZ courier, its own delivery, or another company.
+ */
+export const CarrierChoiceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('OWN'), provider: z.enum(['yalidine', 'ecotrack']) }).strict(),
+  z.object({ kind: z.literal('ATLAS'), accountId: UuidSchema }).strict(),
+  z.object({ kind: z.literal('SHOP') }).strict(),
+  z
+    .object({
+      kind: z.literal('OTHER'),
+      name: z
+        .string()
+        .trim()
+        .min(2)
+        .max(60)
+        .regex(/^[\p{L}\p{N} ._'&-]+$/u),
+    })
+    .strict(),
+]);
+export type CarrierChoice = z.infer<typeof CarrierChoiceSchema>;
+/** The couriers a shop may pick from, and its default (GET /api/v1/seller/carriers). */
+export const SellerCarriersSchema = z
+  .object({
+    options: z
+      .array(z.object({ choice: CarrierChoiceSchema, label: z.string().min(2).max(80) }).strict())
+      .max(20),
+    default: CarrierChoiceSchema.nullable(),
+  })
+  .strict();
+export type SellerCarriers = z.infer<typeof SellerCarriersSchema>;
 export const ProcessSellerOrderInputSchema = z.discriminatedUnion('action', [
-  CloseSellerOrderInputSchema.extend({ action: z.literal('ACCEPT') }).strict(),
+  CloseSellerOrderInputSchema.extend({
+    action: z.literal('ACCEPT'),
+    // The courier for this order (2026-12-12); absent: the shop's default, else its own delivery.
+    carrier: CarrierChoiceSchema.optional(),
+    /** Keep this courier as the shop's default. */
+    rememberDefault: z.boolean().optional(),
+  }).strict(),
   CloseSellerOrderInputSchema.extend({ action: z.literal('PREPARE') }).strict(),
   CloseSellerOrderInputSchema.extend({
     action: z.literal('SHIP'),
@@ -312,6 +349,11 @@ export const SellerOrderSchema = z
         by: z.enum(['CUSTOMER', 'SELLER']).nullable(),
         disowned: z.boolean(),
       })
+      .strict()
+      .optional(),
+    /** The courier the shop chose at acceptance (owner, 2026-12-12). */
+    carrier: z
+      .object({ choice: CarrierChoiceSchema, label: z.string().min(2).max(80) })
       .strict()
       .optional(),
     /** The shop's phone numbers (1 or 2), for the client on their own order (2026-12-12). */

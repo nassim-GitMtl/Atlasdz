@@ -34,7 +34,7 @@ import { deliverySlip } from '@/lib/seller-tools';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { colors } from '@/lib/theme';
-import type { CustomerSignal, SellerOrder } from '@/lib/types';
+import type { CarrierChoice, CustomerSignal, SellerCarriers, SellerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
@@ -81,6 +81,13 @@ export default function SellerOrderScreen() {
   const [verified, setVerified] = useState(false);
   // The client confirmed by phone / WhatsApp, ticked by the shop (owner, 2026-12-12).
   const [clientSaid, setClientSaid] = useState(false);
+  // The courier picked at acceptance (owner, 2026-12-12): the shop's default first.
+  const carriers = useRequest('seller-carriers', () =>
+    session.request<SellerCarriers>('/api/v1/seller/delivery/carriers'),
+  );
+  const [carrierPick, setCarrierPick] = useState<string | null>(null);
+  const [otherName, setOtherName] = useState('');
+  const [rememberCarrier, setRememberCarrier] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -118,6 +125,12 @@ export default function SellerOrderScreen() {
                 }
               : {}),
             ...(action === 'CONFIRM_DELIVERY' ? { verified: true } : {}),
+            ...(action === 'ACCEPT' && carriers.data
+              ? {
+                  carrier: chosenCarrier(),
+                  ...(rememberCarrier ? { rememberDefault: true } : {}),
+                }
+              : {}),
           },
         });
       }
@@ -132,6 +145,26 @@ export default function SellerOrderScreen() {
 
   const words = (fr: string, ar: string, en: string) =>
     locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  const carrierKey = (choice: CarrierChoice) =>
+    choice.kind === 'OWN'
+      ? `OWN:${choice.provider}`
+      : choice.kind === 'ATLAS'
+        ? `ATLAS:${choice.accountId}`
+        : choice.kind;
+  const currentCarrier = () =>
+    carrierPick ?? (carriers.data?.default ? carrierKey(carriers.data.default) : 'SHOP');
+  function chosenCarrier(): CarrierChoice {
+    const [kind, ref = ''] = currentCarrier().split(':');
+    if (kind === 'OWN' && (ref === 'yalidine' || ref === 'ecotrack'))
+      return { kind: 'OWN', provider: ref };
+    if (kind === 'ATLAS') return { kind: 'ATLAS', accountId: ref };
+    if (kind === 'OTHER') {
+      const fallback = carriers.data?.default?.kind === 'OTHER' ? carriers.data.default.name : '';
+      return { kind: 'OTHER', name: otherName.trim() || fallback };
+    }
+    return { kind: 'SHOP' };
+  }
+
   async function recordClientConfirmation(data: SellerOrder) {
     setBusy(true);
     setFailure(null);
@@ -402,6 +435,55 @@ export default function SellerOrderScreen() {
                   />
                 </>
               ) : null}
+              {pending === 'ACCEPT' && carriers.data ? (
+                <>
+                  <Text style={text.heading}>
+                    {words(
+                      'Transporteur pour cette commande',
+                      'شركة التوصيل لهذا الطلب',
+                      'Courier for this order',
+                    )}
+                  </Text>
+                  {[
+                    ...carriers.data.options.map((option) => ({
+                      value: carrierKey(option.choice),
+                      label:
+                        option.choice.kind === 'SHOP'
+                          ? words('Livraison par la boutique', 'توصيل المتجر', 'Shop delivery')
+                          : option.label,
+                    })),
+                    {
+                      value: 'OTHER',
+                      label: words('Autre transporteur', 'شركة أخرى', 'Another courier'),
+                    },
+                  ].map((option) => (
+                    <Checkbox
+                      key={option.value}
+                      checked={currentCarrier() === option.value}
+                      label={option.label}
+                      onToggle={() => setCarrierPick(option.value)}
+                    />
+                  ))}
+                  {currentCarrier() === 'OTHER' ? (
+                    <Field
+                      label={words('Nom du transporteur', 'اسم شركة التوصيل', 'Courier name')}
+                      value={otherName}
+                      onChangeText={setOtherName}
+                      placeholder="ZR Express, Maystro…"
+                      maxLength={60}
+                    />
+                  ) : null}
+                  <Checkbox
+                    checked={rememberCarrier}
+                    label={words(
+                      'Garder comme transporteur par défaut',
+                      'الاحتفاظ بها كشركة افتراضية',
+                      'Keep as default courier',
+                    )}
+                    onToggle={() => setRememberCarrier((now) => !now)}
+                  />
+                </>
+              ) : null}
               <Notice>{pending === 'REJECT' ? t.seller.reject : t.seller[pending]}</Notice>
               <Button
                 label={t.common.confirm}
@@ -412,6 +494,10 @@ export default function SellerOrderScreen() {
                 }
                 busy={busy}
                 disabled={
+                  (pending === 'ACCEPT' &&
+                    currentCarrier() === 'OTHER' &&
+                    chosenCarrier().kind === 'OTHER' &&
+                    (chosenCarrier() as { name: string }).name.length < 2) ||
                   (pending === 'SHIP' && !shipReady) ||
                   (pending === 'CONFIRM_DELIVERY' && !verified)
                 }

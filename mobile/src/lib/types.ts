@@ -27,6 +27,8 @@ export type {
   CustomerOrder,
   DeliveryContact,
   SellerCoupon,
+  CarrierChoice,
+  SellerCarriers,
   SellerOrder,
   SellerOrderNote,
 } from '../../../packages/contracts/src/orders';

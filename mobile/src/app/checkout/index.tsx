@@ -23,7 +23,7 @@ import type {
   DeliveryDestination,
 } from '@/lib/types';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
-import { CourierPicker, courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
+import { courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
 import { OptionChips } from '@/components/option-chips';
 import { useRequest } from '@/lib/use-request';
 
@@ -139,7 +139,8 @@ export default function CheckoutScreen() {
   const chosenMode =
     stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
   // Each shop's parcel: its own delivery (mode above) or one of Atlas DZ's couriers.
-  const [parcels, setParcels] = useState<Readonly<Record<string, ParcelChoice>>>({});
+  // Clients only pick home or office (owner, 2026-12-12): the shop picks the courier.
+  const parcels: Readonly<Record<string, ParcelChoice>> = {};
   const shopFee = useCallback(
     (sellerId: string): number | null => {
       const fee = currentFees?.find((item) => item.sellerId === sellerId);
@@ -335,14 +336,6 @@ export default function CheckoutScreen() {
                 </>
               ) : null}
             </Card>
-          ) : null}
-          {commune && currentFees ? (
-            <CourierPicker
-              sellers={sellerList.data ?? []}
-              destinationId={commune.id}
-              shopFee={shopFee}
-              onChange={setParcels}
-            />
           ) : null}
           <Text style={text.heading}>{t.checkout.contact}</Text>
           {guest ? (

@@ -18,6 +18,7 @@ import {
   listCouriers,
   listOrderNotes,
   listStopDesks,
+  getSellerCarriers,
 } from '@/lib/api';
 import { OrderParcel } from '@/components/courier-forms';
 import { carrierName } from '@/lib/courier-copy';
@@ -51,7 +52,7 @@ export default async function OrderDetail({
   const token = await accessToken();
   if (!token) redirect(href('/', locale));
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
-  const [result, signal, notes, couriers, parcel] = await Promise.all([
+  const [result, signal, notes, couriers, parcel, carriers] = await Promise.all([
     getSellerOrder(token, sellerOrderId)
       .then((order) => ({ order, error: undefined }))
       .catch((error: unknown) => ({ order: undefined, error })),
@@ -67,6 +68,8 @@ export default async function OrderDetail({
     getOrderParcel(token, sellerOrderId)
       .then((data) => data.parcel)
       .catch(() => null),
+    // The couriers to pick from at acceptance (owner, 2026-12-12); optional.
+    getSellerCarriers(token).catch(() => null),
   ]);
   const parcelAccount = couriers?.find((account) => account.provider === parcel?.provider);
   // Courier offices are read only when needed: the customer chose stop desk at checkout, or the
@@ -88,7 +91,9 @@ export default async function OrderDetail({
         carrier: carrierName(parcel.provider, parcelAccount?.host ?? null),
         trackingReference: parcel.tracking,
       }
-    : undefined;
+    : order?.carrier
+      ? { carrier: order.carrier.label, trackingReference: '' }
+      : undefined;
   return (
     <Shell locale={locale} currentPath={path} signedIn local={local}>
       <Link href={href('/orders', locale)}>{t.inbox}</Link>
@@ -154,6 +159,7 @@ export default async function OrderDetail({
                 order={result.order}
                 locale={locale}
                 shipDefaults={shipDefaults}
+                carriers={carriers}
               />
             )}
             {['ACCEPTED', 'PREPARING'].includes(result.order.status) &&

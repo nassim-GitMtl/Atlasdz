@@ -20,13 +20,14 @@ import {
   setDeliveryRate,
   setPickup,
   setFreeShipping,
+  setDefaultCarrier,
 } from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
 import { moneyToMinor } from '@/lib/offer-input';
 import { ecotrackHost } from '@/lib/courier-copy';
 import type { ActionState } from '@/app/actions';
-import type { SellerDeliveryRate } from '@atlas/contracts';
+import type { CarrierChoice, SellerDeliveryRate } from '@atlas/contracts';
 import { parseBulkDelivery } from '@/lib/delivery-bulk';
 
 export interface BulkDeliveryState {
@@ -313,6 +314,34 @@ export async function freeShippingAction(
           ? 'unauthorized'
           : 'unavailable',
     };
+  }
+  revalidatePath('/delivery');
+  return { done: true };
+}
+
+/** The shop's default courier, preselected when accepting orders (owner, 2026-12-12). */
+export async function defaultCarrierAction(
+  _state: FreeShippingState,
+  form: FormData,
+): Promise<FreeShippingState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const [kind, ref = ''] = String(form.get('carrier') ?? '').split(':');
+  const name = String(form.get('carrierName') ?? '').trim();
+  let choice: CarrierChoice;
+  if (kind === 'OWN' && (ref === 'yalidine' || ref === 'ecotrack'))
+    choice = { kind: 'OWN', provider: ref };
+  else if (kind === 'ATLAS') choice = { kind: 'ATLAS', accountId: ref };
+  else if (kind === 'OTHER') {
+    if (name.length < 2 || name.length > 60) return { error: 'invalid' };
+    choice = { kind: 'OTHER', name };
+  } else choice = { kind: 'SHOP' };
+  try {
+    await setDefaultCarrier(token, choice);
+  } catch {
+    return { error: 'invalid' };
   }
   revalidatePath('/delivery');
   return { done: true };

@@ -2444,7 +2444,37 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       Date.parse(confirmedByShop.acceptanceDeadline) >
         Date.parse(confirmedByShop.customerConfirmation.confirmedAt),
     );
-    await transition({ action: 'ACCEPT', expectedVersion: 1 });
+    // The shop picks the courier at acceptance and keeps it as default (owner, 2026-12-12).
+    const carriersUrl = '/api/v1/seller/delivery/carriers';
+    const offered = (await http().get(carriersUrl).set(bearer(seller)).expect(200)).body;
+    assert.ok(offered.options.some((o: { choice: { kind: string } }) => o.choice.kind === 'SHOP'));
+    assert.equal(offered.default, null);
+    await transition(
+      { action: 'ACCEPT', expectedVersion: 1, carrier: { kind: 'OWN', provider: 'yalidine' } },
+      409,
+    );
+    await transition({
+      action: 'ACCEPT',
+      expectedVersion: 1,
+      carrier: { kind: 'OTHER', name: 'ZR Express' },
+      rememberDefault: true,
+    });
+    const accepted = (
+      await http().get(`/api/v1/seller/orders/${sellerOrder.id}`).set(bearer(seller)).expect(200)
+    ).body;
+    assert.deepEqual(accepted.carrier, {
+      choice: { kind: 'OTHER', name: 'ZR Express' },
+      label: 'ZR Express',
+    });
+    assert.deepEqual((await http().get(carriersUrl).set(bearer(seller)).expect(200)).body.default, {
+      kind: 'OTHER',
+      name: 'ZR Express',
+    });
+    await http()
+      .post(`${carriersUrl}/default`)
+      .set(bearer(seller))
+      .send({ carrier: { kind: 'SHOP' } })
+      .expect(200);
     // The buyer's phone hears it in the buyer's language and opens the order.
     await flush();
     const buyerPush = pushes.find((push) => push.to === 'ExponentPushToken[buyer-phone-01]');

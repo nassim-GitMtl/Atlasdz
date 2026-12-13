@@ -339,6 +339,19 @@ export default function OrderScreen() {
                       }
                       onPress={() => router.push(`/messages/${sellerOrder.id}`)}
                     />
+                    {sellerOrder.carrier ? (
+                      // The courier the shop chose when accepting (owner, 2026-12-12).
+                      <Text style={text.muted}>
+                        {words('Expédié avec ', 'يُشحن مع ', 'Shipped with ')}
+                        {sellerOrder.carrier.choice.kind === 'SHOP'
+                          ? words(
+                              'la livraison de la boutique',
+                              'توصيل المتجر',
+                              'the shop’s own delivery',
+                            )
+                          : sellerOrder.carrier.label}
+                      </Text>
+                    ) : null}
                     {(sellerOrder.sellerPhones ?? []).map((phone) => (
                       <Button
                         key={phone}

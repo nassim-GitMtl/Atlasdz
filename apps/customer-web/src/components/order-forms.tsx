@@ -1,5 +1,5 @@
 'use client';
-import { CourierPicker, type ParcelChoice } from './courier-picker';
+import type { ParcelChoice } from './courier-picker';
 import { useActionState, useEffect, useState } from 'react';
 import type { DeliveryContact, DeliveryDestination } from '@atlas/contracts';
 import {
@@ -182,7 +182,8 @@ export function OrderForm({
   const chosenMode =
     stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
   // Each shop's parcel: its own delivery (home or office mode above) or an Atlas DZ courier.
-  const [parcels, setParcels] = useState<Readonly<Record<string, ParcelChoice>>>({});
+  // Clients only pick home or office (owner, 2026-12-12); no Atlas DZ courier per parcel.
+  const parcels: Readonly<Record<string, ParcelChoice>> = {};
   const shopFee = (sellerId: string): number | null => {
     const fee = feeOf(sellerId);
     if (!fee) return null;
@@ -364,15 +365,7 @@ export function OrderForm({
               )}
             </div>
           )}
-          {destinationId && (
-            <CourierPicker
-              sellers={sellers}
-              destinationId={destinationId}
-              shopFee={shopFee}
-              locale={locale}
-              onChange={setParcels}
-            />
-          )}
+          {/* The shop picks the courier when it accepts (owner, 2026-12-12): no courier here. */}
           {stopDeskOffered && (
             <fieldset className="delivery-mode">
               <legend>{c.mode}</legend>

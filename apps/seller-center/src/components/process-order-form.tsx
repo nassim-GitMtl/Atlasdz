@@ -1,6 +1,6 @@
 'use client';
-import { useActionState } from 'react';
-import type { SellerOrder } from '@atlas/contracts';
+import { useActionState, useState } from 'react';
+import type { CarrierChoice, SellerCarriers, SellerOrder } from '@atlas/contracts';
 import { customerConfirmedAction, processOrderAction } from '@/app/orders/actions';
 import { copy, href, intlLocale, lang, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
@@ -22,12 +22,15 @@ export function ProcessOrderForm({
   order,
   locale,
   shipDefaults,
+  carriers,
 }: {
   readonly order: SellerOrder;
   readonly locale: Locale;
   /** From the courier parcel, when one was created: the seller only confirms. */
   readonly shipDefaults?:
     { readonly carrier: string; readonly trackingReference: string } | undefined;
+  /** Couriers to pick from at acceptance (owner, 2026-12-12); null when unreadable. */
+  readonly carriers?: SellerCarriers | null;
 }) {
   const [state, action, pending] = useActionState(processOrderAction, {});
   const live = order.dataClass === 'live';
@@ -90,6 +93,7 @@ export function ProcessOrderForm({
           />
         </>
       )}
+      {next === 'ACCEPT' && carriers && <CarrierPicker carriers={carriers} locale={locale} />}
       {next === 'CONFIRM_DELIVERY' && (
         <>
           <p>{fill(t.autoConfirm, { date: autoConfirmDate(order, locale) })}</p>
@@ -204,5 +208,88 @@ function CustomerConfirmation({
         </div>
       )}
     </form>
+  );
+}
+
+const carrierValue = (choice: CarrierChoice) =>
+  choice.kind === 'OWN'
+    ? `OWN:${choice.provider}`
+    : choice.kind === 'ATLAS'
+      ? `ATLAS:${choice.accountId}`
+      : choice.kind;
+
+/** The courier for this order (owner, 2026-12-12): the shop's default is preselected. */
+function CarrierPicker({
+  carriers,
+  locale,
+}: {
+  readonly carriers: SellerCarriers;
+  readonly locale: Locale;
+}) {
+  const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
+  const fallback = carriers.default ? carrierValue(carriers.default) : 'SHOP';
+  const known = carriers.options.some((option) => carrierValue(option.choice) === fallback);
+  const [picked, setPicked] = useState(known || fallback === 'OTHER' ? fallback : 'SHOP');
+  const label = (option: SellerCarriers['options'][number]) =>
+    option.choice.kind === 'SHOP'
+      ? say('Livraison par la boutique', 'توصيل المتجر', 'Shop delivery')
+      : option.label;
+  return (
+    <fieldset className="carrier-picker">
+      <legend>
+        {say(
+          'Transporteur pour cette commande',
+          'شركة التوصيل لهذا الطلب',
+          'Courier for this order',
+        )}
+      </legend>
+      {carriers.options.map((option) => {
+        const value = carrierValue(option.choice);
+        return (
+          <label key={value} className="check-line">
+            <input
+              type="radio"
+              name="carrier"
+              value={value}
+              checked={picked === value}
+              onChange={() => setPicked(value)}
+            />
+            {label(option)}
+            {carriers.default && carrierValue(carriers.default) === value && (
+              <small className="muted"> · {say('par défaut', 'افتراضي', 'default')}</small>
+            )}
+          </label>
+        );
+      })}
+      <label className="check-line">
+        <input
+          type="radio"
+          name="carrier"
+          value="OTHER"
+          checked={picked === 'OTHER'}
+          onChange={() => setPicked('OTHER')}
+        />
+        {say('Autre transporteur', 'شركة أخرى', 'Another courier')}
+      </label>
+      {picked === 'OTHER' && (
+        <input
+          name="carrierName"
+          required
+          minLength={2}
+          maxLength={60}
+          defaultValue={carriers.default?.kind === 'OTHER' ? carriers.default.name : ''}
+          placeholder="ZR Express, Maystro…"
+          aria-label={say('Nom du transporteur', 'اسم شركة التوصيل', 'Courier name')}
+        />
+      )}
+      <label className="check-line">
+        <input type="checkbox" name="rememberDefault" value="yes" />
+        {say(
+          'Garder comme transporteur par défaut',
+          'الاحتفاظ بها كشركة افتراضية',
+          'Keep as default courier',
+        )}
+      </label>
+    </fieldset>
   );
 }

@@ -26,6 +26,9 @@ import {
   CUSTOMER_CONFIRMATION_HOURS,
   FreeShippingSchema,
   type FreeShipping,
+  CarrierChoiceSchema,
+  type CarrierChoice,
+  type SellerCarriers,
 } from '@atlas/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { readCartSnapshot } from './cart-repository.js';
@@ -97,6 +100,29 @@ export const EFFECTIVE_DEADLINE_SQL = `(CASE WHEN ${CONFIRMATION_REQUIRED_SQL} T
   ELSE least(so.acceptance_deadline, ${CLIENT_CONFIRMED_AT_SQL}
     + (so.acceptance_deadline - so.created_at - interval '48 hours')) END
   ELSE so.acceptance_deadline END)`;
+/** The name of a courier choice for this shop, or null when the shop cannot use it. */
+async function carrierLabel(
+  db: Pool | PoolClient,
+  sellerId: string,
+  choice: CarrierChoice,
+): Promise<string | null> {
+  if (choice.kind === 'SHOP') return 'Livraison par la boutique';
+  if (choice.kind === 'OTHER') return choice.name;
+  if (choice.kind === 'OWN') {
+    const own = await db.query<{ host: string | null }>(
+      'SELECT host FROM sellers.courier_accounts WHERE seller_id=$1 AND provider=$2',
+      [sellerId, choice.provider],
+    );
+    const row = own.rows[0];
+    if (!row) return null;
+    return choice.provider === 'yalidine' ? 'Yalidine' : `EcoTrack (${row.host ?? ''})`;
+  }
+  const atlas = await db.query<{ name: string }>(
+    'SELECT name FROM platform.courier_accounts WHERE id=$1 AND enabled',
+    [choice.accountId],
+  );
+  return atlas.rows[0] ? `Atlas DZ · ${atlas.rows[0].name}` : null;
+}
 // The courier's last reading is added only once a parcel was read (absent otherwise).
 const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 'status', so.status,
   'version', so.row_version, 'createdAt', to_char(so.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -133,6 +159,10 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
         WHEN EXISTS (SELECT 1 FROM commerce.seller_order_confirmations soc
           WHERE soc.seller_order_id=so.id) THEN 'SELLER' END,
       'disowned', ${DISOWNED_SQL})) ELSE '{}'::jsonb END
+  -- The courier the shop chose at acceptance (owner, 2026-12-12).
+  || COALESCE((SELECT jsonb_build_object('carrier', jsonb_build_object('choice', oc.choice,
+      'label', oc.label)) FROM commerce.seller_order_carriers oc WHERE oc.seller_order_id=so.id),
+    '{}'::jsonb)
   -- The shop's phones, for the client on their own order (owner, 2026-12-12).
   || COALESCE((SELECT jsonb_build_object('sellerPhones',
       to_jsonb(array_remove(ARRAY[ps.phone_1, ps.phone_2], NULL)))
@@ -1076,6 +1106,33 @@ export class PostgresOrderRepository {
         if (consumed.rowCount !== current.snapshot.items.length)
           throw new OrderWriteError('ORDER_STATE_CONFLICT');
       }
+      // The courier for this order, chosen at acceptance (owner, 2026-12-12).
+      if (input.command.action === 'ACCEPT') {
+        const sellerRow = await client.query<{ default_carrier: CarrierChoice | null }>(
+          'SELECT default_carrier FROM sellers.sellers WHERE id=$1',
+          [owner.seller_id],
+        );
+        const wanted = input.command.carrier ??
+          sellerRow.rows[0]?.default_carrier ?? { kind: 'SHOP' as const };
+        let choice = CarrierChoiceSchema.parse(wanted);
+        let label = await carrierLabel(client, owner.seller_id, choice);
+        // A default that no longer exists (account removed) falls back to the shop's delivery.
+        if (label === null && !input.command.carrier) {
+          choice = { kind: 'SHOP' };
+          label = await carrierLabel(client, owner.seller_id, choice);
+        }
+        if (label === null) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+        await client.query(
+          `INSERT INTO commerce.seller_order_carriers (seller_order_id, choice, label, chosen_by)
+           VALUES ($1,$2,$3,$4) ON CONFLICT (seller_order_id) DO NOTHING`,
+          [current.id, JSON.stringify(choice), label, input.actor.id],
+        );
+        if (input.command.rememberDefault)
+          await client.query('UPDATE sellers.sellers SET default_carrier=$2 WHERE id=$1', [
+            owner.seller_id,
+            JSON.stringify(choice),
+          ]);
+      }
       await client.query(
         'UPDATE commerce.seller_orders SET status=$2,row_version=row_version+1,shipment=$3,closed_at=$4 WHERE id=$1',
         [
@@ -1223,6 +1280,48 @@ export class PostgresOrderRepository {
     const order = await readOrder(this.pool, input.customerId, input.orderId);
     if (!order) throw new OrderWriteError('ORDER_NOT_FOUND');
     return order;
+  }
+
+  /** The couriers a shop may ship with, and its default (owner, 2026-12-12). */
+  async sellerCarriers(sellerId: string): Promise<SellerCarriers> {
+    UuidSchema.parse(sellerId);
+    const own = await this.pool.query<{ provider: 'yalidine' | 'ecotrack'; host: string | null }>(
+      'SELECT provider, host FROM sellers.courier_accounts WHERE seller_id=$1 ORDER BY provider',
+      [sellerId],
+    );
+    const atlas = await this.pool.query<{ id: string; name: string }>(
+      'SELECT id, name FROM platform.courier_accounts WHERE enabled ORDER BY name',
+    );
+    const row = await this.pool.query<{ default_carrier: CarrierChoice | null }>(
+      'SELECT default_carrier FROM sellers.sellers WHERE id=$1',
+      [sellerId],
+    );
+    const options: SellerCarriers['options'] = [
+      ...own.rows.map((account) => ({
+        choice: { kind: 'OWN' as const, provider: account.provider },
+        label: account.provider === 'yalidine' ? 'Yalidine' : `EcoTrack (${account.host ?? ''})`,
+      })),
+      ...atlas.rows.map((account) => ({
+        choice: { kind: 'ATLAS' as const, accountId: account.id },
+        label: `Atlas DZ · ${account.name}`,
+      })),
+      { choice: { kind: 'SHOP' as const }, label: 'Livraison par la boutique' },
+    ];
+    const saved = row.rows[0]?.default_carrier ?? null;
+    const valid = saved && CarrierChoiceSchema.safeParse(saved).success ? saved : null;
+    return { options, default: valid };
+  }
+
+  async setDefaultCarrier(sellerId: string, choice: CarrierChoice): Promise<SellerCarriers> {
+    UuidSchema.parse(sellerId);
+    const parsed = CarrierChoiceSchema.parse(choice);
+    if ((await carrierLabel(this.pool, sellerId, parsed)) === null)
+      throw new OrderWriteError('ORDER_STATE_CONFLICT');
+    await this.pool.query('UPDATE sellers.sellers SET default_carrier=$2 WHERE id=$1', [
+      sellerId,
+      JSON.stringify(parsed),
+    ]);
+    return this.sellerCarriers(sellerId);
   }
 
   /** A shop's free shipping (owner, 2026-12-12); off when never set. */

@@ -1759,3 +1759,11 @@ button[data-sending]::after {
   max-height: 280px;
   overflow: auto;
 }
+.carrier-picker {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #e3e7ee;
+  border-radius: 10px;
+}

@@ -34,6 +34,8 @@ export type OrderRepositoryPort = Pick<
   | 'confirmDelivery'
   | 'confirmForCustomer'
   | 'getFreeShipping'
+  | 'sellerCarriers'
+  | 'setDefaultCarrier'
   | 'setFreeShipping'
   | 'answerConfirmation'
   | 'listDestinations'

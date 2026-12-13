@@ -70,6 +70,13 @@ export async function processOrderAction(
       : {}),
     // The shop confirms a reported delivery only after ticking that it checked it.
     ...(action === 'CONFIRM_DELIVERY' && form.get('verified') === 'yes' ? { verified: true } : {}),
+    // The courier picked at acceptance (owner, 2026-12-12), kept as default when ticked.
+    ...(action === 'ACCEPT' && form.get('carrier')
+      ? {
+          carrier: carrierFromForm(form),
+          ...(form.get('rememberDefault') === 'yes' ? { rememberDefault: true } : {}),
+        }
+      : {}),
   });
   if (!id.success || !input.success || form.get('confirm') !== 'yes') return { error: 'invalid' };
   try {
@@ -109,4 +116,14 @@ export async function customerConfirmedAction(
   revalidatePath('/orders');
   revalidatePath(`/orders/${id.data}`);
   return {};
+}
+
+/** « OWN:yalidine », « ATLAS:<id> », « SHOP » or « OTHER » with its typed name. */
+function carrierFromForm(form: FormData): unknown {
+  const value = String(form.get('carrier') ?? '');
+  const [kind, ref] = value.split(':');
+  if (kind === 'OWN') return { kind, provider: ref };
+  if (kind === 'ATLAS') return { kind, accountId: ref };
+  if (kind === 'OTHER') return { kind, name: String(form.get('carrierName') ?? '').trim() };
+  return { kind: 'SHOP' };
 }

@@ -8,6 +8,8 @@ import {
   SetSellerDeliveryRateInputSchema,
   UuidSchema,
   FreeShippingSchema,
+  CarrierChoiceSchema,
+  SellerCarriersSchema,
 } from '@atlas/contracts';
 import {
   Body,
@@ -119,6 +121,28 @@ export class SellerDeliveryController {
         await this.orders.listSellerRates(actor.sellerId),
       ),
     }));
+  }
+  /** The couriers the shop may ship with, and its default (owner, 2026-12-12). */
+  @Get('carriers')
+  @RequirePermission('delivery.read')
+  @RateLimited('authenticated', 'commerce.seller_delivery.read')
+  async carriers(@Req() req: Request) {
+    const actor = seller(req);
+    return mapped(async () =>
+      SellerCarriersSchema.parse(await this.orders.sellerCarriers(actor.sellerId)),
+    );
+  }
+  @Post('carriers/default')
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_delivery.write')
+  async setDefaultCarrier(@Req() req: Request, @Body() body: unknown) {
+    const actor = seller(req);
+    const input = CarrierChoiceSchema.safeParse((body as { carrier?: unknown } | null)?.carrier);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      SellerCarriersSchema.parse(await this.orders.setDefaultCarrier(actor.sellerId, input.data)),
+    );
   }
   /** « Livraison gratuite dès X DA » (owner, 2026-12-12). Declared before :destinationId. */
   @Get('free-shipping')

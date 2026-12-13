@@ -48,6 +48,8 @@ import {
   type CourierProvider,
   FreeShippingSchema,
   type FreeShipping,
+  SellerCarriersSchema,
+  type CarrierChoice,
 } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
@@ -197,6 +199,11 @@ export const listDeliveryDestinations = (token: string) =>
     z.object({ items: DeliveryDestinationSchema.array().max(2000) }).strict(),
     token,
   );
+/** The couriers a shop may pick at acceptance, and its default (owner, 2026-12-12). */
+export const getSellerCarriers = (token: string) =>
+  request('/api/v1/seller/delivery/carriers', SellerCarriersSchema, token);
+export const setDefaultCarrier = (token: string, carrier: CarrierChoice) =>
+  request('/api/v1/seller/delivery/carriers/default', SellerCarriersSchema, token, { carrier });
 /** « Livraison gratuite dès X DA » (owner, 2026-12-12). */
 export const getFreeShipping = (token: string) =>
   request('/api/v1/seller/delivery/free-shipping', FreeShippingSchema, token);
