@@ -4161,3 +4161,74 @@ body:has(.cart-page) {
   font-size: 13px;
   font-weight: 700;
 }
+
+/* ── R6 shop page (canvas approved 2026-12-12): rayons, search in shop, about. ── */
+.store-meta {
+  margin: 4px 0 0;
+  color: #5a6378;
+  font-size: 14px;
+}
+.store-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-block: 20px 16px;
+  padding-block: 12px;
+  border-block: 1px solid #e3e7ef;
+}
+.store-rayons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.store-rayons a {
+  padding: 6px 14px;
+  border: 1px solid #c9d0de;
+  border-radius: 999px;
+  color: #101522;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.store-rayons a[aria-current='true'] {
+  border-color: #101522;
+  background: #101522;
+  color: #fff;
+}
+.store-search input {
+  width: min(320px, 100%);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #c9d0de;
+  border-radius: 8px;
+  font: inherit;
+}
+.store-products .product-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.store-about {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #e3e7ef;
+}
+.store-about h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+@media (max-width: 1100px) {
+  .store-products .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .store-products .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .store-search,
+  .store-search input {
+    width: 100%;
+  }
+}
