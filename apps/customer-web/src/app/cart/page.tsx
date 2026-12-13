@@ -218,6 +218,38 @@ export default async function CartPage({
                               </p>
                             );
                           })()}
+                          {(() => {
+                            // The shop's free shipping « dès X DA » (owner, 2026-12-12).
+                            const free = group.lines.find((line) => line.offer?.freeShipping)?.offer
+                              ?.freeShipping;
+                            if (!free) return null;
+                            const missing = free.minSubtotalMinor - group.subtotalMinor;
+                            return (
+                              <p className="seller-cart-free">
+                                {missing <= 0
+                                  ? lang(
+                                      locale,
+                                      'Livraison gratuite chez cette boutique',
+                                      'توصيل مجاني لدى هذا المتجر',
+                                      'Free shipping at this shop',
+                                    )
+                                  : lang(
+                                      locale,
+                                      `Plus que ${formatMoney(missing, locale)} pour la livraison gratuite`,
+                                      `بقي ${formatMoney(missing, locale)} للتوصيل المجاني`,
+                                      `${formatMoney(missing, locale)} more for free shipping`,
+                                    )}
+                                {free.someWilayas
+                                  ? lang(
+                                      locale,
+                                      ' (certaines wilayas)',
+                                      ' (بعض الولايات)',
+                                      ' (some wilayas)',
+                                    )
+                                  : ''}
+                              </p>
+                            );
+                          })()}
                           <p className="seller-cart-shipping">{t.sellerShipping}</p>
                         </div>
                       )}

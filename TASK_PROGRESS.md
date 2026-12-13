@@ -20,7 +20,7 @@ Decisions in memory: shipping-choices, order-client-confirmation. Canvas approve
 - [x] R2 Home: 4 rayon tiles (real photos), rows in white cards, « Nouveautés » (no fake best sellers), COD banner
 - [x] R3 Product page: gallery · details (brand, shop, about, specs table) · sticky buy box; reviews + Q&A side by side
 - [x] R4 Search: filter sidebar (categories, in stock, price ranges, commune), sort applies at once, chips, 5 per row; phone: products first
-- [ ] R5 Cart (per-shop delivery line, saved for later, summary)
+- [x] R5 Cart: white cards on grey, amber order button, per-shop free-shipping progress (saved-for-later needs a backend: not built)
 - [ ] R6 Store page, R7 Account + footer, R8 phone product (sticky buy bar)
 
 ## Done
