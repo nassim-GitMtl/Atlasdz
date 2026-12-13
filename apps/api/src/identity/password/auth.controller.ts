@@ -7,6 +7,7 @@ import {
   SellerLegalSchema,
   UuidSchema,
   isPlaceholderEmail,
+  shopPhone,
 } from '@atlas/contracts';
 import type { SessionSelfService } from '@atlas/identity';
 import type { RuntimeConfig } from '@atlas/platform';
@@ -94,6 +95,24 @@ function policyFailure(reason: string): never {
 }
 
 /** Public, IP-throttled endpoints; responses never reveal whether an email is registered at login. */
+/** A shop phone (213…) from the request; refused when missing or not Algerian. */
+function requiredShopPhone(raw: unknown, field: string): string {
+  const phone = typeof raw === 'string' ? shopPhone(raw) : null;
+  if (phone === null) invalid(field, raw === undefined || raw === '' ? 'REQUIRED' : 'INVALID');
+  return phone;
+}
+/** Phones body: `{ phone1, phone2 }`, the second optional (null or empty). */
+function phonesBody(body: unknown): { phone1: string; phone2: string | null } {
+  const raw = object(body, ['phone1', 'phone2']);
+  const phone1 = requiredShopPhone(raw['phone1'], 'phone1');
+  const second = raw['phone2'];
+  const phone2 =
+    second === null || second === undefined || second === ''
+      ? null
+      : requiredShopPhone(second, 'phone2');
+  return { phone1, phone2: phone2 === phone1 ? null : phone2 };
+}
+
 @Controller('api/v1/auth')
 @Public()
 export class AuthController {
@@ -191,6 +210,7 @@ export class AuthController {
       'descriptionAr',
       'origin',
       'legal',
+      'phone',
     ]);
     const origin = this.allowedOrigin(raw['origin']);
     // Law 18-05 tools (when switched on): the seller's register number, NIF, address and
@@ -213,6 +233,8 @@ export class AuthController {
       descriptionAr:
         raw['descriptionAr'] === undefined ? '' : text(raw, 'descriptionAr', 8000, true),
       legal: legal.data,
+      // A phone to reach the shop, required at sign-up (owner, 2026-12-12).
+      phone: requiredShopPhone(raw['phone'], 'phone'),
     };
     for (const key of ['descriptionFr', 'descriptionAr'] as const)
       if (input[key] !== '' && input[key].trim().length < ONBOARDING_SHOP_DESCRIPTION_MIN)
@@ -465,6 +487,7 @@ export class SellerAccountController {
       // « Voir ma boutique » in the Espace vendeur (owner, 2026-12-11).
       slug: await this.identity.sellerSlug(principal.scope.id),
       whatsapp: await this.identity.sellerWhatsapp(principal.scope.id),
+      phones: await this.identity.sellerPhones(principal.scope.id),
       holidayUntil: await this.identity.sellerHoliday(principal.scope.id),
       legal: await this.identity.sellerLegal(principal.scope.id),
       /** Staff register + NIF check behind the verified badge; `current` false once changed. */
@@ -527,6 +550,27 @@ export class SellerAccountController {
       correlationId: request.correlationId,
     });
     return { holidayUntil: until };
+  }
+
+  /** The shop's phones (owner, 2026-12-12): `{ phone1, phone2 }`, the second optional. */
+  @Post('phones')
+  @HttpCode(200)
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'seller.account.phones')
+  public async phones(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'seller_user' || principal.scope.type !== 'SELLER') {
+      throw new SafeApplicationError('FORBIDDEN');
+    }
+    const phones = phonesBody(body);
+    await this.identity.setSellerPhones(principal.scope.id, phones, {
+      actorUserId: principal.userId,
+      correlationId: request.correlationId,
+    });
+    return { phones };
   }
 
   /** The shop's own WhatsApp (owner, 2026-12-11): `{ phone }`, an Algerian mobile, or null. */
@@ -604,6 +648,22 @@ export class AdminSellersController {
     await this.sellerExists(sellerId);
     await this.identity.setSellerWhatsapp(sellerId, phone, actor);
     return { whatsapp: phone };
+  }
+
+  @Post(':sellerId/phones')
+  @HttpCode(200)
+  @RequirePermission('seller.manage', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'admin.sellers.phones')
+  public async setPhones(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = this.staffActor(request, sellerId);
+    const phones = phonesBody(body);
+    await this.sellerExists(sellerId);
+    await this.identity.setSellerPhones(sellerId, phones, actor);
+    return { phones };
   }
 
   @Post(':sellerId/legal')

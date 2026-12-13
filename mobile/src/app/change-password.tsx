@@ -8,7 +8,9 @@ import { errorMessage } from '@/lib/strings';
 
 /** Customers and sellers change their password; the API signs out their other devices. */
 export default function ChangePasswordScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
   const session = useSession();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -83,6 +85,25 @@ export default function ChangePasswordScreen() {
         label={t.changePassword.submit}
         busy={busy}
         disabled={!current || next.length < 6 || !confirm}
+        why={
+          !current
+            ? words(
+                'Saisissez votre mot de passe actuel.',
+                'أدخل كلمة المرور الحالية.',
+                'Enter your current password.',
+              )
+            : next.length < 6
+              ? words(
+                  'Le nouveau mot de passe : 6 caractères au moins.',
+                  'كلمة المرور الجديدة: 6 أحرف على الأقل.',
+                  'New password: at least 6 characters.',
+                )
+              : words(
+                  'Confirmez le nouveau mot de passe.',
+                  'أكّد كلمة المرور الجديدة.',
+                  'Confirm the new password.',
+                )
+        }
         onPress={() => void change()}
       />
     </Screen>

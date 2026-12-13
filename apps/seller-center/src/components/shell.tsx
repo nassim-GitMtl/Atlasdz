@@ -46,6 +46,7 @@ import {
 } from '@/lib/i18n';
 import { staffCopy } from '@/lib/staff-copy';
 import { DocumentLocale } from './document-locale';
+import { FormFeedback } from './form-feedback';
 import { orderCopy } from '@/lib/orders-copy';
 import { deliveryCopy } from '@/lib/delivery-copy';
 import { supportCopy } from '@/lib/support-copy';
@@ -718,6 +719,9 @@ export async function Shell({
             {t.localBadge}
           </div>
         )}
+        <FormFeedback
+          sending={locale === 'ar' ? 'جارٍ الإرسال…' : locale === 'en' ? 'Sending…' : 'Envoi…'}
+        />
         <main id="content">
           {bill && <BillBanner bill={bill} locale={locale} />}
           {children}

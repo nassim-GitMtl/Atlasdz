@@ -110,7 +110,8 @@ export default async function StorePage({
             <ShopWhatsapp number={seller.whatsapp} locale={locale} />
             <StoreBlock sellerId={seller.id} name={seller.name} locale={locale} />
             <p>{text(seller.description, locale)}</p>
-            {seller.legal && (
+            {/* Legal details are no longer asked (owner, 2026-12-12): only with the switch on. */}
+            {process.env['ATLAS_SELLER_LEGAL_REQUIRED'] === 'true' && seller.legal && (
               <details className="seller-legal">
                 <summary>
                   {lang(

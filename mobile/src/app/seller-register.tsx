@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { shopPhone } from '@/lib/whatsapp';
 import { Text } from '@/components/text';
 
 import { MfaStep } from '@/components/mfa-step';
@@ -16,7 +17,7 @@ import { errorMessage } from '@/lib/strings';
 export default function SellerRegisterScreen() {
   const { t, locale } = useI18n();
   const session = useSession();
-  const [form, setForm] = useState({ storeName: '', email: '', password: '' });
+  const [form, setForm] = useState({ storeName: '', phone: '', email: '', password: '' });
   const [step, setStep] = useState<SignInStep | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -31,6 +32,7 @@ export default function SellerRegisterScreen() {
         email: form.email.trim(),
         password: form.password,
         storeName: form.storeName.trim(),
+        phone: form.phone.trim(),
       });
       if (next.step === 'done') afterSignIn('seller');
       else setStep(next);
@@ -64,6 +66,7 @@ export default function SellerRegisterScreen() {
 
   const complete =
     form.storeName.trim().length >= 2 &&
+    shopPhone(form.phone) !== null &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) &&
     form.password.length >= 6;
   return (
@@ -74,6 +77,20 @@ export default function SellerRegisterScreen() {
         value={form.storeName}
         onChangeText={set('storeName')}
         maxLength={160}
+      />
+      <Field
+        label={
+          locale === 'ar'
+            ? 'هاتف المتجر'
+            : locale === 'en'
+              ? 'Shop phone'
+              : 'Téléphone de la boutique'
+        }
+        value={form.phone}
+        onChangeText={set('phone')}
+        keyboardType="phone-pad"
+        placeholder="0555 12 34 56"
+        maxLength={20}
       />
       <Field
         label={t.login.email}
@@ -104,6 +121,31 @@ export default function SellerRegisterScreen() {
         label={t.register.submit}
         busy={busy}
         disabled={!complete}
+        why={
+          form.storeName.trim().length < 2
+            ? locale === 'ar'
+              ? 'ينقص اسم المتجر.'
+              : locale === 'en'
+                ? 'The shop name is missing.'
+                : 'Il manque le nom de la boutique.'
+            : shopPhone(form.phone) === null
+              ? locale === 'ar'
+                ? 'أدخل هاتف المتجر (مثل 0555 12 34 56).'
+                : locale === 'en'
+                  ? 'Enter the shop phone (e.g. 0555 12 34 56).'
+                  : 'Saisissez le téléphone de la boutique (ex. 0555 12 34 56).'
+              : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+                ? locale === 'ar'
+                  ? 'أدخل بريدًا إلكترونيًا صحيحًا.'
+                  : locale === 'en'
+                    ? 'Enter a valid email.'
+                    : 'Saisissez un e-mail valide.'
+                : locale === 'ar'
+                  ? 'كلمة المرور: 6 أحرف على الأقل.'
+                  : locale === 'en'
+                    ? 'Password: at least 6 characters.'
+                    : 'Mot de passe : 6 caractères au moins.'
+        }
         onPress={() => void register()}
       />
     </Screen>

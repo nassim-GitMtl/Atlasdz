@@ -34,6 +34,8 @@ export interface SellerRegistration {
   readonly email: string;
   readonly password: string;
   readonly storeName: string;
+  /** The shop's phone, required at sign-up (owner, 2026-12-12). */
+  readonly phone: string;
 }
 
 interface Stored {

@@ -174,6 +174,24 @@ export function SellerRegisterForm({ locale }: { readonly locale: Locale }) {
           defaultValue={state.values?.storeName}
         />
       </Field>
+      <Field id="reg-phone" label={t.shopPhone}>
+        <input
+          id="reg-phone"
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          dir="ltr"
+          required
+          maxLength={20}
+          placeholder="0555 12 34 56"
+          aria-describedby="reg-phone-hint"
+          defaultValue={state.values?.phone}
+        />
+      </Field>
+      <p id="reg-phone-hint" className="muted field-hint">
+        {t.shopPhoneHint}
+      </p>
       <Field id="reg-email" label={t.email}>
         <input
           id="reg-email"

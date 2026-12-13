@@ -1,6 +1,6 @@
 'use server';
 
-import { PRODUCT_SPEC_KEYS, type SellerTermsInput } from '@atlas/contracts';
+import { PRODUCT_SPEC_KEYS, shopPhone, type SellerTermsInput } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import {
@@ -45,6 +45,7 @@ import {
   removePlatformCourier,
   saveDeliveryFees,
   adminSetSellerWhatsapp,
+  adminSetSellerPhones,
   adminSetSellerHoliday,
   adminSetSellerLegal,
   adminCreateCoupon,
@@ -631,6 +632,15 @@ export async function adminWhatsappAction(_s: AdminState, form: FormData): Promi
   const phone = raw ? whatsappNumber(raw) : null;
   if (!UUID.test(sellerId) || (raw && !phone)) return { error: 'invalid' };
   return run((token) => adminSetSellerWhatsapp(token, sellerId, phone));
+}
+
+export async function adminPhonesAction(_s: AdminState, form: FormData): Promise<AdminState> {
+  const sellerId = str(form, 'sellerId');
+  const phone1 = shopPhone(str(form, 'phone1'));
+  const second = str(form, 'phone2');
+  const phone2 = second ? shopPhone(second) : null;
+  if (!UUID.test(sellerId) || !phone1 || (second && !phone2)) return { error: 'invalid' };
+  return run((token) => adminSetSellerPhones(token, sellerId, phone1, phone2));
 }
 
 export async function adminHolidayAction(_s: AdminState, form: FormData): Promise<AdminState> {

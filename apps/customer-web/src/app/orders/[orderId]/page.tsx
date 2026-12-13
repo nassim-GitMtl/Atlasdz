@@ -1,4 +1,5 @@
 import { OrderSteps } from '@/components/order-steps';
+import { shopPhoneLocal } from '@atlas/contracts';
 import { OrderConfirmBox } from '@/components/order-confirm-box';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import Link from 'next/link';
@@ -143,6 +144,17 @@ export default async function OrderDetail({
                     >
                       {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
                     </Link>{' '}
+                    {(seller.sellerPhones ?? []).map((phone, index) => (
+                      <a
+                        key={phone}
+                        className="button button--secondary shop-call"
+                        href={`tel:+${phone}`}
+                      >
+                        {lang(locale, 'Appeler la boutique', 'اتصل بالمتجر', 'Call the shop')}
+                        {(seller.sellerPhones?.length ?? 0) > 1 ? ` (${index + 1})` : ''}{' '}
+                        <bdi dir="ltr">{shopPhoneLocal(phone)}</bdi>
+                      </a>
+                    ))}{' '}
                     <ShopWhatsapp
                       number={seller.sellerWhatsapp}
                       locale={locale}

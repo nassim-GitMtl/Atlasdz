@@ -98,3 +98,22 @@ export function whatsappLink(order: SellerOrder, locale: 'fr' | 'ar'): string | 
 /** The customer writes to the shop: wa.me on the shop's own number. */
 export const shopChatLink = (number: string, text?: string) =>
   `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+/**
+ * A shop phone as stored (owner, 2026-12-12): 213 + the national number, mobile or landline;
+ * null when not Algerian. Same rule as the API (contracts shopPhone).
+ */
+export function shopPhone(raw: string): string | null {
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('0') && (digits.length === 10 || digits.length === 9))
+    digits = `213${digits.slice(1)}`;
+  return /^213([5-7][0-9]{8}|[2-4][0-9]{7})$/.test(digits) ? digits : null;
+}
+/** « 0555 12 34 56 » / « 021 23 45 67 » from a stored shop phone. */
+export function shopPhoneLocal(stored: string): string {
+  const national = `0${stored.slice(3)}`;
+  return national.length === 10
+    ? national.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4')
+    : national.replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4');
+}

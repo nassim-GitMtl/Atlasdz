@@ -79,17 +79,18 @@ export default function SellerAccountScreen() {
               detail={todo('PROFILE')}
               onPress={() => router.push('/seller/profile')}
             />
+            {/* Legal details are no longer asked (owner, 2026-12-12); the phones took their place. */}
             <ListRow
-              icon="document-text-outline"
+              icon="call-outline"
               label={
                 locale === 'ar'
-                  ? 'المعلومات القانونية'
+                  ? 'هواتف المتجر'
                   : locale === 'en'
-                    ? 'Legal details'
-                    : 'Informations légales'
+                    ? 'Shop phones'
+                    : 'Téléphones de la boutique'
               }
-              detail={todo('LEGAL')}
-              onPress={() => router.push('/seller/legal')}
+              detail={todo('PHONE')}
+              onPress={() => router.push('/seller/phones')}
             />
             <ListRow
               icon="logo-whatsapp"

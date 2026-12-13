@@ -352,6 +352,8 @@ export class PasswordIdentityRepository {
       descriptionAr: string;
       /** Null when the legal identity is switched off (see seller-legal.ts). */
       legal: SellerLegal | null;
+      /** The shop's phone (213…), asked at sign-up since 2026-12-12. */
+      phone?: string | null;
     },
     context: AuditContext,
   ): Promise<RegistrationResult> {
@@ -405,6 +407,7 @@ export class PasswordIdentityRepository {
       descriptionAr: string;
       /** Null when the legal identity is switched off (see seller-legal.ts). */
       legal: SellerLegal | null;
+      phone?: string | null;
     },
     context: AuditContext,
   ): Promise<void> {
@@ -418,8 +421,9 @@ export class PasswordIdentityRepository {
     for (let suffix = 2; used.has(slug); suffix += 1) slug = `${base}-${suffix}`;
     const seller = await client.query<{ id: string }>(
       `INSERT INTO sellers.sellers (slug, name, description_fr, description_ar, status,
-         legal_name, register_kind, register_number, tax_id, legal_address, contact_phone, contact_email)
-       VALUES ($1, $2, $3, $4, 'PENDING_REVIEW', $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+         legal_name, register_kind, register_number, tax_id, legal_address, contact_phone, contact_email,
+         phone_1)
+       VALUES ($1, $2, $3, $4, 'PENDING_REVIEW', $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
       [
         slug,
         input.storeName.trim(),
@@ -432,6 +436,7 @@ export class PasswordIdentityRepository {
         input.legal?.address ?? null,
         input.legal?.phone ?? null,
         input.legal?.email ?? null,
+        input.phone ?? null,
       ],
     );
     const sellerId = seller.rows[0]?.id;
@@ -953,6 +958,40 @@ export class PasswordIdentityRepository {
         actorType: context.actorType ?? 'seller_user',
         actorId: context.actorUserId,
         action: 'seller.whatsapp_set',
+        outcome: 'SUCCEEDED',
+        entityType: 'seller',
+        entityId: sellerId,
+        correlationId: context.correlationId,
+      });
+    });
+  }
+
+  /** The shop's phone numbers (owner, 2026-12-12): the first, and an optional second. */
+  public async sellerPhones(
+    sellerId: string,
+  ): Promise<{ phone1: string | null; phone2: string | null }> {
+    const result = await this.pool.query<{ phone_1: string | null; phone_2: string | null }>(
+      'SELECT phone_1, phone_2 FROM sellers.sellers WHERE id = $1',
+      [sellerId],
+    );
+    return { phone1: result.rows[0]?.phone_1 ?? null, phone2: result.rows[0]?.phone_2 ?? null };
+  }
+
+  public async setSellerPhones(
+    sellerId: string,
+    phones: { phone1: string; phone2: string | null },
+    context: { actorUserId: string; correlationId: string; actorType?: 'seller_user' | 'staff' },
+  ): Promise<void> {
+    await inTransaction(this.pool, async (client) => {
+      await client.query('UPDATE sellers.sellers SET phone_1 = $2, phone_2 = $3 WHERE id = $1', [
+        sellerId,
+        phones.phone1,
+        phones.phone2,
+      ]);
+      await audit(client, {
+        actorType: context.actorType ?? 'seller_user',
+        actorId: context.actorUserId,
+        action: 'seller.phones_set',
         outcome: 'SUCCEEDED',
         entityType: 'seller',
         entityId: sellerId,

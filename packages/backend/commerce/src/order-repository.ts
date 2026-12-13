@@ -131,6 +131,10 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
         WHEN EXISTS (SELECT 1 FROM commerce.seller_order_confirmations soc
           WHERE soc.seller_order_id=so.id) THEN 'SELLER' END,
       'disowned', ${DISOWNED_SQL})) ELSE '{}'::jsonb END
+  -- The shop's phones, for the client on their own order (owner, 2026-12-12).
+  || COALESCE((SELECT jsonb_build_object('sellerPhones',
+      to_jsonb(array_remove(ARRAY[ps.phone_1, ps.phone_2], NULL)))
+    FROM sellers.sellers ps WHERE ps.id=so.seller_id AND ps.phone_1 IS NOT NULL),'{}'::jsonb)
   -- The shop's own WhatsApp, for the customer to write to (owner, 2026-12-11).
   || COALESCE((SELECT jsonb_build_object('sellerWhatsapp',ws.whatsapp_phone) FROM sellers.sellers ws
     WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb))`;

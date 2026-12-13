@@ -6,9 +6,10 @@ import { UuidSchema } from './primitives.js';
  * all steps are done. Computed from the shop's data on each read; nothing is stored.
  */
 export const ONBOARDING_STEPS = [
-  // Short sign-up: presentation and legal details first, then the team approves the shop.
+  // Short sign-up: presentation and phone first, then the team approves the shop. Legal
+  // details are no longer asked (owner, 2026-12-12); the shop phone took their place.
   'PROFILE',
-  'LEGAL',
+  'PHONE',
   'APPROVED',
   'DELIVERY',
   'PRODUCTS',
@@ -39,3 +40,22 @@ export const OnboardingSchema = z
   .strict();
 export type OnboardingStep = z.infer<typeof OnboardingStepSchema>;
 export type Onboarding = z.infer<typeof OnboardingSchema>;
+
+/**
+ * A shop phone as stored (owner, 2026-12-12): 213 + the national number, mobile or landline.
+ * « 0555 12 34 56 », « +213 21 23 45 67 » or « 00213… » are accepted; null when not Algerian.
+ */
+export function shopPhone(raw: string): string | null {
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('0') && (digits.length === 10 || digits.length === 9))
+    digits = `213${digits.slice(1)}`;
+  return /^213([5-7][0-9]{8}|[2-4][0-9]{7})$/.test(digits) ? digits : null;
+}
+/** « 0555 12 34 56 » / « 021 23 45 67 » from a stored shop phone. */
+export function shopPhoneLocal(stored: string): string {
+  const national = `0${stored.slice(3)}`;
+  return national.length === 10
+    ? national.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4')
+    : national.replace(/^(\d{3})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4');
+}

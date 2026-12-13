@@ -254,6 +254,19 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
         label={t.coupons.create}
         busy={busy}
         disabled={!input}
+        why={
+          !automatic && !/^[A-Z0-9]{4,20}$/.test(code.trim().toUpperCase())
+            ? locale === 'ar'
+              ? 'الرمز: من 4 إلى 20 حرفًا أو رقمًا.'
+              : locale === 'en'
+                ? 'Code: 4 to 20 letters or digits.'
+                : 'Code : 4 à 20 lettres ou chiffres.'
+            : locale === 'ar'
+              ? 'التخفيض: من 1 إلى 90٪؛ تحقق من الحد الأدنى وعدد الاستعمالات.'
+              : locale === 'en'
+                ? 'Discount: 1 to 90%; check the minimum and the number of uses.'
+                : 'Réduction : de 1 à 90 % ; vérifiez le minimum et le nombre d’utilisations.'
+        }
         onPress={() => void create()}
       />
     </Card>

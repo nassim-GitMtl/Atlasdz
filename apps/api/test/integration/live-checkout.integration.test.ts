@@ -265,12 +265,32 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         email: 'boutique@example.dz',
         password,
         storeName: 'Boutique Tlemcen',
+        phone: '0555 12 34 56',
         legal: { ...legal, taxId: '12AB' },
       })
       .expect(422);
     await http()
       .post('/api/v1/auth/register/seller')
       .send({ email: 'boutique@example.dz', password, storeName: 'Boutique Tlemcen' })
+      // A shop phone is required at sign-up (owner, 2026-12-12).
+      .expect(422);
+    await http()
+      .post('/api/v1/auth/register/seller')
+      .send({
+        email: 'boutique@example.dz',
+        password,
+        storeName: 'Boutique Tlemcen',
+        phone: '021 23 45',
+      })
+      .expect(422);
+    await http()
+      .post('/api/v1/auth/register/seller')
+      .send({
+        email: 'boutique@example.dz',
+        password,
+        storeName: 'Boutique Tlemcen',
+        phone: '0555 12 34 56',
+      })
       .expect(201);
     await identity.createStaff('ops@example.dz', password);
     const seller = await mfaLogin('boutique@example.dz');
@@ -1047,6 +1067,38 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .set(bearer(staff))
         .send({ ...legal, address: '9 rue de la Gare, Tlemcen' })
         .expect(200);
+      // Shop phones (owner, 2026-12-12): the shop's own and staff's edits.
+      const own = '/api/v1/seller/account/phones';
+      await http().post(own).set(bearer(seller)).send({ phone1: '' }).expect(422);
+      await http()
+        .post(own)
+        .set(bearer(seller))
+        .send({ phone1: '0555 12 34 56', phone2: '12' })
+        .expect(422);
+      assert.deepEqual(
+        (
+          await http()
+            .post(own)
+            .set(bearer(seller))
+            .send({ phone1: '0555 12 34 56', phone2: '021 23 45 67' })
+            .expect(200)
+        ).body.phones,
+        { phone1: '213555123456', phone2: '21321234567' },
+      );
+      await http()
+        .post(`${shopAdmin}/phones`)
+        .set(bearer(staff))
+        .send({ phone1: '+213 661 00 00 01', phone2: null })
+        .expect(200);
+      assert.deepEqual(
+        (await http().get('/api/v1/seller/account').set(bearer(seller)).expect(200)).body.phones,
+        { phone1: '213661000001', phone2: null },
+      );
+      await http()
+        .post(`${shopAdmin}/phones`)
+        .set(bearer(staff))
+        .send({ phone1: '0555 12 34 56', phone2: null })
+        .expect(200);
       const coupon = await http()
         .post(`${shopAdmin}/coupons`)
         .set(bearer(staff))
@@ -1287,7 +1339,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       spaces: ['customer', 'staff'],
     });
     // Opening a shop with the same address needs that account's password; one shop per account.
-    const ownShop = { password, legal, email: everyone, storeName: 'Tout Atlas' };
+    const ownShop = {
+      password,
+      legal,
+      email: everyone,
+      storeName: 'Tout Atlas',
+      phone: '0661 23 45 67',
+    };
     await http()
       .post('/api/v1/auth/register/seller')
       .send({ ...ownShop, password: wrongPassword })
@@ -2295,6 +2353,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const waiting = (
       await http().get(`/api/v1/seller/orders/${sellerOrder.id}`).set(bearer(seller)).expect(200)
     ).body;
+    // The client reaches the shop by phone from their order (owner, 2026-12-12).
+    assert.deepEqual(waiting.sellerPhones, ['213555123456']);
     assert.deepEqual(waiting.customerConfirmation, {
       confirmedAt: null,
       by: null,
@@ -2889,6 +2949,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
           password: ['Constantine', 'Pont', 'Suspendu', '9'].join('-'),
           locale: 'fr',
           storeName: 'Boutique Simple',
+          phone: '021 23 45 67',
           descriptionFr: 'Une boutique simple — produits choisis, emballés avec soin.',
           descriptionAr: 'متجر بسيط — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
         })

@@ -1,8 +1,9 @@
 import { OrderSteps, stepLabel } from '@/components/order-steps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
+import { shopPhoneLocal } from '@/lib/whatsapp';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -338,6 +339,14 @@ export default function OrderScreen() {
                       }
                       onPress={() => router.push(`/messages/${sellerOrder.id}`)}
                     />
+                    {(sellerOrder.sellerPhones ?? []).map((phone) => (
+                      <Button
+                        key={phone}
+                        label={`${words('Appeler la boutique', 'اتصل بالمتجر', 'Call the shop')} · ${shopPhoneLocal(phone)}`}
+                        variant="secondary"
+                        onPress={() => void Linking.openURL(`tel:+${phone}`)}
+                      />
+                    ))}
                     <ShopWhatsapp
                       number={sellerOrder.sellerWhatsapp}
                       message={

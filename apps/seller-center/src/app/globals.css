@@ -1691,3 +1691,44 @@ dd small {
   color: #8a4b00;
   border-color: #f5d7a6;
 }
+
+/* Every action answers, on a phone too (owner, 2026-12-12). */
+button[data-sending] {
+  cursor: progress;
+  opacity: 0.8;
+}
+button[data-sending]::after {
+  content: ' · ' attr(data-sending-label);
+}
+.form-feedback-flash {
+  animation: form-feedback-flash 1.6s ease-out;
+}
+@keyframes form-feedback-flash {
+  0% {
+    box-shadow: 0 0 0 4px rgba(41, 87, 245, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(41, 87, 245, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .form-feedback-flash {
+    animation: none;
+  }
+}
+/* Big enough to tap on a phone. */
+@media (max-width: 640px) {
+  form .button,
+  form button[type='submit'] {
+    min-height: 44px;
+  }
+}
+.phones-form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+.phones-form label {
+  display: grid;
+  gap: 4px;
+}

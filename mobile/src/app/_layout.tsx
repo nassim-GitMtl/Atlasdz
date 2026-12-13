@@ -67,6 +67,17 @@ function Navigator() {
           <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
           <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
           <Stack.Screen
+            name="seller/phones"
+            options={{
+              title:
+                locale === 'ar'
+                  ? 'هواتف المتجر'
+                  : locale === 'en'
+                    ? 'Shop phones'
+                    : 'Téléphones de la boutique',
+            }}
+          />
+          <Stack.Screen
             name="seller/whatsapp"
             options={{
               title:

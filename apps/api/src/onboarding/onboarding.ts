@@ -34,7 +34,7 @@ export class OnboardingService {
     const result = await this.pool.query<{
       approved: boolean;
       profile: boolean;
-      legal: boolean;
+      phone: boolean;
       delivery: boolean;
       on_sale: number;
       incomplete: number;
@@ -60,7 +60,7 @@ export class OnboardingService {
          (s.logo_url IS NOT NULL
            AND char_length(btrim(s.description_fr)) >= $3
            AND char_length(btrim(s.description_ar)) >= $3) AS profile,
-         (s.register_number IS NOT NULL AND s.legal_address IS NOT NULL) AS legal,
+         s.phone_1 IS NOT NULL AS phone,
          (EXISTS (SELECT 1 FROM sellers.courier_accounts a WHERE a.seller_id = s.id)
            OR EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates r
              WHERE r.seller_id = s.id AND r.enabled)
@@ -78,7 +78,7 @@ export class OnboardingService {
     const done: Record<(typeof ONBOARDING_STEPS)[number], boolean> = {
       APPROVED: row.approved,
       PROFILE: row.profile,
-      LEGAL: row.legal,
+      PHONE: row.phone,
       DELIVERY: row.delivery,
       PRODUCTS: row.on_sale >= ONBOARDING_PRODUCTS_TARGET,
       // Nothing to complete once the shop has products and all carry brand, model and texts.

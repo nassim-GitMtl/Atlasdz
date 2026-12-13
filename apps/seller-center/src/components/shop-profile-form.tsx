@@ -108,10 +108,7 @@ export function ShopProfileForm({
           </span>
         </div>
       )}
-      <Message
-        state={cancelState.done || cancelState.error ? cancelState : state}
-        locale={locale}
-      />
+      <Message state={cancelState} locale={locale} />
       <form action={action} className="shop-profile__form">
         <label>
           {lang(locale, 'Nom de la boutique', 'اسم المتجر', 'Shop name')}
@@ -204,8 +201,12 @@ export function ShopProfileForm({
           )}
         </p>
         <button className="button" type="submit" disabled={pending}>
-          {lang(locale, 'Envoyer pour validation', 'إرسال للمراجعة', 'Send for approval')}
+          {pending
+            ? lang(locale, 'Envoi…', 'جارٍ الإرسال…', 'Sending…')
+            : lang(locale, 'Envoyer pour validation', 'إرسال للمراجعة', 'Send for approval')}
         </button>
+        {/* The answer right under the button, where the phone user is looking. */}
+        <Message state={state} locale={locale} />
       </form>
     </div>
   );

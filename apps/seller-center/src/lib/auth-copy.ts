@@ -26,6 +26,11 @@ export const authCopy = {
     exists: 'Un compte existe déjà avec cet e-mail.',
     weak: 'Mot de passe trop court : au moins 6 caractères (10 variés pour l’équipe Atlas DZ).',
     format: 'Vérifiez les champs du formulaire.',
+    phone:
+      'Numéro de téléphone algérien attendu (mobile 05/06/07 ou fixe), par exemple 0555 12 34 56.',
+    shopPhone: 'Téléphone de la boutique',
+    shopPhoneHint:
+      'Pour que l’équipe Atlas DZ et vos clients vous joignent au sujet d’une commande.',
     legal:
       'Vérifiez les informations légales : NIF de 15 à 20 chiffres, téléphone de 9 à 15 chiffres, e-mail valide.',
     customer: 'Ce compte est un compte client. Connectez-vous sur la boutique Atlas DZ.',
@@ -94,6 +99,10 @@ export const authCopy = {
     exists: 'An account already exists with this email.',
     weak: 'Password too short: at least 6 characters (10 varied for Atlas DZ staff).',
     format: 'Check the form fields.',
+    phone:
+      'An Algerian phone number is expected (mobile 05/06/07 or landline), e.g. 0555 12 34 56.',
+    shopPhone: 'Shop phone',
+    shopPhoneHint: 'So the Atlas DZ team and your customers can reach you about an order.',
     legal:
       'Check the legal information: NIF of 15 to 20 digits, phone of 9 to 15 digits, valid email.',
     customer: 'This is a customer account. Sign in on the Atlas DZ shop.',
@@ -159,6 +168,9 @@ export const authCopy = {
     exists: 'يوجد حساب بهذا البريد الإلكتروني.',
     weak: 'كلمة المرور قصيرة: 6 أحرف على الأقل (10 متنوعة لفريق Atlas DZ).',
     format: 'تحقق من حقول النموذج.',
+    phone: 'يجب إدخال رقم هاتف جزائري (جوال 05/06/07 أو ثابت)، مثل 0555 12 34 56.',
+    shopPhone: 'هاتف المتجر',
+    shopPhoneHint: 'ليتمكن فريق Atlas DZ وزبائنك من التواصل معك بخصوص طلب.',
     legal:
       'تحقق من المعلومات القانونية: رقم جبائي من 15 إلى 20 رقمًا، هاتف من 9 إلى 15 رقمًا، بريد صحيح.',
     customer: 'هذا حساب زبون. سجّل الدخول من متجر أطلس دي زد.',
@@ -207,6 +219,7 @@ export type AuthError =
   | 'weak'
   | 'format'
   | 'legal'
+  | 'phone'
   | 'customer'
   | 'limited'
   | 'unavailable'

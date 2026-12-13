@@ -48,15 +48,18 @@ export function Button({
   variant = 'primary',
   disabled = false,
   busy = false,
+  why,
 }: {
   readonly label: string;
   readonly onPress: () => void;
   readonly variant?: 'primary' | 'secondary' | 'danger';
   readonly disabled?: boolean;
   readonly busy?: boolean;
+  /** Shown under a greyed-out button: what is missing (owner, 2026-12-12: no silent buttons). */
+  readonly why?: string | null | undefined;
 }) {
   const inactive = disabled || busy;
-  return (
+  const button = (
     <Pressable
       accessibilityRole="button"
       // Keeps its name while the spinner replaces the text (busy is announced by the state).
@@ -84,6 +87,13 @@ export function Button({
         </Text>
       )}
     </Pressable>
+  );
+  if (!disabled || busy || !why) return button;
+  return (
+    <View style={styles.withWhy}>
+      {button}
+      <Text style={styles.why}>{why}</Text>
+    </View>
   );
 }
 
@@ -329,6 +339,8 @@ export const text = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  withWhy: { gap: 6 },
+  why: { fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
   screen: { flex: 1, backgroundColor: colors.cream },
   content: { padding: gap, gap, paddingBottom: 40 },
   button: {

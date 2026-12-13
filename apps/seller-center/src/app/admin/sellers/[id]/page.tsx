@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { shopPhoneLocal } from '@atlas/contracts';
 import { notFound, redirect } from 'next/navigation';
 import {
   AccountActionForm,
@@ -18,6 +19,7 @@ import {
   AdminCouponForm,
   AdminHolidayForm,
   AdminLegalForm,
+  AdminPhonesForm,
   AdminWhatsappForm,
 } from '@/components/admin-shop-forms';
 import { statusLabel } from '@/lib/status-labels';
@@ -216,6 +218,15 @@ export default async function AdminSeller({
                             <dd>{d.seller.suspendedReason}</dd>
                           </>
                         )}
+                        <dt>{lang(locale, 'Téléphones', 'الهواتف', 'Phones')}</dt>
+                        <dd>
+                          <bdi dir="ltr">
+                            {[d.seller.phones?.phone1, d.seller.phones?.phone2]
+                              .filter((p): p is string => Boolean(p))
+                              .map(shopPhoneLocal)
+                              .join(' · ') || '—'}
+                          </bdi>
+                        </dd>
                         <dt>WhatsApp</dt>
                         <dd>
                           <bdi dir="ltr">{d.seller.whatsapp ?? '—'}</bdi>
@@ -302,11 +313,17 @@ export default async function AdminSeller({
                       <h2 id="shop-contact" className="panel-title">
                         {lang(
                           locale,
-                          'WhatsApp et congé',
+                          'Téléphones, WhatsApp et congé',
                           'واتساب والعطلة',
-                          'WhatsApp and holiday',
+                          'Phones, WhatsApp and holiday',
                         )}
                       </h2>
+                      <h3>{lang(locale, 'Téléphones', 'الهواتف', 'Phones')}</h3>
+                      <AdminPhonesForm
+                        locale={locale}
+                        sellerId={d.seller.sellerId}
+                        phones={d.seller.phones}
+                      />
                       <h3>WhatsApp</h3>
                       <AdminWhatsappForm
                         locale={locale}
@@ -321,7 +338,8 @@ export default async function AdminSeller({
                       />
                     </section>
                   )}
-                  {admin && !closed && (
+                  {/* Legal details are no longer asked (owner, 2026-12-12): only with the switch on. */}
+                  {admin && !closed && sellerLegalRequired() && (
                     <section className="panel panel--pad" aria-labelledby="shop-legal">
                       <h2 id="shop-legal" className="panel-title">
                         {lang(

@@ -138,6 +138,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
           email: 'spoof@example.dz',
           password,
           storeName: 'Boutique',
+          phone: '0555 12 34 56',
           descriptionFr: 'Produits — produits choisis, emballés avec soin.',
           descriptionAr: 'منتجات — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
           legal: {
@@ -162,6 +163,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
         email: 'shop@example.dz',
         password,
         storeName: 'Épicerie Atlas',
+        phone: '0555 12 34 56',
         descriptionFr: 'Produits locaux — produits choisis, emballés avec soin.',
         descriptionAr: 'منتجات محلية — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
         legal: {

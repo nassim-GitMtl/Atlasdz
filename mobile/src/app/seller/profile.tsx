@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { Text } from '@/components/text';
@@ -29,6 +28,8 @@ export default function SellerProfileScreen() {
   const [form, setForm] = useState({ name: '', fr: '', ar: '', en: '' });
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Shown next to the button after sending (owner, 2026-12-12: every save says what happened).
+  const [sent, setSent] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const data = profile.data;
   // Filled once, while rendering, when the data arrives (no effect needed).
@@ -63,6 +64,7 @@ export default function SellerProfileScreen() {
   async function save() {
     setBusy(true);
     setFailure(null);
+    setSent(false);
     try {
       await session.request('/api/v1/seller/profile', {
         body: {
@@ -74,7 +76,8 @@ export default function SellerProfileScreen() {
           },
         },
       });
-      router.back();
+      setSent(true);
+      await profile.reload();
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -145,10 +148,34 @@ export default function SellerProfileScreen() {
         style={multiline}
       />
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+      {sent ? (
+        <Notice tone="success">
+          {words(
+            'Envoyé pour validation. Vos clients voient la version actuelle jusqu’à l’accord d’Atlas DZ.',
+            'أُرسل للمراجعة. يرى زبائنك النسخة الحالية حتى موافقة Atlas DZ.',
+            'Sent for approval. Customers see the current version until Atlas DZ approves.',
+          )}
+        </Notice>
+      ) : null}
       <Button
         label={words('Envoyer pour validation', 'إرسال للمراجعة', 'Send for approval')}
         busy={busy}
         disabled={!valid}
+        why={
+          !loaded
+            ? null
+            : form.name.trim().length < 2
+              ? words(
+                  'Il manque le nom de la boutique.',
+                  'ينقص اسم المتجر.',
+                  'The shop name is missing.',
+                )
+              : words(
+                  `Il faut au moins ${DESCRIPTION_MIN} caractères dans chaque présentation (français et arabe).`,
+                  `يلزم ${DESCRIPTION_MIN} حرفًا على الأقل في كل تقديم (فرنسية وعربية).`,
+                  `Each presentation needs at least ${DESCRIPTION_MIN} characters (French and Arabic).`,
+                )
+        }
         onPress={() => void save()}
       />
     </Screen>

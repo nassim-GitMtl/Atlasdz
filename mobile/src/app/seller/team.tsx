@@ -194,6 +194,13 @@ function InviteCard({
         label={t.team.invite}
         busy={busy}
         disabled={!looksLikeEmail(email)}
+        why={
+          locale === 'ar'
+            ? 'أدخل البريد الإلكتروني للعضو.'
+            : locale === 'en'
+              ? 'Enter the member’s email.'
+              : 'Saisissez l’e-mail du membre.'
+        }
         onPress={() => void invite()}
       />
     </Card>

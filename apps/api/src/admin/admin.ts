@@ -505,13 +505,15 @@ export class AccountAdminService {
       } | null;
       verification: { verifiedAt: string; verifiedBy: string | null; current: boolean } | null;
       whatsapp_phone: string | null;
+      phone_1: string | null;
+      phone_2: string | null;
       holiday_until: Date | null;
       legal_address: string | null;
       contact_phone: string | null;
       contact_email: string | null;
     }>(
       `SELECT s.id, s.slug, s.name, s.status, s.suspended_reason, s.description_fr,
-         s.description_ar, s.created_at, s.closed_at, s.whatsapp_phone,
+         s.description_ar, s.created_at, s.closed_at, s.whatsapp_phone, s.phone_1, s.phone_2,
          CASE WHEN s.holiday_until > now() THEN s.holiday_until END AS holiday_until,
          s.legal_address, s.contact_phone, s.contact_email,
          CASE WHEN s.legal_name IS NOT NULL AND s.register_kind IS NOT NULL
@@ -722,6 +724,7 @@ export class AccountAdminService {
         verification: row.verification,
         /** What the shop edits itself, editable by staff too (owner, 2026-12-11). */
         whatsapp: row.whatsapp_phone,
+        phones: { phone1: row.phone_1, phone2: row.phone_2 },
         holidayUntil: row.holiday_until?.toISOString() ?? null,
         contact: {
           address: row.legal_address,

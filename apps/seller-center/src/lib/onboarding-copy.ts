@@ -39,19 +39,19 @@ export const onboardingSteps: Readonly<Record<OnboardingStepKey, StepCopy>> = {
     action: { fr: 'Compléter Ma boutique', ar: 'إكمال متجري', en: 'Complete My shop' },
     path: '/shop',
   },
-  LEGAL: {
+  PHONE: {
     title: {
-      fr: 'Informations légales',
-      ar: 'المعلومات القانونية',
-      en: 'Legal details',
+      fr: 'Téléphone de la boutique',
+      ar: 'هاتف المتجر',
+      en: 'Shop phone',
     },
     why: {
-      fr: 'Numéro du registre et adresse : ils figurent sur vos bons de commande et protègent vos clients.',
-      ar: 'رقم السجل والعنوان: يظهران على وصولات الطلب ويحميان زبائنك.',
-      en: 'Register number and address: they appear on your order slips and protect your customers.',
+      fr: 'Un numéro (deux au plus) pour que l’équipe Atlas DZ et vos clients puissent vous joindre au sujet d’une commande.',
+      ar: 'رقم (اثنان على الأكثر) ليتمكن فريق Atlas DZ وزبائنك من التواصل معك بخصوص طلب.',
+      en: 'A number (two at most) so the Atlas DZ team and your customers can reach you about an order.',
     },
-    action: { fr: 'Renseigner mes informations', ar: 'إدخال معلوماتي', en: 'Enter my details' },
-    path: '/account',
+    action: { fr: 'Ajouter mon téléphone', ar: 'إضافة هاتفي', en: 'Add my phone' },
+    path: '/account#phones',
   },
   DELIVERY: {
     title: { fr: 'Livraison', ar: 'التوصيل', en: 'Delivery' },

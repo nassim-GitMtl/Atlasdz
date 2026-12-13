@@ -312,6 +312,11 @@ export const SellerOrderSchema = z
       })
       .strict()
       .optional(),
+    /** The shop's phone numbers (1 or 2), for the client on their own order (2026-12-12). */
+    sellerPhones: z
+      .array(z.string().regex(/^213([5-7][0-9]{8}|[2-4][0-9]{7})$/))
+      .max(2)
+      .optional(),
     /** The shop's own WhatsApp now (not part of the order snapshot), for the customer. */
     sellerWhatsapp: z
       .string()

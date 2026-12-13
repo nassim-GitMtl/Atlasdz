@@ -127,6 +127,7 @@ export const registerSeller = (
     password: string;
     locale: 'fr' | 'ar' | 'en';
     storeName: string;
+    phone: string;
   },
   clientIp?: string,
 ) =>
@@ -154,6 +155,8 @@ export const sellerAccount = (token: string) =>
       logoUrl: z.string().nullable().optional(),
       /** The shop's WhatsApp (213XXXXXXXXX) customers write to; null when not set. */
       whatsapp: z.string().nullable().optional(),
+      /** The shop's phones (owner, 2026-12-12). */
+      phones: z.object({ phone1: z.string().nullable(), phone2: z.string().nullable() }).optional(),
       /** OWNER manages the shop; STAFF (team member) handles orders, delivery and support. */
       role: z.enum(['OWNER', 'STAFF']).nullable().optional(),
     }),
@@ -200,6 +203,13 @@ export const changePassword = (token: string, currentPassword: string, password:
     body: { currentPassword, password },
   });
 /** The shop's WhatsApp number shown to customers; null removes it. */
+/** The shop's phones: the first required, the second optional. */
+export const setSellerPhones = (token: string, phone1: string, phone2: string | null) =>
+  call(
+    '/api/v1/seller/account/phones',
+    z.object({ phones: z.object({ phone1: z.string(), phone2: z.string().nullable() }) }),
+    { token, body: { phone1, phone2 } },
+  );
 export const setSellerWhatsapp = (token: string, phone: string | null) =>
   call('/api/v1/seller/account/whatsapp', z.object({ whatsapp: z.string().nullable() }), {
     token,

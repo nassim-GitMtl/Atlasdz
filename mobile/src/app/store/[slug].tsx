@@ -9,7 +9,6 @@ import { BlockShopDialog } from '@/components/content-menu';
 import { ProductCard } from '@/components/product-card';
 import { RatingLine, PublicReviewItem } from '@/components/reviews';
 import { Photo } from '@/components/photo';
-import { SellerLegal } from '@/components/seller-legal';
 import { VerifiedBadge } from '@/components/verified-badge';
 import { Button, Card, Empty, LoadState, Notice, text } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -135,9 +134,6 @@ export default function StoreScreen() {
               {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
               <Text style={text.muted}>{t.store.about}</Text>
               <Text style={text.body}>{localized(seller.data.description, locale)}</Text>
-              {seller.data.legal ? (
-                <SellerLegal legal={seller.data.legal} note={t.register.legalShown} />
-              ) : null}
               {seller.data.holidayUntil ? (
                 <Notice tone="info">
                   {fill(t.store.holiday, { date: formatDate(seller.data.holidayUntil, locale) })}

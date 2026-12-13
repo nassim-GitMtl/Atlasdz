@@ -2,10 +2,12 @@
 import { useActionState } from 'react';
 import {
   adminCouponAction,
+  adminPhonesAction,
   adminHolidayAction,
   adminLegalAction,
   adminWhatsappAction,
 } from '@/app/admin/actions';
+import { shopPhoneLocal } from '@atlas/contracts';
 import { intlLocale, lang, type Locale } from '@/lib/i18n';
 import { Saved } from './admin-forms';
 import { LegalFields } from './legal-fields';
@@ -184,6 +186,47 @@ export function AdminCouponForm({
       </label>
       <button className="button small" type="submit" disabled={pending}>
         {say('Créer la promotion', 'إنشاء العرض', 'Create the discount')}
+      </button>
+      <Saved state={state} locale={locale} />
+    </form>
+  );
+}
+
+export function AdminPhonesForm({
+  locale,
+  sellerId,
+  phones,
+}: {
+  readonly locale: Locale;
+  readonly sellerId: string;
+  readonly phones: { readonly phone1: string | null; readonly phone2: string | null } | undefined;
+}) {
+  const [state, action, pending] = useActionState(adminPhonesAction, {});
+  const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
+  return (
+    <form action={action} className="admin-inline">
+      <input type="hidden" name="sellerId" value={sellerId} />
+      <input
+        name="phone1"
+        type="tel"
+        dir="ltr"
+        maxLength={20}
+        required
+        placeholder="0555 12 34 56"
+        defaultValue={phones?.phone1 ? shopPhoneLocal(phones.phone1) : ''}
+        aria-label={say('Téléphone 1', 'الهاتف 1', 'Phone 1')}
+      />
+      <input
+        name="phone2"
+        type="tel"
+        dir="ltr"
+        maxLength={20}
+        placeholder={say('Téléphone 2 (facultatif)', 'الهاتف 2 (اختياري)', 'Phone 2 (optional)')}
+        defaultValue={phones?.phone2 ? shopPhoneLocal(phones.phone2) : ''}
+        aria-label={say('Téléphone 2', 'الهاتف 2', 'Phone 2')}
+      />
+      <button className="button secondary small" type="submit" disabled={pending}>
+        {say('Enregistrer', 'حفظ', 'Save')}
       </button>
       <Saved state={state} locale={locale} />
     </form>

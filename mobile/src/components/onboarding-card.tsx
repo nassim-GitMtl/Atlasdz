@@ -10,7 +10,7 @@ import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import { useRequest } from '@/lib/use-request';
 
-type StepKey = 'APPROVED' | 'PROFILE' | 'LEGAL' | 'DELIVERY' | 'PRODUCTS' | 'DETAILS';
+type StepKey = 'APPROVED' | 'PROFILE' | 'PHONE' | 'DELIVERY' | 'PRODUCTS' | 'DETAILS';
 interface Onboarding {
   readonly steps: readonly {
     key: StepKey;
@@ -39,9 +39,9 @@ const STEPS: Record<StepKey, { title: Words; route?: string }> = {
     ],
     route: '/seller/profile',
   },
-  LEGAL: {
-    title: ['Informations légales', 'المعلومات القانونية', 'Legal details'],
-    route: '/seller/legal',
+  PHONE: {
+    title: ['Téléphone de la boutique', 'هاتف المتجر', 'Shop phone'],
+    route: '/seller/phones',
   },
   DELIVERY: { title: ['Livraison', 'التوصيل', 'Delivery'], route: '/seller/delivery' },
   PRODUCTS: {

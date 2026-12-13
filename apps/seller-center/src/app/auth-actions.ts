@@ -1,6 +1,6 @@
 'use server';
 
-import { UuidSchema } from '@atlas/contracts';
+import { shopPhone, UuidSchema } from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -20,6 +20,7 @@ import {
   removeProposalPhoto,
   setSellerHoliday,
   setSellerWhatsapp,
+  setSellerPhones,
   setSellerLegal,
   uploadProductPhoto,
 } from '@/lib/auth';
@@ -57,6 +58,7 @@ export interface RegisterState {
   readonly values?: {
     readonly storeName: string;
     readonly email: string;
+    readonly phone?: string;
   };
 }
 export interface ReviewState {
@@ -159,9 +161,12 @@ export async function sellerRegisterAction(
     password: str(form, 'password'),
     locale,
     storeName: str(form, 'storeName').trim(),
+    // A phone to reach the shop, required at sign-up (owner, 2026-12-12).
+    phone: str(form, 'phone').trim(),
   };
-  const values = { storeName: input.storeName, email: input.email };
+  const values = { storeName: input.storeName, email: input.email, phone: input.phone };
   if (Object.values(input).some((value) => value === '')) return { error: 'format', values };
+  if (shopPhone(input.phone) === null) return { error: 'phone', values };
   try {
     await registerSeller(input, forwardedClientIp((await headers()).get('x-forwarded-for')));
   } catch (error) {
@@ -419,6 +424,30 @@ export async function holidayAction(_state: HolidayState, form: FormData): Promi
   revalidatePath('/account');
   revalidatePath('/offers');
   return {};
+}
+
+export interface PhonesState {
+  readonly error?: 'invalid' | 'csrf' | 'unauthorized' | 'unavailable';
+  readonly done?: boolean;
+}
+
+/** The shop's phones (owner, 2026-12-12): one required, a second optional. */
+export async function phonesAction(_state: PhonesState, form: FormData): Promise<PhonesState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const phone1 = shopPhone(str(form, 'phone1'));
+  const second = str(form, 'phone2').trim();
+  const phone2 = second ? shopPhone(second) : null;
+  if (!phone1 || (second && !phone2)) return { error: 'invalid' };
+  try {
+    await setSellerPhones(token, phone1, phone2);
+  } catch {
+    return { error: 'unavailable' };
+  }
+  revalidatePath('/account');
+  revalidatePath('/');
+  return { done: true };
 }
 
 export interface WhatsappState {

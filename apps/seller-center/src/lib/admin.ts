@@ -248,6 +248,7 @@ const SellerDetail = z.object({
       .nullable()
       .optional(),
     whatsapp: z.string().nullable().optional(),
+    phones: z.object({ phone1: z.string().nullable(), phone2: z.string().nullable() }).optional(),
     holidayUntil: z.string().nullable().optional(),
     contact: z
       .object({
@@ -503,6 +504,16 @@ export const adminSetSellerWhatsapp = (token: string, sellerId: string, phone: s
     token,
     { phone },
   );
+export const adminSetSellerPhones = (
+  token: string,
+  sellerId: string,
+  phone1: string,
+  phone2: string | null,
+) =>
+  call(`/api/v1/admin/sellers/${path(sellerId)}/phones`, z.object({ phones: z.unknown() }), token, {
+    phone1,
+    phone2,
+  });
 export const adminSetSellerHoliday = (token: string, sellerId: string, until: string | null) =>
   call(
     `/api/v1/admin/sellers/${path(sellerId)}/holiday`,
