@@ -16,7 +16,7 @@ Decisions in memory: shipping-choices, order-client-confirmation. Canvas approve
 - [x] Phones + phone-friendly forms (fc661a5, Supabase 000088)
 - [x] S1 Free shipping « dès X DA » (Supabase 000089)
 - [x] S2 Courier chosen by the shop at acceptance + default (Supabase 000090)
-- [ ] R1 Header (2 rows: deliver-to, category search, account, orders, cart; rayons bar)
+- [x] R1 Header (navy 2 rows, category search, account/orders, sell link via SELLER_CENTER_ORIGIN)
 - [ ] R2 Home rows (tiles, recently viewed, promotions, best sellers; COD banner)
 - [ ] R3 Product page (gallery, specs table, buy box: delivery price/date, courier, sold by)
 - [ ] R4 Search filters sidebar + sort

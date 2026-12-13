@@ -29,6 +29,7 @@ import {
   lang,
   languageNames,
   locales,
+  text,
 } from '@/lib/i18n';
 
 import { DocumentLocale } from './document-locale';
@@ -43,6 +44,7 @@ import { listNotifications } from '@/lib/orders-api';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
 import { readGuestCart } from '@/lib/guest-cart';
+import { getCategories } from '@/lib/catalog-api';
 
 const navCopy = {
   fr: {
@@ -184,6 +186,32 @@ async function CartBadge({ locale }: { readonly locale: Locale }) {
   );
 }
 
+/** « Toutes / Maison et cuisine / … » before the search box (redesign, 2026-12-12). */
+async function SearchCategory({ locale }: { readonly locale: Locale }) {
+  const categories = await getCategories().catch(() => null);
+  if (!categories || categories.length === 0) return null;
+  return (
+    <>
+      <label className="sr-only" htmlFor="search-category">
+        {lang(locale, 'Catégorie', 'الفئة', 'Category')}
+      </label>
+      <select
+        id="search-category"
+        name="category"
+        className="header-search__category"
+        defaultValue=""
+      >
+        <option value="">{lang(locale, 'Toutes', 'الكل', 'All')}</option>
+        {categories.map((category) => (
+          <option key={category.slug} value={category.slug}>
+            {text(category.title, locale)}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
 /** Real catalogue categories; streams in so the header never waits on them. */
 interface SiteChromeProps {
   readonly children: ReactNode;
@@ -228,7 +256,10 @@ export function SiteChrome({
             <span>atlas dz</span>
           </Link>
           <form className="header-search" action="/search" role="search">
-            <MagnifyingGlass aria-hidden="true" size={20} weight="bold" />
+            {/* Redesign (canvas approved 2026-12-12): a category first, like the big shops. */}
+            <Suspense fallback={null}>
+              <SearchCategory locale={locale} />
+            </Suspense>
             <label className="sr-only" htmlFor="catalog-search">
               {t.searchLabel}
             </label>
@@ -238,7 +269,9 @@ export function SiteChrome({
               placeholder={t.searchPlaceholder}
             />
             <input name="lang" type="hidden" value={locale} />
-            <button type="submit">{t.searchAction}</button>
+            <button type="submit" aria-label={t.searchAction}>
+              <MagnifyingGlass aria-hidden="true" size={20} weight="bold" />
+            </button>
           </form>
           {/* Its own slot: beside the icons on a computer, a full line under the search on a phone. */}
           <div className="header-deliver desktop-only">
@@ -279,12 +312,22 @@ export function SiteChrome({
               <HeaderBell locale={locale} label={nav.notifications} />
             </Suspense>
             <Link
-              className="desktop-only"
+              className="desktop-only header-two-line"
               href={localizedHref('/account', locale)}
               aria-current={current('/account')}
             >
-              <UserCircle aria-hidden="true" size={22} />
-              <span className="action-label">{nav.account}</span>
+              <small>{lang(locale, 'Bonjour', 'مرحبًا', 'Hello')}</small>
+              <strong>
+                {lang(locale, 'Compte et listes', 'الحساب والقوائم', 'Account & lists')}
+              </strong>
+            </Link>
+            <Link
+              className="desktop-only header-two-line"
+              href={localizedHref('/orders', locale)}
+              aria-current={current('/orders')}
+            >
+              <small>{lang(locale, 'Retours', 'المرتجعات', 'Returns')}</small>
+              <strong>{lang(locale, 'et commandes', 'والطلبات', '& orders')}</strong>
             </Link>
             <Link
               className="nav-cart"
@@ -324,6 +367,14 @@ export function SiteChrome({
               <Lifebuoy aria-hidden="true" size={18} />
               {nav.help}
             </Link>
+            {process.env['SELLER_CENTER_ORIGIN'] ? (
+              <a
+                className="sell-link"
+                href={`${process.env['SELLER_CENTER_ORIGIN']}/?lang=${locale}`}
+              >
+                {lang(locale, 'Vendre sur Atlas DZ', 'بِع على Atlas DZ', 'Sell on Atlas DZ')}
+              </a>
+            ) : null}
           </nav>
         </div>
       </header>

@@ -3504,3 +3504,152 @@ dd.checkout-summary__total {
   display: grid;
   margin-bottom: 10px;
 }
+
+/* ── R1 header (canvas approved 2026-12-12): navy two-row header, amber search. ── */
+.site-header {
+  background: #0e1730;
+  border-bottom: 0;
+  color: #fff;
+}
+.site-header .header-inner {
+  align-items: center;
+  padding-block: 10px;
+}
+.site-header .brand,
+.site-header .brand span {
+  color: #fff;
+}
+.site-header .header-search {
+  display: flex;
+  align-items: stretch;
+  height: 46px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+}
+.site-header .header-search__category {
+  max-width: 150px;
+  border: 0;
+  border-inline-end: 1px solid #d6dbe6;
+  background: #eef1f7;
+  color: #101522;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.site-header .header-search input[type='search'],
+.site-header .header-search input:not([type='hidden']) {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0 14px;
+}
+.site-header .header-search button[type='submit'] {
+  width: 56px;
+  min-height: 46px;
+  border: 0;
+  border-radius: 0;
+  background: #ffb020;
+  color: #101522;
+}
+.site-header .header-search button[type='submit']:hover {
+  background: #f59e0b;
+}
+.site-header .header-actions a,
+.site-header .header-actions summary,
+.site-header .header-actions button,
+.site-header .header-deliver,
+.site-header .header-deliver a,
+.site-header .header-deliver button {
+  color: #fff;
+}
+.site-header .header-two-line {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  line-height: 1.15;
+  min-height: 44px;
+  justify-content: center;
+  text-decoration: none;
+}
+.site-header .header-two-line small {
+  color: #b8c2dc;
+  font-size: 12px;
+}
+.site-header .header-two-line strong {
+  font-size: 14px;
+}
+.site-header .cart-count {
+  background: #ffb020;
+  color: #101522;
+  font-weight: 800;
+}
+.site-header .header-sub {
+  background: #1b2a52;
+  color: #fff;
+}
+.site-header .header-sub a,
+.site-header .header-sub button,
+.site-header .header-sub summary {
+  color: #fff;
+}
+.site-header .header-sub a:hover {
+  text-decoration: underline;
+}
+.site-header .service-nav .sell-link {
+  color: #ffd27a;
+  font-weight: 700;
+  margin-inline-start: auto;
+}
+.site-header :focus-visible {
+  outline: 2px solid #ffb020;
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .site-header .header-search__category {
+    display: none;
+  }
+}
+/* R1: chips readable on the navy row; more room for the search on computers. */
+.site-header .category-chips__row a {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #fff;
+}
+.site-header .category-chips__row a:hover,
+.site-header .category-chips__row a[aria-current] {
+  background: rgba(255, 255, 255, 0.18);
+  text-decoration: none;
+}
+.site-header .category-chips__arrow {
+  color: #101522;
+}
+.site-header .header-search__category {
+  max-width: 118px;
+}
+.site-header .header-search {
+  min-width: 260px;
+}
+/* The globe keeps its accessible name; the language word shows on wide screens only. */
+.site-header .language-menu summary span {
+  display: none;
+}
+@media (max-width: 1500px) {
+  .site-header .header-actions a:not(.nav-cart) .action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 720px) {
+  .site-header .header-search {
+    min-width: 0;
+  }
+}
