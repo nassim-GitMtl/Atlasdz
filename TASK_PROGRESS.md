@@ -18,7 +18,7 @@ Decisions in memory: shipping-choices, order-client-confirmation. Canvas approve
 - [x] S2 Courier chosen by the shop at acceptance + default (Supabase 000090)
 - [x] R1 Header (navy 2 rows, category search, account/orders, sell link via SELLER_CENTER_ORIGIN)
 - [x] R2 Home: 4 rayon tiles (real photos), rows in white cards, « Nouveautés » (no fake best sellers), COD banner
-- [ ] R3 Product page (gallery, specs table, buy box: delivery price/date, courier, sold by)
+- [x] R3 Product page: gallery · details (brand, shop, about, specs table) · sticky buy box; reviews + Q&A side by side
 - [ ] R4 Search filters sidebar + sort
 - [ ] R5 Cart (per-shop delivery line, saved for later, summary)
 - [ ] R6 Store page, R7 Account + footer, R8 phone product (sticky buy bar)

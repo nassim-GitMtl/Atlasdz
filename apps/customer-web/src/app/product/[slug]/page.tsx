@@ -1,4 +1,5 @@
 import { ProductGallery } from '@/components/product-gallery';
+import Link from 'next/link';
 import { breadcrumbJsonLd, jsonForScript, productJsonLd } from '@/lib/structured-data';
 import { StockAlert } from '@/components/stock-alert';
 import { RememberViewed } from '@/components/recently-viewed';
@@ -26,7 +27,7 @@ import {
 } from '@/lib/catalog-api';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
-import { copy, localizedHref, resolveLocale, text, type SearchParams, lang } from '@/lib/i18n';
+import { localizedHref, resolveLocale, text, type SearchParams, lang } from '@/lib/i18n';
 import { productShareLine, shareImage, shareLocale, sharePath } from '@/lib/share-meta';
 import { formatMoney } from '@/lib/catalog-view';
 
@@ -137,8 +138,11 @@ export default async function ProductPage({
   const token = soldOut ? ((await customerToken()) ?? null) : null;
   const waiting = token ? ((await stockAlertWaiting(token, slug)) ?? false) : false;
   const facts = factCopy[locale];
-  const t = copy[locale];
   const title = text(product.title, locale);
+  // Brand, model and the shop of the best offer, shown by the title (redesign R3).
+  const brand = product.specs?.find((spec) => spec.key === 'brand')?.value;
+  const model = product.specs?.find((spec) => spec.key === 'model')?.value;
+  const shop = product.offers[0]?.seller;
   const structured = productJsonLd(
     product,
     reviews?.summary ?? null,
@@ -176,22 +180,73 @@ export default async function ProductPage({
             { label: title },
           ]}
         />
-        <section className="product-detail">
+        {/* Redesign R3 (canvas approved 2026-12-12): gallery, details, buy box. */}
+        <section className="product-detail product-detail--r3">
           <ProductGallery
             photos={[product.imageUrl, ...(product.gallery ?? [])]}
             alt={title}
             label={lang(locale, 'Photos du produit', 'صور المنتج', 'Product photos')}
           />
           <div className="product-detail__content">
-            <p className="eyebrow">{text(product.category.title, locale)}</p>
+            <p className="product-byline">
+              {brand && (
+                <>
+                  {lang(locale, 'Marque', 'العلامة', 'Brand')} : <bdi>{brand}</bdi>
+                  {shop ? ' · ' : ''}
+                </>
+              )}
+              {shop && (
+                <Link href={localizedHref(`/store/${shop.slug}`, locale)}>
+                  {lang(locale, 'Visiter la boutique', 'زيارة المتجر', 'Visit the shop')}{' '}
+                  {shop.name}
+                </Link>
+              )}
+            </p>
             <h1>{title}</h1>
+            {model && (
+              <p className="product-model">
+                {lang(locale, 'Modèle', 'الطراز', 'Model')} : <bdi>{model}</bdi>
+              </p>
+            )}
             <ShareButton
               title={title}
               locale={locale}
               path={sharePath(`/product/${product.slug}`, locale)}
               origin={process.env['CUSTOMER_WEB_ORIGIN']}
             />
+            <h2 className="product-about__title">
+              {lang(locale, 'À propos de cet article', 'حول هذا المنتج', 'About this item')}
+            </h2>
             <p className="product-description">{text(product.description, locale)}</p>
+            {product.specs && product.specs.length > 0 && (
+              <>
+                <h2 className="product-about__title">
+                  {lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}
+                </h2>
+                <table className="product-specs-table">
+                  <tbody>
+                    {product.specs.map((spec) => (
+                      <tr key={spec.key}>
+                        <th scope="row">{PRODUCT_SPEC_LABELS[spec.key][locale]}</th>
+                        <td>
+                          <bdi>{spec.value}</bdi>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="product-specs__note">
+                  {lang(
+                    locale,
+                    'Caractéristiques indiquées par le vendeur.',
+                    'مواصفات كما ذكرها البائع.',
+                    'Characteristics as stated by the seller.',
+                  )}
+                </p>
+              </>
+            )}
+          </div>
+          <aside className="product-buybox" aria-label={lang(locale, 'Acheter', 'شراء', 'Buy')}>
             <OfferSelector
               offers={product.offers}
               productSlug={product.slug}
@@ -221,58 +276,41 @@ export default async function ProductPage({
                 ).values(),
               ]}
             />
-            <div className="fulfilment-facts">
-              <p>
-                <Money aria-hidden="true" size={20} />
-                <span>
-                  <strong>{facts.codTitle}</strong> {facts.cod}
-                </span>
-              </p>
-              <p>
-                <Truck aria-hidden="true" size={20} />
-                <span>
-                  <strong>{facts.shippingTitle}</strong> {facts.shipping}
-                </span>
-              </p>
-            </div>
-          </div>
-        </section>
-        <div className="product-lower">
-          <section className="product-information">
-            <h2>{t.productDetails}</h2>
-            <p>{text(product.description, locale)}</p>
-            {product.specs && product.specs.length > 0 && (
-              <>
-                <h3>{lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}</h3>
-                <dl className="product-specs">
-                  {product.specs.map((spec) => (
-                    <div key={spec.key}>
-                      <dt>{PRODUCT_SPEC_LABELS[spec.key][locale]}</dt>
-                      <dd>
-                        <bdi>{spec.value}</bdi>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="product-specs__note">
-                  {lang(
-                    locale,
-                    'Caractéristiques indiquées par le vendeur.',
-                    'مواصفات كما ذكرها البائع.',
-                    'Characteristics as stated by the seller.',
-                  )}
-                </p>
-              </>
-            )}
-            <p>
-              {lang(
-                locale,
-                'Le délai de préparation ne correspond pas au délai de livraison. Les options de livraison dépendent du vendeur et de votre adresse.',
-                'مدة التحضير ليست موعد الوصول. يحدد البائع خيارات التوصيل حسب العنوان.',
-                'Preparation time is not delivery time. Delivery options depend on the seller and your address.',
-              )}
+            <table className="buybox-facts">
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <Money aria-hidden="true" size={16} />{' '}
+                    {lang(locale, 'Paiement', 'الدفع', 'Payment')}
+                  </th>
+                  <td>
+                    {lang(
+                      locale,
+                      'À la livraison, en espèces',
+                      'عند الاستلام نقدًا',
+                      'Cash on delivery',
+                    )}
+                  </td>
+                </tr>
+                {shop && (
+                  <tr>
+                    <th scope="row">
+                      {lang(locale, 'Vendu et expédié par', 'يبيعه ويشحنه', 'Sold and shipped by')}
+                    </th>
+                    <td>
+                      <Link href={localizedHref(`/store/${shop.slug}`, locale)}>{shop.name}</Link>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+            <p className="buybox-note">
+              <Truck aria-hidden="true" size={18} />
+              <span>{facts.shipping}</span>
             </p>
-          </section>
+          </aside>
+        </section>
+        <div className="product-lower product-lower--r3">
           {reviews && <ReviewsSection page={reviews} locale={locale} />}
           {questions && (
             <ProductQuestions
@@ -282,6 +320,14 @@ export default async function ProductPage({
               signedIn={Boolean(viewerToken)}
             />
           )}
+          <p className="product-lower__note">
+            {lang(
+              locale,
+              'Le délai de préparation ne correspond pas au délai de livraison. Les options de livraison dépendent du vendeur et de votre adresse.',
+              'مدة التحضير ليست موعد الوصول. يحدد البائع خيارات التوصيل حسب العنوان.',
+              'Preparation time is not delivery time. Delivery options depend on the seller and your address.',
+            )}
+          </p>
           <ReportProduct slug={product.slug} locale={locale} signedIn={Boolean(viewerToken)} />
         </div>
         <SponsoredProducts
