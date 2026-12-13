@@ -7,6 +7,7 @@ import type { ProductPage } from '@/lib/catalog-api';
 import { parseSort } from '@/lib/catalog-view';
 import { copy, localizedHref, text, type Locale } from '@/lib/i18n';
 
+import { AutoSubmitSelect } from './auto-submit-select';
 import { CommuneFilter } from './commune-filter';
 import { EmptyState } from './states';
 import { ProductGrid } from './product-card';
@@ -56,121 +57,237 @@ export function CatalogResults({
       ...(page > 1 ? { page: String(page) } : {}),
     });
 
+  // Every filter is a link that keeps the others (redesign R4: applied at once, no button).
+  const current = {
+    ...(query ? { query } : {}),
+    ...(sort ? { sort } : {}),
+    ...(availableOnly ? { available: '1' } : {}),
+    ...(minPrice !== undefined ? { min: String(minPrice) } : {}),
+    ...(maxPrice !== undefined ? { max: String(maxPrice) } : {}),
+    ...(commune ? { commune } : {}),
+  } as Record<string, string>;
+  const withParams = (changes: Record<string, string | null>, base = path) => {
+    const next = Object.fromEntries(
+      [...Object.entries(current), ...Object.entries(changes)].filter(
+        ([key]) => !(key in changes && changes[key] === null),
+      ),
+    ) as Record<string, string>;
+    return localizedHref(base, locale, next);
+  };
+  const say = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  const ranges: { label: string; min?: number; max?: number }[] = [
+    { label: say('Moins de 3 000 DA', 'أقل من 3000 دج', 'Under 3,000 DA'), max: 3000 },
+    {
+      label: say('3 000 à 6 000 DA', 'من 3000 إلى 6000 دج', '3,000 to 6,000 DA'),
+      min: 3000,
+      max: 6000,
+    },
+    { label: say('Plus de 6 000 DA', 'أكثر من 6000 دج', 'Over 6,000 DA'), min: 6000 },
+  ];
+  const categoryName = categories.find((item) => item.slug === category);
+  const chips: { label: string; href: string }[] = [
+    ...(categoryName
+      ? [{ label: text(categoryName.title, locale), href: withParams({}, '/search') }]
+      : []),
+    ...(availableOnly ? [{ label: t.availableOnly, href: withParams({ available: null }) }] : []),
+    ...(minPrice !== undefined || maxPrice !== undefined
+      ? [
+          {
+            label: `${minPrice ?? 0} – ${maxPrice ?? '∞'} DA`,
+            href: withParams({ min: null, max: null }),
+          },
+        ]
+      : []),
+    ...(commune
+      ? [
+          {
+            label: say('Livré dans ma commune', 'يوصَل إلى بلديتي', 'Delivered to my commune'),
+            href: withParams({ commune: null }),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
-      <header className="browse-heading">
-        <p className="eyebrow">{t.browseKicker}</p>
-        <h1>{title}</h1>
-        <p className="result-count">
-          <strong>{results.total}</strong> {results.total === 1 ? t.result : t.results}
-        </p>
-      </header>
-      <section className="filter-panel" aria-labelledby="filters-title">
-        <div className="filter-title" id="filters-title">
-          <SlidersHorizontal aria-hidden="true" size={19} weight="bold" />
-          {t.filterTitle}
+      <header className="browse-heading browse-heading--r4">
+        <div>
+          <h1>{title}</h1>
+          <p className="result-count">
+            <strong>{results.total}</strong> {results.total === 1 ? t.result : t.results}
+          </p>
         </div>
-        <details className="browse-categories">
-          <summary>{t.categoryTitle}</summary>
-          <nav className="category-chips" aria-label={t.categoryTitle}>
-            <Link
-              className={category ? '' : 'is-selected'}
-              href={localizedHref('/search', locale, query ? { query } : {})}
-            >
+        <form className="browse-sort" action={path}>
+          <input name="lang" type="hidden" value={locale} />
+          {Object.entries(current)
+            .filter(([key]) => key !== 'sort')
+            .map(([key, value]) => (
+              <input key={key} name={key} type="hidden" value={value} />
+            ))}
+          <span aria-hidden="true">{t.sort}</span>
+          <AutoSubmitSelect name="sort" defaultValue={parseSort(sort)} label={t.sort}>
+            <option value="recommended">{t.recommended}</option>
+            <option value="price-asc">{t.priceLow}</option>
+            <option value="price-desc">{t.priceHigh}</option>
+            <option value="fastest">{t.fastest}</option>
+            <option value="newest">{t.newest}</option>
+          </AutoSubmitSelect>
+          {/* Phones: products first, the filters are one tap away (R4). */}
+          <a className="browse-filters-jump" href="#filters-title">
+            {say('Filtres', 'التصفية', 'Filters')}
+          </a>
+          <noscript>
+            <button className="button button--secondary" type="submit">
+              {t.apply}
+            </button>
+          </noscript>
+        </form>
+      </header>
+      <div className="browse-layout">
+        <aside className="browse-filters" aria-labelledby="filters-title">
+          <h2 className="filter-title" id="filters-title">
+            <SlidersHorizontal aria-hidden="true" size={19} weight="bold" />
+            {t.filterTitle}
+          </h2>
+          <nav className="browse-filters__group" aria-label={t.categoryTitle}>
+            <h3>{t.categoryTitle}</h3>
+            <Link aria-current={category ? undefined : 'true'} href={withParams({}, '/search')}>
               {t.allCategories}
             </Link>
             {categories
               .filter((item) => item.productCount > 0 || category === item.slug)
               .map((item) => (
                 <Link
-                  className={category === item.slug ? 'is-selected' : ''}
-                  href={localizedHref(`/category/${item.slug}`, locale, query ? { query } : {})}
+                  aria-current={category === item.slug ? 'true' : undefined}
+                  href={withParams({}, `/category/${item.slug}`)}
                   key={item.slug}
                 >
-                  {text(item.title, locale)} <span className="chip-count">{item.productCount}</span>
+                  <span>{text(item.title, locale)}</span>
+                  <span className="chip-count">{item.productCount}</span>
                 </Link>
               ))}
           </nav>
-        </details>
-        <form className="sort-form" action={path}>
-          <input name="lang" type="hidden" value={locale} />
-          {query ? <input name="query" type="hidden" value={query} /> : null}
-          <label className="availability-check">
-            <input defaultChecked={availableOnly} name="available" type="checkbox" value="1" />
-            <span>{t.availableOnly}</span>
-          </label>
-          <label className="price-bound">
-            <span>{t.priceFrom}</span>
-            <input
-              defaultValue={minPrice}
-              inputMode="numeric"
-              min={0}
-              name="min"
-              pattern="[0-9]*"
-              type="number"
-            />
-          </label>
-          <label className="price-bound">
-            <span>{t.priceTo}</span>
-            <input
-              defaultValue={maxPrice}
-              inputMode="numeric"
-              min={0}
-              name="max"
-              pattern="[0-9]*"
-              type="number"
-            />
-          </label>
-          <CommuneFilter value={commune} locale={locale} />
-          <label className="sort-select">
-            <span>{t.sort}</span>
-            <select defaultValue={parseSort(sort)} name="sort">
-              <option value="recommended">{t.recommended}</option>
-              <option value="price-asc">{t.priceLow}</option>
-              <option value="price-desc">{t.priceHigh}</option>
-              <option value="fastest">{t.fastest}</option>
-              <option value="newest">{t.newest}</option>
-            </select>
-          </label>
-          <button className="button button--secondary" type="submit">
-            {t.apply}
-          </button>
-          {(availableOnly ||
-            sort ||
-            query ||
-            commune ||
-            minPrice !== undefined ||
-            maxPrice !== undefined) && (
-            <Link className="clear-filter" href={localizedHref(path, locale)}>
-              {t.clear}
+          <div className="browse-filters__group">
+            <h3>{say('Livraison', 'التوصيل', 'Delivery')}</h3>
+            <Link
+              role="checkbox"
+              aria-checked={availableOnly}
+              href={withParams({ available: availableOnly ? null : '1' })}
+            >
+              <span className="filter-box" aria-hidden="true">
+                {availableOnly ? '✓' : ''}
+              </span>
+              {t.availableOnly}
             </Link>
+          </div>
+          <div className="browse-filters__group">
+            <h3>{say('Prix', 'السعر', 'Price')}</h3>
+            {ranges.map((range) => {
+              const on = minPrice === range.min && maxPrice === range.max;
+              return (
+                <Link
+                  key={range.label}
+                  aria-current={on ? 'true' : undefined}
+                  href={withParams(
+                    on
+                      ? { min: null, max: null }
+                      : {
+                          min: range.min === undefined ? null : String(range.min),
+                          max: range.max === undefined ? null : String(range.max),
+                        },
+                  )}
+                >
+                  {range.label}
+                </Link>
+              );
+            })}
+          </div>
+          <form className="browse-filters__group sort-form" action={path}>
+            <h3>{say('Affiner', 'تدقيق', 'Refine')}</h3>
+            <input name="lang" type="hidden" value={locale} />
+            {query ? <input name="query" type="hidden" value={query} /> : null}
+            {sort ? <input name="sort" type="hidden" value={sort} /> : null}
+            {availableOnly ? <input name="available" type="hidden" value="1" /> : null}
+            <label className="price-bound">
+              <span>{t.priceFrom}</span>
+              <input
+                defaultValue={minPrice}
+                inputMode="numeric"
+                min={0}
+                name="min"
+                pattern="[0-9]*"
+                type="number"
+              />
+            </label>
+            <label className="price-bound">
+              <span>{t.priceTo}</span>
+              <input
+                defaultValue={maxPrice}
+                inputMode="numeric"
+                min={0}
+                name="max"
+                pattern="[0-9]*"
+                type="number"
+              />
+            </label>
+            <CommuneFilter value={commune} locale={locale} />
+            <button className="button button--secondary" type="submit">
+              {t.apply}
+            </button>
+          </form>
+        </aside>
+        <section className="browse-main" aria-label={title}>
+          {chips.length > 0 && (
+            <div className="browse-chips">
+              {chips.map((chip) => (
+                <Link key={chip.label} className="browse-chip" href={chip.href}>
+                  {chip.label} <span aria-hidden="true">✕</span>
+                  <span className="sr-only">{say(' (retirer)', ' (إزالة)', ' (remove)')}</span>
+                </Link>
+              ))}
+              <Link
+                className="clear-filter"
+                href={localizedHref('/search', locale, query ? { query } : {})}
+              >
+                {say('Tout effacer', 'مسح الكل', 'Clear all')}
+              </Link>
+            </div>
           )}
-        </form>
-      </section>
-      {results.items.length > 0 ? (
-        <ProductGrid locale={locale} products={results.items} />
-      ) : (
-        <EmptyState locale={locale} />
-      )}
-      {pages > 1 && (
-        <nav className="pagination" aria-label={t.pageOf(results.page, pages)}>
-          {results.page > 1 ? (
-            <Link className="button button--secondary" href={pageHref(results.page - 1)} rel="prev">
-              {t.previousPage}
-            </Link>
+          {results.items.length > 0 ? (
+            <ProductGrid locale={locale} products={results.items} />
           ) : (
-            <span />
+            <EmptyState locale={locale} />
           )}
-          <span aria-current="page">{t.pageOf(results.page, pages)}</span>
-          {results.page < pages ? (
-            <Link className="button button--secondary" href={pageHref(results.page + 1)} rel="next">
-              {t.nextPage}
-            </Link>
-          ) : (
-            <span />
+          {pages > 1 && (
+            <nav className="pagination" aria-label={t.pageOf(results.page, pages)}>
+              {results.page > 1 ? (
+                <Link
+                  className="button button--secondary"
+                  href={pageHref(results.page - 1)}
+                  rel="prev"
+                >
+                  {t.previousPage}
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span aria-current="page">{t.pageOf(results.page, pages)}</span>
+              {results.page < pages ? (
+                <Link
+                  className="button button--secondary"
+                  href={pageHref(results.page + 1)}
+                  rel="next"
+                >
+                  {t.nextPage}
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
           )}
-        </nav>
-      )}
+        </section>
+      </div>
     </>
   );
 }
