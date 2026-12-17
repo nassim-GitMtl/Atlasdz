@@ -20,6 +20,8 @@ interface CatalogResultsProps {
   /** Price range in whole dinars, as entered. */
   readonly minPrice?: number | undefined;
   readonly maxPrice?: number | undefined;
+  /** The minimum entered was above the maximum: the two were swapped. */
+  readonly priceSwapped?: boolean;
   /** Only products a seller delivers to this commune. */
   readonly commune?: string | undefined;
   readonly category?: string | undefined;
@@ -35,6 +37,7 @@ export function CatalogResults({
   availableOnly,
   minPrice,
   maxPrice,
+  priceSwapped = false,
   commune,
   category,
   locale,
@@ -238,6 +241,15 @@ export function CatalogResults({
           </form>
         </aside>
         <section className="browse-main" aria-label={title}>
+          {priceSwapped && (
+            <p className="cart-notice" role="status">
+              {say(
+                'Le prix minimum dépassait le maximum : les deux valeurs ont été inversées.',
+                'كان السعر الأدنى أكبر من الأقصى: تم تبديل القيمتين.',
+                'The minimum price was above the maximum: the two values were swapped.',
+              )}
+            </p>
+          )}
           {chips.length > 0 && (
             <div className="browse-chips">
               {chips.map((chip) => (

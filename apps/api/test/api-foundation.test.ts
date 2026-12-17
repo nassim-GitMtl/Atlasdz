@@ -116,6 +116,15 @@ describe('API foundation', () => {
     assert.equal(JSON.stringify(response.body).includes('NotFoundException'), false);
   });
 
+  it('answers 413 with the safe envelope for a JSON body over the limit', async () => {
+    const response = await request(readyApp.getHttpServer())
+      .post('/not-a-route')
+      .set('content-type', 'application/json')
+      .send(JSON.stringify({ value: 'x'.repeat(1_100_000) }))
+      .expect(413);
+    assert.equal(ErrorEnvelopeSchema.parse(response.body).code, 'PAYLOAD_TOO_LARGE');
+  });
+
   it('maps typed application errors without exposing caller-controlled messages', () => {
     const error = new SafeApplicationError('VALIDATION_FAILED', {
       fields: [{ path: 'deviceLabel', reason: 'INVALID_LENGTH' }],

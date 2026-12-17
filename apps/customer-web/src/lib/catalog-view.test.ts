@@ -3,7 +3,13 @@ import test from 'node:test';
 
 import type { CatalogProduct } from '@atlas/contracts';
 
-import { bestOffer, formatMoney, sortProducts, parsePriceBound } from './catalog-view.ts';
+import {
+  bestOffer,
+  formatMoney,
+  sortProducts,
+  parsePriceBound,
+  parsePriceRange,
+} from './catalog-view.ts';
 
 const product = {
   id: '018f0c12-8c71-7a4b-9f2a-7f56a3e74519',
@@ -72,4 +78,14 @@ test('price bounds are whole dinars within the API range', () => {
   assert.equal(parsePriceBound('20000000'), 20_000_000);
   for (const bad of [undefined, '', '-5', '12.5', '1e5', 'abc', '20000001', '999999999'])
     assert.equal(parsePriceBound(bad), undefined, String(bad));
+});
+
+test('a minimum above the maximum is swapped and reported', () => {
+  assert.deepEqual(parsePriceRange('6000', '3000'), {
+    minPrice: 3000,
+    maxPrice: 6000,
+    swapped: true,
+  });
+  assert.deepEqual(parsePriceRange('3000', undefined), { minPrice: 3000, swapped: false });
+  assert.deepEqual(parsePriceRange(undefined, undefined), { swapped: false });
 });

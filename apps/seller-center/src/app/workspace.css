@@ -622,14 +622,14 @@
   --surface-raised: #ffffff;
   --surface-soft: #f8faff;
   --ink: #101522;
-  --muted: #667085;
+  --muted: #556074;
   --line: #e2e7f0;
   --border: #cfd6e3;
   --blue: #2457f5;
   --blue-hover: #1945d8;
   --soft: #edf2ff;
-  --success: #138a36;
-  --warning: #b56a00;
+  --success: #0f7a2f;
+  --warning: #8a4b00;
   --danger: #d52b2b;
 }
 
@@ -730,7 +730,7 @@ h1 {
 
 .nav-group__title {
   padding: 0 12px 8px;
-  color: #667085;
+  color: #556074;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -796,7 +796,7 @@ h1 {
 }
 
 .seller-note p {
-  color: #667085;
+  color: #556074;
   line-height: 1.55;
 }
 
@@ -1035,7 +1035,7 @@ h1 {
   padding: 10px 16px;
   border-bottom: 1px solid var(--line);
   background: #fbfcfe;
-  color: #667085;
+  color: #556074;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.025em;
@@ -4404,4 +4404,17 @@ fieldset,
   padding: 10px 12px;
   border: 1px dashed var(--border);
   border-radius: 10px;
+}
+
+/* Audit 2026-12-17: the dashboard sales panel stays dark (a later white .panel rule won). */
+.workspace .panel.panel--dark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+/* Muted text on grey or blue backgrounds reaches 4.5:1. */
+.segmented a,
+.queue-list small,
+.queue-list .row-top small {
+  color: #4a5466;
 }

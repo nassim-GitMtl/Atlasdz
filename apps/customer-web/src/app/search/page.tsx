@@ -1,14 +1,26 @@
+import { lang } from '@/lib/i18n';
+import { localeOf } from '@/lib/page-meta';
 import type { Metadata } from 'next';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { CatalogResults } from '@/components/catalog-results';
 import { SiteChrome } from '@/components/site-chrome';
 import { getCategories, getProductPage, getSponsoredProducts } from '@/lib/catalog-api';
 import { SponsoredProducts } from '@/components/sponsored';
-import { parseCommune, parsePriceBound, parseSort } from '@/lib/catalog-view';
+import { parseCommune, parsePriceRange, parseSort } from '@/lib/catalog-view';
 import { copy, firstParam, resolveLocale, type SearchParams } from '@/lib/i18n';
 
 /** Result pages are for shoppers, not search engines (categories are the indexable lists). */
-export const metadata: Metadata = { robots: { index: false, follow: true } };
+export async function generateMetadata({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const locale = await localeOf(searchParams);
+  return {
+    title: lang(locale, 'Recherche', 'بحث', 'Search'),
+    robots: { index: false, follow: true },
+  };
+}
 
 export default async function SearchPage({
   searchParams,
@@ -22,8 +34,11 @@ export default async function SearchPage({
   const seller = firstParam(params.seller)?.trim();
   const sort = firstParam(params.sort);
   const availableOnly = firstParam(params.available) === '1';
-  const minPrice = parsePriceBound(firstParam(params.min));
-  const maxPrice = parsePriceBound(firstParam(params.max));
+  const {
+    minPrice,
+    maxPrice,
+    swapped: priceSwapped,
+  } = parsePriceRange(firstParam(params.min), firstParam(params.max));
   const commune = parseCommune(firstParam(params.commune));
   const pageNumber = Math.min(1000, Math.max(1, Number(firstParam(params.page)) || 1));
   const [results, categories, sponsored] = await Promise.all([
@@ -56,6 +71,7 @@ export default async function SearchPage({
           availableOnly={availableOnly}
           minPrice={minPrice}
           maxPrice={maxPrice}
+          priceSwapped={priceSwapped}
           commune={commune}
           category={category}
           locale={locale}

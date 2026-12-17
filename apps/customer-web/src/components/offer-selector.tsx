@@ -229,6 +229,7 @@ export function OfferSelector({
           preorder={Boolean(selected.preorder)}
           locale={locale}
           disabled={selected.availableQuantity === 0}
+          maxQuantity={selected.preorder ? 99 : Math.min(99, selected.availableQuantity)}
           item={{
             name: productName,
             imageUrl,

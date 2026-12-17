@@ -1,8 +1,24 @@
+import type { Metadata } from 'next';
+import { localeOf, pageMetadata } from '@/lib/page-meta';
 import { notFound } from 'next/navigation';
 import { SiteChrome } from '@/components/site-chrome';
 import { LEGAL_PAGES, legalContent, legalFacts, type LegalPage } from '@/lib/legal-content';
 import type { SearchParams } from '@/lib/i18n';
 import { resolveLocale, lang } from '@/lib/i18n';
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  readonly params: Promise<{ page: string }>;
+  readonly searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const { page } = await params;
+  if (!(LEGAL_PAGES as readonly string[]).includes(page)) return {};
+  const locale = await localeOf(searchParams);
+  const content = legalContent(page as LegalPage, locale, legalFacts(process.env, locale));
+  return { ...pageMetadata(`/legal/${page}`, locale, null), title: content.title };
+}
 
 export default async function Legal({
   params,

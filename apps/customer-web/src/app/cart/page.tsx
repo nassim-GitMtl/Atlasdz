@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+import { localeOf } from '@/lib/page-meta';
 import { PromoPrice } from '@/components/promo-price';
 import { ProductPhoto } from '@/components/product-photo';
 import { SponsoredProducts } from '@/components/sponsored';
@@ -45,6 +47,15 @@ function sellerGroups(lines: readonly CartLine[]) {
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const locale = await localeOf(searchParams);
+  return { title: lang(locale, 'Panier', 'السلة', 'Cart'), robots: { index: false } };
 }
 
 export default async function CartPage({

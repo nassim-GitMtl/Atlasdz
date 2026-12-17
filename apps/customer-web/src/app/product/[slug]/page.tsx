@@ -40,7 +40,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const locale = resolveLocale(query.lang);
-  const product = await getProduct(slug).catch(() => null);
+  const product = await getProduct(slug).catch((error: unknown) => {
+    // Unknown slug: answer 404 before the page starts streaming.
+    if (error instanceof CatalogNotFoundError) notFound();
+    return null;
+  });
   if (product === null) return {};
   const title = text(product.title, locale);
   const description = text(product.description, locale).slice(0, 180);
@@ -186,6 +190,10 @@ export default async function ProductPage({
             photos={[product.imageUrl, ...(product.gallery ?? [])]}
             alt={title}
             label={lang(locale, 'Photos du produit', 'صور المنتج', 'Product photos')}
+            zoomLabel={lang(locale, 'Agrandir la photo', 'تكبير الصورة', 'Enlarge photo')}
+            closeLabel={lang(locale, 'Fermer', 'إغلاق', 'Close')}
+            previousLabel={lang(locale, 'Photo précédente', 'الصورة السابقة', 'Previous photo')}
+            nextLabel={lang(locale, 'Photo suivante', 'الصورة التالية', 'Next photo')}
           />
           <div className="product-detail__content product-detail__head">
             <p className="product-byline">

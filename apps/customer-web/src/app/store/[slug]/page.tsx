@@ -34,7 +34,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const locale = resolveLocale(query.lang);
-  const seller = await getSeller(slug).catch(() => null);
+  const seller = await getSeller(slug).catch((error: unknown) => {
+    // Unknown slug: answer 404 before the page starts streaming.
+    if (error instanceof CatalogNotFoundError) notFound();
+    return null;
+  });
   if (seller === null) return {};
   const path = `/store/${slug}`;
   const description =

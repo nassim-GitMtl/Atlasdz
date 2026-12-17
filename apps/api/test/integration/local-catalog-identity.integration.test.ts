@@ -1359,8 +1359,8 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     const all = await get('limit=100');
     assert.equal(all.total, all.items.length);
     assert.ok(all.total >= 3);
-    const best = (p: Page['items'][number]) =>
-      Math.min(...p.offers.map((o) => o.priceMinor + o.deliveryFeeMinor));
+    // Sorted by the price shown on the card (delivery is not added).
+    const best = (p: Page['items'][number]) => Math.min(...p.offers.map((o) => o.priceMinor));
     // Price order holds across pages, not just within the first one.
     const first = await get('limit=2&page=1&sort=price-asc');
     const second = await get('limit=2&page=2&sort=price-asc');

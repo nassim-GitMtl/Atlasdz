@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+import { localeOf, pageMetadata } from '@/lib/page-meta';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -17,6 +19,22 @@ import {
 } from '@/lib/catalog-api';
 import { FeaturedShops, SponsoredProducts } from '@/components/sponsored';
 import { lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const locale = await localeOf(searchParams);
+  return pageMetadata('/', locale, null, {
+    description: lang(
+      locale,
+      'Achetez chez des vendeurs algériens et payez à la livraison, dans les 69 wilayas.',
+      'اشترِ من بائعين جزائريين وادفع عند الاستلام، في 69 ولاية.',
+      'Buy from Algerian sellers and pay cash on delivery, in all 69 wilayas.',
+    ),
+  });
+}
 
 const editorial = {
   fr: {

@@ -51,6 +51,18 @@ const statusContract: Readonly<Record<number, { code: string; message: string }>
   },
 };
 
+/** express.json() errors (body over the limit, wrong charset…) carry their own 4xx status. */
+function bodyParserStatus(exception: unknown): number {
+  if (typeof exception !== 'object' || exception === null) return 500;
+  const { type, status } = exception as { type?: unknown; status?: unknown };
+  return typeof type === 'string' &&
+    type.startsWith('entity.') &&
+    typeof status === 'number' &&
+    statusContract[status] !== undefined
+    ? status
+    : 500;
+}
+
 @Catch()
 export class GlobalErrorFilter implements ExceptionFilter {
   public constructor(@Inject(STRUCTURED_LOGGER) private readonly logger: Logger) {}
@@ -61,7 +73,8 @@ export class GlobalErrorFilter implements ExceptionFilter {
     const response = context.getResponse<Response>();
     const typedError = exception instanceof SafeApplicationError ? exception : undefined;
     const status =
-      typedError?.status ?? (exception instanceof HttpException ? exception.getStatus() : 500);
+      typedError?.status ??
+      (exception instanceof HttpException ? exception.getStatus() : bodyParserStatus(exception));
     const contract =
       typedError === undefined
         ? (statusContract[status] ?? {

@@ -89,6 +89,23 @@ export function parseCommune(value: string | undefined): string | undefined {
     : undefined;
 }
 
+/** Both price bounds; a minimum above the maximum is swapped (and reported) rather than giving 0 results. */
+export function parsePriceRange(
+  min: string | undefined,
+  max: string | undefined,
+): { minPrice?: number; maxPrice?: number; swapped: boolean } {
+  const low = parsePriceBound(min);
+  const high = parsePriceBound(max);
+  if (low !== undefined && high !== undefined && low > high) {
+    return { minPrice: high, maxPrice: low, swapped: true };
+  }
+  return {
+    ...(low !== undefined ? { minPrice: low } : {}),
+    ...(high !== undefined ? { maxPrice: high } : {}),
+    swapped: false,
+  };
+}
+
 export function parsePriceBound(value: string | undefined): number | undefined {
   if (value === undefined || !/^\d{1,8}$/.test(value.trim())) return undefined;
   const dinars = Number(value.trim());

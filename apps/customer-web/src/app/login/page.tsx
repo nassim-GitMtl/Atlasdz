@@ -1,3 +1,5 @@
+import { lang } from '@/lib/i18n';
+import { localeOf } from '@/lib/page-meta';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { AuthForm } from '@/components/auth-forms';
@@ -8,7 +10,14 @@ import { customerLocalEnabled } from '@/lib/customer-security';
 import type { SearchParams } from '@/lib/i18n';
 import { resolveLocale } from '@/lib/i18n';
 
-export const metadata: Metadata = { robots: { index: false } };
+export async function generateMetadata({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const locale = await localeOf(searchParams);
+  return { title: lang(locale, 'Connexion', 'تسجيل الدخول', 'Sign in'), robots: { index: false } };
+}
 
 export default async function Login({
   searchParams,

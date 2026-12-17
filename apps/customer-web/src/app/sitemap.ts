@@ -36,7 +36,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   });
   return [
     entry('/', 'daily', 1),
-    ...categories.map((category) => entry(`/category/${category.slug}`, 'daily', 0.8)),
+    // Empty categories are thin pages: list them once they hold a product.
+    ...categories
+      .filter((category) => category.productCount > 0)
+      .map((category) => entry(`/category/${category.slug}`, 'daily', 0.8)),
     ...products.map((product) => entry(`/product/${product.slug}`, 'weekly', 0.7)),
     ...stores.map((slug) => entry(`/store/${slug}`, 'weekly', 0.5)),
     ...['mentions-legales', 'conditions', 'confidentialite'].map((page) =>

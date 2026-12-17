@@ -60,12 +60,16 @@ export async function addCartAction(
   const token = await customerToken();
   const id = UuidSchema.safeParse(form.get('offerId'));
   if (!id.success) return { error: 'invalid' };
+  // Quantity picked on the product page (1–99); absent means 1.
+  const rawAdd = String(form.get('quantity') ?? '1');
+  if (!/^[1-9]\d?$/.test(rawAdd)) return { error: 'invalid' };
+  const add = Number(rawAdd);
   if (!token) {
     // No account needed to shop: the cart stays in a cookie until checkout or sign-in.
     const slug = CatalogSlugSchema.safeParse(form.get('productSlug'));
     if (!slug.success) return { error: 'invalid' };
     const lines = await readGuestCart();
-    const quantity = (lines.find((line) => line.offerId === id.data)?.quantity ?? 0) + 1;
+    const quantity = (lines.find((line) => line.offerId === id.data)?.quantity ?? 0) + add;
     if (quantity > 99) return { error: 'invalid' };
     const next = withLine(lines, { offerId: id.data, slug: slug.data, quantity });
     if (next === null) return { error: 'limit' };
@@ -78,7 +82,7 @@ export async function addCartAction(
   }
   try {
     const cart = await getCart(token);
-    const quantity = (cart.items.find((item) => item.offerId === id.data)?.quantity ?? 0) + 1;
+    const quantity = (cart.items.find((item) => item.offerId === id.data)?.quantity ?? 0) + add;
     if (quantity > 99) return { error: 'invalid' };
     // The API answers with the updated cart: no second read.
     const next = await setCartItem(token, id.data, quantity, cart.version);

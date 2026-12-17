@@ -13,7 +13,7 @@ import {
 } from '@/app/cart/actions';
 import { cartCopy } from '@/lib/cart-copy';
 import { preorderCopy } from '@/lib/preorder';
-import { localizedHref, type Locale } from '@/lib/i18n';
+import { lang, localizedHref, type Locale } from '@/lib/i18n';
 
 function Feedback({ state, locale }: { readonly state: CartActionState; readonly locale: Locale }) {
   const t = cartCopy[locale];
@@ -36,6 +36,7 @@ export function AddCartForm({
   preorder = false,
   locale,
   disabled,
+  maxQuantity = 99,
   item,
 }: {
   readonly offerId: string;
@@ -43,6 +44,8 @@ export function AddCartForm({
   readonly preorder?: boolean;
   readonly locale: Locale;
   readonly disabled: boolean;
+  /** Highest quantity the shopper can pick: the stock, at most 99. */
+  readonly maxQuantity?: number;
   /** Shown in the panel that opens once the item is in the cart. */
   readonly item?: {
     readonly name: string;
@@ -53,6 +56,8 @@ export function AddCartForm({
 }) {
   const [state, action, pending] = useActionState(addCartAction, {});
   const [open, setOpen] = useState(false);
+  const [quantity, setQuantity] = useState(1);
+  const max = Math.max(1, maxQuantity);
   const t = cartCopy[locale];
   // Each successful add opens the panel (a new state object every time).
   useEffect(() => {
@@ -63,6 +68,31 @@ export function AddCartForm({
       <input type="hidden" name="offerId" value={offerId} />
       <input type="hidden" name="productSlug" value={productSlug} />
       <input type="hidden" name="lang" value={locale} />
+      {!disabled && (
+        <div className="qty-stepper" role="group" aria-label={t.quantity}>
+          <span>{t.quantity}</span>
+          <button
+            type="button"
+            aria-label={lang(locale, 'Diminuer la quantité', 'إنقاص الكمية', 'Decrease quantity')}
+            disabled={quantity <= 1}
+            onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+          >
+            −
+          </button>
+          <output name="quantity-shown" aria-live="polite">
+            {quantity}
+          </output>
+          <button
+            type="button"
+            aria-label={lang(locale, 'Augmenter la quantité', 'زيادة الكمية', 'Increase quantity')}
+            disabled={quantity >= max}
+            onClick={() => setQuantity((value) => Math.min(max, value + 1))}
+          >
+            +
+          </button>
+          <input type="hidden" name="quantity" value={Math.min(quantity, max)} />
+        </div>
+      )}
       <button className="button button--primary" type="submit" disabled={disabled || pending}>
         {pending ? t.busy : preorder ? preorderCopy[locale].add : t.add}
       </button>

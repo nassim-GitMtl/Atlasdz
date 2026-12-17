@@ -1,8 +1,22 @@
+import type { Metadata } from 'next';
+import { localeOf, pageMetadata } from '@/lib/page-meta';
 import Link from 'next/link';
 import { SiteChrome } from '@/components/site-chrome';
 import { categoryIcon } from '@/components/category-bar';
 import { getCategories } from '@/lib/catalog-api';
 import { lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  readonly searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  return pageMetadata('/categories', await localeOf(searchParams), [
+    'Catégories',
+    'الفئات',
+    'Categories',
+  ]);
+}
 
 /** Catégories (phone tab, approved 2026-12-10): every category with its icon and products. */
 export default async function Categories({

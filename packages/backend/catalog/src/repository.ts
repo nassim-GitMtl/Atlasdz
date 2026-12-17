@@ -149,7 +149,6 @@ const publicProducts = (offerLimit = 50) => `
           'someWilayas', cardinality(fs.wilaya_ids) > 0)
         FROM sellers.free_shipping fs WHERE fs.seller_id = o.seller_id AND fs.enabled)
     ) ORDER BY o.effective_price, o.id) AS items,
-      min(o.effective_price + o.delivery_fee_minor) AS best_total,
       min(o.effective_price) AS best_price,
       min(o.handling_days) AS fastest_days,
       bool_or(o.available_quantity > 0) AS in_stock
@@ -1175,9 +1174,9 @@ export class PostgresCatalogRepository {
       recommended: `public_offers.in_stock DESC,
         CASE WHEN $1::text IS NOT NULL AND (${MATCHES('p.title_fr')} OR ${MATCHES('p.title_ar')} OR ${MATCHES('p.title_en')}) THEN 0 ELSE 1 END,
         p.slug`,
-      'price-asc': 'public_offers.best_total ASC, p.slug',
-      'price-desc': 'public_offers.best_total DESC, p.slug',
-      fastest: 'public_offers.fastest_days ASC, public_offers.best_total ASC, p.slug',
+      'price-asc': 'public_offers.best_price ASC, p.slug',
+      'price-desc': 'public_offers.best_price DESC, p.slug',
+      fastest: 'public_offers.fastest_days ASC, public_offers.best_price ASC, p.slug',
       newest: 'p.created_at DESC, p.slug',
     }[parsed.sort ?? 'recommended'];
     // $4/$5: price range of the lowest current offer price (null: no bound).
