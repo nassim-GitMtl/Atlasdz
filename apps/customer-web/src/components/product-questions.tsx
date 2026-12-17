@@ -84,7 +84,10 @@ export function ProductQuestions({
       {signedIn ? (
         <AskQuestionForm slug={slug} locale={locale} />
       ) : (
-        <Link href={localizedHref('/login', locale, { next: `/product/${slug}` })}>
+        <Link
+          className="button button--secondary product-questions__login"
+          href={localizedHref('/login', locale, { next: `/product/${slug}` })}
+        >
           {lang(
             locale,
             'Se connecter pour poser une question',

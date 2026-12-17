@@ -132,6 +132,11 @@ export default async function CartPage({
                             />
                           )}
                           <div className="cart-line-body">
+                            {line.lineSubtotalMinor !== null && line.state === 'AVAILABLE' && (
+                              <strong className="cart-line__total">
+                                <bdi>{formatMoney(line.lineSubtotalMinor, locale)}</bdi>
+                              </strong>
+                            )}
                             <h3>
                               {line.product ? (
                                 <Link
@@ -286,6 +291,17 @@ export default async function CartPage({
                     </Link>
                   )}
                 </aside>
+                {/* Phones (approved 2026-12-17): total and « Commander » stay at hand. */}
+                {checkout && result.cart.items.every((line) => line.state === 'AVAILABLE') && (
+                  <div className="phone-buy-bar phone-buy-bar--cart">
+                    <strong>
+                      <bdi>{formatMoney(result.cart.availableSubtotalMinor, locale)}</bdi>
+                    </strong>
+                    <Link className="phone-buy-bar__cta" href={localizedHref('/checkout', locale)}>
+                      {orderText(locale, liveCheckoutEnabled()).checkoutTitle}
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
           </>

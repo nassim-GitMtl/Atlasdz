@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
 // Seller photos stored by the API: /media/<uuid>.webp (max 1600 px) plus 320, 640 and 1080 px
@@ -29,6 +32,27 @@ export function ProductPhoto({
   priority = false,
 }: ProductPhotoProps) {
   const id = SELLER_PHOTO.exec(src)?.[1];
+  const ref = useRef<HTMLImageElement>(null);
+  const [failed, setFailed] = useState(false);
+  // A photo that failed before hydration has no error event left to catch: check once.
+  useEffect(() => {
+    const image = ref.current;
+    if (image?.complete && image.naturalWidth === 0) setFailed(true);
+  }, []);
+  if (failed) {
+    // Missing or broken photo (approved 2026-12-17): soft tile with the product's first letter.
+    return (
+      <span
+        className="photo-fallback"
+        role={alt ? 'img' : undefined}
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
+        style={{ aspectRatio: `${width} / ${height}` }}
+      >
+        {alt.trim().charAt(0).toUpperCase()}
+      </span>
+    );
+  }
   if (id === undefined) {
     return (
       <Image
@@ -37,12 +61,15 @@ export function ProductPhoto({
         width={width}
         height={height}
         priority={priority}
+        onError={() => setFailed(true)}
         {...(sizes === undefined ? {} : { sizes })}
       />
     );
   }
   return (
     <img
+      ref={ref}
+      onError={() => setFailed(true)}
       src={src}
       srcSet={`/media/${id}-320.webp 320w, /media/${id}-640.webp 640w, /media/${id}-1080.webp 1080w, ${src} 1600w`}
       sizes={sizes ?? `${width}px`}

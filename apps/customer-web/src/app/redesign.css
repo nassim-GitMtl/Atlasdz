@@ -4498,3 +4498,219 @@ a.auth-hint {
   gap: 20px;
   font-weight: 700;
 }
+
+/* Cart line (approved 2026-12-17): photo left, total right, stepper that saves on each tap. */
+.cart-page .cart-line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.cart-page .cart-line > img {
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+}
+.cart-line-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.cart-line-body > * {
+  grid-column: 1 / -1;
+}
+.cart-line-body > h3 {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+}
+.cart-line__total {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.cart-page .cart-line-body p {
+  margin: 4px 0 0;
+  color: #5a6378;
+  font-size: 14px;
+}
+.cart-quantity-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+.qty-stepper--cart {
+  margin: 0;
+  gap: 0;
+  border: 1px solid var(--line, #d5d9d9);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.qty-stepper--cart button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 0;
+  background: #f3f5f9;
+}
+.qty-stepper--cart button:hover:not(:disabled) {
+  background: #e6eaf2;
+}
+.qty-stepper--cart output {
+  min-width: 40px;
+}
+.cart-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #2457f5;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cart-remove:hover {
+  text-decoration: underline;
+}
+.cart-saving {
+  color: #5a6378;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .cart-page .cart-line {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .cart-page .cart-line > img,
+  .seller-cart-group .cart-line img {
+    width: 72px;
+    height: 72px;
+  }
+  /* Phone cart spacing: tighter blocks, room for the sticky bar. */
+  .cart-page {
+    padding-top: 16px;
+  }
+  .cart-page h1 {
+    margin-bottom: 12px;
+    font-size: 28px;
+  }
+  .cart-page .seller-cart-group,
+  .cart-page .cart-summary {
+    padding: 14px 16px;
+  }
+  .cart-layout {
+    gap: 12px;
+  }
+  .phone-buy-bar--cart {
+    margin-inline: 0;
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+/* Chips bar (approved 2026-12-17): navy arrow in the white circle; chips fade under the arrows. */
+.site-header .header-sub .category-chips__arrow {
+  color: #101522;
+  background: #fff;
+}
+.site-header .header-sub .category-chips__arrow:hover {
+  background: #eef2ff;
+}
+.site-header .category-chips::before,
+.site-header .category-chips::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 88px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.site-header .category-chips::before {
+  inset-inline-start: 0;
+  background: linear-gradient(to right, #1b2a52 45%, rgba(27, 42, 82, 0));
+}
+.site-header .category-chips::after {
+  inset-inline-end: 0;
+  background: linear-gradient(to left, #1b2a52 45%, rgba(27, 42, 82, 0));
+}
+[dir='rtl'] .site-header .category-chips::before {
+  background: linear-gradient(to left, #1b2a52 45%, rgba(27, 42, 82, 0));
+}
+[dir='rtl'] .site-header .category-chips::after {
+  background: linear-gradient(to right, #1b2a52 45%, rgba(27, 42, 82, 0));
+}
+.site-header .category-chips:has(.is-start)::before,
+.site-header .category-chips:has(.is-end)::after {
+  opacity: 1;
+}
+
+/* Buttons that looked like text (approved 2026-12-17). */
+.delivery-estimate__open.button,
+.product-questions__login.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #c9d1de;
+  border-radius: 999px;
+  background: #fff;
+  color: #101522;
+  font-weight: 700;
+  text-decoration: none;
+}
+.delivery-estimate__open.button:hover,
+.product-questions__login.button:hover {
+  border-color: #2457f5;
+  background: #eef2ff;
+}
+.product-questions__login.button {
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+  margin-top: 8px;
+}
+
+/* Footer spacing (approved 2026-12-17): links about 28 px apart. */
+.site-footer .footer-main--r7 .footer-links {
+  gap: 0;
+}
+.site-footer .footer-main--r7 .footer-links strong {
+  margin-bottom: 6px;
+}
+.site-footer .footer-main--r7 .footer-links a {
+  min-height: 28px;
+  padding-block: 2px;
+}
+@media (max-width: 760px) {
+  .site-footer .footer-main--r7 {
+    gap: 20px 16px;
+  }
+  .site-footer .footer-main--r7 .footer-links a {
+    min-height: 32px;
+  }
+}
+
+/* Photo that is missing or failed to load (approved 2026-12-17). */
+.photo-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #eef2ff, #f6f8fc);
+  color: #8a96b8;
+  font-size: 32px;
+  font-weight: 800;
+}
