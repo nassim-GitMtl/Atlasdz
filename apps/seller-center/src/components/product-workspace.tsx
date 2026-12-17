@@ -703,7 +703,17 @@ function SellerProducts({
                   {photo ? (
                     <Image src={photo} alt="" width={320} height={180} />
                   ) : (
-                    <Package size={40} aria-hidden="true" />
+                    // No photo yet (approved 2026-12-17): first letter, and a way to add one.
+                    <span className="photo-tile">
+                      <span aria-hidden="true">
+                        {localized(s.title, locale).trim().charAt(0).toUpperCase()}
+                      </span>
+                      {s.canRevise && (
+                        <Link href={href(`/products/${s.id}/edit`, locale)}>
+                          {lang(locale, 'Ajouter une photo', 'إضافة صورة', 'Add a photo')}
+                        </Link>
+                      )}
+                    </span>
                   )}
                 </div>
                 <div className="product-card__body">

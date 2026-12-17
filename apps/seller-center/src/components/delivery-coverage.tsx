@@ -13,12 +13,15 @@ export function DeliveryCoverage({
   baseRate,
   locale,
   initialQuery,
+  freeFromMinor = null,
 }: {
   destinations: DeliveryDestination[];
   rates: SellerDeliveryRate[];
   baseRate?: SellerDeliveryRate | undefined;
   locale: Locale;
   initialQuery: string;
+  /** The shop's free shipping covers this wilaya from this amount (null: not covered). */
+  freeFromMinor?: number | null;
 }) {
   const t = deliveryCopy[locale];
   const tr = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
@@ -212,6 +215,14 @@ export function DeliveryCoverage({
                 <span className="coverage-price">
                   {effective?.enabled ? money(effective.shippingFeeMinor, locale) : ''}
                 </span>
+                {effective?.enabled && freeFromMinor !== null && (
+                  // Same free shipping the client sees (owner, 2026-12-17).
+                  <span className="badge badge--good coverage-free">
+                    {freeFromMinor === 0
+                      ? tr('Livraison gratuite', 'توصيل مجاني', 'Free delivery')
+                      : `${tr('Gratuite dès', 'مجاني ابتداءً من', 'Free from')} ${money(freeFromMinor, locale)}`}
+                  </span>
+                )}
                 <button
                   type="button"
                   className="button secondary small"

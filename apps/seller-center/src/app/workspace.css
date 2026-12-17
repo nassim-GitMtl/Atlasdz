@@ -4418,3 +4418,94 @@ fieldset,
 .queue-list .row-top small {
   color: #4a5466;
 }
+
+/* Order page on phones (approved 2026-12-17): section chips, compact items, short WhatsApp buttons. */
+.order-section-links {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.order-section-links a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.order-section-links a:hover {
+  border-color: var(--blue);
+  background: var(--soft);
+}
+.seller-order-items li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+}
+.seller-order-items li > .order-item-photo {
+  grid-row: span 2;
+}
+.seller-order-items li > h3,
+.seller-order-items li > .order-item-line {
+  margin: 0;
+}
+.order-item-line {
+  color: var(--muted);
+  font-size: 14px;
+}
+.whatsapp-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.whatsapp-confirm .button {
+  flex: 1 1 0;
+  justify-content: center;
+  white-space: nowrap;
+}
+.label-hint {
+  display: block;
+  font-weight: 400;
+}
+
+/* Product without a photo (approved 2026-12-17). */
+.photo-tile {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 72px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #eef2ff, #f6f8fc);
+  color: #7d89a8;
+  font-size: 28px;
+  font-weight: 800;
+}
+.photo-tile a {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+}
+.coverage-free {
+  white-space: nowrap;
+}
+.order-section-links {
+  flex-wrap: nowrap;
+}
+label:has(> .label-hint) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}

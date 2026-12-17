@@ -252,7 +252,8 @@ export default async function ProductPage({
                 ...new Map(
                   product.offers.map((o) => [
                     o.seller.id,
-                    { id: o.seller.id, name: o.seller.name },
+                    // The price lets the free shipping « dès X DA » show for one item.
+                    { id: o.seller.id, name: o.seller.name, priceMinor: o.priceMinor },
                   ]),
                 ).values(),
               ]}

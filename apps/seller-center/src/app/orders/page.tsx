@@ -56,6 +56,9 @@ async function history(token: string, pages: number) {
   return { items, more: true };
 }
 
+// French puts a space before a colon.
+const colonFor = (locale: string) => (locale === 'fr' ? '\u00a0:' : ':');
+
 export default async function Orders({
   searchParams,
 }: {
@@ -282,8 +285,9 @@ function OrderList({
                 ))}
             </div>
             <p className="order-row__meta">
-              {t.recorded}: {orderDate(order.createdAt, locale)} · {t.total}:{' '}
-              <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
+              {t.recorded}
+              {colonFor(locale)} {orderDate(order.createdAt, locale)} · {t.total}
+              {colonFor(locale)} <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
               {order.deliveryContact && (
                 <>
                   {' '}

@@ -231,9 +231,10 @@ export class OutboxDispatcher {
     if (!this.whatsapp) return;
     const { sellerOrderId, status } = claim.data;
     if (typeof sellerOrderId !== 'string') return;
-    if (claim.eventType === 'seller_order.routed')
+    if (claim.eventType === 'seller_order.routed') {
+      await this.whatsapp.newShopOrder(sellerOrderId);
       await this.whatsapp.orderStep(sellerOrderId, 'AWAITING_SELLER');
-    else if (
+    } else if (
       (claim.eventType === 'seller_order.progressed' ||
         claim.eventType === 'seller_order.closed') &&
       typeof status === 'string'

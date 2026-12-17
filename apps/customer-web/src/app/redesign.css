@@ -4714,3 +4714,70 @@ a.auth-hint {
   font-size: 32px;
   font-weight: 800;
 }
+
+/* Checkout tidy-up (approved 2026-12-17): delivery method as two cards, inline WhatsApp tick. */
+.delivery-mode {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+.delivery-mode legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 700;
+}
+.mode-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border: 1px solid #d5dbe5;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.mode-card:has(input:checked) {
+  border: 2px solid #2457f5;
+  padding: 13px 15px;
+  background: #f5f8ff;
+}
+.mode-card:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.mode-card input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.mode-card__name {
+  font-weight: 600;
+}
+.mode-card__price {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.mode-card__hint {
+  grid-column: 2 / -1;
+  color: #5a6378;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.delivery-contact-fields .checkout-whatsapp {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+}
+.delivery-contact-fields .checkout-whatsapp input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+}

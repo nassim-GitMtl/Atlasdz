@@ -16,6 +16,7 @@ type Fee = {
   available: boolean;
   shippingFeeMinor: number | null;
   deliveryDays?: DeliveryDays | null;
+  freeShipping?: { minSubtotalMinor: number; modes: 'BOTH' | 'HOME' | 'DESK' };
 };
 const KEY = 'atlas.commune';
 const copy = {
@@ -59,7 +60,11 @@ export function DeliveryEstimate({
   sellers,
   locale,
 }: {
-  readonly sellers: readonly { readonly id: string; readonly name: string }[];
+  readonly sellers: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly priceMinor?: number;
+  }[];
   readonly locale: Locale;
 }) {
   const t = copy[locale];
@@ -204,11 +209,26 @@ export function DeliveryEstimate({
                     <span>{seller.name}</span>
                     <strong>
                       {fee?.available && fee.shippingFeeMinor !== null ? (
-                        <bdi>{formatMoney(fee.shippingFeeMinor, locale)}</bdi>
+                        // The shop's free shipping for this wilaya (owner, 2026-12-17).
+                        fee.freeShipping &&
+                        fee.freeShipping.modes !== 'DESK' &&
+                        (seller.priceMinor ?? 0) >= fee.freeShipping.minSubtotalMinor ? (
+                          lang(locale, 'Gratuite', 'مجاني', 'Free')
+                        ) : (
+                          <bdi>{formatMoney(fee.shippingFeeMinor, locale)}</bdi>
+                        )
                       ) : (
                         t.none
                       )}
                     </strong>
+                    {fee?.available &&
+                      fee.freeShipping &&
+                      fee.freeShipping.minSubtotalMinor > (seller.priceMinor ?? 0) && (
+                        <small className="fee-days">
+                          {lang(locale, 'Gratuite dès ', 'مجاني ابتداءً من ', 'Free from ')}
+                          <bdi>{formatMoney(fee.freeShipping.minSubtotalMinor, locale)}</bdi>
+                        </small>
+                      )}
                     {fee?.available && fee.deliveryDays && (
                       <small className="fee-days">
                         {deliveryDaysLabel(fee.deliveryDays, locale)}

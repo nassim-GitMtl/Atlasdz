@@ -4,10 +4,12 @@ type Logger = {
   warn: (data: Record<string, unknown>, message: string) => void;
 };
 
+export type WhatsAppTemplate = 'atlas_order_update' | 'atlas_shop_message' | 'atlas_new_order';
+
 /** Sends one template message; returns the provider's message id. */
 export type WhatsAppTransport = (message: {
   to: string;
-  template: 'atlas_order_update' | 'atlas_shop_message';
+  template: WhatsAppTemplate;
   language: 'fr' | 'ar';
   params: readonly string[];
 }) => Promise<string>;
@@ -53,7 +55,9 @@ export function algerianMobile(raw: string): string | null {
       ? digits.slice(5)
       : digits.startsWith('0')
         ? digits.slice(1)
-        : digits;
+        : digits.startsWith('213') && digits.length === 12
+          ? digits.slice(3)
+          : digits;
   return /^[5-7][0-9]{8}$/.test(local) ? `+213${local}` : null;
 }
 
@@ -82,7 +86,50 @@ export class WhatsAppNotifier {
     private readonly transport: WhatsAppTransport | null,
     private readonly shopUrl: string,
     private readonly logger: Logger,
+    /** Seller Center origin, for the link in the shop's new-order message. */
+    private readonly sellerUrl: string | null = null,
   ) {}
+
+  /**
+   * New order (owner, 2026-12-17): the shop gets a WhatsApp message from the Atlas DZ number,
+   * on its WhatsApp number or else its first phone, in its owner's language.
+   */
+  public async newShopOrder(sellerOrderId: string) {
+    const row = await this.pool.query<{
+      phone: string | null;
+      locale: string | null;
+      total_minor: string | null;
+      live: boolean;
+    }>(
+      `SELECT COALESCE(NULLIF(s.whatsapp_phone, ''), NULLIF(s.phone_1, '')) AS phone,
+         (SELECT u.preferred_locale FROM identity.user_role_assignments a
+            JOIN identity.users u ON u.id = a.user_id
+          WHERE a.scope_type = 'SELLER' AND a.scope_id = s.id AND a.revoked_at IS NULL
+          ORDER BY a.valid_from LIMIT 1) AS locale,
+         so.snapshot->>'totalMinor' AS total_minor,
+         o.payment_state = 'CASH_ON_DELIVERY' AS live
+       FROM commerce.seller_orders so
+       JOIN commerce.orders o ON o.id = so.order_id
+       JOIN sellers.sellers s ON s.id = so.seller_id
+       WHERE so.id = $1`,
+      [sellerOrderId],
+    );
+    const found = row.rows[0];
+    const phone = found?.phone ? algerianMobile(found.phone) : null;
+    if (!found || !phone) return;
+    const language = found.locale === 'ar' ? ('ar' as const) : ('fr' as const);
+    const total = Math.round(Number(found.total_minor ?? 0) / 100).toLocaleString('fr-FR');
+    const link = this.sellerUrl
+      ? `${this.sellerUrl}/orders/${sellerOrderId}?lang=${language}`
+      : `/orders/${sellerOrderId}`;
+    await this.deliver(
+      `shop-order:${sellerOrderId}`,
+      { user_id: null, phone, language, live: found.live },
+      sellerOrderId,
+      'atlas_new_order',
+      [sellerOrderId.slice(0, 8).toUpperCase(), `${total} DA`, link],
+    );
+  }
 
   /** The order's customer, phone, language and shop, if they agreed to WhatsApp updates. */
   private async recipient(sellerOrderId: string) {
@@ -152,9 +199,9 @@ export class WhatsAppNotifier {
 
   private async deliver(
     dedupKey: string,
-    to: { user_id: string; phone: string; language: 'fr' | 'ar'; live: boolean },
+    to: { user_id: string | null; phone: string; language: 'fr' | 'ar'; live: boolean },
     sellerOrderId: string,
-    template: 'atlas_order_update' | 'atlas_shop_message',
+    template: WhatsAppTemplate,
     params: string[],
   ) {
     const reason = !this.transport
@@ -217,5 +264,6 @@ export function whatsAppFromEnv(
     token && phone ? metaTransport(token, phone) : null,
     (env['CUSTOMER_WEB_ORIGIN'] ?? 'https://atlas.dz').replace(/\/$/, ''),
     logger,
+    env['SELLER_WEB_ORIGIN']?.replace(/\/$/, '') ?? null,
   );
 }

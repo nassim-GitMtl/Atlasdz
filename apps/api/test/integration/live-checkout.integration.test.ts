@@ -1962,6 +1962,18 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(order.body.paymentState, 'CASH_ON_DELIVERY');
     const sellerOrder = order.body.sellerOrders[0];
     assert.equal(sellerOrder.dataClass, 'live');
+    {
+      // The shop hears about the new order on WhatsApp, from the Atlas DZ number, once.
+      await flush();
+      await flush();
+      const ref = sellerOrder.id.slice(0, 8).toUpperCase();
+      const shopPings = whatsapps.filter(
+        (m) => m.template === 'atlas_new_order' && m.params[0] === ref,
+      );
+      assert.equal(shopPings.length, 1);
+      assert.match(shopPings[0]?.to ?? '', /^\+213[5-7][0-9]{8}$/);
+      assert.match(shopPings[0]?.params[1] ?? '', / DA$/);
+    }
     const sellerView = await http()
       .get(`/api/v1/seller/orders/${sellerOrder.id}`)
       .set(bearer(seller))
@@ -2350,7 +2362,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       1,
     );
 
-    // A brand-new account may only have one open COD order.
+    // No limit on orders in progress (owner, 2026-12-17): a brand-new account orders again.
     const cart2 = await http().get('/api/v1/cart').set(bearer(customer)).expect(200);
     const refilled = await http()
       .put(`/api/v1/cart/items/${offer.body.id}`)
@@ -2371,13 +2383,20 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         },
       })
       .expect(201);
-    const limited = await http()
+    const secondOrder = await http()
       .post(`/api/v1/checkout/quotes/${quote2.body.id}/place`)
       .set(bearer(customer))
       .set('Idempotency-Key', quote2.body.id)
       .send({})
-      .expect(409);
-    assert.equal(limited.body.code, 'COD_LIMIT_REACHED');
+      .expect(200);
+    assert.notEqual(secondOrder.body.id, order.body.id);
+    // The client changes their mind: cancelled before acceptance, its stock comes back.
+    const secondPart = secondOrder.body.sellerOrders[0];
+    await http()
+      .post(`/api/v1/orders/seller-orders/${secondPart.id}/cancel`)
+      .set(bearer(customer))
+      .send({ expectedVersion: secondPart.version })
+      .expect(200);
     // A light caller can ask only for the newest order.
     const newest = await http().get('/api/v1/orders?limit=1').set(bearer(customer)).expect(200);
     assert.equal(newest.body.items.length, 1);
@@ -2401,7 +2420,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       deliveryPhoneVerified: true,
       deliveredOrders: 0,
       failedDeliveries: 0,
-      cancelledOrders: 0,
+      cancelledOrders: 1, // the second order, cancelled by the client above
       accountAgeDays: 0,
       // The dispatcher already sent the order email and texted the confirmation link.
       buyerConfirmation: { answer: null, answeredAt: null, smsSent: true },
@@ -2707,7 +2726,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
 
     // Staff tools: dashboard, categories, suspension and photo takedown.
     const dashboard = await http().get('/api/v1/admin/dashboard').set(bearer(staff)).expect(200);
-    assert.equal(dashboard.body.orders24h, 1);
+    // Two orders today: the first and the second one (no limit on orders in progress).
+    assert.equal(dashboard.body.orders24h, 2);
     assert.equal(dashboard.body.deliveredValue30dMinor, 2 * 450000 + 60000);
     assert.equal(dashboard.body.activeSellers, 1);
     assert.equal(dashboard.body.sellersOnHoliday, 0);

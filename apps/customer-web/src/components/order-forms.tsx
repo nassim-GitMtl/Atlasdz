@@ -184,11 +184,12 @@ export function OrderForm({
   // Each shop's parcel: its own delivery (home or office mode above) or an Atlas DZ courier.
   // Clients only pick home or office (owner, 2026-12-12); no Atlas DZ courier per parcel.
   const parcels: Readonly<Record<string, ParcelChoice>> = {};
-  const shopFee = (sellerId: string): number | null => {
+  // A shop's fee for one way of delivery, after its free shipping (the quote applies it too).
+  const shopFeeFor = (sellerId: string, mode: 'HOME' | 'STOP_DESK'): number | null => {
     const fee = feeOf(sellerId);
     if (!fee) return null;
     const base =
-      chosenMode === 'STOP_DESK'
+      mode === 'STOP_DESK'
         ? (fee.stopDeskFeeMinor ?? null)
         : fee.available
           ? fee.shippingFeeMinor
@@ -200,11 +201,17 @@ export function OrderForm({
       base !== null &&
       free &&
       subtotal >= free.minSubtotalMinor &&
-      (free.modes === 'BOTH' || free.modes === (chosenMode === 'STOP_DESK' ? 'DESK' : 'HOME'))
+      (free.modes === 'BOTH' || free.modes === (mode === 'STOP_DESK' ? 'DESK' : 'HOME'))
     )
       return 0;
     return base;
   };
+  const shopFee = (sellerId: string) => shopFeeFor(sellerId, chosenMode);
+  // Each way's total as the client will pay it: free shipping included (owner, 2026-12-17).
+  const modeTotal = (mode: 'HOME' | 'STOP_DESK') =>
+    sellers.reduce((sum, seller) => sum + (shopFeeFor(seller.id, mode) ?? 0), 0);
+  const priceOrFree = (amount: number) =>
+    amount === 0 ? lang(locale, 'Gratuite', 'مجاني', 'Free') : formatMoney(amount, locale);
   const byCourier = (sellerId: string) => {
     const choice = parcels[sellerId];
     return choice?.kind === 'COURIER' ? choice : null;
@@ -221,8 +228,6 @@ export function OrderForm({
   const noWay =
     Array.isArray(fees) &&
     sellers.some((seller) => !byCourier(seller.id) && shopFee(seller.id) === null);
-  const total = (pick: (fee: Fee | undefined) => number | null | undefined) =>
-    sellers.reduce((sum, seller) => sum + (pick(feeOf(seller.id)) ?? 0), 0);
   // Delivery for the chosen ways (shop delivery or courier per parcel), shown with the total.
   const chosenDelivery = sellers.reduce(
     (sum, seller) => sum + (byCourier(seller.id)?.option.priceMinor ?? shopFee(seller.id) ?? 0),
@@ -369,7 +374,8 @@ export function OrderForm({
           {stopDeskOffered && (
             <fieldset className="delivery-mode">
               <legend>{c.mode}</legend>
-              <label>
+              {/* Two tappable cards (approved 2026-12-17). */}
+              <label className="mode-card">
                 <input
                   type="radio"
                   name="deliveryMode"
@@ -377,38 +383,24 @@ export function OrderForm({
                   checked={chosenMode === 'HOME'}
                   disabled={homeBlocked}
                   onChange={() => setMode('HOME')}
-                />{' '}
-                {c.home}
+                />
+                <span className="mode-card__name">{c.home}</span>
                 {!homeBlocked && (
-                  <>
-                    {' — '}
-                    <bdi>
-                      {formatMoney(
-                        total((fee) => fee?.shippingFeeMinor),
-                        locale,
-                      )}
-                    </bdi>
-                  </>
+                  <bdi className="mode-card__price">{priceOrFree(modeTotal('HOME'))}</bdi>
                 )}
               </label>
-              <label>
+              <label className="mode-card">
                 <input
                   type="radio"
                   name="deliveryMode"
                   value="STOP_DESK"
                   checked={chosenMode === 'STOP_DESK'}
                   onChange={() => setMode('STOP_DESK')}
-                />{' '}
-                {c.stopDesk}
-                {' — '}
-                <bdi>
-                  {formatMoney(
-                    total((fee) => fee?.stopDeskFeeMinor),
-                    locale,
-                  )}
-                </bdi>
+                />
+                <span className="mode-card__name">{c.stopDesk}</span>
+                <bdi className="mode-card__price">{priceOrFree(modeTotal('STOP_DESK'))}</bdi>
+                <small className="mode-card__hint">{c.stopDeskHint}</small>
               </label>
-              <p>{c.stopDeskHint}</p>
             </fieldset>
           )}
           <fieldset
@@ -478,9 +470,17 @@ export function OrderForm({
               </label>
             )}
             <details className="checkout-more" open={Boolean(contact.note)}>
-              <summary>+ {t.note}</summary>
+              <summary>
+                +{' '}
+                {lang(
+                  locale,
+                  'Ajouter une note pour le livreur',
+                  'إضافة ملاحظة لعامل التوصيل',
+                  'Add a note for the courier',
+                )}
+              </summary>
               <label htmlFor="checkout-note">
-                {t.note}
+                <span className="sr-only">{t.note}</span>
                 <input
                   id="checkout-note"
                   name="note"

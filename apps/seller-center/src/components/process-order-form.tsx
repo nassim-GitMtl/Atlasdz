@@ -72,8 +72,8 @@ export function ProcessOrderForm({
             placeholder={live ? undefined : 'TEST Carrier'}
           />
           <label htmlFor="test-tracking">
-            {t.tracking}{' '}
-            <small className="muted">
+            {t.tracking}
+            <small className="muted label-hint">
               {lang(
                 locale,
                 '(facultatif : sinon la référence de la commande)',

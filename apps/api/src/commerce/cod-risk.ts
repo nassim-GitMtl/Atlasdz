@@ -20,11 +20,13 @@ export interface CodLimits {
   /** Failed deliveries within 90 days that block cash on delivery. */
   readonly failedDeliveriesBlock: number;
 }
+// Clients may have as many orders in progress as they like (owner, 2026-12-17); only repeated
+// failed deliveries still block cash on delivery.
 export const DEFAULT_COD_LIMITS: CodLimits = {
-  newAccountOpenOrders: 1,
+  newAccountOpenOrders: Number.POSITIVE_INFINITY,
   newAccountDays: 7,
-  openOrders: 3,
-  openOrdersPerPhone: 3,
+  openOrders: Number.POSITIVE_INFINITY,
+  openOrdersPerPhone: Number.POSITIVE_INFINITY,
   failedDeliveriesBlock: 2,
 };
 

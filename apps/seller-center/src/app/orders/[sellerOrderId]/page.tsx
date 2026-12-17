@@ -224,8 +224,8 @@ export default async function OrderDetail({
                   height={64}
                 />
                 <h3>{withVariant(localized(item.title, locale), item.variantLabel)}</h3>
-                <p>
-                  {t.quantity}: {item.quantity} · {t.unit}:{' '}
+                <p className="order-item-line">
+                  {lang(locale, 'Qté', 'الكمية', 'Qty')} {item.quantity} ·{' '}
                   <bdi>{money(item.unitPriceMinor, locale)}</bdi>
                 </p>
               </li>
@@ -308,30 +308,22 @@ export default async function OrderDetail({
                 {(['fr', 'ar'] as const).map((language) => {
                   const link = result.order ? whatsappLink(result.order, language) : null;
                   const confirm = result.order?.status === 'AWAITING_SELLER';
+                  // Short labels side by side (approved 2026-12-17); the title says what they do.
                   const words: readonly [string, string, string] =
                     language === 'fr'
-                      ? confirm
-                        ? [
-                            'Confirmer par WhatsApp (message en français)',
-                            'التأكيد عبر واتساب (رسالة بالفرنسية)',
-                            'Confirm on WhatsApp (message in French)',
-                          ]
-                        : [
-                            'Prévenir le client sur WhatsApp (en français)',
-                            'إعلام الزبون عبر واتساب (بالفرنسية)',
-                            'Tell the customer on WhatsApp (in French)',
-                          ]
-                      : confirm
-                        ? [
-                            'Confirmer par WhatsApp (message en arabe)',
-                            'التأكيد عبر واتساب (رسالة بالعربية)',
-                            'Confirm on WhatsApp (message in Arabic)',
-                          ]
-                        : [
-                            'Prévenir le client sur WhatsApp (en arabe)',
-                            'إعلام الزبون عبر واتساب (بالعربية)',
-                            'Tell the customer on WhatsApp (in Arabic)',
-                          ];
+                      ? ['WhatsApp FR', 'واتساب FR', 'WhatsApp FR']
+                      : ['WhatsApp AR', 'واتساب AR', 'WhatsApp AR'];
+                  const title: readonly [string, string, string] = confirm
+                    ? [
+                        `Confirmer par WhatsApp (message en ${language === 'fr' ? 'français' : 'arabe'})`,
+                        `التأكيد عبر واتساب (رسالة ${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
+                        `Confirm on WhatsApp (message in ${language === 'fr' ? 'French' : 'Arabic'})`,
+                      ]
+                    : [
+                        `Prévenir le client sur WhatsApp (en ${language === 'fr' ? 'français' : 'arabe'})`,
+                        `إعلام الزبون عبر واتساب (${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
+                        `Tell the customer on WhatsApp (in ${language === 'fr' ? 'French' : 'Arabic'})`,
+                      ];
                   return (
                     link && (
                       <a
@@ -340,6 +332,8 @@ export default async function OrderDetail({
                         href={link}
                         target="_blank"
                         rel="noopener noreferrer"
+                        title={lang(locale, ...title)}
+                        aria-label={lang(locale, ...title)}
                       >
                         {lang(locale, ...words)}
                       </a>

@@ -271,6 +271,12 @@ export default async function Delivery({
               baseRate={baseRate}
               locale={locale}
               initialQuery={query}
+              freeFromMinor={
+                freeShipping?.enabled &&
+                (freeShipping.wilayaIds.length === 0 || freeShipping.wilayaIds.includes(selected))
+                  ? freeShipping.minSubtotalMinor
+                  : null
+              }
             />
           </div>
         </section>
