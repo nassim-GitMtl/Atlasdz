@@ -117,6 +117,9 @@ export async function quoteAction(
     if (!choice.success) return { error: 'invalid' };
     couriers.push(choice.data);
   }
+  // « Acheter »: only this cart item is ordered.
+  const only = UuidSchema.safeParse(form.get('only'));
+  if (form.get('only') && !only.success) return { error: 'invalid' };
   let expectedCartVersion = input.data.expectedCartVersion;
   if (!token) {
     // Checkout without an account: the account is created now and the cookie cart moves into
@@ -147,6 +150,7 @@ export async function quoteAction(
         // The API prices it again and refuses it where a seller does not offer it.
         form.get('deliveryMode') === 'STOP_DESK' ? 'STOP_DESK' : 'HOME',
         couriers,
+        only.success ? [only.data] : [],
       )
     ).id;
   } catch (error) {

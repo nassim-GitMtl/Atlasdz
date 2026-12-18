@@ -20,6 +20,12 @@ export const colors = {
   successSoft: '#e6f4ea',
   warning: '#8a4b00',
   warningSoft: '#fff4e5',
+  // Shop redesign (canvas approved 2026-12-12), as on the website: navy header, amber search.
+  navy: '#0e1730',
+  navySub: '#1b2a52',
+  amber: '#ffb020',
+  amberInk: '#101522',
+  page: '#eef1f6',
 } as const;
 
 export const radius = 10;

@@ -38,7 +38,10 @@ export default function CheckoutScreen() {
     preorderMin?: string;
     preorderMax?: string;
     destinationId?: string;
+    /** « Acheter » (owner, 2026-12-17): only this cart offer is ordered. */
+    only?: string;
   }>();
+  const only = params.only && /^[0-9a-f-]{36}$/i.test(params.only) ? params.only : null;
   const preorder =
     params.preorderMin && params.preorderMax
       ? { min: Number(params.preorderMin), max: Number(params.preorderMax) }
@@ -61,27 +64,34 @@ export default function CheckoutScreen() {
 
   const items = useMemo(() => destinations.data?.items ?? [], [destinations.data]);
   // Sellers in the cart, to show each one's delivery fee for the chosen commune.
-  const sellerList = useRequest(`checkout-sellers-${guest ? 'guest' : 'account'}`, async () => {
-    const found = new Map<string, string>();
-    if (!guest) {
-      const cart = await session.request<CustomerCart>('/api/v1/cart');
-      for (const line of cart.items)
-        if (line.offer) found.set(line.offer.seller.id, line.offer.seller.name);
-    } else {
-      const slugs = [...new Set(cartState.guestLines.map((line) => line.slug))];
-      const products = await Promise.all(
-        slugs.map((slug) =>
-          api<CatalogProduct>(`/api/v1/catalog/products/${encodeURIComponent(slug)}`).catch(
-            () => null,
+  const sellerList = useRequest(
+    `checkout-sellers-${guest ? 'guest' : 'account'}-${only ?? 'all'}`,
+    async () => {
+      const found = new Map<string, string>();
+      if (!guest) {
+        const cart = await session.request<CustomerCart>('/api/v1/cart');
+        for (const line of cart.items)
+          if (line.offer && (!only || line.offerId === only))
+            found.set(line.offer.seller.id, line.offer.seller.name);
+      } else {
+        const slugs = [...new Set(cartState.guestLines.map((line) => line.slug))];
+        const products = await Promise.all(
+          slugs.map((slug) =>
+            api<CatalogProduct>(`/api/v1/catalog/products/${encodeURIComponent(slug)}`).catch(
+              () => null,
+            ),
           ),
-        ),
-      );
-      for (const offer of products.flatMap((product) => product?.offers ?? []))
-        if (cartState.guestLines.some((line) => line.offerId === offer.id))
-          found.set(offer.seller.id, offer.seller.name);
-    }
-    return [...found].map(([id, name]) => ({ id, name }));
-  });
+        );
+        for (const offer of products.flatMap((product) => product?.offers ?? []))
+          if (
+            (!only || offer.id === only) &&
+            cartState.guestLines.some((line) => line.offerId === offer.id)
+          )
+            found.set(offer.seller.id, offer.seller.name);
+      }
+      return [...found].map(([id, name]) => ({ id, name }));
+    },
+  );
 
   const wilayas = useMemo(() => {
     const byId = new Map<string, Place & { code: string }>();
@@ -211,6 +221,7 @@ export default function CheckoutScreen() {
           destinationId: commune.id,
           deliveryContact,
           ...(code ? { couponCodes: [code] } : {}),
+          ...(only ? { onlyOfferIds: [only] } : {}),
           ...(acceptPreorder ? { acceptPreorder: true } : {}),
           // The API prices it again and refuses it where a seller does not offer it.
           ...(chosenMode === 'STOP_DESK' ? { deliveryMode: 'STOP_DESK' } : {}),

@@ -29,7 +29,8 @@ export function FavoriteButton({
       <Ionicons
         name={active ? 'heart' : 'heart-outline'}
         size={floating ? 20 : 24}
-        color={active ? colors.coral : floating ? colors.ink : colors.olive}
+        // In the navy header (redesign 2026-12-12): white, amber once saved.
+        color={floating ? (active ? colors.coral : colors.ink) : active ? colors.amber : '#fff'}
       />
     </Pressable>
   );

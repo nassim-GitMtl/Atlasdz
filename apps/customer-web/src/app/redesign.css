@@ -4781,3 +4781,38 @@ a.auth-hint {
   margin: 2px 0 0;
   padding: 0;
 }
+
+/* « Acheter » beside « Ajouter au panier » (canvas 2b, owner 2026-12-17). */
+.buy-buttons {
+  display: grid;
+  gap: 8px;
+}
+.button--buy {
+  background: #f07b1e;
+  border-color: #f07b1e;
+  color: #101522;
+  border-radius: 999px;
+  font-weight: 800;
+}
+.button--buy:hover:not(:disabled) {
+  background: #e06a0e;
+  border-color: #e06a0e;
+}
+@media (max-width: 1100px) {
+  form.phone-buy-bar .phone-buy-bar__cta {
+    flex: 1;
+    border: 0;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .phone-buy-bar__cta--buy {
+    background: #f07b1e;
+  }
+  form.phone-buy-bar .feedback,
+  form.phone-buy-bar [role='alert'] {
+    position: absolute;
+    bottom: 100%;
+    inset-inline: 16px;
+  }
+}

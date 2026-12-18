@@ -2369,20 +2369,34 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(customer))
       .send({ quantity: 1, expectedVersion: cart2.body.version })
       .expect(200);
+    const contact2 = {
+      recipientName: 'Amina B.',
+      phone: '0555000000',
+      addressLine: '12 rue des Oliviers',
+      city: 'Tlemcen',
+    };
+    // « Acheter » (owner, 2026-12-17): only offers that are in the cart can be bought alone.
+    await http()
+      .post('/api/v1/checkout/quotes')
+      .set(bearer(customer))
+      .send({
+        expectedCartVersion: refilled.body.version,
+        destinationId: destination.id,
+        deliveryContact: contact2,
+        onlyOfferIds: [randomUUID()],
+      })
+      .expect(409);
     const quote2 = await http()
       .post('/api/v1/checkout/quotes')
       .set(bearer(customer))
       .send({
         expectedCartVersion: refilled.body.version,
         destinationId: destination.id,
-        deliveryContact: {
-          recipientName: 'Amina B.',
-          phone: '0555000000',
-          addressLine: '12 rue des Oliviers',
-          city: 'Tlemcen',
-        },
+        deliveryContact: contact2,
+        onlyOfferIds: [offer.body.id],
       })
       .expect(201);
+    assert.deepEqual(quote2.body.onlyOfferIds, [offer.body.id]);
     const secondOrder = await http()
       .post(`/api/v1/checkout/quotes/${quote2.body.id}/place`)
       .set(bearer(customer))

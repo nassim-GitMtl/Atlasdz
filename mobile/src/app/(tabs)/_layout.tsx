@@ -14,12 +14,13 @@ export default function ShopTabs() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.olive,
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: tabBarStyle(insets.bottom),
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontFamily: fontFor(800, rtl) },
-        headerStyle: { backgroundColor: colors.card },
+        // Navy header as on the shop website (redesign approved 2026-12-12).
+        headerTintColor: '#fff',
+        headerTitleStyle: { fontFamily: fontFor(800, rtl), color: '#fff' },
+        headerStyle: { backgroundColor: colors.navy },
         headerShadowVisible: false,
         tabBarLabelStyle: { fontFamily: fontFor(700, rtl), fontSize: 11, lineHeight: 15 },
       }}
@@ -50,7 +51,11 @@ export default function ShopTabs() {
           title: t.tabs.cart,
           headerTitle: t.cart.title,
           tabBarBadge: cart.count > 0 ? cart.count : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.coral },
+          tabBarBadgeStyle: {
+            backgroundColor: colors.amber,
+            color: colors.amberInk,
+            fontFamily: fontFor(800, rtl),
+          },
           tabBarIcon: ({ color, size }) => (
             <TabIcon name="cart-outline" color={color} size={size} />
           ),

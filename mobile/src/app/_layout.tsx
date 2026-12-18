@@ -1,11 +1,13 @@
-import { LocaleProvider, Stack } from 'expo-router';
+import { LocaleProvider, Stack, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PushNotifications } from '@/components/push-notifications';
+import { ShopTabBar } from '@/components/shop-tab-bar';
 import { CartProvider } from '@/lib/cart';
 import { fontFiles, fontFor } from '@/lib/fonts';
 import { I18nProvider, useI18n } from '@/lib/i18n';
@@ -19,6 +21,9 @@ void SplashScreen.preventAutoHideAsync();
 function Navigator() {
   const { t, rtl, locale } = useI18n();
   const session = useSession();
+  // Navy headers (redesign 2026-12-12): light status bar, except in the seller workspace.
+  const segment = useSegments()[0];
+  const onTabs = segment === '(tabs)';
   // Sellers get the seller workspace; everyone else (signed in or not) the shop.
   const seller = session.status === 'signedIn' && session.actor === 'seller';
   // Links (and a restart in seller mode) are resolved once the saved session is known.
@@ -32,107 +37,112 @@ function Navigator() {
   return (
     <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
       <PushNotifications />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.card },
-          headerShadowVisible: false,
-          headerTintColor: colors.ink,
-          headerTitleStyle: { fontFamily: fontFor(700, rtl) },
-          headerBackTitle: t.common.back,
-          contentStyle: { backgroundColor: colors.cream },
-        }}
-      >
-        <Stack.Protected guard={!seller}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="checkout/index" options={{ title: t.checkout.title }} />
-          <Stack.Screen name="checkout/[quoteId]" options={{ title: t.review.title }} />
-          <Stack.Screen name="order/[orderId]" options={{ title: t.order.title }} />
-          <Stack.Screen name="rate/[sellerOrderId]" options={{ title: t.reviews.rateTitle }} />
-          <Stack.Screen name="addresses" options={{ title: t.addresses.title }} />
-          <Stack.Screen name="alerts" options={{ title: t.account.stockAlerts }} />
-          <Stack.Screen name="phone" options={{ title: t.phone.title }} />
-          <Stack.Screen name="delete-account" options={{ title: t.deleteAccount.title }} />
-          <Stack.Screen name="seller-register" options={{ title: t.register.title }} />
-        </Stack.Protected>
-        <Stack.Protected guard={seller}>
-          <Stack.Screen name="(seller)" options={{ headerShown: false }} />
-          <Stack.Screen name="seller/order/[id]" options={{ title: t.order.title }} />
-          <Stack.Screen name="seller/product/new" options={{ title: t.catalog.newProduct }} />
-          <Stack.Screen name="seller/product/[id]" options={{ title: t.catalog.products }} />
-          <Stack.Screen name="seller/offer/[id]" options={{ title: t.catalog.offers }} />
-          <Stack.Screen name="seller/quick" options={{ title: t.catalog.quickUpdate }} />
-          <Stack.Screen name="seller/questions" options={{ title: t.seller.questions }} />
-          <Stack.Screen name="seller/delivery" options={{ title: t.seller.delivery }} />
-          <Stack.Screen name="seller/coupons" options={{ title: t.coupons.title }} />
-          <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
-          <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
+      <View style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            // Navy header on every screen, as on the website (redesign 2026-12-12).
+            headerStyle: { backgroundColor: colors.navy },
+            headerShadowVisible: false,
+            headerTintColor: '#fff',
+            headerTitleStyle: { fontFamily: fontFor(700, rtl), color: '#fff' },
+            headerBackTitle: t.common.back,
+            contentStyle: { backgroundColor: colors.cream },
+          }}
+        >
+          <Stack.Protected guard={!seller}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="checkout/index" options={{ title: t.checkout.title }} />
+            <Stack.Screen name="checkout/[quoteId]" options={{ title: t.review.title }} />
+            <Stack.Screen name="order/[orderId]" options={{ title: t.order.title }} />
+            <Stack.Screen name="rate/[sellerOrderId]" options={{ title: t.reviews.rateTitle }} />
+            <Stack.Screen name="addresses" options={{ title: t.addresses.title }} />
+            <Stack.Screen name="alerts" options={{ title: t.account.stockAlerts }} />
+            <Stack.Screen name="phone" options={{ title: t.phone.title }} />
+            <Stack.Screen name="delete-account" options={{ title: t.deleteAccount.title }} />
+            <Stack.Screen name="seller-register" options={{ title: t.register.title }} />
+          </Stack.Protected>
+          <Stack.Protected guard={seller}>
+            <Stack.Screen name="(seller)" options={{ headerShown: false }} />
+            <Stack.Screen name="seller/order/[id]" options={{ title: t.order.title }} />
+            <Stack.Screen name="seller/product/new" options={{ title: t.catalog.newProduct }} />
+            <Stack.Screen name="seller/product/[id]" options={{ title: t.catalog.products }} />
+            <Stack.Screen name="seller/offer/[id]" options={{ title: t.catalog.offers }} />
+            <Stack.Screen name="seller/quick" options={{ title: t.catalog.quickUpdate }} />
+            <Stack.Screen name="seller/questions" options={{ title: t.seller.questions }} />
+            <Stack.Screen name="seller/delivery" options={{ title: t.seller.delivery }} />
+            <Stack.Screen name="seller/coupons" options={{ title: t.coupons.title }} />
+            <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
+            <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
+            <Stack.Screen
+              name="seller/phones"
+              options={{
+                title:
+                  locale === 'ar'
+                    ? 'هواتف المتجر'
+                    : locale === 'en'
+                      ? 'Shop phones'
+                      : 'Téléphones de la boutique',
+              }}
+            />
+            <Stack.Screen
+              name="seller/whatsapp"
+              options={{
+                title:
+                  locale === 'ar'
+                    ? 'واتساب المتجر'
+                    : locale === 'en'
+                      ? 'Shop WhatsApp'
+                      : 'WhatsApp de la boutique',
+              }}
+            />
+            <Stack.Screen
+              name="seller/legal"
+              options={{
+                title:
+                  locale === 'ar'
+                    ? 'المعلومات القانونية'
+                    : locale === 'en'
+                      ? 'Legal details'
+                      : 'Informations légales',
+              }}
+            />
+            <Stack.Screen
+              name="seller/profile"
+              options={{
+                title:
+                  locale === 'ar'
+                    ? 'تقديم المتجر'
+                    : locale === 'en'
+                      ? 'Shop presentation'
+                      : 'Présentation de la boutique',
+              }}
+            />
+          </Stack.Protected>
+          <Stack.Screen name="login" options={{ presentation: 'modal', title: t.login.title }} />
+          <Stack.Screen name="product/[slug]" options={{ title: '' }} />
+          <Stack.Screen name="store/[slug]" options={{ title: '' }} />
+          <Stack.Screen name="reviews/[slug]" options={{ title: t.reviews.title }} />
+          <Stack.Screen name="notifications" options={{ title: t.notifications.title }} />
           <Stack.Screen
-            name="seller/phones"
-            options={{
-              title:
-                locale === 'ar'
-                  ? 'هواتف المتجر'
-                  : locale === 'en'
-                    ? 'Shop phones'
-                    : 'Téléphones de la boutique',
-            }}
+            name="messages/index"
+            options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
           />
           <Stack.Screen
-            name="seller/whatsapp"
-            options={{
-              title:
-                locale === 'ar'
-                  ? 'واتساب المتجر'
-                  : locale === 'en'
-                    ? 'Shop WhatsApp'
-                    : 'WhatsApp de la boutique',
-            }}
+            name="messages/[sellerOrderId]"
+            options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
           />
-          <Stack.Screen
-            name="seller/legal"
-            options={{
-              title:
-                locale === 'ar'
-                  ? 'المعلومات القانونية'
-                  : locale === 'en'
-                    ? 'Legal details'
-                    : 'Informations légales',
-            }}
-          />
-          <Stack.Screen
-            name="seller/profile"
-            options={{
-              title:
-                locale === 'ar'
-                  ? 'تقديم المتجر'
-                  : locale === 'en'
-                    ? 'Shop presentation'
-                    : 'Présentation de la boutique',
-            }}
-          />
-        </Stack.Protected>
-        <Stack.Screen name="login" options={{ presentation: 'modal', title: t.login.title }} />
-        <Stack.Screen name="product/[slug]" options={{ title: '' }} />
-        <Stack.Screen name="store/[slug]" options={{ title: '' }} />
-        <Stack.Screen name="reviews/[slug]" options={{ title: t.reviews.title }} />
-        <Stack.Screen name="notifications" options={{ title: t.notifications.title }} />
-        <Stack.Screen
-          name="messages/index"
-          options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
-        />
-        <Stack.Screen
-          name="messages/[sellerOrderId]"
-          options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
-        />
-        <Stack.Screen name="support/index" options={{ title: t.support.title }} />
-        <Stack.Screen name="support/new" options={{ title: t.support.newTitle }} />
-        <Stack.Screen name="support/[caseId]" options={{ title: t.support.title }} />
-        <Stack.Screen name="sessions" options={{ title: t.sessions.title }} />
-        <Stack.Screen name="blocked" options={{ title: t.moderation.listTitle }} />
-        <Stack.Screen name="change-password" options={{ title: t.changePassword.title }} />
-        <Stack.Screen name="+not-found" options={{ headerShown: false }} />
-      </Stack>
-      <StatusBar style="dark" />
+          <Stack.Screen name="support/index" options={{ title: t.support.title }} />
+          <Stack.Screen name="support/new" options={{ title: t.support.newTitle }} />
+          <Stack.Screen name="support/[caseId]" options={{ title: t.support.title }} />
+          <Stack.Screen name="sessions" options={{ title: t.sessions.title }} />
+          <Stack.Screen name="blocked" options={{ title: t.moderation.listTitle }} />
+          <Stack.Screen name="change-password" options={{ title: t.changePassword.title }} />
+          <Stack.Screen name="+not-found" options={{ headerShown: false }} />
+        </Stack>
+      </View>
+      {/* The shop tabs stay under every client screen (owner, 2026-12-17). */}
+      {!seller && !onTabs ? <ShopTabBar /> : null}
+      <StatusBar style={segment === '(seller)' ? 'dark' : 'light'} />
     </LocaleProvider>
   );
 }

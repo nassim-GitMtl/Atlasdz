@@ -120,6 +120,7 @@ export const createQuote = (
   couponCode = '',
   deliveryMode: 'HOME' | 'STOP_DESK' = 'HOME',
   courierChoices: readonly CourierChoice[] = [],
+  onlyOfferIds: readonly string[] = [],
 ) =>
   request('/api/v1/checkout/quotes', CheckoutQuoteSchema, token, {
     expectedCartVersion,
@@ -129,6 +130,7 @@ export const createQuote = (
     ...(couponCode ? { couponCodes: [couponCode] } : {}),
     ...(deliveryMode === 'STOP_DESK' ? { deliveryMode } : {}),
     ...(courierChoices.length > 0 ? { courierChoices } : {}),
+    ...(onlyOfferIds.length > 0 ? { onlyOfferIds } : {}),
   });
 export const getQuote = (token: string, id: string) =>
   request(`/api/v1/checkout/quotes/${encodeURIComponent(id)}`, CheckoutQuoteSchema, token);

@@ -43,11 +43,14 @@ export function CategoryBar({
   current,
   onChange,
   locale,
+  dark = false,
 }: {
   readonly categories: readonly Category[];
   readonly current: string | null;
   readonly onChange: (slug: string | null) => void;
   readonly locale: Locale;
+  /** On the navy header (redesign 2026-12-12): see-through chips with white text. */
+  readonly dark?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const busiest = [...categories]
@@ -85,14 +88,22 @@ export function CategoryBar({
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => onChange(active ? null : category.slug)}
-              style={[styles.chip, active && styles.chipOn]}
+              style={[
+                styles.chip,
+                active && styles.chipOn,
+                dark && styles.chipDark,
+                dark && active && styles.chipDarkOn,
+              ]}
             >
               <Ionicons
                 name={iconFor(category.slug)}
                 size={16}
-                color={active ? colors.primaryDark : colors.ink}
+                color={dark ? '#fff' : active ? colors.primaryDark : colors.ink}
               />
-              <Text style={[styles.chipText, active && styles.chipTextOn]} numberOfLines={1}>
+              <Text
+                style={[styles.chipText, active && styles.chipTextOn, dark && styles.chipTextDark]}
+                numberOfLines={1}
+              >
                 {localized(category.title, locale)}
               </Text>
             </Pressable>
@@ -178,6 +189,9 @@ const styles = StyleSheet.create({
   chipOn: { borderColor: colors.primary, backgroundColor: colors.soft },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   chipTextOn: { color: colors.primaryDark },
+  chipDark: { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.32)' },
+  chipDarkOn: { backgroundColor: 'rgba(255,255,255,0.22)', borderColor: '#fff' },
+  chipTextDark: { color: '#fff' },
   sheet: { flex: 1, backgroundColor: colors.card },
   sheetHead: {
     flexDirection: 'row',

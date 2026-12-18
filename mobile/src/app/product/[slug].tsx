@@ -85,6 +85,21 @@ export default function ProductScreen() {
     }
   }
 
+  // « Acheter » (canvas 2b, owner 2026-12-17): exactly this quantity, then checkout of this item
+  // alone; the rest of the cart stays for later.
+  async function buyNow(offerId: string) {
+    setAdding(offerId);
+    setFailure(null);
+    try {
+      await cart.add(offerId, quantity, slug, true);
+      router.push({ pathname: '/checkout', params: { only: offerId } });
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setAdding(null);
+    }
+  }
+
   const title = item ? localized(item.title, locale) : '';
   const share = () =>
     void Share.share({
@@ -97,269 +112,371 @@ export default function ProductScreen() {
     Math.min(99, Math.max(...(shown.map((offer) => offer.availableQuantity) ?? [1]), 1)),
   );
 
+  // The cheapest offer that can be bought now, for the bar at the bottom (canvas 2b).
+  const barOffer = [...shown]
+    .filter((offer) => offer.availableQuantity >= quantity || offer.preorder)
+    .sort((a, b) => a.priceMinor - b.priceMinor)[0];
+  const buyLabel = locale === 'ar' ? 'اشترِ الآن' : locale === 'en' ? 'Buy now' : 'Acheter';
+
   return (
-    <Screen
-      refreshing={product.loading && !!item}
-      onRefresh={() => {
-        void product.reload();
-        void reviews.reload();
-      }}
-    >
-      <Stack.Screen
-        options={{
-          title,
-          headerRight: item
-            ? () => (
-                <View style={styles.headerActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t.common.share}
-                    onPress={share}
-                    hitSlop={10}
-                    style={styles.headerButton}
-                  >
-                    <Ionicons name="share-outline" size={23} color={colors.olive} />
-                  </Pressable>
-                  <FavoriteButton item={summarize(item)} />
-                </View>
-              )
-            : undefined,
+    <View style={styles.page}>
+      <Screen
+        refreshing={product.loading && !!item}
+        onRefresh={() => {
+          void product.reload();
+          void reviews.reload();
         }}
-      />
-      <LoadState
-        loading={product.loading && !item}
-        error={item ? undefined : product.error}
-        onRetry={() => void product.reload()}
-      />
-      {item ? (
-        <>
-          <PhotoGallery
-            urls={[item.imageUrl, ...(item.gallery ?? [])]}
-            label={title}
-            thumbLabel={t.product.photos}
-          />
-          <View style={styles.gap}>
-            <Text style={text.muted}>{localized(item.category.title, locale)}</Text>
-            <Text style={text.title}>{title}</Text>
-            {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
-          </View>
-          {buying ? (
-            <View style={styles.quantity}>
-              <Text style={[text.body, styles.grow]}>{t.product.quantity}</Text>
-              <Stepper
-                value={quantity}
-                min={1}
-                max={maxQuantity}
-                decreaseLabel={t.cart.decrease}
-                increaseLabel={t.cart.increase}
-                onChange={setQuantity}
-              />
-            </View>
-          ) : null}
-          {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
-          {item.variants?.length && item.variantKind ? (
-            <View style={styles.gap}>
-              <Text style={text.heading}>
-                {chosenVariant
-                  ? fill(t.variants.chosen, {
-                      kind: t.variants[item.variantKind],
-                      label: chosenVariant.label,
-                    })
-                  : t.variants[item.variantKind]}
-              </Text>
-              <OptionChips
-                variants={item.variants}
-                selected={variantId}
-                onSelect={(id) => {
-                  setPicked(id);
-                  setAdded(null);
-                }}
-                available={(id) =>
-                  item.offers.some((offer) => offer.variantId === id && offer.availableQuantity > 0)
-                }
-              />
-            </View>
-          ) : null}
-          <Text style={text.heading}>{t.product.offers}</Text>
-          {shown.length === 0 ? <Notice tone="info">{t.variants.noOffer}</Notice> : null}
-          {shown.map((offer) => (
-            <Card key={offer.id}>
-              <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
-              {offer.regularPriceMinor && offer.regularPriceMinor > offer.priceMinor ? (
-                <Text style={styles.promo}>
-                  {fill(t.promo.tag, {
-                    n: discountPercent(offer.priceMinor, offer.regularPriceMinor),
-                  })}
-                  {' · '}
-                  <Text style={styles.regular}>{formatMoney(offer.regularPriceMinor, locale)}</Text>
-                  {offer.promotionEndsAt
-                    ? ` · ${fill(t.promo.until, { date: formatDate(offer.promotionEndsAt, locale) })}`
-                    : ''}
-                </Text>
-              ) : null}
-              {offer.autoDiscount ? (
-                // The shop's automatic discount (owner, 2026-12-11), applied in the cart.
-                <Notice tone="info">
-                  {(() => {
-                    const d = offer.autoDiscount;
-                    const after =
-                      offer.priceMinor - Math.floor((offer.priceMinor * d.percentOff) / 100);
-                    const reached = d.minSubtotalMinor <= offer.priceMinor;
-                    const until = d.endsAt
-                      ? ` · ${fill(t.promo.until, { date: formatDate(d.endsAt, locale) })}`
-                      : '';
-                    return locale === 'ar'
-                      ? `−${d.percentOff} ٪ لدى ${offer.seller.name}: ${reached ? `${formatMoney(after, locale)} بعد التخفيض، تلقائيًا في السلة` : `تلقائيًا ابتداءً من ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`
-                      : locale === 'en'
-                        ? `−${d.percentOff}% at ${offer.seller.name}: ${reached ? `${formatMoney(after, locale)} after discount, applied in the cart` : `applied from ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`
-                        : `−${d.percentOff} % chez ${offer.seller.name} : ${reached ? `${formatMoney(after, locale)} après remise, appliquée au panier` : `appliquée dès ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`;
-                  })()}
-                </Notice>
-              ) : null}
-              {offer.freeShipping ? (
-                // « Livraison gratuite dès X DA » (owner, 2026-12-12), applied at checkout.
-                <Notice tone="success">
-                  {(() => {
-                    const f = offer.freeShipping;
-                    const amount = formatMoney(f.minSubtotalMinor, locale);
-                    const where =
-                      f.modes === 'HOME'
-                        ? locale === 'ar'
-                          ? ' (إلى المنزل)'
-                          : locale === 'en'
-                            ? ' (home)'
-                            : ' (à domicile)'
-                        : f.modes === 'DESK'
-                          ? locale === 'ar'
-                            ? ' (في المكتب)'
-                            : locale === 'en'
-                              ? ' (office)'
-                              : ' (au bureau)'
-                          : '';
-                    const some = f.someWilayas
-                      ? locale === 'ar'
-                        ? ' · في بعض الولايات'
-                        : locale === 'en'
-                          ? ' · in some wilayas'
-                          : ' · dans certaines wilayas'
-                      : '';
-                    return locale === 'ar'
-                      ? `توصيل مجاني ابتداءً من ${amount}${where} لدى ${offer.seller.name}${some}`
-                      : locale === 'en'
-                        ? `Free shipping from ${amount}${where} at ${offer.seller.name}${some}`
-                        : `Livraison gratuite dès ${amount}${where} chez ${offer.seller.name}${some}`;
-                  })()}
-                </Notice>
-              ) : null}
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.push(`/store/${offer.seller.slug}`)}
-                style={styles.sellerLink}
-              >
-                <Text style={text.link}>
-                  {fill(t.product.soldBy, { seller: offer.seller.name })}
-                </Text>
-              </Pressable>
-              <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
-              <ShopWhatsapp
-                number={offer.seller.whatsapp}
-                message={
-                  locale === 'ar'
-                    ? `السلام عليكم، أكتب لكم من أطلس دي زد بخصوص «${title}».`
-                    : locale === 'en'
-                      ? `Hello, I’m writing from Atlas DZ about “${title}”.`
-                      : `Bonjour, je vous écris d’Atlas DZ à propos de « ${title} ».`
-                }
-              />
-              <Text style={text.muted}>
-                {offer.availableQuantity > 0
-                  ? fill(t.product.stock, { n: offer.availableQuantity })
-                  : t.product.outOfStock}
-                {offer.preorder
-                  ? null
-                  : ` · ${fill(t.product.handling, { n: offer.handlingDays })}`}
-              </Text>
-              {offer.preorder ? <PreorderNote preorder={offer.preorder} /> : null}
-              <Text style={text.muted}>{t.product.deliveryNote}</Text>
-              {!buying ? null : added === offer.id ? (
-                <>
-                  <Notice tone="success">{t.product.added}</Notice>
-                  <Button
-                    label={t.product.viewCart}
-                    variant="secondary"
-                    onPress={() => router.navigate('/cart')}
-                  />
-                </>
-              ) : (
-                <Button
-                  label={offer.preorder ? t.preorder.add : t.product.add}
-                  disabled={offer.availableQuantity < quantity}
-                  busy={adding === offer.id}
-                  onPress={() => void addToCart(offer.id)}
-                />
-              )}
-            </Card>
-          ))}
-          {buying && item.offers.every((offer) => offer.availableQuantity === 0) ? (
-            <StockAlertCard slug={slug} />
-          ) : null}
-          <Text style={text.heading}>{t.product.description}</Text>
-          <Text style={text.body}>{localized(item.description, locale)}</Text>
-          {item.specs?.length ? (
-            <>
-              <Text style={text.heading}>{t.specs.title}</Text>
-              <Card>
-                {item.specs.map((spec) => (
-                  <View key={spec.key} style={styles.specRow}>
-                    <Text style={[text.muted, styles.specLabel]}>{t.specs[spec.key]}</Text>
-                    <Text style={[text.body, styles.grow]}>{spec.value}</Text>
+      >
+        <Stack.Screen
+          options={{
+            title,
+            headerRight: item
+              ? () => (
+                  <View style={styles.headerActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t.common.share}
+                      onPress={share}
+                      hitSlop={10}
+                      style={styles.headerButton}
+                    >
+                      <Ionicons name="share-outline" size={23} color="#fff" />
+                    </Pressable>
+                    <FavoriteButton item={summarize(item)} />
                   </View>
-                ))}
-                <Text style={text.muted}>{t.specs.note}</Text>
-              </Card>
-            </>
-          ) : null}
-          <ProductQuestions slug={slug} />
-          <Text style={text.heading}>{t.reviews.title}</Text>
-          {reviews.data ? (
-            <>
-              <Card>
-                <RatingSummary summary={reviews.data.summary} />
-              </Card>
-              {reviews.data.items.slice(0, 3).map((review) => (
-                <PublicReviewItem key={review.id} review={review} />
-              ))}
-              {reviews.data.summary.count > 3 ? (
-                <Button
-                  label={fill(t.reviews.seeAll, { n: reviews.data.summary.count })}
-                  variant="secondary"
-                  onPress={() => router.push(`/reviews/${slug}`)}
-                />
+                )
+              : undefined,
+          }}
+        />
+        <LoadState
+          loading={product.loading && !item}
+          error={item ? undefined : product.error}
+          onRetry={() => void product.reload()}
+        />
+        {item ? (
+          <>
+            {/* Canvas 2b: shop and title first, then the photos, the price and the stock. */}
+            <View style={styles.gap}>
+              {barOffer ? (
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => router.push(`/store/${barOffer.seller.slug}`)}
+                >
+                  <Text style={styles.shopLine}>
+                    {fill(t.product.soldBy, { seller: barOffer.seller.name })}
+                  </Text>
+                </Pressable>
               ) : null}
-            </>
-          ) : null}
-          {others.length > 0 ? (
-            <>
-              <Text style={text.heading}>{t.product.similar}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.similar}
-              >
-                {others.map((other) => (
-                  <SummaryCard key={other.id} item={summarize(other)} compact />
+              <Text style={styles.headTitle}>{title}</Text>
+              {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
+            </View>
+            <PhotoGallery
+              urls={[item.imageUrl, ...(item.gallery ?? [])]}
+              label={title}
+              thumbLabel={t.product.photos}
+            />
+            {barOffer ? (
+              <View style={styles.gap}>
+                <Text style={styles.bigPrice}>{formatMoney(barOffer.priceMinor, locale)}</Text>
+                {barOffer.availableQuantity > 0 ? (
+                  <Text style={styles.inStock}>
+                    {locale === 'ar' ? 'متوفر' : locale === 'en' ? 'In stock' : 'En stock'}
+                  </Text>
+                ) : null}
+                <Text style={text.muted}>{t.product.deliveryNote}</Text>
+              </View>
+            ) : null}
+            {buying ? (
+              <View style={styles.quantity}>
+                <Text style={[text.body, styles.grow]}>{t.product.quantity}</Text>
+                <Stepper
+                  value={quantity}
+                  min={1}
+                  max={maxQuantity}
+                  decreaseLabel={t.cart.decrease}
+                  increaseLabel={t.cart.increase}
+                  onChange={setQuantity}
+                />
+              </View>
+            ) : null}
+            {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+            {item.variants?.length && item.variantKind ? (
+              <View style={styles.gap}>
+                <Text style={text.heading}>
+                  {chosenVariant
+                    ? fill(t.variants.chosen, {
+                        kind: t.variants[item.variantKind],
+                        label: chosenVariant.label,
+                      })
+                    : t.variants[item.variantKind]}
+                </Text>
+                <OptionChips
+                  variants={item.variants}
+                  selected={variantId}
+                  onSelect={(id) => {
+                    setPicked(id);
+                    setAdded(null);
+                  }}
+                  available={(id) =>
+                    item.offers.some(
+                      (offer) => offer.variantId === id && offer.availableQuantity > 0,
+                    )
+                  }
+                />
+              </View>
+            ) : null}
+            <Text style={text.heading}>{t.product.offers}</Text>
+            {shown.length === 0 ? <Notice tone="info">{t.variants.noOffer}</Notice> : null}
+            {shown.map((offer) => (
+              <Card key={offer.id}>
+                <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
+                {offer.regularPriceMinor && offer.regularPriceMinor > offer.priceMinor ? (
+                  <Text style={styles.promo}>
+                    {fill(t.promo.tag, {
+                      n: discountPercent(offer.priceMinor, offer.regularPriceMinor),
+                    })}
+                    {' · '}
+                    <Text style={styles.regular}>
+                      {formatMoney(offer.regularPriceMinor, locale)}
+                    </Text>
+                    {offer.promotionEndsAt
+                      ? ` · ${fill(t.promo.until, { date: formatDate(offer.promotionEndsAt, locale) })}`
+                      : ''}
+                  </Text>
+                ) : null}
+                {offer.autoDiscount ? (
+                  // The shop's automatic discount (owner, 2026-12-11), applied in the cart.
+                  <Notice tone="info">
+                    {(() => {
+                      const d = offer.autoDiscount;
+                      const after =
+                        offer.priceMinor - Math.floor((offer.priceMinor * d.percentOff) / 100);
+                      const reached = d.minSubtotalMinor <= offer.priceMinor;
+                      const until = d.endsAt
+                        ? ` · ${fill(t.promo.until, { date: formatDate(d.endsAt, locale) })}`
+                        : '';
+                      return locale === 'ar'
+                        ? `−${d.percentOff} ٪ لدى ${offer.seller.name}: ${reached ? `${formatMoney(after, locale)} بعد التخفيض، تلقائيًا في السلة` : `تلقائيًا ابتداءً من ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`
+                        : locale === 'en'
+                          ? `−${d.percentOff}% at ${offer.seller.name}: ${reached ? `${formatMoney(after, locale)} after discount, applied in the cart` : `applied from ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`
+                          : `−${d.percentOff} % chez ${offer.seller.name} : ${reached ? `${formatMoney(after, locale)} après remise, appliquée au panier` : `appliquée dès ${formatMoney(d.minSubtotalMinor, locale)}`}${until}`;
+                    })()}
+                  </Notice>
+                ) : null}
+                {offer.freeShipping ? (
+                  // « Livraison gratuite dès X DA » (owner, 2026-12-12), applied at checkout.
+                  <Notice tone="success">
+                    {(() => {
+                      const f = offer.freeShipping;
+                      const amount = formatMoney(f.minSubtotalMinor, locale);
+                      const where =
+                        f.modes === 'HOME'
+                          ? locale === 'ar'
+                            ? ' (إلى المنزل)'
+                            : locale === 'en'
+                              ? ' (home)'
+                              : ' (à domicile)'
+                          : f.modes === 'DESK'
+                            ? locale === 'ar'
+                              ? ' (في المكتب)'
+                              : locale === 'en'
+                                ? ' (office)'
+                                : ' (au bureau)'
+                            : '';
+                      const some = f.someWilayas
+                        ? locale === 'ar'
+                          ? ' · في بعض الولايات'
+                          : locale === 'en'
+                            ? ' · in some wilayas'
+                            : ' · dans certaines wilayas'
+                        : '';
+                      return locale === 'ar'
+                        ? `توصيل مجاني ابتداءً من ${amount}${where} لدى ${offer.seller.name}${some}`
+                        : locale === 'en'
+                          ? `Free shipping from ${amount}${where} at ${offer.seller.name}${some}`
+                          : `Livraison gratuite dès ${amount}${where} chez ${offer.seller.name}${some}`;
+                    })()}
+                  </Notice>
+                ) : null}
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => router.push(`/store/${offer.seller.slug}`)}
+                  style={styles.sellerLink}
+                >
+                  <Text style={text.link}>
+                    {fill(t.product.soldBy, { seller: offer.seller.name })}
+                  </Text>
+                </Pressable>
+                <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
+                <ShopWhatsapp
+                  number={offer.seller.whatsapp}
+                  message={
+                    locale === 'ar'
+                      ? `السلام عليكم، أكتب لكم من أطلس دي زد بخصوص «${title}».`
+                      : locale === 'en'
+                        ? `Hello, I’m writing from Atlas DZ about “${title}”.`
+                        : `Bonjour, je vous écris d’Atlas DZ à propos de « ${title} ».`
+                  }
+                />
+                <Text style={text.muted}>
+                  {offer.availableQuantity > 0
+                    ? fill(t.product.stock, { n: offer.availableQuantity })
+                    : t.product.outOfStock}
+                  {offer.preorder
+                    ? null
+                    : ` · ${fill(t.product.handling, { n: offer.handlingDays })}`}
+                </Text>
+                {offer.preorder ? <PreorderNote preorder={offer.preorder} /> : null}
+                <Text style={text.muted}>{t.product.deliveryNote}</Text>
+                {!buying ? null : added === offer.id ? (
+                  <>
+                    <Notice tone="success">{t.product.added}</Notice>
+                    <Button
+                      label={t.product.viewCart}
+                      variant="secondary"
+                      onPress={() => router.navigate('/cart')}
+                    />
+                  </>
+                ) : (
+                  <View style={styles.buyRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={offer.availableQuantity < quantity || adding !== null}
+                      onPress={() => void addToCart(offer.id)}
+                      style={[styles.pill, styles.pillAdd]}
+                    >
+                      <Text style={styles.pillText}>
+                        {offer.preorder ? t.preorder.add : t.product.add}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={offer.availableQuantity < quantity || adding !== null}
+                      onPress={() => void buyNow(offer.id)}
+                      style={[styles.pill, styles.pillBuy]}
+                    >
+                      <Text style={styles.pillText}>{buyLabel}</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </Card>
+            ))}
+            {buying && item.offers.every((offer) => offer.availableQuantity === 0) ? (
+              <StockAlertCard slug={slug} />
+            ) : null}
+            <Text style={text.heading}>{t.product.description}</Text>
+            <Text style={text.body}>{localized(item.description, locale)}</Text>
+            {item.specs?.length ? (
+              <>
+                <Text style={text.heading}>{t.specs.title}</Text>
+                <Card>
+                  {item.specs.map((spec) => (
+                    <View key={spec.key} style={styles.specRow}>
+                      <Text style={[text.muted, styles.specLabel]}>{t.specs[spec.key]}</Text>
+                      <Text style={[text.body, styles.grow]}>{spec.value}</Text>
+                    </View>
+                  ))}
+                  <Text style={text.muted}>{t.specs.note}</Text>
+                </Card>
+              </>
+            ) : null}
+            <ProductQuestions slug={slug} />
+            <Text style={text.heading}>{t.reviews.title}</Text>
+            {reviews.data ? (
+              <>
+                <Card>
+                  <RatingSummary summary={reviews.data.summary} />
+                </Card>
+                {reviews.data.items.slice(0, 3).map((review) => (
+                  <PublicReviewItem key={review.id} review={review} />
                 ))}
-              </ScrollView>
-            </>
-          ) : null}
-          <ReportProduct slug={slug} />
-        </>
+                {reviews.data.summary.count > 3 ? (
+                  <Button
+                    label={fill(t.reviews.seeAll, { n: reviews.data.summary.count })}
+                    variant="secondary"
+                    onPress={() => router.push(`/reviews/${slug}`)}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {others.length > 0 ? (
+              <>
+                <Text style={text.heading}>{t.product.similar}</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.similar}
+                >
+                  {others.map((other) => (
+                    <SummaryCard key={other.id} item={summarize(other)} compact />
+                  ))}
+                </ScrollView>
+              </>
+            ) : null}
+            <ReportProduct slug={slug} />
+          </>
+        ) : null}
+      </Screen>
+      {item && buying && barOffer ? (
+        <View style={styles.bar}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={adding !== null}
+            onPress={() => void addToCart(barOffer.id)}
+            style={[styles.pill, styles.pillAdd, styles.barPill]}
+          >
+            <Text style={styles.pillText}>
+              {added === barOffer.id
+                ? locale === 'ar'
+                  ? 'أُضيف ✓'
+                  : locale === 'en'
+                    ? 'Added ✓'
+                    : 'Ajouté ✓'
+                : t.product.add}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={adding !== null}
+            onPress={() => void buyNow(barOffer.id)}
+            style={[styles.pill, styles.pillBuy, styles.barPill]}
+          >
+            <Text style={styles.pillText}>{buyLabel}</Text>
+          </Pressable>
+        </View>
       ) : null}
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
+  shopLine: { fontSize: 14, fontWeight: '700', color: colors.primary, minHeight: 24 },
+  headTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, lineHeight: 27 },
+  bigPrice: { fontSize: 28, fontWeight: '800', color: colors.ink },
+  inStock: { fontSize: 15, fontWeight: '800', color: colors.success },
+  buyRow: { flexDirection: 'row', gap: 8 },
+  pill: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  pillAdd: { backgroundColor: colors.amber },
+  pillBuy: { backgroundColor: '#f07b1e' },
+  pillText: { color: colors.amberInk, fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  bar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  barPill: { minHeight: 46 },
   promo: { fontSize: 13, fontWeight: '700', color: colors.danger },
   regular: { color: colors.muted, textDecorationLine: 'line-through', fontWeight: '400' },
   gap: { gap: 4 },

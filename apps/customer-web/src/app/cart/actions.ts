@@ -64,17 +64,23 @@ export async function addCartAction(
   const rawAdd = String(form.get('quantity') ?? '1');
   if (!/^[1-9]\d?$/.test(rawAdd)) return { error: 'invalid' };
   const add = Number(rawAdd);
+  // « Acheter » (canvas 2b, owner 2026-12-17): exactly this quantity, then checkout of this
+  // item alone; the rest of the cart stays for later.
+  const buy = form.get('intent') === 'buy';
   if (!token) {
     // No account needed to shop: the cart stays in a cookie until checkout or sign-in.
     const slug = CatalogSlugSchema.safeParse(form.get('productSlug'));
     if (!slug.success) return { error: 'invalid' };
     const lines = await readGuestCart();
-    const quantity = (lines.find((line) => line.offerId === id.data)?.quantity ?? 0) + add;
+    const quantity = buy
+      ? add
+      : (lines.find((line) => line.offerId === id.data)?.quantity ?? 0) + add;
     if (quantity > 99) return { error: 'invalid' };
     const next = withLine(lines, { offerId: id.data, slug: slug.data, quantity });
     if (next === null) return { error: 'limit' };
     await writeGuestCart(next);
     revalidatePath('/cart');
+    if (buy) redirect(localizedHref('/checkout', locale(form), { only: id.data }));
     const summary = await guestCart(next)
       .then((cart) => summarize(cart, id.data))
       .catch(() => undefined);
@@ -82,15 +88,18 @@ export async function addCartAction(
   }
   try {
     const cart = await getCart(token);
-    const quantity = (cart.items.find((item) => item.offerId === id.data)?.quantity ?? 0) + add;
+    const quantity = buy
+      ? add
+      : (cart.items.find((item) => item.offerId === id.data)?.quantity ?? 0) + add;
     if (quantity > 99) return { error: 'invalid' };
     // The API answers with the updated cart: no second read.
     const next = await setCartItem(token, id.data, quantity, cart.version);
     revalidatePath('/cart');
-    return { added: true, cart: summarize(next, id.data) };
+    if (!buy) return { added: true, cart: summarize(next, id.data) };
   } catch (error) {
     return failure(error);
   }
+  redirect(localizedHref('/checkout', locale(form), { only: id.data }));
 }
 export async function updateCartAction(
   _state: CartActionState,

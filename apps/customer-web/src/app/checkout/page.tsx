@@ -1,3 +1,4 @@
+import { UuidSchema } from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { OrderForm } from '@/components/order-forms';
@@ -38,9 +39,12 @@ export default async function CheckoutPage({
     redirect(localizedHref('/cart', locale));
   const token = await customerToken();
   const cart = await (token ? getCart(token) : readGuestCart().then(guestCart)).catch(() => null);
-  const lines = (cart?.items ?? []).filter((line) => line.state === 'AVAILABLE' && line.offer);
+  // « Acheter » (owner, 2026-12-17): only that cart item; the rest stays in the cart.
+  const only = UuidSchema.safeParse(params.only);
+  const wanted = (cart?.items ?? []).filter((line) => !only.success || line.offerId === only.data);
+  const lines = wanted.filter((line) => line.state === 'AVAILABLE' && line.offer);
   // Nothing to order (or something changed): the cart explains it.
-  if (!cart || lines.length === 0 || lines.length !== cart.items.length)
+  if (!cart || lines.length === 0 || lines.length !== wanted.length)
     redirect(localizedHref('/cart', locale));
   const sellers = [
     ...new Map(
@@ -87,6 +91,7 @@ export default async function CheckoutPage({
             live={liveCheckoutEnabled()}
             kind="quote"
             version={cart.version}
+            only={only.success ? only.data : undefined}
             locale={locale}
             destinations={destinations.items}
             guest={!token}

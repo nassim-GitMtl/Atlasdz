@@ -1,5 +1,6 @@
 import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   FlatList,
@@ -21,9 +22,9 @@ import { CommuneFilter } from '@/components/commune-filter';
 import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
 import { api } from '@/lib/api';
-import { categoryImage, type SortMode } from '@/lib/collections';
+import type { SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
-import { fill, localized } from '@/lib/format';
+import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { fontFor } from '@/lib/fonts';
@@ -82,8 +83,6 @@ export default function HomeScreen() {
   const categories = categoryItems.map(
     (item) => [item.slug, localized(item.title, locale)] as const,
   );
-  // The category with the most products leads, with its real product count.
-  const lead = [...categoryItems].sort((a, b) => b.productCount - a.productCount)[0];
   const params = new URLSearchParams({ limit: '24', sort: SERVER_SORT[sort] });
   if (query) params.set('query', query);
   if (category) params.set('category', category);
@@ -98,228 +97,288 @@ export default function HomeScreen() {
   });
   const products = shown.items;
 
+  // Department cards (shop redesign R2, approved 2026-12-12): the four busiest categories, each
+  // with four of its real products, as on the website's home page.
+  const departments = [...categoryItems]
+    .filter((item) => item.productCount > 0)
+    .sort((a, b) => b.productCount - a.productCount || a.slug.localeCompare(b.slug))
+    .slice(0, 4);
+  const tiles = useRequest(
+    departments.length ? `tiles:${departments.map((item) => item.slug).join(',')}` : null,
+    () =>
+      Promise.all(
+        departments.map((item) =>
+          api<CatalogProductList>(`/api/v1/catalog/products?category=${item.slug}&limit=4`)
+            .then((list) => ({ category: item, products: list.items }))
+            .catch(() => ({ category: item, products: [] as CatalogProduct[] })),
+        ),
+      ),
+  );
+  const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
+
   const header = (
     <View style={styles.header}>
-      <View style={styles.topBar}>
-        <View
-          style={styles.brand}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel="atlas dz"
-        >
-          <Image source={require('../../../assets/mark.png')} style={styles.mark} />
-          <Text style={styles.wordmark}>atlas dz</Text>
-        </View>
-        <View style={styles.languages} accessibilityRole="radiogroup">
-          {LANGUAGES.map(([code, short, name]) => (
-            <Pressable
-              key={code}
-              accessibilityRole="radio"
-              accessibilityLabel={name}
-              accessibilityLanguage={code}
-              accessibilityState={{ checked: locale === code }}
-              // react-native-web does not map `checked` to aria-checked for radios.
-              aria-checked={locale === code}
-              onPress={() => void setLocale(code)}
-              style={[styles.language, locale === code && styles.languageActive]}
-            >
-              <Text
-                style={[
-                  styles.languageText,
-                  locale === code && styles.languageTextActive,
-                  { fontFamily: fontFor(800, code === 'ar') },
-                ]}
+      <View style={[styles.navy, { paddingTop: insets.top + 8 }]}>
+        <View style={styles.topBar}>
+          <View
+            style={styles.brand}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel="atlas dz"
+          >
+            <Image source={require('../../../assets/mark.png')} style={styles.mark} />
+            <Text style={styles.wordmark}>atlas dz</Text>
+          </View>
+          <View style={styles.languages} accessibilityRole="radiogroup">
+            {LANGUAGES.map(([code, short, name]) => (
+              <Pressable
+                key={code}
+                accessibilityRole="radio"
+                accessibilityLabel={name}
+                accessibilityLanguage={code}
+                accessibilityState={{ checked: locale === code }}
+                // react-native-web does not map `checked` to aria-checked for radios.
+                aria-checked={locale === code}
+                onPress={() => void setLocale(code)}
+                style={[styles.language, locale === code && styles.languageActive]}
               >
-                {short}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      <Text style={styles.tagline}>{t.home.tagline}</Text>
-      <View style={styles.search}>
-        <Ionicons name="search" size={20} color={colors.muted} />
-        <TextInput
-          accessibilityLabel={t.home.search}
-          placeholder={t.home.search}
-          placeholderTextColor={colors.muted}
-          value={draft}
-          onChangeText={setDraft}
-          onSubmitEditing={() => setQuery(draft.trim())}
-          returnKeyType="search"
-          style={styles.searchInput}
-        />
-        {draft ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.common.close}
-            onPress={() => {
-              setDraft('');
-              setQuery('');
-            }}
-            hitSlop={10}
-          >
-            <Ionicons name="close-circle" size={20} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-      <SearchSuggestions text={draft} visible={draft.trim() !== query} />
-      {categories.length > 0 ? (
-        // Categories bar (approved 2026-12-10): all categories + popular chips.
-        <CategoryBar
-          categories={categoryItems}
-          current={category}
-          onChange={setCategory}
-          locale={locale}
-        />
-      ) : null}
-      {!query && !category && lead ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setCategory(lead.slug)}
-          style={styles.hero}
-        >
-          <View style={styles.heroCopy}>
-            <Text style={styles.heroEyebrow}>{fill(t.home.results, { n: lead.productCount })}</Text>
-            <Text style={styles.heroTitle}>{localized(lead.title, locale)}</Text>
-          </View>
-          <Photo uri={imageUri(categoryImage(lead.slug))} style={styles.heroImage} />
-        </Pressable>
-      ) : null}
-      {!query && !category && recent.items && recent.items.length > 0 ? (
-        <>
-          <Text style={styles.section}>{t.home.recent}</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.recent}
-          >
-            {recent.items.map((item) => (
-              <SummaryCard key={item.slug} item={item} compact />
+                <Text
+                  style={[
+                    styles.languageText,
+                    locale === code && styles.languageTextActive,
+                    { fontFamily: fontFor(800, code === 'ar') },
+                  ]}
+                >
+                  {short}
+                </Text>
+              </Pressable>
             ))}
-          </ScrollView>
-        </>
-      ) : null}
-      <Text style={styles.section} accessibilityRole="header">
-        {category
-          ? (categories.find(([slug]) => slug === category)?.[1] ?? t.home.catalog)
-          : t.home.catalog}
-        {shown.data ? (
-          <Text style={styles.sectionCount}> · {shown.data.total ?? products.length}</Text>
-        ) : null}
-      </Text>
-      <Segmented<SortMode>
-        options={[
-          ['relevance', t.home.sortRelevance],
-          ['priceAsc', t.home.sortPriceAsc],
-          ['priceDesc', t.home.sortPriceDesc],
-        ]}
-        value={sort}
-        onChange={setSort}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${t.home.filters}${activeFilters ? ` · ${activeFilters}` : ''}`}
-        accessibilityState={{ expanded: filtersOpen }}
-        onPress={() => setFiltersOpen((open) => !open)}
-        style={styles.filterToggle}
-      >
-        <Ionicons name="options-outline" size={18} color={colors.primary} />
-        <Text style={styles.filterToggleText}>
-          {t.home.filters}
-          {activeFilters ? ` · ${activeFilters}` : ''}
-        </Text>
-      </Pressable>
-      {filtersOpen ? (
-        <View style={styles.filterPanel}>
-          <Checkbox
-            checked={filters.inStock}
-            label={t.home.inStock}
-            onToggle={() => setFilters((current) => ({ ...current, inStock: !current.inStock }))}
-          />
-          <CommuneFilter
-            value={filters.commune ?? null}
-            onChange={(commune) =>
-              setFilters(({ commune: _previous, ...current }) =>
-                commune ? { ...current, commune } : current,
-              )
-            }
-          />
-          <View style={styles.priceRow}>
-            <View style={styles.priceField}>
-              <Field
-                label={t.home.priceMin}
-                value={priceDraft.min}
-                onChangeText={(min) => setPriceDraft((current) => ({ ...current, min }))}
-                keyboardType="number-pad"
-                maxLength={8}
-              />
-            </View>
-            <View style={styles.priceField}>
-              <Field
-                label={t.home.priceMax}
-                value={priceDraft.max}
-                onChangeText={(max) => setPriceDraft((current) => ({ ...current, max }))}
-                keyboardType="number-pad"
-                maxLength={8}
-              />
-            </View>
           </View>
-          <Button
-            label={t.home.applyFilters}
-            variant="secondary"
-            onPress={() =>
-              setFilters((current) => ({
-                ...current,
-                min: parsePriceBound(priceDraft.min),
-                max: parsePriceBound(priceDraft.max),
-              }))
-            }
+        </View>
+        <View style={styles.search}>
+          <TextInput
+            accessibilityLabel={t.home.search}
+            placeholder={t.home.search}
+            placeholderTextColor={colors.muted}
+            value={draft}
+            onChangeText={setDraft}
+            onSubmitEditing={() => setQuery(draft.trim())}
+            returnKeyType="search"
+            style={styles.searchInput}
           />
-          {activeFilters ? (
+          {draft ? (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={t.common.close}
               onPress={() => {
-                setPriceDraft({ min: '', max: '' });
-                setFilters({ inStock: false });
+                setDraft('');
+                setQuery('');
               }}
+              hitSlop={10}
+              style={styles.searchClear}
             >
-              <Text style={styles.clearFilters}>{t.home.clearFilters}</Text>
+              <Ionicons name="close-circle" size={20} color={colors.muted} />
             </Pressable>
           ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.home.search}
+            onPress={() => setQuery(draft.trim())}
+            style={styles.searchGo}
+          >
+            <Ionicons name="search" size={22} color={colors.amberInk} />
+          </Pressable>
+        </View>
+        <SearchSuggestions text={draft} visible={draft.trim() !== query} />
+      </View>
+      {categories.length > 0 ? (
+        // Categories bar (approved 2026-12-10), on the navy sub-bar like the website.
+        <View style={styles.navySub}>
+          <CategoryBar
+            categories={categoryItems}
+            current={category}
+            onChange={setCategory}
+            locale={locale}
+            dark
+          />
         </View>
       ) : null}
-      <LoadState
-        loading={shown.loading && !shown.data}
-        error={shown.data ? undefined : shown.error}
-        onRetry={() => void shown.reload()}
-      />
+      <View style={styles.body}>
+        {!query && !category
+          ? (tiles.data ?? []).map(({ category: item, products: items }) => (
+              <View key={item.slug} style={styles.tile}>
+                <Text style={styles.tileTitle} accessibilityRole="header">
+                  {localized(item.title, locale)}
+                </Text>
+                <View style={styles.tileGrid}>
+                  {items.slice(0, 4).map((product) => (
+                    <Pressable
+                      key={product.id}
+                      accessibilityRole="link"
+                      accessibilityLabel={localized(product.title, locale)}
+                      onPress={() => router.push(`/product/${product.slug}`)}
+                      style={styles.tilePart}
+                    >
+                      <Photo uri={imageUri(product.imageUrl, 'small')} style={styles.tileImage} />
+                      <Text style={styles.tileName} numberOfLines={1}>
+                        {localized(product.title, locale)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setCategory(item.slug)}
+                  style={styles.tileMore}
+                >
+                  <Text style={styles.tileMoreText}>
+                    {discover} {localized(item.title, locale)}
+                  </Text>
+                </Pressable>
+              </View>
+            ))
+          : null}
+        {!query && !category && recent.items && recent.items.length > 0 ? (
+          <>
+            <Text style={styles.section}>{t.home.recent}</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recent}
+            >
+              {recent.items.map((item) => (
+                <SummaryCard key={item.slug} item={item} compact />
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
+        <Text style={styles.section} accessibilityRole="header">
+          {category
+            ? (categories.find(([slug]) => slug === category)?.[1] ?? t.home.catalog)
+            : t.home.catalog}
+          {shown.data ? (
+            <Text style={styles.sectionCount}> · {shown.data.total ?? products.length}</Text>
+          ) : null}
+        </Text>
+        <Segmented<SortMode>
+          options={[
+            ['relevance', t.home.sortRelevance],
+            ['priceAsc', t.home.sortPriceAsc],
+            ['priceDesc', t.home.sortPriceDesc],
+          ]}
+          value={sort}
+          onChange={setSort}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t.home.filters}${activeFilters ? ` · ${activeFilters}` : ''}`}
+          accessibilityState={{ expanded: filtersOpen }}
+          onPress={() => setFiltersOpen((open) => !open)}
+          style={styles.filterToggle}
+        >
+          <Ionicons name="options-outline" size={18} color={colors.primary} />
+          <Text style={styles.filterToggleText}>
+            {t.home.filters}
+            {activeFilters ? ` · ${activeFilters}` : ''}
+          </Text>
+        </Pressable>
+        {filtersOpen ? (
+          <View style={styles.filterPanel}>
+            <Checkbox
+              checked={filters.inStock}
+              label={t.home.inStock}
+              onToggle={() => setFilters((current) => ({ ...current, inStock: !current.inStock }))}
+            />
+            <CommuneFilter
+              value={filters.commune ?? null}
+              onChange={(commune) =>
+                setFilters(({ commune: _previous, ...current }) =>
+                  commune ? { ...current, commune } : current,
+                )
+              }
+            />
+            <View style={styles.priceRow}>
+              <View style={styles.priceField}>
+                <Field
+                  label={t.home.priceMin}
+                  value={priceDraft.min}
+                  onChangeText={(min) => setPriceDraft((current) => ({ ...current, min }))}
+                  keyboardType="number-pad"
+                  maxLength={8}
+                />
+              </View>
+              <View style={styles.priceField}>
+                <Field
+                  label={t.home.priceMax}
+                  value={priceDraft.max}
+                  onChangeText={(max) => setPriceDraft((current) => ({ ...current, max }))}
+                  keyboardType="number-pad"
+                  maxLength={8}
+                />
+              </View>
+            </View>
+            <Button
+              label={t.home.applyFilters}
+              variant="secondary"
+              onPress={() =>
+                setFilters((current) => ({
+                  ...current,
+                  min: parsePriceBound(priceDraft.min),
+                  max: parsePriceBound(priceDraft.max),
+                }))
+              }
+            />
+            {activeFilters ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setPriceDraft({ min: '', max: '' });
+                  setFilters({ inStock: false });
+                }}
+              >
+                <Text style={styles.clearFilters}>{t.home.clearFilters}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        <LoadState
+          loading={shown.loading && !shown.data}
+          error={shown.data ? undefined : shown.error}
+          onRetry={() => void shown.reload()}
+        />
+      </View>
     </View>
   );
 
   return (
     <FlatList
       style={styles.list}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+      contentContainerStyle={styles.content}
       columnWrapperStyle={styles.row}
       data={products}
       keyExtractor={(product) => product.id}
       numColumns={2}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        shown.data ? <Empty icon="search-outline" text={t.home.empty} /> : undefined
+        shown.data ? (
+          <View style={styles.pad}>
+            <Empty icon="search-outline" text={t.home.empty} />
+          </View>
+        ) : undefined
       }
       renderItem={({ item }) => <ProductCard product={item} />}
       onEndReached={() => void shown.loadMore()}
       onEndReachedThreshold={0.5}
       ListFooterComponent={
         shown.hasMore ? (
-          <Button
-            label={t.home.more}
-            variant="secondary"
-            busy={shown.loadingMore}
-            onPress={() => void shown.loadMore()}
-          />
+          <View style={styles.pad}>
+            <Button
+              label={t.home.more}
+              variant="secondary"
+              busy={shown.loadingMore}
+              onPress={() => void shown.loadMore()}
+            />
+          </View>
         ) : undefined
       }
       refreshControl={
@@ -355,20 +414,24 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', gap: 10 },
   priceField: { flex: 1 },
   clearFilters: { color: colors.primary, textDecorationLine: 'underline', paddingVertical: 6 },
-  list: { flex: 1, backgroundColor: colors.card },
-  content: { padding: gap, gap: 14, paddingBottom: 40 },
-  row: { gap: 12 },
-  header: { gap: 14 },
+  list: { flex: 1, backgroundColor: colors.page },
+  content: { gap: 14, paddingBottom: 40 },
+  row: { gap: 12, paddingHorizontal: gap },
+  pad: { paddingHorizontal: gap },
+  header: { gap: 0 },
+  body: { gap: 14, padding: gap, paddingBottom: 0 },
+  navy: { backgroundColor: colors.navy, paddingHorizontal: gap, paddingBottom: 12, gap: 12 },
+  navySub: { backgroundColor: colors.navySub, paddingHorizontal: gap, paddingVertical: 10 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mark: { width: 34, height: 30, resizeMode: 'contain' },
-  wordmark: { fontSize: 24, fontWeight: '800', color: colors.ink, letterSpacing: -1 },
+  wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
   languages: {
     flexDirection: 'row',
     gap: 2,
     padding: 2,
     borderRadius: 999,
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
   language: {
     minWidth: 44,
@@ -378,41 +441,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  languageActive: { backgroundColor: colors.card },
-  languageText: { fontSize: 14, color: colors.muted },
-  languageTextActive: { color: colors.primary },
-  tagline: { fontSize: 15, color: colors.muted, marginTop: -4 },
+  languageActive: { backgroundColor: '#fff' },
+  languageText: { fontSize: 14, color: '#d6dcec' },
+  languageTextActive: { color: colors.navy },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   sectionCount: { color: colors.muted, fontWeight: '700' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
     minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-  },
-  searchInput: { flex: 1, fontSize: 16, color: colors.ink, minHeight: 48 },
-  tiles: { gap: 10, paddingVertical: 2 },
-  tile: { width: 76, alignItems: 'center', gap: 6 },
-  tileImage: { width: 68, height: 68, borderRadius: 18, backgroundColor: colors.soft },
-  tileImageActive: { borderWidth: 3, borderColor: colors.primary },
-  allTile: { alignItems: 'center', justifyContent: 'center' },
-  tileText: { fontSize: 13, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  tileTextActive: { color: colors.primary, fontWeight: '800' },
-  hero: {
-    flexDirection: 'row',
-    height: 132,
-    borderRadius: 18,
+    borderRadius: 10,
+    backgroundColor: colors.card,
     overflow: 'hidden',
-    backgroundColor: colors.primary,
   },
-  heroCopy: { flex: 1, padding: 18, justifyContent: 'space-between' },
-  heroEyebrow: { fontSize: 13, fontWeight: '800', color: colors.card },
-  heroTitle: { fontSize: 24, fontWeight: '800', color: colors.card, letterSpacing: -0.5 },
-  heroImage: { width: '44%', height: '100%' },
+  searchInput: { flex: 1, fontSize: 16, color: colors.ink, minHeight: 50, paddingHorizontal: 14 },
+  searchClear: { paddingHorizontal: 8 },
+  searchGo: {
+    width: 56,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.amber,
+  },
+  tile: { backgroundColor: colors.card, borderRadius: 16, padding: 18, gap: 12 },
+  tileTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tilePart: { width: '47.5%', gap: 6 },
+  tileImage: { width: '100%', aspectRatio: 1, borderRadius: 8, backgroundColor: colors.surface },
+  tileName: { fontSize: 14, color: colors.ink },
+  tileMore: { minHeight: 44, justifyContent: 'center' },
+  tileMoreText: { fontSize: 15, fontWeight: '700', color: colors.primary },
   recent: { gap: 12, paddingVertical: 2 },
 });

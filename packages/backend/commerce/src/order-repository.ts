@@ -244,6 +244,8 @@ async function lockedTerms(
   live: boolean,
   couponCodes: readonly string[] = [],
   plan: DeliveryPlan = { mode: 'HOME', couriers: [], pricer: null },
+  /** « Acheter » (owner, 2026-12-17): only these cart offers; empty = the whole cart. */
+  only: readonly string[] = [],
 ): Promise<SellerOrderSnapshot[]> {
   const cart = await client.query<{ row_version: number }>(
     'SELECT row_version FROM commerce.carts WHERE customer_id=$1 FOR UPDATE',
@@ -254,7 +256,9 @@ async function lockedTerms(
     'SELECT offer_id AS id FROM commerce.cart_items WHERE customer_id=$1 ORDER BY offer_id',
     [customerId],
   );
-  const offerIds = ids.rows.map((row) => row.id);
+  const inCart = ids.rows.map((row) => row.id);
+  if (only.some((offerId) => !inCart.includes(offerId))) throw new OrderWriteError('QUOTE_CHANGED');
+  const offerIds = only.length ? inCart.filter((offerId) => only.includes(offerId)) : inCart;
   if (offerIds.length === 0 || offerIds.length > 50) throw new OrderWriteError('QUOTE_CHANGED');
   await client.query(
     `SELECT id FROM sellers.sellers WHERE id IN (SELECT seller_id FROM offers.offers WHERE id=ANY($1::uuid[])) ORDER BY id FOR UPDATE`,
@@ -282,6 +286,7 @@ async function lockedTerms(
   const snapshot = await readCartSnapshot(client, customerId);
   const groups = new Map<string, SellerOrderSnapshot>();
   for (const line of snapshot.items) {
+    if (only.length && !(line.offer && only.includes(line.offer.id))) continue;
     if (line.state !== 'AVAILABLE' || !line.offer || !line.product)
       throw new OrderWriteError('QUOTE_CHANGED');
     const offer = line.offer;
@@ -629,8 +634,10 @@ export class PostgresOrderRepository {
     couponCodes: readonly string[] = [],
     deliveryMode: DeliveryMode = 'HOME',
     courierChoices: readonly CourierChoice[] = [],
+    onlyOfferIds: readonly string[] = [],
   ): Promise<CheckoutQuote> {
     const policy = this.enabled(customerId);
+    for (const offerId of onlyOfferIds) UuidSchema.parse(offerId);
     UuidSchema.parse(destinationId);
     const contact = DeliveryContactSchema.parse(deliveryContact);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
@@ -648,6 +655,7 @@ export class PostgresOrderRepository {
           couriers: courierChoices,
           pricer: this.courierPricer,
         },
+        onlyOfferIds,
       );
       // Pre-order items need the buyer's explicit acceptance of the estimated delay.
       const preorder = sellers.some((seller) => seller.items.some((item) => item.preorder));
@@ -657,6 +665,7 @@ export class PostgresOrderRepository {
         id: randomUUID(),
         ...(preorder ? { preorderAccepted: true } : {}),
         cartVersion: expectedVersion,
+        ...(onlyOfferIds.length ? { onlyOfferIds: [...onlyOfferIds] } : {}),
         createdAt: now.toISOString(),
         expiresAt: new Date(now.getTime() + policy.quoteLifetimeSeconds * 1000).toISOString(),
         currency: 'DZD',
@@ -753,6 +762,7 @@ export class PostgresOrderRepository {
           ),
           pricer: this.courierPricer,
         },
+        quote.onlyOfferIds ?? [],
       );
       const now = await clock(client);
       if (new Date(quote.expiresAt).getTime() <= now.getTime())
@@ -827,7 +837,13 @@ export class PostgresOrderRepository {
           'PLACED',
         );
       }
-      await client.query('DELETE FROM commerce.cart_items WHERE customer_id=$1', [customerId]);
+      // « Acheter » orders only some lines: the rest of the cart stays for later.
+      if (quote.onlyOfferIds?.length)
+        await client.query(
+          'DELETE FROM commerce.cart_items WHERE customer_id=$1 AND offer_id=ANY($2::uuid[])',
+          [customerId, quote.onlyOfferIds],
+        );
+      else await client.query('DELETE FROM commerce.cart_items WHERE customer_id=$1', [customerId]);
       await client.query(
         'UPDATE commerce.carts SET row_version=row_version+1,updated_at=clock_timestamp() WHERE customer_id=$1',
         [customerId],

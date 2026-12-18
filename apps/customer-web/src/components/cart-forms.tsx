@@ -94,13 +94,78 @@ export function AddCartForm({
           <input type="hidden" name="quantity" value={Math.min(quantity, max)} />
         </div>
       )}
-      <button className="button button--primary" type="submit" disabled={disabled || pending}>
-        {pending ? t.busy : preorder ? preorderCopy[locale].add : t.add}
-      </button>
+      <div className="buy-buttons">
+        <button className="button button--primary" type="submit" disabled={disabled || pending}>
+          {pending ? t.busy : preorder ? preorderCopy[locale].add : t.add}
+        </button>
+        {/* « Acheter » (canvas 2b): this item alone, straight to checkout. */}
+        <button
+          className="button button--buy"
+          type="submit"
+          name="intent"
+          value="buy"
+          disabled={disabled || pending}
+        >
+          {lang(locale, 'Acheter', 'اشترِ الآن', 'Buy now')}
+        </button>
+      </div>
       {state.added && state.cart && item ? null : <Feedback state={state} locale={locale} />}
       {open && state.cart && item && (
         <AddedPanel locale={locale} item={item} cart={state.cart} onClose={() => setOpen(false)} />
       )}
+    </form>
+  );
+}
+/**
+ * The bar fixed at the bottom of the product page on phones (canvas 2b): price, « Ajouter au
+ * panier » and « Acheter », for the shown offer. Products with options send to the buy box.
+ */
+export function PhoneBuyBar({
+  offerId,
+  productSlug,
+  price,
+  locale,
+  pickOption,
+}: {
+  readonly offerId: string;
+  readonly productSlug: string;
+  readonly price: string;
+  readonly locale: Locale;
+  readonly pickOption: boolean;
+}) {
+  const [state, action, pending] = useActionState(addCartAction, {});
+  const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
+  const t = cartCopy[locale];
+  if (pickOption)
+    return (
+      <div className="phone-buy-bar">
+        <strong>
+          <bdi>{price}</bdi>
+        </strong>
+        <a className="phone-buy-bar__cta" href="#buybox">
+          {say('Choisir une option', 'اختر خيارًا', 'Choose an option')}
+        </a>
+      </div>
+    );
+  return (
+    <form action={action} className="phone-buy-bar">
+      <input type="hidden" name="offerId" value={offerId} />
+      <input type="hidden" name="productSlug" value={productSlug} />
+      <input type="hidden" name="lang" value={locale} />
+      <input type="hidden" name="quantity" value="1" />
+      <button className="phone-buy-bar__cta" type="submit" disabled={pending}>
+        {state.added ? say('Ajouté ✓', 'أُضيف ✓', 'Added ✓') : t.add}
+      </button>
+      <button
+        className="phone-buy-bar__cta phone-buy-bar__cta--buy"
+        type="submit"
+        name="intent"
+        value="buy"
+        disabled={pending}
+      >
+        {say('Acheter', 'اشترِ الآن', 'Buy now')}
+      </button>
+      {state.error ? <Feedback state={state} locale={locale} /> : null}
     </form>
   );
 }

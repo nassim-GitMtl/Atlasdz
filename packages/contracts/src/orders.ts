@@ -77,6 +77,8 @@ export const CreateCheckoutQuoteInputSchema = z
     deliveryMode: DeliveryModeSchema.optional(),
     /** Per shop: one of Atlas DZ's couriers instead of the shop's own delivery. */
     courierChoices: z.array(CourierChoiceSchema).max(20).optional(),
+    /** « Acheter » (owner, 2026-12-17): order only these cart offers; the rest stays in the cart. */
+    onlyOfferIds: z.array(UuidSchema).min(1).max(10).optional(),
   })
   .strict();
 export const CloseSellerOrderInputSchema = z
@@ -244,6 +246,8 @@ export const CheckoutQuoteSchema = z
     /** The buyer accepted the pre-order delay (kept as proof with the quote). */
     preorderAccepted: z.boolean().optional(),
     cartVersion: z.number().int().min(1),
+    /** Only these cart offers are ordered (« Acheter »); absent: the whole cart. */
+    onlyOfferIds: z.array(UuidSchema).max(10).optional(),
     createdAt: IsoTimestampSchema,
     expiresAt: IsoTimestampSchema,
     currency: z.literal('DZD'),

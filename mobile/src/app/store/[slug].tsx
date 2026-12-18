@@ -80,7 +80,7 @@ export default function StoreScreen() {
                         hitSlop={10}
                         style={styles.headerButton}
                       >
-                        <Ionicons name="share-outline" size={23} color={colors.olive} />
+                        <Ionicons name="share-outline" size={23} color="#fff" />
                       </Pressable>
                       {blocked ? null : (
                         <Pressable
@@ -92,7 +92,7 @@ export default function StoreScreen() {
                           hitSlop={10}
                           style={styles.headerButton}
                         >
-                          <Ionicons name="ellipsis-horizontal" size={23} color={colors.olive} />
+                          <Ionicons name="ellipsis-horizontal" size={23} color="#fff" />
                         </Pressable>
                       )}
                     </View>

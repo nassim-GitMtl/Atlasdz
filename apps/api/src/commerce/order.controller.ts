@@ -99,6 +99,7 @@ export class CheckoutController {
           input.data.couponCodes ?? [],
           input.data.deliveryMode ?? 'HOME',
           input.data.courierChoices ?? [],
+          input.data.onlyOfferIds ?? [],
         ),
       ),
     );

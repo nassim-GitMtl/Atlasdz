@@ -5,6 +5,7 @@ import { StockAlert } from '@/components/stock-alert';
 import { RememberViewed } from '@/components/recently-viewed';
 import { ShareButton } from '@/components/share-button';
 import { customerToken } from '@/lib/cart-api';
+import { PhoneBuyBar } from '@/components/cart-forms';
 import { stockAlertWaiting } from '@/lib/stock-alerts-api';
 import { notFound } from 'next/navigation';
 import { PRODUCT_SPEC_LABELS, type CatalogProduct } from '@atlas/contracts';
@@ -147,6 +148,8 @@ export default async function ProductPage({
   const brand = product.specs?.find((spec) => spec.key === 'brand')?.value;
   const model = product.specs?.find((spec) => spec.key === 'model')?.value;
   const shop = product.offers[0]?.seller;
+  // The bar on phones buys the cheapest offer (canvas 2b).
+  const cheapest = [...product.offers].sort((x, y) => x.priceMinor - y.priceMinor)[0];
   const structured = productJsonLd(
     product,
     reviews?.summary ?? null,
@@ -325,18 +328,18 @@ export default async function ProductPage({
             )}
           </div>
         </section>
-        {/* Phones (canvas R8): price and « Ajouter au panier » stay at hand. */}
-        {product.offers[0] && (
-          <div className="phone-buy-bar">
-            <strong>
-              <bdi>
-                {formatMoney(Math.min(...product.offers.map((offer) => offer.priceMinor)), locale)}
-              </bdi>
-            </strong>
-            <a className="phone-buy-bar__cta" href="#buybox">
-              {lang(locale, 'Ajouter au panier', 'أضف إلى السلة', 'Add to cart')}
-            </a>
-          </div>
+        {/* Phones (canvas 2b): « Ajouter au panier » and « Acheter » stay at hand. */}
+        {cheapest && !soldOut && (
+          <PhoneBuyBar
+            offerId={cheapest.id}
+            productSlug={product.slug}
+            price={formatMoney(
+              Math.min(...product.offers.map((offer) => offer.priceMinor)),
+              locale,
+            )}
+            locale={locale}
+            pickOption={(product.variants ?? []).length > 0}
+          />
         )}
         <div className="product-lower product-lower--r3">
           {reviews && <ReviewsSection page={reviews} locale={locale} />}

@@ -74,6 +74,7 @@ export function OrderForm({
   destinations = [],
   live = false,
   guest = false,
+  only,
   preorder = null,
   sellers = [],
   place = null,
@@ -88,6 +89,8 @@ export function OrderForm({
   readonly live?: boolean;
   /** Signed out: the email is asked with the delivery details and creates the account. */
   readonly guest?: boolean;
+  /** « Acheter »: the one cart offer ordered alone. */
+  readonly only?: string | undefined;
   /** Pre-order items in the cart: the buyer must accept this delivery window. */
   readonly preorder?: { readonly min: number; readonly max: number } | null;
   /** Sellers in the cart: their delivery fee to the chosen commune is shown before review. */
@@ -247,6 +250,7 @@ export function OrderForm({
       {summary && <input type="hidden" name="direct" value="1" />}
       {summary && live && <input type="hidden" name="acceptTerms" value="yes" />}
       <input type="hidden" name="version" value={version} />
+      {kind === 'quote' && only && <input type="hidden" name="only" value={only} />}
       <input type="hidden" name={kind === 'place' ? 'quoteId' : 'sellerOrderId'} value={id} />
       {kind === 'quote' && initial && (
         <p className="cart-notice">

@@ -28,7 +28,8 @@ interface Cart {
   readonly guestLines: readonly GuestLine[];
   readonly refresh: () => Promise<void>;
   /** Adds `quantity` of an offer, retrying once if the cart changed meanwhile. */
-  readonly add: (offerId: string, quantity: number, slug: string) => Promise<void>;
+  /** `exact`: the line gets exactly this quantity (« Acheter »), else it is added. */
+  readonly add: (offerId: string, quantity: number, slug: string, exact?: boolean) => Promise<void>;
   readonly setGuestQuantity: (offerId: string, quantity: number) => void;
   /** Moves the phone's cart into the account's (once signed in) and returns the result. */
   readonly mergeGuest: () => Promise<CustomerCart | null>;
@@ -123,9 +124,10 @@ export function CartProvider({ children }: { readonly children: ReactNode }) {
   }, [active, request, mergeGuest]);
 
   const add = useCallback(
-    async (offerId: string, quantity: number, slug: string) => {
+    async (offerId: string, quantity: number, slug: string, exact = false) => {
       if (!active) {
-        saveGuest(addGuestLine(guestRef.current, offerId, slug, quantity));
+        const base = exact ? setGuestQuantity(guestRef.current, offerId, 0) : guestRef.current;
+        saveGuest(addGuestLine(base, offerId, slug, quantity));
         return;
       }
       for (let attempt = 0; ; attempt += 1) {
@@ -135,7 +137,7 @@ export function CartProvider({ children }: { readonly children: ReactNode }) {
           const updated = await request<CustomerCart>(`/api/v1/cart/items/${offerId}`, {
             method: 'PUT',
             body: {
-              quantity: Math.min(99, (line?.quantity ?? 0) + quantity),
+              quantity: Math.min(99, (exact ? 0 : (line?.quantity ?? 0)) + quantity),
               expectedVersion: cart.version,
             },
           });
