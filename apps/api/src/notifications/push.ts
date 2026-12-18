@@ -89,9 +89,79 @@ const LIVE_DEVICE = `JOIN identity.session_families f ON f.id = d.session_family
     AND f.revoked_at IS NULL AND f.expires_at > clock_timestamp()
   JOIN identity.users u ON u.id = d.user_id AND u.status = 'ACTIVE'`;
 
+interface StaffCounts {
+  sellers: number;
+  profiles: number;
+  products: number;
+  offers: number;
+  reports: number;
+  escalations: number;
+}
+const EMPTY_COUNTS: StaffCounts = {
+  sellers: 0,
+  profiles: 0,
+  products: 0,
+  offers: 0,
+  reports: 0,
+  escalations: 0,
+};
+/** What started waiting in ($1, $2], as the staff inbox lists it. */
+const STAFF_NEW_ITEMS = `SELECT
+  (SELECT count(*) FROM sellers.sellers WHERE status = 'PENDING_REVIEW' AND NOT is_synthetic
+     AND created_at > $1 AND created_at <= $2)::int AS sellers,
+  (SELECT count(*) FROM sellers.profile_changes WHERE status = 'PENDING'
+     AND submitted_at > $1 AND submitted_at <= $2)::int AS profiles,
+  (SELECT count(*) FROM catalog.product_submissions WHERE status = 'PENDING_REVIEW'
+     AND created_at > $1 AND created_at <= $2)::int AS products,
+  (SELECT count(*) FROM offers.offers WHERE status = 'PENDING_REVIEW'
+     AND created_at > $1 AND created_at <= $2)::int AS offers,
+  ((SELECT count(*) FROM catalog.product_reports WHERE status = 'OPEN'
+     AND created_at > $1 AND created_at <= $2)
+   + (SELECT count(*) FROM platform.content_reports WHERE status = 'OPEN'
+     AND created_at > $1 AND created_at <= $2))::int AS reports,
+  (SELECT count(*) FROM commerce.support_cases WHERE status = 'ESCALATED'
+     AND updated_at > $1 AND updated_at <= $2)::int AS escalations`;
+
+const STAFF_LINES: Record<Locale, Record<keyof StaffCounts, [string, string]>> = {
+  fr: {
+    sellers: ['boutique à valider', 'boutiques à valider'],
+    profiles: ['modification de boutique', 'modifications de boutique'],
+    products: ['produit à vérifier', 'produits à vérifier'],
+    offers: ['offre à vérifier', 'offres à vérifier'],
+    reports: ['signalement', 'signalements'],
+    escalations: ['litige escaladé', 'litiges escaladés'],
+  },
+  ar: {
+    sellers: ['متجر للموافقة', 'متاجر للموافقة'],
+    profiles: ['تعديل متجر', 'تعديلات متاجر'],
+    products: ['منتج للمراجعة', 'منتجات للمراجعة'],
+    offers: ['عرض للمراجعة', 'عروض للمراجعة'],
+    reports: ['بلاغ', 'بلاغات'],
+    escalations: ['نزاع مُصعَّد', 'نزاعات مُصعَّدة'],
+  },
+  en: {
+    sellers: ['shop to approve', 'shops to approve'],
+    profiles: ['shop change', 'shop changes'],
+    products: ['product to review', 'products to review'],
+    offers: ['offer to review', 'offers to review'],
+    reports: ['report', 'reports'],
+    escalations: ['escalated case', 'escalated cases'],
+  },
+};
+const staffBody = (locale: Locale, counts: StaffCounts): string =>
+  (Object.keys(STAFF_LINES[locale]) as (keyof StaffCounts)[])
+    .filter((key) => Number(counts[key]) > 0)
+    .map((key) => {
+      const count = Number(counts[key]);
+      const [one, many] = STAFF_LINES[locale][key];
+      return `${count} ${count === 1 ? one : many}`;
+    })
+    .join(' · ');
+
 const copy = {
   fr: {
     newOrder: 'Nouvelle commande',
+    staffTitle: 'Atlas DZ · à traiter',
     newOrderBody: (total: string, date: string) =>
       `Commande de ${total} DA à accepter avant le ${date}.`,
     statusTitle: 'Votre commande',
@@ -99,12 +169,14 @@ const copy = {
   },
   ar: {
     newOrder: 'طلب جديد',
+    staffTitle: 'Atlas DZ · للمعالجة',
     newOrderBody: (total: string, date: string) => `طلب بقيمة ${total} دج، اقبله قبل ${date}.`,
     statusTitle: 'طلبك',
     status: (seller: string, text: string) => `البائع «${seller}» ${text}.`,
   },
   en: {
     newOrder: 'New order',
+    staffTitle: 'Atlas DZ · to handle',
     newOrderBody: (total: string, date: string) =>
       `Order of ${total} DZD to accept before ${date}.`,
     statusTitle: 'Your order',
@@ -181,6 +253,58 @@ export class PushNotifier {
         };
       });
     });
+  }
+
+  /**
+   * Items that started waiting for the team since the last check: one notification per staff
+   * phone listing them, opening the admin space. The mark moves before sending, so a failed send
+   * is never repeated (the admin space still lists everything). Returns the number of items.
+   */
+  public async staffInbox(): Promise<number> {
+    const client = await this.pool.connect();
+    let counts: StaffCounts;
+    try {
+      await client.query('BEGIN');
+      const mark = await client.query<{ since: Date; until: Date }>(
+        `SELECT notified_until AS since, clock_timestamp() AS until
+         FROM platform.staff_push_mark WHERE id = 1 FOR UPDATE SKIP LOCKED`,
+      );
+      const window = mark.rows[0];
+      if (!window) {
+        await client.query('ROLLBACK');
+        return 0;
+      }
+      const result = await client.query<StaffCounts>(STAFF_NEW_ITEMS, [window.since, window.until]);
+      await client.query('UPDATE platform.staff_push_mark SET notified_until = $1 WHERE id = 1', [
+        window.until,
+      ]);
+      await client.query('COMMIT');
+      counts = result.rows[0] ?? EMPTY_COUNTS;
+    } catch {
+      await client.query('ROLLBACK').catch(() => undefined);
+      this.logger.warn({ code: 'STAFF_PUSH_FAILED' }, 'staff notifications not checked');
+      return 0;
+    } finally {
+      client.release();
+    }
+    const total = Object.values(counts).reduce((sum, count) => sum + Number(count), 0);
+    if (total === 0) return 0;
+    await this.safely(async () => {
+      const devices = await this.pool.query<{ token: string; locale: string }>(
+        `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
+         WHERE f.actor_type = 'staff'`,
+      );
+      return devices.rows.map((device) => {
+        const locale = asLocale(device.locale);
+        return {
+          to: device.token,
+          title: copy[locale].staffTitle,
+          body: staffBody(locale, counts),
+          data: { path: '/admin-home' },
+        };
+      });
+    });
+    return total;
   }
 
   private async safely(build: () => Promise<PushMessage[]>): Promise<void> {

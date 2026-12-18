@@ -169,6 +169,7 @@ it('a notification opens only an order screen', () => {
   const id = '0b7e4a52-6a43-4c1e-9d55-1f3a2b4c5d6e';
   assert.equal(notificationPath({ path: `/order/${id}` }), `/order/${id}`);
   assert.equal(notificationPath({ path: `/seller/order/${id}` }), `/seller/order/${id}`);
+  assert.equal(notificationPath({ path: '/admin-home' }), '/admin-home');
   for (const data of [
     { path: 'https://evil.example/order/1' },
     { path: `/order/${id}/../../account` },

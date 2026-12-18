@@ -269,6 +269,11 @@ export class OutboxDispatcher {
     return claims.length;
   }
 
+  /** New items waiting for the Atlas DZ team, pushed to its phones (when push is set up). */
+  public async staffAlerts(): Promise<number> {
+    return (await this.push?.staffInbox()) ?? 0;
+  }
+
   /**
    * One reminder per live order still awaiting the seller after REMINDER_AFTER_HOURS (and
    * before its deadline). The row is claimed first, and released if the email fails.
@@ -316,7 +321,10 @@ export class OutboxDispatcher {
       // Reminders are checked every minute; the outbox every tick.
       const work = async () => {
         await this.drain();
-        if (ticks % Math.max(1, Math.round(60_000 / intervalMs)) === 0) await this.remind();
+        if (ticks % Math.max(1, Math.round(60_000 / intervalMs)) === 0) {
+          await this.remind();
+          await this.staffAlerts();
+        }
       };
       this.running = work()
         .catch(() => this.logger.warn({ code: 'OUTBOX_DRAIN_FAILED' }, 'outbox drain failed'))

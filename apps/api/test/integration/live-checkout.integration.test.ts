@@ -2342,6 +2342,26 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(await dispatcher.remind(0), 1);
     assert.equal(await dispatcher.remind(0), 0);
 
+    // The team's phones hear once about what started waiting (shop, products…), in one line.
+    await registerPhone('ExponentPushToken[staff-phone-01]', staff);
+    assert.ok((await dispatcher.staffAlerts()) > 0);
+    const staffPush = pushes.find((push) => push.to === 'ExponentPushToken[staff-phone-01]');
+    assert.equal(staffPush?.title, 'Atlas DZ · à traiter');
+    assert.match(staffPush?.body ?? '', /^\d+ [^\d·]+( · \d+ [^\d·]+)*$/);
+    assert.deepEqual(staffPush?.data, { path: '/admin-home' });
+    assert.ok(
+      !pushes.some(
+        (push) =>
+          push.to === 'ExponentPushToken[seller-phone-1]' && push.data.path === '/admin-home',
+      ),
+    );
+    assert.equal(await dispatcher.staffAlerts(), 0);
+    await http()
+      .post('/api/v1/push-devices/remove')
+      .set(bearer(staff))
+      .send({ token: 'ExponentPushToken[staff-phone-01]' })
+      .expect(204);
+
     // Orders desk: staff find any order by reference, buyer email or phone, open it (the view
     // is audited); sellers cannot; work lists filter it.
     const desk = (query: string) =>
