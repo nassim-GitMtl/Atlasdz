@@ -472,11 +472,14 @@ async function lockedTerms(
     .sort((a, b) => a.sellerId.localeCompare(b.sellerId))
     .map((group) => {
       const courier = couriers.get(group.sellerId);
-      // Last, as in the snapshot schema (quotes compare as JSON).
+      const { freeShipping, ...rest } = group;
+      // Last, in the snapshot schema's order (quotes compare as JSON): set before the legal
+      // identity and discount, free shipping made every such order « changed » (2026-12-18).
       return {
-        ...group,
-        items: group.items.sort((a, b) => a.offerId.localeCompare(b.offerId)),
+        ...rest,
+        items: rest.items.sort((a, b) => a.offerId.localeCompare(b.offerId)),
         ...(courier ? { courier } : {}),
+        ...(freeShipping ? { freeShipping } : {}),
       };
     });
 }

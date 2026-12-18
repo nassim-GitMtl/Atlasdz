@@ -187,6 +187,38 @@ describe('transactional synthetic order routing', () => {
     await cancel(setup.repo, setup.customerId, order.sellerOrders[0]?.id as string);
   });
 
+  it('places an order whose shop gives free shipping (owner, 2026-12-18 bug)', async () => {
+    const setup = await fixture();
+    await carts.setItem(setup.customerId, offer, { quantity: 1, expectedVersion: 0 });
+    const sellerId = (
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [
+        offer,
+      ])
+    ).rows[0]?.seller_id as string;
+    const actor = { type: 'staff' as const, id: ids.adminUserId };
+    await setup.repo.setFreeShipping(
+      sellerId,
+      { enabled: true, minSubtotalMinor: 0, modes: 'BOTH', wilayaIds: [] },
+      actor,
+      randomUUID(),
+    );
+    try {
+      const quote = await setup.repo.createQuote(setup.customerId, 1, destination, contact);
+      assert.equal(quote.sellers[0]?.freeShipping, true);
+      assert.equal(quote.sellers[0]?.shippingFeeMinor, 0);
+      const order = await setup.repo.place(setup.customerId, quote.id, randomUUID());
+      assert.equal(order.sellerOrders[0]?.snapshot.freeShipping, true);
+      await cancel(setup.repo, setup.customerId, order.sellerOrders[0]?.id as string);
+    } finally {
+      await setup.repo.setFreeShipping(
+        sellerId,
+        { enabled: false, minSubtotalMinor: 0, modes: 'BOTH', wilayaIds: [] },
+        actor,
+        randomUUID(),
+      );
+    }
+  });
+
   it('applies a shop automatic discount without a code, the best one winning', async () => {
     const setup = await fixture();
     await carts.setItem(setup.customerId, offer, { quantity: 1, expectedVersion: 0 });
