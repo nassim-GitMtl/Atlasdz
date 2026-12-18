@@ -374,7 +374,8 @@ export const SellerOfferSchema = CreateOfferInputSchema.extend({
   id: UuidSchema,
   sellerId: UuidSchema,
   currency: z.literal('DZD'),
-  status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED']),
+  /** PAUSED: hidden by the shop (« Masquer »); WITHDRAWN: deleted by the shop, kept for orders. */
+  status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED', 'PAUSED', 'WITHDRAWN']),
   rowVersion: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   /** Why staff refused the offer; set only while status is REJECTED. */
   rejectionReason: z.string().max(300).nullish(),
@@ -409,6 +410,14 @@ export const OfferUpdatedV1PayloadSchema = z
   })
   .strict();
 export type UpdateOfferInput = z.infer<typeof UpdateOfferInputSchema>;
+/** « Masquer » / « Remettre en vente » / « Supprimer » on one of the shop's offers. */
+export const OfferVisibilityInputSchema = z
+  .object({
+    action: z.enum(['HIDE', 'SHOW', 'DELETE']),
+    expectedVersion: z.number().int().min(1).max(2_147_483_646),
+  })
+  .strict();
+export type OfferVisibilityInput = z.infer<typeof OfferVisibilityInputSchema>;
 
 export const OfferCreatedV1PayloadSchema = z
   .object({
@@ -544,7 +553,8 @@ export const ProductSubmissionSchema = z
     category: CatalogCategorySchema,
     title: StoredTitleSchema,
     description: CatalogLocalizedTextSchema,
-    status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED']),
+    /** WITHDRAWN: a proposal the shop deleted before review. */
+    status: z.enum(['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'WITHDRAWN']),
     rowVersion: z.number().int().positive(),
     productId: UuidSchema.nullable(),
     initialOffer: InitialProductOfferSchema.nullish(),

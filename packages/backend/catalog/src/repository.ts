@@ -24,6 +24,8 @@ import {
   SellerOfferSchema,
   RejectOfferInputSchema,
   UpdateOfferInputSchema,
+  OfferVisibilityInputSchema,
+  type OfferVisibilityInput,
   UuidSchema,
   type CatalogProduct,
   type CatalogCategoryList,
@@ -648,7 +650,7 @@ export class PostgresCatalogRepository {
   public async listProductSubmissions(sellerId: string) {
     const result = await this.pool.query<{ submission: unknown }>(
       `${SUBMISSION_SELECT}
-      WHERE s.seller_id=$1 ORDER BY s.created_at DESC,s.id LIMIT 100`,
+      WHERE s.seller_id=$1 AND s.removed_at IS NULL ORDER BY s.created_at DESC,s.id LIMIT 100`,
       [UuidSchema.parse(sellerId)],
     );
     return result.rows.map((row) => ProductSubmissionSchema.parse(row.submission));
@@ -1308,7 +1310,8 @@ export class PostgresCatalogRepository {
       SELECT ${OFFER_COLUMNS},
         (SELECT count(*)::int FROM commerce.stock_alerts a
          WHERE a.product_id = offers.product_id AND a.notified_at IS NULL) AS "waitingCustomers"
-      FROM offers.offers WHERE seller_id = $1 ORDER BY created_at DESC, id LIMIT 100
+      FROM offers.offers WHERE seller_id = $1 AND status <> 'WITHDRAWN'
+      ORDER BY created_at DESC, id LIMIT 100
     `,
       [UuidSchema.parse(actorSellerId)],
     );
@@ -1340,6 +1343,123 @@ export class PostgresCatalogRepository {
     return result.rows[0] ? SellerOfferSchema.parse(result.rows[0]) : null;
   }
 
+  /**
+   * « Masquer » (live → PAUSED), « Remettre en vente » (PAUSED → APPROVED, no new review) and
+   * « Supprimer » (→ WITHDRAWN: gone from the shop and its lists, kept for past orders; orders
+   * already placed are still delivered).
+   */
+  public async setOfferVisibility(
+    sellerId: string,
+    offerId: string,
+    input: OfferVisibilityInput,
+    context: CatalogWriteContext,
+  ): Promise<SellerOffer> {
+    UuidSchema.parse(sellerId);
+    UuidSchema.parse(offerId);
+    UuidSchema.parse(context.actorUserId);
+    CorrelationIdSchema.parse(context.correlationId);
+    const data = OfferVisibilityInputSchema.parse(input);
+    return transaction(this.pool, async (client) => {
+      await lockSeller(client, sellerId);
+      const found = await client.query(
+        `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE id=$1 AND seller_id=$2 FOR UPDATE`,
+        [offerId, sellerId],
+      );
+      if (!found.rows[0]) throw new CatalogWriteError('OFFER_NOT_FOUND');
+      const prior = SellerOfferSchema.parse(found.rows[0]);
+      if (prior.rowVersion !== data.expectedVersion)
+        throw new CatalogWriteError('OFFER_STATE_CONFLICT');
+      const next =
+        data.action === 'HIDE'
+          ? prior.status === 'APPROVED'
+            ? 'PAUSED'
+            : null
+          : data.action === 'SHOW'
+            ? prior.status === 'PAUSED'
+              ? 'APPROVED'
+              : null
+            : prior.status === 'WITHDRAWN'
+              ? null
+              : 'WITHDRAWN';
+      if (next === null) throw new CatalogWriteError('OFFER_STATE_CONFLICT');
+      const result = await client.query(
+        `UPDATE offers.offers SET status=$3, rejection_reason=NULL, row_version=row_version+1
+         WHERE id=$1 AND seller_id=$2 RETURNING ${OFFER_COLUMNS}`,
+        [offerId, sellerId, next],
+      );
+      const offer = SellerOfferSchema.parse(result.rows[0]);
+      await recordMutation(
+        client,
+        offer,
+        UuidSchema.parse(prior.variantId),
+        context,
+        next === 'APPROVED' ? 'offer.activated' : 'offer.updated',
+        next === 'APPROVED',
+      );
+      return offer;
+    });
+  }
+
+  /**
+   * « Supprimer » one of the shop's products: a proposal under review is withdrawn; an approved
+   * product leaves the shop's lists and every offer of the shop on it is withdrawn (past orders
+   * keep it); a refused proposal just leaves the lists.
+   */
+  public async removeProduct(
+    sellerId: string,
+    submissionId: string,
+    context: CatalogWriteContext,
+  ): Promise<void> {
+    UuidSchema.parse(sellerId);
+    UuidSchema.parse(submissionId);
+    UuidSchema.parse(context.actorUserId);
+    CorrelationIdSchema.parse(context.correlationId);
+    await transaction(this.pool, async (client) => {
+      await lockSeller(client, sellerId);
+      const found = await client.query<{ status: string; product_id: string | null }>(
+        `SELECT status, product_id FROM catalog.product_submissions
+         WHERE id=$1 AND seller_id=$2 AND removed_at IS NULL FOR UPDATE`,
+        [submissionId, sellerId],
+      );
+      const submission = found.rows[0];
+      if (!submission || submission.status === 'WITHDRAWN')
+        throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
+      const productId = submission.product_id;
+      // This proposal and, for an approved product, its other proposals and changes.
+      const family = `seller_id=$1 AND removed_at IS NULL AND (id=$2
+        OR ($3::uuid IS NOT NULL AND (product_id=$3 OR revision_of_submission_id IN
+          (SELECT id FROM catalog.product_submissions WHERE product_id=$3))))`;
+      await client.query(
+        `UPDATE catalog.product_submissions SET status='WITHDRAWN', reviewed_by=$4,
+           reviewed_at=clock_timestamp(), row_version=row_version+1
+         WHERE ${family} AND status='PENDING_REVIEW'`,
+        [sellerId, submissionId, productId, context.actorUserId],
+      );
+      await client.query(
+        `UPDATE catalog.product_submissions SET removed_at=clock_timestamp() WHERE ${family}`,
+        [sellerId, submissionId, productId],
+      );
+      if (productId === null) return;
+      const withdrawn = await client.query(
+        `UPDATE offers.offers SET status='WITHDRAWN', rejection_reason=NULL,
+           row_version=row_version+1
+         WHERE seller_id=$1 AND product_id=$2 AND status <> 'WITHDRAWN'
+         RETURNING ${OFFER_COLUMNS}`,
+        [sellerId, productId],
+      );
+      for (const row of withdrawn.rows) {
+        const offer = SellerOfferSchema.parse(row);
+        await recordMutation(
+          client,
+          offer,
+          UuidSchema.parse(offer.variantId),
+          context,
+          'offer.updated',
+        );
+      }
+    });
+  }
+
   public async updateOffer(
     sellerId: string,
     offerId: string,
@@ -1360,7 +1480,7 @@ export class PostgresCatalogRepository {
       );
       if (!found.rows[0]) throw new CatalogWriteError('OFFER_NOT_FOUND');
       const prior = SellerOfferSchema.parse(found.rows[0]);
-      if (!['PENDING_REVIEW', 'APPROVED', 'REJECTED'].includes(prior.status))
+      if (!['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'PAUSED'].includes(prior.status))
         throw new CatalogWriteError('OFFER_STATE_CONFLICT');
       if (prior.rowVersion !== data.expectedVersion)
         throw new CatalogWriteError('OFFER_STATE_CONFLICT');
@@ -1451,7 +1571,7 @@ export class PostgresCatalogRepository {
     const plan = await client.query<{ plan: string; limit: number; count: string }>(
       `SELECT s.plan, b.free_offer_limit AS limit,
            (SELECT count(*) FROM offers.offers o
-            WHERE o.seller_id = s.id AND o.status IN ('APPROVED', 'PENDING_REVIEW')) AS count
+            WHERE o.seller_id = s.id AND o.status IN ('APPROVED', 'PENDING_REVIEW', 'PAUSED')) AS count
          FROM sellers.sellers s CROSS JOIN billing.settings b WHERE s.id = $1`,
       [sellerId],
     );
@@ -1459,31 +1579,52 @@ export class PostgresCatalogRepository {
     if (usage && usage.plan === 'FREE' && Number(usage.count) >= usage.limit)
       throw new CatalogWriteError('PLAN_LIMIT');
     const variantId = await lockProduct(client, data.productId, data.variantId ?? null);
-    const existing = await client.query(
-      'SELECT id FROM offers.offers WHERE seller_id = $1 AND variant_id = $2',
+    const existing = await client.query<{ id: string; status: string }>(
+      'SELECT id, status FROM offers.offers WHERE seller_id = $1 AND variant_id = $2 FOR UPDATE',
       [sellerId, variantId],
     );
-    if (existing.rows.length > 0) throw new CatalogWriteError('OFFER_ALREADY_EXISTS');
-    const result = await client.query(
-      `
+    const deleted = existing.rows[0]?.status === 'WITHDRAWN' ? existing.rows[0].id : null;
+    if (existing.rows.length > 0 && deleted === null)
+      throw new CatalogWriteError('OFFER_ALREADY_EXISTS');
+    const values = [
+      sellerId,
+      data.productId,
+      variantId,
+      data.priceMinor,
+      data.availableQuantity,
+      data.handlingDays,
+      data.deliveryFeeMinor,
+      ...preorderColumns(data.preorder),
+      ...promotionColumns(data.priceMinor, data.promotion),
+    ];
+    // Selling a deleted product again revives its offer (past orders keep pointing at it) and
+    // brings the product back into the shop's lists.
+    const result = deleted
+      ? await client.query(
+          `UPDATE offers.offers SET price_minor=$4, available_quantity=$5, handling_days=$6,
+             delivery_fee_minor=$7, preorder=$8, preorder_min_days=$9, preorder_max_days=$10,
+             preorder_origin=$11, promo_price_minor=$12, promo_starts_at=$13, promo_ends_at=$14,
+             status='PENDING_REVIEW', rejection_reason=NULL, row_version=row_version+1
+           WHERE id=$15 AND seller_id=$1 AND product_id=$2 AND variant_id=$3
+           RETURNING ${OFFER_COLUMNS}`,
+          [...values, deleted],
+        )
+      : await client.query(
+          `
         INSERT INTO offers.offers (seller_id, product_id, variant_id, price_minor,
           available_quantity, handling_days, delivery_fee_minor,
           preorder, preorder_min_days, preorder_max_days, preorder_origin,
           promo_price_minor, promo_starts_at, promo_ends_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${OFFER_COLUMNS}
       `,
-      [
-        sellerId,
-        data.productId,
-        variantId,
-        data.priceMinor,
-        data.availableQuantity,
-        data.handlingDays,
-        data.deliveryFeeMinor,
-        ...preorderColumns(data.preorder),
-        ...promotionColumns(data.priceMinor, data.promotion),
-      ],
-    );
+          values,
+        );
+    if (deleted)
+      await client.query(
+        `UPDATE catalog.product_submissions SET removed_at = NULL
+         WHERE seller_id = $1 AND product_id = $2 AND removed_at IS NOT NULL`,
+        [sellerId, data.productId],
+      );
     const offer = SellerOfferSchema.parse(result.rows[0]);
     await recordMutation(client, offer, variantId, context, 'offer.created');
     if (!(await autoApproves(client, sellerId))) return offer;

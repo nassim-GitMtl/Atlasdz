@@ -13,7 +13,8 @@ export interface OfferRow {
   /** Category, shown under the title. */
   readonly detail: string | null;
   readonly imageUrl: string | null;
-  readonly status: 'APPROVED' | 'PENDING_REVIEW' | 'REJECTED' | 'SUSPENDED';
+  readonly status:
+    'APPROVED' | 'PENDING_REVIEW' | 'REJECTED' | 'SUSPENDED' | 'PAUSED' | 'WITHDRAWN';
   readonly version: number;
   /** Price as the seller types it, in dinars ("1500" or "1500.50"). */
   readonly price: string;

@@ -23,6 +23,8 @@ import {
   hideQuestion,
   resolveProductReports,
   revokeSellerSession,
+  removeProduct,
+  setOfferVisibility,
   SellerApiError,
 } from '@/lib/api';
 import { decideContentReport } from '@/lib/admin';
@@ -541,4 +543,35 @@ export async function hideQuestionAction(
   }
   revalidatePath('/admin/questions');
   return { done: true };
+}
+
+/**
+ * « Masquer », « Remettre en vente » (each offer of the product, at its version) or « Supprimer »
+ * (the whole product) from the product list. Back to the list with what happened.
+ */
+export async function productAction(form: FormData): Promise<void> {
+  const locale = localeFrom(String(form.get('lang')));
+  const back = (result: string): never => redirect(`${href('/products', locale)}&${result}`);
+  if (!(await validOrigin())) return back('action=csrf');
+  const token = await accessToken();
+  if (!token) return back('action=unauthorized');
+  const action = String(form.get('action') ?? '');
+  const submission = UuidSchema.safeParse(form.get('submissionId'));
+  if (!submission.success || !['HIDE', 'SHOW', 'DELETE'].includes(action))
+    return back('action=invalid');
+  try {
+    if (action === 'DELETE') await removeProduct(token, submission.data);
+    else
+      for (const entry of form.getAll('offer')) {
+        const [id, version] = String(entry).split(':');
+        const offerId = UuidSchema.safeParse(id);
+        if (!offerId.success || !/^[1-9][0-9]{0,9}$/.test(version ?? '')) continue;
+        await setOfferVisibility(token, offerId.data, action as 'HIDE' | 'SHOW', Number(version));
+      }
+  } catch (error) {
+    back(`action=${error instanceof SellerApiError ? error.code : 'unavailable'}`);
+  }
+  revalidatePath('/products');
+  revalidatePath('/offers');
+  back(`done=${action.toLowerCase()}`);
 }

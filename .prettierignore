@@ -19,3 +19,4 @@ mobile/ios
 # Tool-managed files
 AGENTS.md
 .claude/
+mobile/google-services.json

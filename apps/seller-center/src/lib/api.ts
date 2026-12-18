@@ -407,6 +407,20 @@ export const cancelPromotion = (token: string, id: string) =>
     token,
     {},
   );
+/** « Masquer » / « Remettre en vente » / « Supprimer » one of the shop's offers. */
+export const setOfferVisibility = (
+  token: string,
+  id: string,
+  action: 'HIDE' | 'SHOW' | 'DELETE',
+  expectedVersion: number,
+) =>
+  request(`/api/v1/seller/offers/${encodeURIComponent(id)}/visibility`, SellerOfferSchema, token, {
+    action,
+    expectedVersion,
+  });
+/** « Supprimer » a product of the shop (its offers are withdrawn; past orders keep them). */
+export const removeProduct = (token: string, id: string) =>
+  request(`/api/v1/seller/products/${encodeURIComponent(id)}/remove`, z.undefined(), token, {});
 /** After its photos: approved at once when staff switched on automatic approval. */
 export const autoApproveProduct = (token: string, id: string) =>
   request(

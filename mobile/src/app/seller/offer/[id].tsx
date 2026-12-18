@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 import { Text } from '@/components/text';
 
 import {
@@ -94,6 +95,9 @@ export default function OfferScreen() {
             else void offer.reload();
           }}
         />
+      ) : null}
+      {offer.data && offer.data.status !== 'WITHDRAWN' ? (
+        <OfferVisibility offer={offer.data} onChanged={() => void offer.reload()} />
       ) : null}
     </Screen>
   );
@@ -309,6 +313,59 @@ function OfferForm({
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {saved ? <Notice tone="success">{t.common.saved}</Notice> : null}
       <Button label={t.catalog.saveOffer} busy={busy} onPress={() => void save()} />
+    </Card>
+  );
+}
+
+/**
+ * « Masquer de la boutique » / « Remettre en vente » and « Supprimer » (after a confirmation) for
+ * one of the shop's offers (owner, 2026-12-18).
+ */
+function OfferVisibility({ offer, onChanged }: { offer: SellerOffer; onChanged: () => void }) {
+  const { t } = useI18n();
+  const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<ReturnType<typeof errorCode> | null>(null);
+  async function act(action: 'HIDE' | 'SHOW' | 'DELETE') {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request<SellerOffer>(
+        `/api/v1/seller/offers/${encodeURIComponent(offer.id)}/visibility`,
+        { body: { action, expectedVersion: offer.rowVersion } },
+      );
+      if (action === 'DELETE') router.back();
+      else onChanged();
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const hidden = offer.status === 'PAUSED';
+  return (
+    <Card>
+      {hidden ? <Notice>{t.catalog.hiddenNote}</Notice> : null}
+      {offer.status === 'APPROVED' || hidden ? (
+        <Button
+          label={hidden ? t.catalog.show : t.catalog.hide}
+          variant="secondary"
+          busy={busy}
+          onPress={() => void act(hidden ? 'SHOW' : 'HIDE')}
+        />
+      ) : null}
+      <Button
+        label={t.catalog.remove}
+        variant="danger"
+        busy={busy}
+        onPress={() =>
+          Alert.alert(t.catalog.removeTitle, t.catalog.removeBody, [
+            { text: t.catalog.cancel, style: 'cancel' },
+            { text: t.catalog.remove, style: 'destructive', onPress: () => void act('DELETE') },
+          ])
+        }
+      />
+      {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
     </Card>
   );
 }

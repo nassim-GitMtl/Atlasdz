@@ -2,7 +2,7 @@ import type { ProductSubmission, SellerOffer } from '@atlas/contracts';
 
 export type ProductListOffer = Pick<
   SellerOffer,
-  'id' | 'productId' | 'status' | 'priceMinor' | 'availableQuantity'
+  'id' | 'productId' | 'status' | 'priceMinor' | 'availableQuantity' | 'rowVersion'
 >;
 export type ProductView = 'all' | 'sell' | 'review' | 'selling' | 'attention' | 'refused';
 
@@ -25,15 +25,17 @@ export function productListing(submission: ProductSubmission, offers: readonly P
             ? 'offerReview'
             : attached.some((offer) => offer.status === 'APPROVED')
               ? 'outOfStock'
-              : attached.some((offer) => offer.status === 'SUSPENDED')
-                ? 'paused'
-                : attached.length
-                  ? 'offerRejected'
-                  : 'sell';
+              : attached.some((offer) => offer.status === 'PAUSED')
+                ? 'hidden'
+                : attached.some((offer) => offer.status === 'SUSPENDED')
+                  ? 'paused'
+                  : attached.length
+                    ? 'offerRejected'
+                    : 'sell';
   const view: Exclude<ProductView, 'all'> =
     state === 'offerReview'
       ? 'review'
-      : ['outOfStock', 'paused', 'offerRejected'].includes(state)
+      : ['outOfStock', 'paused', 'hidden', 'offerRejected'].includes(state)
         ? 'attention'
         : (state as Exclude<ProductView, 'all'>);
   const prices = attached.map((offer) => offer.priceMinor);

@@ -18,6 +18,7 @@ import { ServiceState } from './states';
 import { ProductPhotoForm, ProductPhotos, ProposalPhotos, RemovePhotoButton } from './auth-forms';
 import { getModerationSettings, listOffers, listProductSubmissions } from '@/lib/api';
 import { AutoApproveForm } from './auto-approve-form';
+import { ProductActions } from './product-actions';
 import { href, lang, localeFrom, type Locale, type SearchParams, localized } from '@/lib/i18n';
 import { productsCopy } from '@/lib/products-copy';
 import { localAccountsEnabled } from '@/lib/security';
@@ -122,6 +123,8 @@ export async function ProductWorkspace({
             view={typeof params.view === 'string' ? params.view : ''}
             submitted={params.submitted === '1'}
             approved={params.approved === '1'}
+            done={typeof params.done === 'string' ? params.done : ''}
+            failed={typeof params.action === 'string' ? params.action : ''}
             category={typeof params.category === 'string' ? params.category : ''}
             limit={
               typeof params.n === 'string' && /^[1-9]\d{0,2}$/.test(params.n)
@@ -489,6 +492,8 @@ function SellerProducts({
   view: requested,
   submitted,
   approved,
+  done,
+  failed,
   category: requestedCategory,
   limit,
 }: {
@@ -501,6 +506,10 @@ function SellerProducts({
   readonly view: string;
   readonly submitted: boolean;
   readonly approved: boolean;
+  /** « Masquer » / « Remettre en vente » / « Supprimer » just done (hide, show, delete). */
+  readonly done: string;
+  /** Why that action failed (conflict, unavailable…). */
+  readonly failed: string;
   readonly category: string;
 }) {
   const t = productsCopy[locale];
@@ -539,6 +548,10 @@ function SellerProducts({
       tone: 'wait',
     },
     paused: { label: lang(locale, 'Offre suspendue', 'عرض معلّق', 'Offer suspended'), tone: 'bad' },
+    hidden: {
+      label: lang(locale, 'Masqué de la boutique', 'مخفي من المتجر', 'Hidden from the shop'),
+      tone: 'wait',
+    },
     offerRejected: {
       label: lang(locale, 'Offre refusée', 'عرض مرفوض', 'Offer rejected'),
       tone: 'bad',
@@ -583,6 +596,42 @@ function SellerProducts({
       {submitted && (
         <p role="status" className="notice success">
           {t.submitted}
+        </p>
+      )}
+      {['hide', 'show', 'delete'].includes(done) && (
+        <p role="status" className="notice success">
+          {done === 'hide'
+            ? lang(
+                locale,
+                'Produit masqué : il n’apparaît plus dans votre boutique.',
+                'تم إخفاء المنتج: لم يعد يظهر في متجرك.',
+                'Product hidden: it no longer shows in your shop.',
+              )
+            : done === 'show'
+              ? lang(
+                  locale,
+                  'Produit remis en vente.',
+                  'أُعيد عرض المنتج للبيع.',
+                  'Product back on sale.',
+                )
+              : lang(locale, 'Produit supprimé.', 'تم حذف المنتج.', 'Product deleted.')}
+        </p>
+      )}
+      {failed !== '' && (
+        <p role="alert" className="notice error">
+          {failed === 'conflict'
+            ? lang(
+                locale,
+                'Ce produit a changé entre-temps. Actualisez la page et réessayez.',
+                'تغيّر هذا المنتج في الأثناء. حدّث الصفحة وأعد المحاولة.',
+                'This product changed meanwhile. Refresh the page and try again.',
+              )
+            : lang(
+                locale,
+                'L’action n’a pas abouti. Réessayez dans quelques instants.',
+                'لم يكتمل الإجراء. أعد المحاولة بعد قليل.',
+                'The action did not go through. Try again in a moment.',
+              )}
         </p>
       )}
       {approved && (
@@ -807,6 +856,18 @@ function SellerProducts({
                     >
                       {lang(locale, 'Dupliquer', 'نسخ', 'Duplicate')}
                     </Link>
+                    <ProductActions
+                      locale={locale}
+                      submissionId={s.id}
+                      title={localized(s.title, locale)}
+                      offers={info.attached
+                        .filter((offer) => offer.status === 'APPROVED' || offer.status === 'PAUSED')
+                        .map((offer) => ({
+                          id: offer.id,
+                          version: offer.rowVersion,
+                          hidden: offer.status === 'PAUSED',
+                        }))}
+                    />
                     {kind === 'refused' && s.canRevise && (
                       <Link className="button" href={href(`/products/${s.id}/edit`, locale)}>
                         {lang(

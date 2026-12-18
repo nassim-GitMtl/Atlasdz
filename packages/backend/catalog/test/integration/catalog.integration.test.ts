@@ -710,6 +710,84 @@ describe('PostgreSQL seller catalog', () => {
     );
   });
 
+  it('lets a shop hide, show and delete its products, and sell a deleted one again', async () => {
+    const sellerId = await newSeller();
+    const [category] = await repository.listProductCategories(sellerId);
+    assert.ok(category);
+    const base = {
+      categoryId: category.id,
+      title: { fr: 'Masquable', ar: 'قابل للإخفاء' },
+      description: { fr: 'Description', ar: 'الوصف' },
+    };
+    const proposal = await repository.submitProduct(
+      sellerId,
+      { ...base, requestId: randomUUID() },
+      context(),
+    );
+    const approved = await repository.reviewProduct(
+      proposal.id,
+      { decision: 'APPROVED', expectedVersion: 1 },
+      context(),
+    );
+    assert.ok(approved.productId);
+    const productId = approved.productId;
+    const created = await repository.createOffer(sellerId, { ...input(), productId }, context());
+    const live = await repository.approveOffer(actorUserId, created.id, randomUUID());
+    const failsWith = (code: string) => (e: unknown) =>
+      e instanceof CatalogWriteError && e.code === code;
+    const change = (action: 'HIDE' | 'SHOW' | 'DELETE', version: number, seller = sellerId) =>
+      repository.setOfferVisibility(
+        seller,
+        live.id,
+        { action, expectedVersion: version },
+        context(),
+      );
+
+    const hidden = await change('HIDE', live.rowVersion);
+    assert.equal(hidden.status, 'PAUSED');
+    await assert.rejects(change('HIDE', hidden.rowVersion), failsWith('OFFER_STATE_CONFLICT'));
+    await assert.rejects(change('SHOW', live.rowVersion), failsWith('OFFER_STATE_CONFLICT'));
+    const shown = await change('SHOW', hidden.rowVersion);
+    assert.equal(shown.status, 'APPROVED');
+    await assert.rejects(
+      change('DELETE', shown.rowVersion, await newSeller()),
+      failsWith('OFFER_NOT_FOUND'),
+    );
+
+    // « Supprimer » the product: its offer is withdrawn and both leave the shop's lists.
+    await repository.removeProduct(sellerId, proposal.id, context());
+    assert.equal((await repository.getSellerOffer(sellerId, live.id))?.status, 'WITHDRAWN');
+    assert.ok(!(await repository.listSellerOffers(sellerId)).some((o) => o.id === live.id));
+    assert.ok(
+      !(await repository.listProductSubmissions(sellerId)).some((s) => s.id === proposal.id),
+    );
+    await assert.rejects(
+      repository.removeProduct(sellerId, proposal.id, context()),
+      failsWith('PRODUCT_NOT_AVAILABLE'),
+    );
+
+    // Selling it again revives the same offer (past orders point at it) and the product.
+    const again = await repository.createOffer(sellerId, { ...input(), productId }, context());
+    assert.equal(again.id, live.id);
+    assert.equal(again.status, 'PENDING_REVIEW');
+    assert.ok(
+      (await repository.listProductSubmissions(sellerId)).some((s) => s.id === proposal.id),
+    );
+
+    // A proposal still under review is withdrawn.
+    const pending = await repository.submitProduct(
+      sellerId,
+      { ...base, requestId: randomUUID(), title: { fr: 'Autre', ar: 'آخر' } },
+      context(),
+    );
+    await repository.removeProduct(sellerId, pending.id, context());
+    const row = await pool.query<{ status: string }>(
+      'SELECT status FROM catalog.product_submissions WHERE id=$1',
+      [pending.id],
+    );
+    assert.equal(row.rows[0]?.status, 'WITHDRAWN');
+  });
+
   it('lets a shop change a product that was moved out of the category it was proposed in', async () => {
     const sellerId = await newSeller();
     const categories = await repository.listProductCategories(sellerId);

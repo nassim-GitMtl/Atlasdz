@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Photo } from '@/components/photo';
@@ -37,6 +37,21 @@ export default function SellerProductScreen() {
   );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [removeFailure, setRemoveFailure] = useState<ReturnType<typeof errorCode> | null>(null);
+  async function remove() {
+    setBusy(true);
+    setRemoveFailure(null);
+    try {
+      await session.request(`/api/v1/seller/products/${encodeURIComponent(id)}/remove`, {
+        body: {},
+      });
+      router.back();
+    } catch (error) {
+      setRemoveFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   // Which card reported the failure: the main photo or the extra photos.
   const [failedIn, setFailedIn] = useState<'image' | 'gallery' | 'proposal'>('image');
   const [denied, setDenied] = useState(false);
@@ -333,6 +348,21 @@ export default function SellerProductScreen() {
               onPress={() => router.push(`/seller/offer/new?productId=${productId}`)}
             />
           ) : null}
+          {data.status !== 'WITHDRAWN' ? (
+            // « Supprimer » (owner, 2026-12-18): the proposal, or the product and its offers.
+            <Button
+              label={t.catalog.remove}
+              variant="danger"
+              disabled={busy}
+              onPress={() =>
+                Alert.alert(t.catalog.removeTitle, t.catalog.removeBody, [
+                  { text: t.catalog.cancel, style: 'cancel' },
+                  { text: t.catalog.remove, style: 'destructive', onPress: () => void remove() },
+                ])
+              }
+            />
+          ) : null}
+          {removeFailure ? <Notice tone="error">{errorMessage(t, removeFailure)}</Notice> : null}
         </>
       ) : null}
     </Screen>

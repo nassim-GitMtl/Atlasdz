@@ -14,9 +14,10 @@ import {
   RejectOfferInputSchema,
   SellerOfferSchema,
   UpdateOfferInputSchema,
+  OfferVisibilityInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
-import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 
 import {
   getRequestPrincipal,
@@ -140,6 +141,35 @@ export class SellerOffersController {
     const offer = await this.catalog.getSellerOffer(p.scope.id, offerId);
     if (!offer) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
     return SellerOfferSchema.parse(offer);
+  }
+
+  /** « Masquer », « Remettre en vente » or « Supprimer » one of the shop's offers. */
+  @Post(':offerId/visibility')
+  @HttpCode(200)
+  @RequirePermission('offer.update', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.offers.visibility')
+  public async visibility(
+    @Req() request: CatalogRequest,
+    @Param('offerId') offerId: string,
+    @Body() body: unknown,
+  ) {
+    const p = getRequestPrincipal(request);
+    if (p.actorType !== 'seller_user' || p.scope.type !== 'SELLER')
+      throw new SafeApplicationError('FORBIDDEN');
+    if (!UuidSchema.safeParse(offerId).success)
+      throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const data = OfferVisibilityInputSchema.safeParse(body);
+    if (!data.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    try {
+      return SellerOfferSchema.parse(
+        await this.catalog.setOfferVisibility(p.scope.id, offerId, data.data, {
+          actorUserId: p.userId,
+          correlationId: request.correlationId,
+        }),
+      );
+    } catch (error) {
+      return translateWriteError(error);
+    }
   }
 
   @Post(':offerId')

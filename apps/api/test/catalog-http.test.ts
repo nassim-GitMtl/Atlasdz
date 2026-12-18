@@ -210,6 +210,12 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
     rejectOffer: async () => {
       throw new Error('Unexpected refusal');
     },
+    setOfferVisibility: async () => {
+      throw new Error('Unexpected visibility change');
+    },
+    removeProduct: async () => {
+      throw new Error('Unexpected removal');
+    },
   };
 
   async function create(identity?: ReturnType<typeof identityFor>) {

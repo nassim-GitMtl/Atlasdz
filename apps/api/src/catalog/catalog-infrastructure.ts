@@ -13,6 +13,8 @@ export type CatalogRepositoryPort = Pick<
   | 'createOffer'
   | 'getSellerOffer'
   | 'updateOffer'
+  | 'setOfferVisibility'
+  | 'removeProduct'
   | 'approveOffer'
   | 'rejectOffer'
   | 'listSellerOffers'

@@ -10,6 +10,7 @@ const offer = (status: ProductListOffer['status'], stock = 4, id = 'one'): Produ
   status,
   availableQuantity: stock,
   priceMinor: 10000,
+  rowVersion: 1,
 });
 test('only approved offers with available stock count as on sale', () => {
   for (const [status, state] of [
@@ -53,4 +54,10 @@ test('submission moderation takes precedence and absent product IDs never attach
 });
 test('search ignores accents, case and surrounding spaces', () => {
   assert.equal(normalizeProductSearch('  ÉCOUTEURS  '), 'ecouteurs');
+});
+
+test('an offer the shop hid shows the product as hidden, to put back on sale', () => {
+  const listing = productListing(submission, [offer('PAUSED')]);
+  assert.equal(listing.state, 'hidden');
+  assert.equal(listing.view, 'attention');
 });

@@ -122,6 +122,24 @@ export class SellerProductsController {
     }
   }
 
+  /** « Supprimer »: withdraws a proposal under review, or takes an approved product out of the shop. */
+  @Post(':id/remove')
+  @HttpCode(204)
+  @RequirePermission('product.submit', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'catalog.products.remove')
+  async remove(@Req() request: ProductRequest, @Param('id') id: string) {
+    const p = seller(request);
+    if (!UuidSchema.safeParse(id).success) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    try {
+      await this.catalog.removeProduct(p.id, id, {
+        actorUserId: p.userId,
+        correlationId: request.correlationId,
+      });
+    } catch (error) {
+      translateWriteError(error);
+    }
+  }
+
   /**
    * Called once the proposal's photos are attached: approves it at once when staff switched on
    * automatic approval (for everyone or this seller); otherwise it stays pending.

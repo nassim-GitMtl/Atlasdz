@@ -151,6 +151,8 @@ export const copy = {
     APPROVED: 'En ligne',
     REJECTED: 'Refusée',
     SUSPENDED: 'Suspendue',
+    PAUSED: 'Masquée',
+    WITHDRAWN: 'Supprimée',
   },
   en: {
     editOffer: 'Edit price and stock',
@@ -256,6 +258,8 @@ export const copy = {
     APPROVED: 'Live',
     REJECTED: 'Refused',
     SUSPENDED: 'Suspended',
+    PAUSED: 'Hidden',
+    WITHDRAWN: 'Deleted',
   },
   ar: {
     editOffer: 'تعديل السعر والمخزون',
@@ -359,6 +363,8 @@ export const copy = {
     APPROVED: 'منشور',
     REJECTED: 'مرفوض',
     SUSPENDED: 'معلق',
+    PAUSED: 'مخفي',
+    WITHDRAWN: 'محذوف',
   },
 } as const;
 
