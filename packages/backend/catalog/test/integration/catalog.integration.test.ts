@@ -710,6 +710,52 @@ describe('PostgreSQL seller catalog', () => {
     );
   });
 
+  it('lets a shop change a product that was moved out of the category it was proposed in', async () => {
+    const sellerId = await newSeller();
+    const categories = await repository.listProductCategories(sellerId);
+    const [first, second] = categories;
+    assert.ok(first && second);
+    const originalInput = {
+      requestId: randomUUID(),
+      categoryId: first.id,
+      title: { fr: 'Déplacé', ar: 'منقول' },
+      description: { fr: 'Description', ar: 'الوصف' },
+    };
+    const original = await repository.submitProduct(sellerId, originalInput, context());
+    const approved = await repository.reviewProduct(
+      original.id,
+      { decision: 'APPROVED', expectedVersion: 1 },
+      context(),
+    );
+    assert.ok(approved.productId);
+    await pool.query('UPDATE catalog.products SET category_id=$2 WHERE id=$1', [
+      approved.productId,
+      second.id,
+    ]);
+    // The form still names the first category: the change lands where the product is now.
+    const revision = await repository.submitProduct(
+      sellerId,
+      {
+        ...originalInput,
+        requestId: randomUUID(),
+        revisionOfSubmissionId: original.id,
+        title: { fr: 'Corrigé', ar: 'مصحح' },
+      },
+      context(),
+    );
+    const stored = await pool.query<{ category_id: string }>(
+      'SELECT category_id FROM catalog.product_submissions WHERE id=$1',
+      [revision.id],
+    );
+    assert.equal(stored.rows[0]?.category_id, second.id);
+    const reviewed = await repository.reviewProduct(
+      revision.id,
+      { decision: 'APPROVED', expectedVersion: 1 },
+      context(),
+    );
+    assert.equal(reviewed.status, 'APPROVED');
+  });
+
   it('keeps revisions private, owner-scoped, reviewable and linear without changing offers or product identity', async () => {
     const sellerId = await newSeller();
     const otherSeller = await newSeller();

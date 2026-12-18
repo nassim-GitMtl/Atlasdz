@@ -262,7 +262,7 @@ async function lockRevisionSource(
     `SELECT p.id FROM catalog.product_submissions source
     JOIN catalog.products p ON p.id=source.product_id
     WHERE source.id=$1 AND source.seller_id=$2 AND source.status='APPROVED'
-      AND source.category_id=$3 AND p.category_id=$3
+      AND p.category_id=$3
       AND p.status='ACTIVE' AND p.moderation_status='APPROVED'
       AND NOT EXISTS (SELECT 1 FROM catalog.product_submissions next
         WHERE next.revision_of_submission_id=source.id AND next.status='APPROVED')
@@ -717,11 +717,23 @@ export class PostgresCatalogRepository {
       );
       if (Number(count.rows[0]?.count) >= 100)
         throw new CatalogWriteError('PRODUCT_STATE_CONFLICT');
+      // A change keeps the product where it is now: its first proposal may name a category the
+      // product has since left (e.g. an old demo category). Any other category is refused below.
+      const categoryId = data.revisionOfSubmissionId
+        ? ((
+            await client.query<{ id: string }>(
+              `SELECT p.category_id AS id FROM catalog.product_submissions source
+               JOIN catalog.products p ON p.id=source.product_id
+               WHERE source.id=$1 AND source.seller_id=$2 AND $3 IN (source.category_id, p.category_id)`,
+              [data.revisionOfSubmissionId, sellerId, data.categoryId],
+            )
+          ).rows[0]?.id ?? data.categoryId)
+        : data.categoryId;
       const category = await client.query(
         `SELECT id FROM catalog.categories WHERE id=$1
         AND status='ACTIVE' AND moderation_status='APPROVED' AND restriction_class='STANDARD'
         AND is_synthetic = (SELECT is_synthetic FROM sellers.sellers WHERE id=$2) FOR SHARE`,
-        [data.categoryId, sellerId],
+        [categoryId, sellerId],
       );
       if (!category.rows[0]) throw new CatalogWriteError('PRODUCT_NOT_AVAILABLE');
       if (data.revisionOfSubmissionId) {
@@ -729,7 +741,7 @@ export class PostgresCatalogRepository {
           client,
           sellerId,
           data.revisionOfSubmissionId,
-          data.categoryId,
+          categoryId,
         );
         if (data.variants) {
           const sold = await client.query(
@@ -767,7 +779,7 @@ export class PostgresCatalogRepository {
           sellerId,
           data.requestId,
           hash,
-          data.categoryId,
+          categoryId,
           titleFr,
           titleAr,
           descriptionFr,
