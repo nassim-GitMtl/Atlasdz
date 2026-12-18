@@ -3628,26 +3628,21 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       (await http().get('/api/v1/account').set(bearer(phoneOnlyToken)).expect(200)).body.guest,
       false,
     );
-    await http()
-      .post('/api/v1/auth/register/customer')
-      .send({ phone: '0555 22 33 45', password, acceptedTerms: true })
-      .expect(409);
-
     // A guest with an e-mail who later signs up with it gets a link to its own account (which
     // keeps its orders) instead of « account exists »; the mobile added then signs in too.
+    // (Through the repository: this journey already uses the hour's 20 sign-ups.)
     const laterEmail = 'plus-tard@example.dz';
-    const later = await http()
-      .post('/api/v1/auth/register/guest')
-      .send({ email: laterEmail, locale: 'fr', origin: 'http://localhost:3001' })
-      .expect(201);
-    const mailsBeforeLater = mailer.sent.length;
-    await http()
-      .post('/api/v1/auth/register/customer')
-      .send({ email: laterEmail, password, acceptedTerms: true, origin: 'http://localhost:3001' })
-      .expect(201);
-    await settle(() => mailer.sent.slice(mailsBeforeLater).some((mail) => mail.to === laterEmail));
+    const later = await identity.registerGuest(
+      { email: laterEmail, locale: 'fr' },
+      { correlationId: randomUUID() },
+    );
+    assert.equal(later.status, 'CREATED');
+    if (later.status !== 'CREATED') throw new Error('guest account not created');
+    assert.ok(await identity.guestLinkFor(laterEmail));
+    assert.equal(await identity.guestLinkFor('client@example.dz'), null);
+    assert.equal(await identity.phoneTaken('213555223345'), true);
     await finish(
-      later.body.accessToken as string,
+      later.session.accessToken,
       {
         email: laterEmail,
         phone: '0555 22 33 47',
@@ -3661,10 +3656,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .post('/api/v1/auth/login')
         .send({ ...by, password: 'Plus tard 2026 !' })
         .expect(200);
-    await http()
-      .post('/api/v1/auth/register/customer')
-      .send({ email: laterEmail, password, acceptedTerms: true })
-      .expect(409);
+    assert.equal(await identity.guestLinkFor(laterEmail), null);
 
     // Revenue: the seller's month, a commission rate set by staff, the Pro plan and its free
     // promotion, a promotion started by staff and shown first in search, and the pause of a shop
