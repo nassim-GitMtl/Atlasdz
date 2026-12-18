@@ -41,6 +41,7 @@ import {
 } from '../../src/commerce/order-infrastructure.js';
 import { OutboxDispatcher } from '../../src/notifications/outbox-dispatcher.js';
 import { PushNotifier, type PushMessage, type PushResult } from '../../src/notifications/push.js';
+import { CustomerInbox } from '../../src/notifications/inbox.js';
 import { createLogger as createTestLogger } from '@atlas/platform';
 
 const settle = async (check: () => boolean) => {
@@ -2603,9 +2604,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       pushTransport,
       createTestLogger({ service: 'push-test', environment: 'test', level: 'silent' }),
     );
+    const followerInbox = new CustomerInbox(
+      pool,
+      createTestLogger({ service: 'inbox-test', environment: 'test', level: 'silent' }),
+    );
     const pushesBeforeNew = pushes.length;
-    await followerPush.newFromFollowedShop(offer.body.id);
-    await followerPush.newFromFollowedShop(offer.body.id);
+    await followerPush.newFromFollowedShop(await followerInbox.newFromFollowedShop(offer.body.id));
+    assert.equal(await followerInbox.newFromFollowedShop(offer.body.id), null);
     const newProduct = pushes
       .slice(pushesBeforeNew)
       .filter((push) => push.to === 'ExponentPushToken[buyer-phone-01]');
@@ -2613,6 +2618,33 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.deepEqual(newProduct[0]?.data, { path: `/product/${productSlug}` });
     pushes.splice(pushesBeforeNew);
     await http().delete(`/api/v1/follows/${sellerSlug}`).set(bearer(customer)).expect(200);
+
+    // The in-app notifications (owner, 2026-12-18): the cart reminder and the new product are in
+    // the client's inbox, newest first, unread until opened.
+    const clientInbox = await http().get('/api/v1/inbox').set(bearer(customer)).expect(200);
+    const kinds = (clientInbox.body.items as { kind: string; path: string }[]).map((item) => [
+      item.kind,
+      item.path,
+    ]);
+    assert.deepEqual(kinds.slice(0, 2), [
+      ['NEW_FROM_SHOP', `/product/${productSlug}`],
+      ['CART', '/cart'],
+    ]);
+    assert.ok(clientInbox.body.unreadCount >= 2);
+    // The shop's answer about the order, written by the database as it was sent.
+    assert.ok(kinds.some(([kind, path]) => kind === 'MESSAGE' && path?.startsWith('/messages/')));
+    assert.equal(clientInbox.body.items[0].title.fr.startsWith('Nouveauté chez'), true);
+    await http()
+      .post('/api/v1/inbox/read')
+      .set(bearer(customer))
+      .send({ id: clientInbox.body.items[0].id })
+      .expect(200);
+    await http().post('/api/v1/inbox/read-all').set(bearer(customer)).send({}).expect(200);
+    assert.equal(
+      (await http().get('/api/v1/inbox').set(bearer(customer)).expect(200)).body.unreadCount,
+      0,
+    );
+    await http().get('/api/v1/inbox').set(bearer(seller)).expect(403);
 
     // Low-stock alerts (owner, 2026-12-18): the shop's offer at or below its threshold (5 by
     // default) is e-mailed once; 0 turns them off.

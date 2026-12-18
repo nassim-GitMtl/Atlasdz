@@ -5,7 +5,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { customerToken } from '@/lib/cart-api';
 import { customerTrustedOrigin } from '@/lib/customer-security';
-import { readAllNotifications, readNotification } from '@/lib/orders-api';
+import {
+  readAllInbox,
+  readAllNotifications,
+  readInboxItem,
+  readNotification,
+} from '@/lib/orders-api';
+import { inboxHref } from '@/lib/inbox-path';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
 
 export async function readNotificationAction(
@@ -60,11 +66,29 @@ export async function readAllAction(
   if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host'))) return { error: true };
   const token = await customerToken();
   if (!token) return { error: true };
-  try {
-    await readAllNotifications(token);
-  } catch {
-    return { error: true };
-  }
+  const [orders, inbox] = await Promise.allSettled([
+    readAllNotifications(token),
+    readAllInbox(token),
+  ]);
+  if (orders.status === 'rejected' && inbox.status === 'rejected') return { error: true };
   revalidatePath('/', 'layout');
   return { saved: true };
+}
+
+/** Opens what an inbox line is about and marks it read (it opens even if that fails). */
+export async function openInboxAction(form: FormData): Promise<void> {
+  const locale = resolveLocale(String(form.get('lang') ?? ''));
+  const id = UuidSchema.safeParse(form.get('id'));
+  const target = inboxHref(form.get('path'));
+  const h = await headers();
+  const token = await customerToken();
+  if (
+    id.success &&
+    token &&
+    customerTrustedOrigin(process.env, h.get('origin'), h.get('host')) &&
+    !form.get('read')
+  )
+    await readInboxItem(token, id.data).catch(() => undefined);
+  revalidatePath('/', 'layout');
+  redirect(localizedHref(target ?? '/notifications', locale));
 }

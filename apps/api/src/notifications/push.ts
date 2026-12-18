@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 
 import { NOTIFIED_STATUSES, orderStatusText, type NotifiedStatus } from './mail-templates.js';
+import type { FollowedShopNews, PriceDrop, Text3 } from './inbox.js';
 import { formatDate, formatDzd } from './marketplace-notifier.js';
 
 type Locale = 'fr' | 'ar' | 'en';
@@ -167,6 +168,8 @@ const copy = {
     statusTitle: 'Votre commande',
     backInStock: 'De retour en stock',
     newFrom: (shop: string) => `Nouveauté chez ${shop}`,
+    priceDrop: 'Baisse de prix',
+    dzd: 'DA',
     cartTitle: 'Votre panier vous attend',
     cart: (n: number) =>
       n === 1
@@ -181,6 +184,8 @@ const copy = {
     statusTitle: 'طلبك',
     backInStock: 'عاد إلى المخزون',
     newFrom: (shop: string) => `جديد لدى ${shop}`,
+    priceDrop: 'انخفاض السعر',
+    dzd: 'دج',
     cartTitle: 'سلّتك في انتظارك',
     cart: (n: number) => (n === 1 ? 'منتج واحد ما زال في سلّتك.' : `${n} منتجات ما زالت في سلّتك.`),
     status: (seller: string, text: string) => `البائع «${seller}» ${text}.`,
@@ -193,6 +198,8 @@ const copy = {
     statusTitle: 'Your order',
     backInStock: 'Back in stock',
     newFrom: (shop: string) => `New at ${shop}`,
+    priceDrop: 'Price drop',
+    dzd: 'DZD',
     cartTitle: 'Your cart is waiting',
     cart: (n: number) =>
       n === 1 ? '1 item is still in your cart.' : `${n} items are still in your cart.`,
@@ -265,45 +272,65 @@ export class PushNotifier {
   }
 
   /**
-   * A followed shop put a new product online (owner, 2026-12-18): one notification per follower's
-   * phone, at most one a day per shop (each follow is claimed before sending), opening it.
+   * A followed shop put a new product online (owner, 2026-12-18): one notification per phone of
+   * the followers the inbox claimed (at most one a day per shop), opening it.
    */
-  public async newFromFollowedShop(offerId: string): Promise<void> {
+  public async newFromFollowedShop(news: FollowedShopNews | null): Promise<void> {
+    if (!news) return;
+    await this.toCustomers(news.customerIds, (locale) => ({
+      title: copy[locale].newFrom(news.shop),
+      body: news.title[locale],
+      path: `/product/${news.slug}`,
+    }));
+  }
+
+  /** A product of the client's list costs less (owner, 2026-12-18), opening it. */
+  public async priceDrops(drops: readonly PriceDrop[]): Promise<void> {
+    for (const drop of drops)
+      await this.toCustomers([drop.customerId], (locale) => ({
+        title: copy[locale].priceDrop,
+        body: `${drop.title[locale]} · ${formatDzd(drop.nowMinor)} ${copy[locale].dzd}`,
+        path: `/product/${drop.slug}`,
+      }));
+  }
+
+  /** An Atlas DZ announcement (owner, 2026-12-18): every client phone. */
+  public async announcement(title: Text3, body: Text3, path: string | null): Promise<void> {
     await this.safely(async () => {
-      const devices = await this.pool.query<{
-        token: string;
-        locale: string;
-        shop: string;
-        slug: string;
-        fr: string;
-        ar: string;
-        en: string | null;
-      }>(
-        `WITH offer AS (
-           SELECT o.seller_id, p.slug, p.title_fr, p.title_ar, p.title_en, s.name AS shop
-           FROM offers.offers o JOIN catalog.products p ON p.id = o.product_id
-           JOIN sellers.sellers s ON s.id = o.seller_id
-           WHERE o.id = $1 AND o.status = 'APPROVED' AND s.status = 'APPROVED'
-             AND o.created_at > clock_timestamp() - interval '7 days'),
-         claimed AS (
-           UPDATE commerce.shop_follows sf SET pushed_at = clock_timestamp() FROM offer
-           WHERE sf.seller_id = offer.seller_id
-             AND (sf.pushed_at IS NULL OR sf.pushed_at < clock_timestamp() - interval '1 day')
-           RETURNING sf.customer_id)
-         SELECT d.token, d.locale, offer.shop, offer.slug, offer.title_fr AS fr,
-           offer.title_ar AS ar, offer.title_en AS en
-         FROM claimed JOIN identity.push_devices d ON d.user_id = claimed.customer_id
-         ${LIVE_DEVICE} CROSS JOIN offer
+      const devices = await this.pool.query<{ token: string; locale: string }>(
+        `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
          WHERE f.actor_type = 'customer'`,
-        [offerId],
       );
       return devices.rows.map((device) => {
         const locale = asLocale(device.locale);
         return {
           to: device.token,
-          title: copy[locale].newFrom(device.shop),
-          body: titleIn({ fr: device.fr, ar: device.ar, en: device.en ?? undefined }, locale),
-          data: { path: `/product/${device.slug}` },
+          title: title[locale],
+          body: body[locale],
+          data: { path: path ?? '/' },
+        };
+      });
+    });
+  }
+
+  private async toCustomers(
+    customerIds: readonly string[],
+    build: (locale: Locale) => { title: string; body: string; path: string },
+  ): Promise<void> {
+    if (customerIds.length === 0) return;
+    await this.safely(async () => {
+      const devices = await this.pool.query<{ token: string; locale: string }>(
+        `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
+         WHERE d.user_id = ANY($1::uuid[]) AND f.actor_type = 'customer'`,
+        [customerIds],
+      );
+      return devices.rows.map((device) => {
+        const message = build(asLocale(device.locale));
+        return {
+          to: device.token,
+          title: message.title,
+          body: message.body,
+          data: { path: message.path },
         };
       });
     });

@@ -2358,6 +2358,8 @@ export class PasswordIdentityRepository {
       await client.query('DELETE FROM commerce.wishlists WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM commerce.shop_follows WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM commerce.cart_reminder_optouts WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM commerce.customer_inbox WHERE customer_id = $1', [userId]);
+      await client.query('DELETE FROM commerce.price_marks WHERE customer_id = $1', [userId]);
       // Questions are the customer's own words too: they leave with the account.
       await client.query('DELETE FROM catalog.product_questions WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM catalog.product_reports WHERE reporter_id = $1', [userId]);

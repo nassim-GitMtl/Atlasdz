@@ -782,3 +782,33 @@ export const getSellerPerformance = (token: string, sellerId?: string) =>
     z.object({ days: z.number(), items: Performance.array() }),
     token,
   );
+
+const Words3 = z.object({ fr: z.string(), ar: z.string(), en: z.string() });
+/** Atlas DZ announcements to every client (owner, 2026-12-18): the latest 20. */
+export const getAnnouncements = (token: string) =>
+  call(
+    '/api/v1/admin/announcements',
+    z.object({
+      items: z.array(
+        z.object({
+          id: z.string(),
+          title: Words3,
+          body: Words3,
+          path: z.string().nullable(),
+          recipients: z.number(),
+          createdAt: z.string(),
+        }),
+      ),
+    }),
+    token,
+  );
+export const sendAnnouncement = (
+  token: string,
+  input: { title: z.infer<typeof Words3>; body: z.infer<typeof Words3>; path: string | null },
+) =>
+  call(
+    '/api/v1/admin/announcements',
+    z.object({ id: z.string(), recipients: z.number() }),
+    token,
+    input,
+  );

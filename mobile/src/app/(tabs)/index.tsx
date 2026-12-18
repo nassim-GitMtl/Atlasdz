@@ -27,10 +27,10 @@ import { imageUri } from '@/lib/config';
 import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
-import { fontFor } from '@/lib/fonts';
+import { NotificationBell } from '@/components/notification-center';
 import { say } from '@/lib/notification-copy';
 import { colors, gap } from '@/lib/theme';
-import type { CatalogCategoryList, CatalogProduct, CatalogProductList, Locale } from '@/lib/types';
+import type { CatalogCategoryList, CatalogProduct, CatalogProductList } from '@/lib/types';
 import { usePaged } from '@/lib/use-paged';
 import { useRequest } from '@/lib/use-request';
 
@@ -41,15 +41,8 @@ const SERVER_SORT: Record<SortMode, string> = {
 };
 type ProductPage = CatalogProductList & { readonly nextCursor: string | null };
 
-/** Language switch on the home screen: short label, full name for screen readers. */
-const LANGUAGES: readonly (readonly [Locale, string, string])[] = [
-  ['fr', 'FR', 'Français'],
-  ['ar', 'ع', 'العربية'],
-  ['en', 'EN', 'English'],
-];
-
 export default function HomeScreen() {
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
   const library = useLibrary();
   // Recently viewed products with today's prices (never a price stored on the phone).
@@ -134,31 +127,8 @@ export default function HomeScreen() {
             <Image source={require('../../../assets/mark.png')} style={styles.mark} />
             <Text style={styles.wordmark}>atlas dz</Text>
           </View>
-          <View style={styles.languages} accessibilityRole="radiogroup">
-            {LANGUAGES.map(([code, short, name]) => (
-              <Pressable
-                key={code}
-                accessibilityRole="radio"
-                accessibilityLabel={name}
-                accessibilityLanguage={code}
-                accessibilityState={{ checked: locale === code }}
-                // react-native-web does not map `checked` to aria-checked for radios.
-                aria-checked={locale === code}
-                onPress={() => void setLocale(code)}
-                style={[styles.language, locale === code && styles.languageActive]}
-              >
-                <Text
-                  style={[
-                    styles.languageText,
-                    locale === code && styles.languageTextActive,
-                    { fontFamily: fontFor(800, code === 'ar') },
-                  ]}
-                >
-                  {short}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          {/* The bell replaces the language switch, now in Account (owner, 2026-12-18). */}
+          <NotificationBell />
         </View>
         <View style={styles.search}>
           <TextInput
@@ -459,24 +429,6 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mark: { width: 34, height: 30, resizeMode: 'contain' },
   wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
-  languages: {
-    flexDirection: 'row',
-    gap: 2,
-    padding: 2,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  language: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  languageActive: { backgroundColor: '#fff' },
-  languageText: { fontSize: 14, color: '#d6dcec' },
-  languageTextActive: { color: colors.navy },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   flashHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flashMore: { fontSize: 14, fontWeight: '800', color: colors.primary },

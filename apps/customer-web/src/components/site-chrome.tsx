@@ -41,8 +41,9 @@ import { SearchSuggest } from './search-suggest';
 import { InstallApp } from './pwa';
 import { LEGAL_PAGES, legalTitles } from '@/lib/legal-content';
 import { getCart, customerToken } from '@/lib/cart-api';
-import { getAccountLocation, listNotifications } from '@/lib/orders-api';
+import { getAccountLocation, listInbox, listNotifications } from '@/lib/orders-api';
 import { MarkAllRead, NotificationBell } from './notification-bell';
+import { InboxRow } from './inbox-row';
 import { NotificationRow } from './notification-row';
 import { readGuestCart } from '@/lib/guest-cart';
 import { getCategories } from '@/lib/catalog-api';
@@ -149,33 +150,47 @@ async function cartCount(): Promise<number> {
 async function HeaderBell({ locale, label }: { readonly locale: Locale; readonly label: string }) {
   const token = await customerToken();
   if (!token) return null;
-  const page = await listNotifications(token).catch(() => null);
-  if (!page) return null;
-  const latest = page.items.slice(0, 6);
+  const [page, inbox] = await Promise.all([
+    listNotifications(token).catch(() => null),
+    listInbox(token).catch(() => null),
+  ]);
+  if (!page && !inbox) return null;
+  // Order updates and the other notifications (owner, 2026-12-18), newest first.
+  const latest = [
+    ...(page?.items ?? []).map((item) => ({ at: item.occurredAt, order: item, inbox: null })),
+    ...(inbox?.items ?? []).map((item) => ({ at: item.createdAt, order: null, inbox: item })),
+  ]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, 8);
+  const unread = (page?.unreadCount ?? 0) + (inbox?.unreadCount ?? 0);
   return (
-    <NotificationBell label={label} count={page.unreadCount}>
+    <NotificationBell label={label} count={unread}>
       <div className="bell-panel__head">
         <strong>{label}</strong>
-        {page.unreadCount > 0 && <MarkAllRead locale={locale} />}
+        {unread > 0 && <MarkAllRead locale={locale} />}
       </div>
       {latest.length === 0 ? (
         <p className="bell-panel__empty">
           {lang(
             locale,
-            'Les nouvelles de vos commandes apparaîtront ici.',
-            'ستظهر هنا مستجدات طلباتك.',
-            'News about your orders will show here.',
+            'Vos notifications apparaîtront ici.',
+            'ستظهر إشعاراتك هنا.',
+            'Your notifications will show here.',
           )}
         </p>
       ) : (
         <div className="bell-panel__list">
-          {latest.map((item) => (
-            <NotificationRow
-              key={`${item.sellerOrderId}:${item.version}`}
-              item={item}
-              locale={locale}
-            />
-          ))}
+          {latest.map((entry) =>
+            entry.order ? (
+              <NotificationRow
+                key={`${entry.order.sellerOrderId}:${entry.order.version}`}
+                item={entry.order}
+                locale={locale}
+              />
+            ) : entry.inbox ? (
+              <InboxRow key={entry.inbox.id} item={entry.inbox} locale={locale} />
+            ) : null,
+          )}
         </div>
       )}
       <Link className="bell-panel__all" href={localizedHref('/notifications', locale)}>

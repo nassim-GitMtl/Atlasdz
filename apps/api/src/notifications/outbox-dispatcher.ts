@@ -5,6 +5,7 @@ import type { WhatsAppNotifier } from './whatsapp.js';
 import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 
+import { CustomerInbox } from './inbox.js';
 import type { MarketplaceNotifier } from './marketplace-notifier.js';
 import type { PushNotifier } from './push.js';
 
@@ -30,6 +31,7 @@ export const CART_REMINDER_AFTER_HOURS = 24;
 export class OutboxDispatcher {
   private readonly queue: PostgresOutboxQueue;
   private readonly stockAlerts: PostgresStockAlertRepository;
+  private readonly inbox: CustomerInbox;
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | undefined;
 
@@ -42,6 +44,7 @@ export class OutboxDispatcher {
     private readonly whatsapp: WhatsAppNotifier | null = null,
   ) {
     this.stockAlerts = new PostgresStockAlertRepository(pool);
+    this.inbox = new CustomerInbox(pool, logger);
     this.queue = new PostgresOutboxQueue(pool, 'atlas-api-dispatcher', {
       maxAttempts: 8,
       leaseMs: 30_000,
@@ -73,12 +76,15 @@ export class OutboxDispatcher {
    */
   private async backInStock(claim: OutboxClaim): Promise<void> {
     const { offerId } = claim.data;
-    if ((this.notifier === null && this.push === null) || typeof offerId !== 'string') return;
+    if (typeof offerId !== 'string') return;
     for (const alert of await this.stockAlerts.dueForOffer(offerId)) {
       await this.notifier?.backInStock(alert.customerId, alert);
-      // Closed before the phone notification (which never fails), so a retry never repeats it.
-      if (await this.stockAlerts.markNotified(alert.id))
+      // Closed before the in-app and phone notifications (which never fail), so a retry never
+      // repeats them.
+      if (await this.stockAlerts.markNotified(alert.id)) {
+        await this.inbox.backInStock(alert.customerId, alert);
         await this.push?.backInStock(alert.customerId, alert);
+      }
     }
   }
 
@@ -179,9 +185,20 @@ export class OutboxDispatcher {
     }
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.updated')
       await this.backInStock(claim);
-    // Followers hear of a followed shop's new product (owner, 2026-12-18).
-    if (claim.eventType === 'offer.activated' && typeof claim.data.offerId === 'string')
-      await this.push?.newFromFollowedShop(claim.data.offerId);
+    // Followers hear of a followed shop's new product; lists of a lower price (owner, 2026-12-18).
+    // (The inbox is written first: `push?.` would skip evaluating its argument.)
+    const { offerId } = claim.data;
+    if (claim.eventType === 'offer.activated' && typeof offerId === 'string') {
+      const news = await this.inbox.newFromFollowedShop(offerId);
+      await this.push?.newFromFollowedShop(news);
+    }
+    if (
+      (claim.eventType === 'offer.activated' || claim.eventType === 'offer.updated') &&
+      typeof offerId === 'string'
+    ) {
+      const drops = await this.inbox.priceDrops(offerId);
+      await this.push?.priceDrops(drops);
+    }
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.rejected') {
       await this.offerDecision(claim);
       return;
@@ -328,7 +345,6 @@ export class OutboxDispatcher {
    * claimed first and released if the e-mail fails; the phone notification never fails it.
    */
   public async cartReminders(afterHours = CART_REMINDER_AFTER_HOURS): Promise<number> {
-    if (this.notifier === null && this.push === null) return 0;
     const due = await this.pool.query<{
       customer_id: string;
       previous: Date | null;
@@ -370,6 +386,7 @@ export class OutboxDispatcher {
         this.logger.warn({ code: 'CART_REMINDER_FAILED' }, 'cart reminder failed; will retry');
         continue;
       }
+      await this.inbox.cartReminder(row.customer_id, row.items);
       await this.push?.cartReminder(row.customer_id, row.items);
       sent += 1;
     }

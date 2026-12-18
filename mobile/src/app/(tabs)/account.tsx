@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useNotificationCenter } from '@/components/notification-center';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Card, Empty, ListRow, Notice, Screen, text } from '@/components/ui';
@@ -13,7 +14,7 @@ import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { phoneOfAccountEmail } from '@/lib/account-phone';
 import { colors } from '@/lib/theme';
-import type { Locale, NotificationPage, PhoneStatus } from '@/lib/types';
+import type { Locale, PhoneStatus } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 
 export default function AccountScreen() {
@@ -23,9 +24,8 @@ export default function AccountScreen() {
   const phone = useRequest(signedIn ? 'phone' : null, () =>
     session.request<PhoneStatus>('/api/v1/account/phone'),
   );
-  const notifications = useRequest(signedIn ? 'notification-count' : null, () =>
-    session.request<NotificationPage>('/api/v1/notifications'),
-  );
+  // Notifications open as a popup (owner, 2026-12-18), as from the bell.
+  const notifications = useNotificationCenter();
   // WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default.
   const whatsapp = useRequest(signedIn ? 'whatsapp' : null, () =>
     session.request<{ optedIn: boolean }>('/api/v1/account/whatsapp'),
@@ -54,13 +54,11 @@ export default function AccountScreen() {
   };
   const { refreshAccount } = session;
   const reloadPhone = phone.reload;
-  const reloadNotifications = notifications.reload;
   useFocusEffect(
     useCallback(() => {
       void refreshAccount();
       void reloadPhone();
-      void reloadNotifications();
-    }, [refreshAccount, reloadPhone, reloadNotifications]),
+    }, [refreshAccount, reloadPhone]),
   );
   const [resent, setResent] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -160,8 +158,8 @@ export default function AccountScreen() {
           <ListRow
             icon="notifications-outline"
             label={t.account.notifications}
-            badge={notifications.data?.unreadCount}
-            onPress={() => router.push('/notifications')}
+            badge={notifications.unread}
+            onPress={notifications.open}
           />
           <ListRow
             icon="location-outline"

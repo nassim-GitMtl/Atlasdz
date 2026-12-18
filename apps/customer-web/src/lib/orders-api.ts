@@ -179,6 +179,32 @@ export const listNotifications = (
   if (options.unread) query.set('unread', '1');
   return request(`/api/v1/notifications?${query.toString()}`, NotificationPageSchema, token);
 };
+const Words = z.object({ fr: z.string(), ar: z.string(), en: z.string().optional() });
+/** The other notifications (owner, 2026-12-18): messages, reminders, price drops, announcements. */
+export const InboxItemSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(['MESSAGE', 'CART', 'BACK_IN_STOCK', 'NEW_FROM_SHOP', 'PRICE_DROP', 'ANNOUNCEMENT']),
+  title: Words,
+  body: Words,
+  path: z.string().nullable(),
+  createdAt: z.string(),
+  readAt: z.string().nullable(),
+});
+export type InboxItem = z.infer<typeof InboxItemSchema>;
+export const listInbox = (token: string) =>
+  request(
+    '/api/v1/inbox',
+    z.object({
+      items: z.array(InboxItemSchema),
+      unreadCount: z.number(),
+      nextCursor: z.string().nullable(),
+    }),
+    token,
+  );
+export const readInboxItem = (token: string, id: string) =>
+  request('/api/v1/inbox/read', z.object({ read: z.boolean() }), token, { id });
+export const readAllInbox = (token: string) =>
+  request('/api/v1/inbox/read-all', z.object({ marked: z.number() }), token, {});
 export const readAllNotifications = (token: string) =>
   request('/api/v1/notifications/read-all', NotificationReadAllResultSchema, token, {});
 export const readNotification = (token: string, input: NotificationReadInput) =>

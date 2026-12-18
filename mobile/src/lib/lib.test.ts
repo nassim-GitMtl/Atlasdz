@@ -174,6 +174,14 @@ it('a notification opens only an order screen', () => {
   assert.equal(notificationPath({ path: '/product/robe-kabyle-2' }), '/product/robe-kabyle-2');
   assert.equal(notificationPath({ path: '/product/../admin' }), null);
   assert.equal(notificationPath({ path: '/cart/x' }), null);
+  assert.equal(notificationPath({ path: `/messages/${id}` }), `/messages/${id}`);
+  assert.equal(
+    notificationPath({ path: `/messages/chat?thread=${id}` }),
+    `/messages/chat?thread=${id}`,
+  );
+  assert.equal(notificationPath({ path: `/messages/chat?thread=${id}&x=1` }), null);
+  assert.equal(notificationPath({ path: '/store/atlas-shop' }), '/store/atlas-shop');
+  assert.equal(notificationPath({ path: '/flash' }), '/flash');
   for (const data of [
     { path: 'https://evil.example/order/1' },
     { path: `/order/${id}/../../account` },

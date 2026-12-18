@@ -29,6 +29,7 @@ import {
   giftPromotion,
   setSellerTerms,
   decideAdTopup,
+  sendAnnouncement,
   stopPromotion,
   adjustSellerCredit,
   savePlaceLimits,
@@ -840,4 +841,15 @@ export async function adminProductPhotoAction(_s: AdminState, form: FormData): P
   } else return { error: 'invalid' };
   revalidatePath('/moderation/products', 'layout');
   return result;
+}
+
+/** Admin › Annonces: a message to every client, in the app and on their phones. */
+export async function sendAnnouncementAction(_s: AdminState, form: FormData) {
+  return run((token) =>
+    sendAnnouncement(token, {
+      title: { fr: str(form, 'titleFr'), ar: str(form, 'titleAr'), en: str(form, 'titleEn') },
+      body: { fr: str(form, 'bodyFr'), ar: str(form, 'bodyAr'), en: str(form, 'bodyEn') },
+      path: str(form, 'path') || null,
+    }),
+  );
 }

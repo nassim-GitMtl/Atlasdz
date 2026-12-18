@@ -1,13 +1,14 @@
 import type { OrderNotification } from '@atlas/contracts';
 import Link from 'next/link';
 import { MarkAllRead } from '@/components/notification-bell';
+import { InboxRow } from '@/components/inbox-row';
 import { NotificationRow } from '@/components/notification-row';
 import { OrderError } from '@/components/order-summary';
 import { SiteChrome } from '@/components/site-chrome';
 import { customerToken } from '@/lib/cart-api';
 import { lang, localizedHref, resolveLocale, type Locale, type SearchParams } from '@/lib/i18n';
 import { dayLabel } from '@/lib/notification-copy';
-import { listNotifications, OrderApiError } from '@/lib/orders-api';
+import { listInbox, listNotifications, OrderApiError } from '@/lib/orders-api';
 
 const pageHref = (locale: Locale, unread: boolean, cursor?: string) =>
   `${localizedHref('/notifications', locale)}${unread ? '&view=unread' : ''}${
@@ -33,6 +34,13 @@ export default async function Notifications({
         .then((data) => ({ data, error: undefined }))
         .catch((error: unknown) => ({ data: undefined, error }))
     : { data: undefined, error: new OrderApiError('auth') };
+  // Messages, reminders, price drops and announcements (owner, 2026-12-18), on the first page.
+  const inbox =
+    token && !cursor
+      ? await listInbox(token)
+          .then((data) => data.items.filter((item) => !unread || !item.readAt))
+          .catch(() => [])
+      : [];
   const days: { label: string; items: OrderNotification[] }[] = [];
   for (const item of result.data?.items ?? []) {
     const label = dayLabel(item.occurredAt, locale);
@@ -49,13 +57,15 @@ export default async function Notifications({
             <p>
               {lang(
                 locale,
-                'Les nouvelles de vos commandes. Touchez une ligne pour ouvrir la commande.',
-                'مستجدات طلباتك. اضغط على سطر لفتح الطلب.',
-                'News about your orders. Tap a line to open the order.',
+                'Vos commandes, messages et nouveautés. Touchez une ligne pour l’ouvrir.',
+                'طلباتك ورسائلك ومستجداتك. اضغط على سطر لفتحه.',
+                'Your orders, messages and news. Tap a line to open it.',
               )}
             </p>
           </div>
-          {result.data && result.data.unreadCount > 0 && <MarkAllRead locale={locale} />}
+          {result.data && (result.data.unreadCount > 0 || inbox.some((item) => !item.readAt)) && (
+            <MarkAllRead locale={locale} />
+          )}
         </div>
         {result.data ? (
           <div className="note-feed">
@@ -71,7 +81,17 @@ export default async function Notifications({
                 <span className="note-count">{result.data.unreadCount}</span>
               </Link>
             </nav>
-            {days.length === 0 ? (
+            {inbox.length > 0 && (
+              <div className="note-day">
+                <h2 className="note-day__label">
+                  {lang(locale, 'Messages et nouveautés', 'رسائل ومستجدات', 'Messages and news')}
+                </h2>
+                {inbox.map((item) => (
+                  <InboxRow key={item.id} item={item} locale={locale} />
+                ))}
+              </div>
+            )}
+            {days.length === 0 && inbox.length === 0 ? (
               <p className="note-empty">
                 {unread
                   ? lang(locale, 'Tout est à jour.', 'كل شيء محدَّث.', 'You are all caught up.')

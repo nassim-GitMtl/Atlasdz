@@ -101,6 +101,7 @@ const STAFF_ACCESS: Record<string, string> = {
   '/admin/categories': 'admin.catalog.view',
   '/admin/audit': 'admin.audit.view',
   '/admin/whatsapp': 'admin.orders.view',
+  '/admin/announcements': 'staff.manage',
 };
 
 const groups = {
@@ -383,6 +384,11 @@ export async function Shell({
         { path: '/admin/questions', label: g.questions, Icon: ChatCircleText },
         { path: '/admin/reviews', label: g.reviews, Icon: Star },
         { path: '/admin/whatsapp', label: 'WhatsApp', Icon: WhatsappLogo },
+        {
+          path: '/admin/announcements',
+          label: lang(locale, 'Annonces', 'الإعلانات', 'Announcements'),
+          Icon: Megaphone,
+        },
       ],
     },
     {
