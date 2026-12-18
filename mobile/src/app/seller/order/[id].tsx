@@ -80,7 +80,6 @@ export default function SellerOrderScreen() {
   // Confirming a reported delivery: the shop ticks that it checked it (owner, 2026-12-11).
   const [verified, setVerified] = useState(false);
   // The client confirmed by phone / WhatsApp, ticked by the shop (owner, 2026-12-12).
-  const [clientSaid, setClientSaid] = useState(false);
   // The courier picked at acceptance (owner, 2026-12-12): the shop's default first.
   const carriers = useRequest('seller-carriers', () =>
     session.request<SellerCarriers>('/api/v1/seller/delivery/carriers'),
@@ -165,12 +164,13 @@ export default function SellerOrderScreen() {
     return { kind: 'SHOP' };
   }
 
-  async function recordClientConfirmation(data: SellerOrder) {
+  async function recordClientConfirmation(data: SellerOrder, channel: 'PHONE' | 'WHATSAPP') {
     setBusy(true);
     setFailure(null);
     try {
-      await session.request(`/api/v1/seller/orders/${data.id}/customer-confirmed`, { body: {} });
-      setClientSaid(false);
+      await session.request(`/api/v1/seller/orders/${data.id}/customer-confirmed`, {
+        body: { channel },
+      });
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -513,8 +513,8 @@ export default function SellerOrderScreen() {
             <>
               {next === 'ACCEPT' &&
               data.customerConfirmation &&
-              (data.customerConfirmation.confirmedAt === null ||
-                data.customerConfirmation.disowned) ? (
+              (!data.customerConfirmation.shopConfirmedAt || data.customerConfirmation.disowned) ? (
+                // The shop calls or writes, then records it; only then « Accepter » (2026-12-18).
                 <Card>
                   {data.customerConfirmation.disowned ? (
                     <Notice tone="error">
@@ -528,30 +528,54 @@ export default function SellerOrderScreen() {
                     <>
                       <Notice>
                         {words(
-                          `En attente de la confirmation du client. Sans confirmation, la commande est annulée le ${formatDate(data.acceptanceDeadline, locale)}.`,
-                          `في انتظار تأكيد الزبون. بدون تأكيد، يُلغى الطلب في ${formatDate(data.acceptanceDeadline, locale)}.`,
-                          `Waiting for the client's confirmation. Without it, the order is cancelled on ${formatDate(data.acceptanceDeadline, locale)}.`,
+                          'Confirmez la commande avec le client (appel ou WhatsApp ci-dessus) avant de l’accepter.',
+                          'أكّد الطلب مع الزبون (اتصال أو واتساب أعلاه) قبل قبوله.',
+                          'Confirm the order with the client (call or WhatsApp above) before accepting it.',
                         )}
+                        {data.customerConfirmation.confirmedAt
+                          ? ' ' +
+                            words(
+                              'Le client a cliqué « Oui » sur le site : appelez-le pour vérifier.',
+                              'نقر الزبون «نعم» على الموقع: اتصل به للتحقق.',
+                              'The client clicked “Yes” on the site: call them to check.',
+                            )
+                          : ''}
                       </Notice>
-                      <Checkbox
-                        checked={clientSaid}
+                      <Button
                         label={words(
-                          'Le client m’a confirmé la commande par téléphone / WhatsApp',
-                          'أكّد لي الزبون الطلب عبر الهاتف / واتساب',
-                          'The client confirmed the order to me by phone / WhatsApp',
+                          'Confirmée par téléphone',
+                          'مؤكَّد هاتفيًا',
+                          'Confirmed by phone',
                         )}
-                        onToggle={() => setClientSaid((now) => !now)}
+                        busy={busy}
+                        onPress={() => void recordClientConfirmation(data, 'PHONE')}
                       />
                       <Button
                         label={words(
-                          'Enregistrer la confirmation',
-                          'تسجيل التأكيد',
-                          'Record the confirmation',
+                          'Confirmée par WhatsApp',
+                          'مؤكَّد عبر واتساب',
+                          'Confirmed on WhatsApp',
                         )}
                         busy={busy}
-                        disabled={!clientSaid}
-                        onPress={() => void recordClientConfirmation(data)}
+                        onPress={() => void recordClientConfirmation(data, 'WHATSAPP')}
                       />
+                      <Button
+                        label={words(
+                          '🔒 Accepter — après confirmation',
+                          '🔒 قبول — بعد التأكيد',
+                          '🔒 Accept — after confirmation',
+                        )}
+                        variant="secondary"
+                        disabled
+                        onPress={() => undefined}
+                      />
+                      <Text style={styles.muted}>
+                        {words(
+                          `Annulée automatiquement le ${formatDate(data.acceptanceDeadline, locale)} sans confirmation.`,
+                          `يُلغى تلقائيًا في ${formatDate(data.acceptanceDeadline, locale)} دون تأكيد.`,
+                          `Cancelled automatically on ${formatDate(data.acceptanceDeadline, locale)} without confirmation.`,
+                        )}
+                      </Text>
                     </>
                   )}
                 </Card>
@@ -585,4 +609,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1 },
   warn: { color: colors.danger, fontWeight: '700' },
+  muted: { color: colors.muted },
 });

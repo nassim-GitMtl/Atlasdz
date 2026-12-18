@@ -2,6 +2,8 @@
 import { useActionState, useState } from 'react';
 import type { CarrierChoice, SellerCarriers, SellerOrder } from '@atlas/contracts';
 import { customerConfirmedAction, processOrderAction } from '@/app/orders/actions';
+import { addOrderNoteAction } from '@/app/actions';
+import { whatsappLink } from '@/lib/whatsapp';
 import { copy, href, intlLocale, lang, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
@@ -37,11 +39,11 @@ export function ProcessOrderForm({
   const t = orderText(locale, live);
   const next = orderNextStep(order.status);
   if (next === 'DONE' || next === 'CLOSED') return null;
-  // No « Accepter » before the client confirmed (owner, 2026-12-12).
+  // No « Accepter » before the shop confirmed with the client (owner, 2026-12-18).
   const waiting =
     next === 'ACCEPT' &&
     order.customerConfirmation !== undefined &&
-    (order.customerConfirmation.confirmedAt === null || order.customerConfirmation.disowned);
+    (!order.customerConfirmation.shopConfirmedAt || order.customerConfirmation.disowned);
   if (waiting && order.customerConfirmation)
     return <CustomerConfirmation order={order} locale={locale} />;
   return (
@@ -93,6 +95,7 @@ export function ProcessOrderForm({
           />
         </>
       )}
+      {next === 'ACCEPT' && <ShopConfirmed order={order} locale={locale} />}
       {next === 'ACCEPT' && carriers && <CarrierPicker carriers={carriers} locale={locale} />}
       {next === 'CONFIRM_DELIVERY' && (
         <>
@@ -129,7 +132,10 @@ export function ProcessOrderForm({
   );
 }
 
-/** Waiting for the client's confirmation: the shop can record a phone/WhatsApp confirmation. */
+/**
+ * Before « Accepter » (owner, 2026-12-18): the shop calls or writes to the client, then records
+ * « Confirmée par téléphone / WhatsApp ». The client's own click is only a hint.
+ */
 function CustomerConfirmation({
   order,
   locale,
@@ -138,6 +144,7 @@ function CustomerConfirmation({
   readonly locale: Locale;
 }) {
   const [state, action, pending] = useActionState(customerConfirmedAction, {});
+  const [noteState, noteAction, notePending] = useActionState(addOrderNoteAction, {});
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
   if (order.customerConfirmation?.disowned)
     return (
@@ -158,56 +165,173 @@ function CustomerConfirmation({
         </p>
       </div>
     );
-  const until = new Intl.DateTimeFormat(intlLocale(locale), {
-    weekday: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Africa/Algiers',
-  }).format(new Date(order.acceptanceDeadline));
+  const time = (iso: string, withDay: boolean) =>
+    new Intl.DateTimeFormat(intlLocale(locale), {
+      ...(withDay ? { weekday: 'long' as const } : {}),
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Africa/Algiers',
+    }).format(new Date(iso));
+  const until = time(order.acceptanceDeadline, true);
+  const clientAt = order.customerConfirmation?.confirmedAt ?? null;
+  const phone = order.deliveryContact?.phone ?? null;
+  const busy = pending || notePending;
   return (
     <form action={action} className="order-reject-form customer-confirmation">
       <input name="sellerOrderId" type="hidden" value={order.id} />
-      <p className="notice warning" role="status">
-        <strong>
-          {say(
-            'En attente de la confirmation du client.',
-            'في انتظار تأكيد الزبون.',
-            'Waiting for the client’s confirmation.',
-          )}
-        </strong>{' '}
-        {say(
-          `Vous pourrez accepter dès que le client confirme (lien reçu ou son compte). Sans confirmation, la commande est annulée ${until}.`,
-          `يمكنك القبول بمجرد أن يؤكد الزبون (الرابط أو حسابه). بدون تأكيد، يُلغى الطلب ${until}.`,
-          `You can accept as soon as the client confirms (their link or account). Without it, the order is cancelled ${until}.`,
+      <div className="notice warning" role="status">
+        <p>
+          <strong>
+            {say(
+              'Confirmez la commande avec le client avant de l’accepter.',
+              'أكّد الطلب مع الزبون قبل قبوله.',
+              'Confirm the order with the client before accepting it.',
+            )}
+          </strong>
+        </p>
+        {clientAt && (
+          <p>
+            {say(
+              `Le client a cliqué « Oui » sur le site (${time(clientAt, false)}) : appelez-le pour vérifier.`,
+              `نقر الزبون «نعم» على الموقع (${time(clientAt, false)}): اتصل به للتحقق.`,
+              `The client clicked “Yes” on the site (${time(clientAt, false)}): call them to check.`,
+            )}
+          </p>
         )}
+      </div>
+      {phone && (
+        <p className="confirm-contact">
+          <bdi dir="ltr">{phone}</bdi>
+        </p>
+      )}
+      <p className="review-actions">
+        {phone && (
+          <a className="button secondary small" href={`tel:${phone.replace(/\s/g, '')}`}>
+            {say('Appeler', 'اتصال', 'Call')}
+          </a>
+        )}
+        {(['fr', 'ar'] as const).map((language) => {
+          const link = whatsappLink(order, language);
+          return (
+            link && (
+              <a
+                key={language}
+                className="button secondary small"
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {language === 'fr' ? 'WhatsApp FR' : 'WhatsApp AR'}
+              </a>
+            )
+          );
+        })}
       </p>
-      <p>
-        {say(
-          'Vous l’avez appelé ou écrit sur WhatsApp et il a confirmé ?',
-          'اتصلت به أو راسلته على واتساب وأكّد؟',
-          'You called or messaged them on WhatsApp and they confirmed?',
-        )}
-      </p>
-      <label className="check-line">
-        <input type="checkbox" name="confirmed" value="yes" required />
-        {say(
-          'Le client m’a confirmé la commande par téléphone / WhatsApp',
-          'أكّد لي الزبون الطلب عبر الهاتف / واتساب',
-          'The client confirmed the order to me by phone / WhatsApp',
-        )}
+      <label htmlFor="confirm-note">
+        {say('Note (facultative)', 'ملاحظة (اختيارية)', 'Note (optional)')}
       </label>
-      <button className="button" type="submit" disabled={pending}>
-        {say('Enregistrer la confirmation', 'تسجيل التأكيد', 'Record the confirmation')}
-      </button>
+      <textarea id="confirm-note" name="body" rows={2} maxLength={500} />
+      <p className="review-actions">
+        <button className="button small" type="submit" name="channel" value="PHONE" disabled={busy}>
+          {say('Confirmée par téléphone', 'مؤكَّد هاتفيًا', 'Confirmed by phone')}
+        </button>
+        <button
+          className="button small"
+          type="submit"
+          name="channel"
+          value="WHATSAPP"
+          disabled={busy}
+        >
+          {say('Confirmée par WhatsApp', 'مؤكَّد عبر واتساب', 'Confirmed on WhatsApp')}
+        </button>
+      </p>
+      <p className="review-actions">
+        {(['CALL_NO_ANSWER', 'CALL_CALLBACK'] as const).map((kind) => (
+          <button
+            key={kind}
+            className="button secondary small"
+            type="submit"
+            formAction={noteAction}
+            name="kind"
+            value={kind}
+            disabled={busy}
+          >
+            {kind === 'CALL_NO_ANSWER'
+              ? say('Appel sans réponse', 'اتصال دون رد', 'Call not answered')
+              : say('À rappeler', 'إعادة الاتصال', 'Call back')}
+          </button>
+        ))}
+      </p>
+      {noteState.done && !noteState.error && (
+        <p className="muted" role="status">
+          {say(
+            'Noté dans le suivi interne.',
+            'سُجّل في المتابعة الداخلية.',
+            'Saved in the follow-up.',
+          )}
+        </p>
+      )}
       <button className="button" type="button" disabled aria-disabled="true">
-        {say('Accepter (après confirmation)', 'قبول (بعد التأكيد)', 'Accept (after confirmation)')}
+        {say(
+          '🔒 Accepter — après confirmation',
+          '🔒 قبول — بعد التأكيد',
+          '🔒 Accept — after confirmation',
+        )}
       </button>
+      <p className="muted">
+        {say(
+          `Annulée automatiquement ${until} sans confirmation.`,
+          `يُلغى تلقائيًا ${until} دون تأكيد.`,
+          `Cancelled automatically ${until} without confirmation.`,
+        )}
+      </p>
       {state.error && (
         <div className="notice error" role="alert">
           <p>{copy[locale][state.error]}</p>
         </div>
       )}
+      {noteState.error && (
+        <div className="notice error" role="alert">
+          <p>
+            {
+              copy[locale][
+                noteState.error === 'csrf'
+                  ? 'csrf'
+                  : noteState.error === 'unauthorized'
+                    ? 'unauthorized'
+                    : 'unavailable'
+              ]
+            }
+          </p>
+        </div>
+      )}
     </form>
+  );
+}
+
+/** The shop's recorded check, above « Accepter » (owner, 2026-12-18). */
+function ShopConfirmed({
+  order,
+  locale,
+}: {
+  readonly order: SellerOrder;
+  readonly locale: Locale;
+}) {
+  const at = order.customerConfirmation?.shopConfirmedAt;
+  if (!at) return null;
+  const when = new Intl.DateTimeFormat(intlLocale(locale), {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Africa/Algiers',
+  }).format(new Date(at));
+  return (
+    <p className="notice success" role="status">
+      ✓{' '}
+      {order.customerConfirmation?.shopChannel === 'WHATSAPP'
+        ? lang(locale, 'Confirmée par WhatsApp', 'مؤكَّد عبر واتساب', 'Confirmed on WhatsApp')
+        : lang(locale, 'Confirmée par téléphone', 'مؤكَّد هاتفيًا', 'Confirmed by phone')}{' '}
+      · {when}
+    </p>
   );
 }
 

@@ -12,6 +12,7 @@ import {
   type SellerOrder,
   RejectSellerOrderInputSchema,
   ProcessSellerOrderInputSchema,
+  ShopConfirmationInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
 import {
@@ -307,13 +308,24 @@ export class SellerOrdersController {
   private notify(order: SellerOrder): SellerOrder {
     return order;
   }
-  /** The shop records that the client confirmed by phone or WhatsApp (2026-12-12). */
+  /** The shop records how it confirmed with the client: phone or WhatsApp (2026-12-12/18). */
   @Post(':sellerOrderId/customer-confirmed')
   @HttpCode(200)
   @RequirePermission('order.process', { minimumAssurance: 'MFA' })
   @RateLimited('authenticated', 'commerce.seller_order.customer_confirmed')
-  async customerConfirmed(@Req() req: OrderRequest, @Param('sellerOrderId') sellerOrderId: string) {
+  async customerConfirmed(
+    @Req() req: OrderRequest,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Body() body: unknown,
+  ) {
     const actor = seller(req);
+    // Older app versions send {}: a phone confirmation, as their button said.
+    const empty =
+      body === undefined ||
+      body === null ||
+      (typeof body === 'object' && Object.keys(body).length === 0);
+    const input = ShopConfirmationInputSchema.safeParse(empty ? { channel: 'PHONE' } : body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
     return mapped(async () =>
       SellerOrderSchema.parse(
         await this.orders.confirmForCustomer({
@@ -321,6 +333,8 @@ export class SellerOrdersController {
           sellerId: actor.sellerId,
           actorId: actor.userId,
           correlationId: req.correlationId,
+          channel: input.data.channel,
+          ...(input.data.note ? { note: input.data.note } : {}),
         }),
       ),
     );

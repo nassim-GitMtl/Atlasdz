@@ -353,6 +353,12 @@ export const SellerOrderSchema = z
         confirmedAt: IsoTimestampSchema.nullable(),
         by: z.enum(['CUSTOMER', 'SELLER']).nullable(),
         disowned: z.boolean(),
+        /**
+         * The shop's own check (owner, 2026-12-18): « Accepter » opens only once it is set. The
+         * client's answer alone is a hint. Channel null on records made before the rule.
+         */
+        shopConfirmedAt: IsoTimestampSchema.nullable().optional(),
+        shopChannel: z.enum(['PHONE', 'WHATSAPP']).nullable().optional(),
       })
       .strict()
       .optional(),
@@ -422,7 +428,16 @@ export const SELLER_ORDER_NOTE_KINDS = [
   'CALL_NO_ANSWER',
   'CALL_CONFIRMED',
   'CALL_CALLBACK',
+  'WHATSAPP_CONFIRMED',
 ] as const;
+/** How the shop checked the order with the client (owner, 2026-12-18). */
+export const ShopConfirmationInputSchema = z
+  .object({
+    channel: z.enum(['PHONE', 'WHATSAPP']),
+    note: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
+export type ShopConfirmationInput = z.infer<typeof ShopConfirmationInputSchema>;
 export const AddSellerOrderNoteInputSchema = z
   .object({
     kind: z.enum(SELLER_ORDER_NOTE_KINDS),

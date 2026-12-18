@@ -10,7 +10,8 @@ import { errorMessage } from '@/lib/strings';
 import type { SellerOrderNote } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 
-const QUICK = ['CALL_CONFIRMED', 'CALL_NO_ANSWER', 'CALL_CALLBACK'] as const;
+// « Confirmée par téléphone / WhatsApp » is recorded in the order's next step (2026-12-18).
+const QUICK = ['CALL_NO_ANSWER', 'CALL_CALLBACK'] as const;
 
 /** The team's private follow-up on one order (calls, notes); never shown to the buyer. */
 export function OrderNotes({ sellerOrderId }: { readonly sellerOrderId: string }) {

@@ -302,46 +302,52 @@ export default async function OrderDetail({
             ) : (
               <p>{t.contactMissing}</p>
             )}
-            {result.order.deliveryContact && (
-              // The seller's own WhatsApp: the step's message, edited and sent by the seller.
-              <p className="whatsapp-confirm">
-                {(['fr', 'ar'] as const).map((language) => {
-                  const link = result.order ? whatsappLink(result.order, language) : null;
-                  const confirm = result.order?.status === 'AWAITING_SELLER';
-                  // Short labels side by side (approved 2026-12-17); the title says what they do.
-                  const words: readonly [string, string, string] =
-                    language === 'fr'
-                      ? ['WhatsApp FR', 'واتساب FR', 'WhatsApp FR']
-                      : ['WhatsApp AR', 'واتساب AR', 'WhatsApp AR'];
-                  const title: readonly [string, string, string] = confirm
-                    ? [
-                        `Confirmer par WhatsApp (message en ${language === 'fr' ? 'français' : 'arabe'})`,
-                        `التأكيد عبر واتساب (رسالة ${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
-                        `Confirm on WhatsApp (message in ${language === 'fr' ? 'French' : 'Arabic'})`,
-                      ]
-                    : [
-                        `Prévenir le client sur WhatsApp (en ${language === 'fr' ? 'français' : 'arabe'})`,
-                        `إعلام الزبون عبر واتساب (${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
-                        `Tell the customer on WhatsApp (in ${language === 'fr' ? 'French' : 'Arabic'})`,
-                      ];
-                  return (
-                    link && (
-                      <a
-                        key={language}
-                        className="button secondary small"
-                        href={link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={lang(locale, ...title)}
-                        aria-label={lang(locale, ...title)}
-                      >
-                        {lang(locale, ...words)}
-                      </a>
-                    )
-                  );
-                })}
-              </p>
-            )}
+            {result.order.deliveryContact &&
+              // Shown in the confirmation step instead while the shop has not confirmed.
+              !(
+                result.order.status === 'AWAITING_SELLER' &&
+                result.order.customerConfirmation &&
+                !result.order.customerConfirmation.shopConfirmedAt
+              ) && (
+                // The seller's own WhatsApp: the step's message, edited and sent by the seller.
+                <p className="whatsapp-confirm">
+                  {(['fr', 'ar'] as const).map((language) => {
+                    const link = result.order ? whatsappLink(result.order, language) : null;
+                    const confirm = result.order?.status === 'AWAITING_SELLER';
+                    // Short labels side by side (approved 2026-12-17); the title says what they do.
+                    const words: readonly [string, string, string] =
+                      language === 'fr'
+                        ? ['WhatsApp FR', 'واتساب FR', 'WhatsApp FR']
+                        : ['WhatsApp AR', 'واتساب AR', 'WhatsApp AR'];
+                    const title: readonly [string, string, string] = confirm
+                      ? [
+                          `Confirmer par WhatsApp (message en ${language === 'fr' ? 'français' : 'arabe'})`,
+                          `التأكيد عبر واتساب (رسالة ${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
+                          `Confirm on WhatsApp (message in ${language === 'fr' ? 'French' : 'Arabic'})`,
+                        ]
+                      : [
+                          `Prévenir le client sur WhatsApp (en ${language === 'fr' ? 'français' : 'arabe'})`,
+                          `إعلام الزبون عبر واتساب (${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
+                          `Tell the customer on WhatsApp (in ${language === 'fr' ? 'French' : 'Arabic'})`,
+                        ];
+                    return (
+                      link && (
+                        <a
+                          key={language}
+                          className="button secondary small"
+                          href={link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={lang(locale, ...title)}
+                          aria-label={lang(locale, ...title)}
+                        >
+                          {lang(locale, ...words)}
+                        </a>
+                      )
+                    );
+                  })}
+                </p>
+              )}
           </section>
           <dl className="seller-order-totals">
             <div>

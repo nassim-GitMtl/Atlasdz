@@ -158,7 +158,13 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
           WHERE oc.order_id=so.order_id AND oc.answer='CONFIRMED') THEN 'CUSTOMER'
         WHEN EXISTS (SELECT 1 FROM commerce.seller_order_confirmations soc
           WHERE soc.seller_order_id=so.id) THEN 'SELLER' END,
-      'disowned', ${DISOWNED_SQL})) ELSE '{}'::jsonb END
+      'disowned', ${DISOWNED_SQL},
+      -- The shop's own check: the only thing that opens « Accepter » (owner, 2026-12-18).
+      'shopConfirmedAt', (SELECT to_char(soc.confirmed_at AT TIME ZONE 'UTC',
+          'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+        FROM commerce.seller_order_confirmations soc WHERE soc.seller_order_id=so.id),
+      'shopChannel', (SELECT soc.channel FROM commerce.seller_order_confirmations soc
+        WHERE soc.seller_order_id=so.id))) ELSE '{}'::jsonb END
   -- The courier the shop chose at acceptance (owner, 2026-12-12).
   || COALESCE((SELECT jsonb_build_object('carrier', jsonb_build_object('choice', oc.choice,
       'label', oc.label)) FROM commerce.seller_order_carriers oc WHERE oc.seller_order_id=so.id),
@@ -1114,11 +1120,12 @@ export class PostgresOrderRepository {
         new Date(current.acceptanceDeadline).getTime() <= now.getTime()
       )
         throw new OrderWriteError('ORDER_STATE_CONFLICT');
-      // No acceptance before the client confirmed, nor after « Ce n'est pas moi » (2026-12-12).
+      // No acceptance before the shop confirmed with the client by phone or WhatsApp (owner,
+      // 2026-12-18; the client's own click is not enough), nor after « Ce n'est pas moi ».
       if (
         input.command.action === 'ACCEPT' &&
         current.customerConfirmation &&
-        (current.customerConfirmation.confirmedAt === null || current.customerConfirmation.disowned)
+        (!current.customerConfirmation.shopConfirmedAt || current.customerConfirmation.disowned)
       )
         throw new OrderWriteError('CUSTOMER_CONFIRMATION_REQUIRED');
       if (input.command.action === 'SHIP') {
@@ -1229,14 +1236,17 @@ export class PostgresOrderRepository {
     return count;
   }
   /**
-   * The shop records that the client confirmed the order by phone or WhatsApp (2026-12-12):
-   * only on its own order still waiting, placed under the rule, and not disowned by the client.
+   * The shop records that the client confirmed the order by phone or WhatsApp (2026-12-12;
+   * required before « Accepter » since 2026-12-18): only on its own order still waiting, placed
+   * under the rule, and not disowned by the client. Also kept in the team's follow-up.
    */
   async confirmForCustomer(input: {
     sellerOrderId: string;
     sellerId: string;
     actorId: string;
     correlationId: string;
+    channel?: 'PHONE' | 'WHATSAPP';
+    note?: string;
   }): Promise<SellerOrder> {
     UuidSchema.parse(input.sellerOrderId);
     UuidSchema.parse(input.actorId);
@@ -1248,17 +1258,28 @@ export class PostgresOrderRepository {
       );
       const current = await readSellerOrder(client, input.sellerId, input.sellerOrderId);
       if (!current) throw new OrderWriteError('ORDER_NOT_FOUND');
-      if (current.customerConfirmation?.confirmedAt) return current;
+      if (current.customerConfirmation?.shopConfirmedAt) return current;
       if (
         current.status !== 'AWAITING_SELLER' ||
         !current.customerConfirmation ||
         current.customerConfirmation.disowned
       )
         throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      const channel = input.channel ?? 'PHONE';
       await client.query(
-        `INSERT INTO commerce.seller_order_confirmations (seller_order_id, confirmed_by)
-         VALUES ($1, $2) ON CONFLICT (seller_order_id) DO NOTHING`,
-        [current.id, input.actorId],
+        `INSERT INTO commerce.seller_order_confirmations (seller_order_id, confirmed_by, channel)
+         VALUES ($1, $2, $3) ON CONFLICT (seller_order_id) DO NOTHING`,
+        [current.id, input.actorId, channel],
+      );
+      await client.query(
+        `INSERT INTO commerce.seller_order_notes (seller_order_id, author_id, kind, body)
+         VALUES ($1, $2, $3, $4)`,
+        [
+          current.id,
+          input.actorId,
+          channel === 'WHATSAPP' ? 'WHATSAPP_CONFIRMED' : 'CALL_CONFIRMED',
+          input.note?.trim() || null,
+        ],
       );
       await client.query(
         `INSERT INTO platform.audit_events

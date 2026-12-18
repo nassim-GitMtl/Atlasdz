@@ -10,6 +10,12 @@ const kindLabel = (kind: SellerOrderNote['kind'], locale: Locale) =>
     CALL_NO_ANSWER: lang(locale, 'Appel sans réponse', 'اتصال دون رد', 'Call not answered'),
     CALL_CONFIRMED: lang(locale, 'Confirmée par téléphone', 'مؤكَّد هاتفيًا', 'Confirmed by phone'),
     CALL_CALLBACK: lang(locale, 'À rappeler', 'إعادة الاتصال', 'Call back'),
+    WHATSAPP_CONFIRMED: lang(
+      locale,
+      'Confirmée par WhatsApp',
+      'مؤكَّد عبر واتساب',
+      'Confirmed on WhatsApp',
+    ),
   })[kind];
 
 /** The team's private notes on one order, with quick call outcomes. Never shown to the buyer. */
@@ -86,7 +92,7 @@ export function OrderNotes({
           </p>
         )}
         <div className="review-actions">
-          {(['CALL_CONFIRMED', 'CALL_NO_ANSWER', 'CALL_CALLBACK', 'NOTE'] as const).map((kind) => (
+          {(['CALL_NO_ANSWER', 'CALL_CALLBACK', 'NOTE'] as const).map((kind) => (
             <button
               key={kind}
               className={kind === 'NOTE' ? 'button small' : 'button secondary small'}

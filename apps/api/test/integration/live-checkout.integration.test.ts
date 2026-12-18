@@ -2779,6 +2779,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       confirmedAt: null,
       by: null,
       disowned: false,
+      shopConfirmedAt: null,
+      shopChannel: null,
     });
     assert.equal(
       Date.parse(waiting.acceptanceDeadline) - Date.parse(waiting.createdAt),
@@ -2786,10 +2788,33 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     );
     const shopConfirms = `/api/v1/seller/orders/${sellerOrder.id}/customer-confirmed`;
     await http().post(shopConfirms).set(bearer(customer)).send({}).expect(403);
+    await http()
+      .post(shopConfirms)
+      .set(bearer(seller))
+      .send({ channel: 'SMS' })
+      .expect((res) => assert.equal(res.body.code, 'VALIDATION_FAILED'));
+    // Only the shop's own check opens « Accepter » (owner, 2026-12-18): by WhatsApp here.
     const confirmedByShop = (
-      await http().post(shopConfirms).set(bearer(seller)).send({}).expect(200)
+      await http()
+        .post(shopConfirms)
+        .set(bearer(seller))
+        .send({ channel: 'WHATSAPP', note: 'Client joint, adresse vérifiée' })
+        .expect(200)
     ).body;
     assert.equal(confirmedByShop.customerConfirmation.by, 'SELLER');
+    assert.equal(confirmedByShop.customerConfirmation.shopChannel, 'WHATSAPP');
+    assert.ok(confirmedByShop.customerConfirmation.shopConfirmedAt);
+    const notesAfter = (
+      await http()
+        .get(`/api/v1/seller/orders/${sellerOrder.id}/notes`)
+        .set(bearer(seller))
+        .expect(200)
+    ).body.items as { kind: string; body: string | null }[];
+    assert.ok(
+      notesAfter.some(
+        (n) => n.kind === 'WHATSAPP_CONFIRMED' && n.body === 'Client joint, adresse vérifiée',
+      ),
+    );
     assert.ok(confirmedByShop.customerConfirmation.confirmedAt);
     // The shop's usual window now runs from the confirmation.
     assert.ok(

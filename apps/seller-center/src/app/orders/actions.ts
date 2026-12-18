@@ -97,7 +97,7 @@ export async function processOrderAction(
   return {};
 }
 
-/** The shop ticks that the client confirmed by phone or WhatsApp (2026-12-12). */
+/** The shop records « Confirmée par téléphone / WhatsApp » (2026-12-12/18). */
 export async function customerConfirmedAction(
   _state: ActionState,
   form: FormData,
@@ -107,9 +107,14 @@ export async function customerConfirmedAction(
   const token = await accessToken();
   if (!token) return { error: 'unauthorized' };
   const id = UuidSchema.safeParse(form.get('sellerOrderId'));
-  if (!id.success || form.get('confirmed') !== 'yes') return { error: 'invalid' };
+  const channel = form.get('channel');
+  if (!id.success || (channel !== 'PHONE' && channel !== 'WHATSAPP')) return { error: 'invalid' };
+  const note = String(form.get('body') ?? '').trim();
   try {
-    await confirmForCustomer(token, id.data);
+    await confirmForCustomer(token, id.data, {
+      channel,
+      ...(note ? { note: note.slice(0, 500) } : {}),
+    });
   } catch (error) {
     return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
   }

@@ -264,23 +264,13 @@ function OrderList({
                   <span className="badge badge--bad">
                     {lang(locale, 'Client : « pas moi »', 'الزبون: «لست أنا»', 'Client: “not me”')}
                   </span>
-                ) : order.customerConfirmation.confirmedAt === null ? (
+                ) : !order.customerConfirmation.shopConfirmedAt ? (
                   <span className="badge badge--wait">
-                    {lang(
-                      locale,
-                      'À confirmer par le client',
-                      'بانتظار تأكيد الزبون',
-                      'Client to confirm',
-                    )}
+                    {lang(locale, 'À confirmer (appel)', 'للتأكيد (اتصال)', 'To confirm (call)')}
                   </span>
                 ) : (
                   <span className="badge badge--good">
-                    {lang(
-                      locale,
-                      'Confirmée par le client',
-                      'أكّدها الزبون',
-                      'Confirmed by client',
-                    )}
+                    {lang(locale, 'Confirmée', 'مؤكَّد', 'Confirmed')}
                   </span>
                 ))}
             </div>
