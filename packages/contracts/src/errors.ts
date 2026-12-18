@@ -45,6 +45,7 @@ export const SafeErrorCodeSchema = z.enum([
   'VALIDATION_FAILED',
   'RATE_LIMITED',
   'INVALID_CREDENTIALS',
+  'ACCOUNT_LOCKED',
   'ACCOUNT_CONFLICT',
   'EMAIL_NOT_VERIFIED',
   'PHONE_NOT_VERIFIED',
@@ -140,6 +141,11 @@ export const SAFE_ERROR_DEFINITIONS: Readonly<
   VALIDATION_FAILED: { status: 422, message: 'The request failed validation.' },
   RATE_LIMITED: { status: 429, message: 'Too many requests.' },
   INVALID_CREDENTIALS: { status: 401, message: 'The email, password or code is incorrect.' },
+  /** Right password on an account locked after 5 wrong ones (owner, 2026-12-18). */
+  ACCOUNT_LOCKED: {
+    status: 423,
+    message: 'Too many attempts: this account is locked for a while.',
+  },
   ACCOUNT_CONFLICT: { status: 409, message: 'An account with these details already exists.' },
   EMAIL_NOT_VERIFIED: { status: 403, message: 'Confirm your email address before ordering.' },
   PHONE_NOT_VERIFIED: { status: 403, message: 'Confirm your phone number before ordering.' },
@@ -185,6 +191,7 @@ export type SafeErrorDetails = z.infer<typeof SafeErrorDetailsSchema>;
 const safeDetailSchemas: Readonly<Partial<Record<SafeErrorCode, z.ZodType<SafeErrorDetails>>>> = {
   VALIDATION_FAILED: ValidationErrorDetailsSchema,
   RATE_LIMITED: RateLimitErrorDetailsSchema,
+  ACCOUNT_LOCKED: RateLimitErrorDetailsSchema,
 };
 
 export class SafeApplicationError extends Error {

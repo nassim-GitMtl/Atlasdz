@@ -419,12 +419,13 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
         .send({ currentPassword: current, password: 'brand new phrase 77' });
     for (let attempt = 0; attempt < 5; attempt += 1)
       await change(`wrong guess ${attempt}`).expect(401);
-    // Locked: even the right password is refused for now, and sign-in is locked too.
+    // Locked: even the right password is refused for now, and sign-in is locked too (the
+    // right password hears it; owner, 2026-12-18).
     await change(secret).expect(429);
     await http()
       .post('/api/v1/auth/login')
       .send({ email: 'guess@example.dz', password: secret })
-      .expect(401);
+      .expect(423);
     await http()
       .post('/api/v1/account/delete')
       .set('Authorization', `Bearer ${token}`)
@@ -475,7 +476,7 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       .expect(201);
   });
 
-  it('locks an account after repeated failures without revealing the lock', async () => {
+  it('locks an account after repeated failures; only the right password hears it', async () => {
     await http()
       .post('/api/v1/auth/register/customer')
       .send({ email: 'lock@example.dz', password, acceptedTerms: true })
@@ -486,9 +487,17 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
         .send({ email: 'lock@example.dz', password: 'not the password 1' })
         .expect(401);
     }
-    await http()
+    // The right password learns the account is locked, and for how long (owner, 2026-12-18).
+    const locked = await http()
       .post('/api/v1/auth/login')
       .send({ email: 'lock@example.dz', password })
+      .expect(423);
+    assert.equal(locked.body.code, 'ACCOUNT_LOCKED');
+    assert.ok(locked.body.details.retryAfterSeconds > 14 * 60);
+    // A wrong one learns nothing: the same answer as for an unknown email.
+    await http()
+      .post('/api/v1/auth/login')
+      .send({ email: 'lock@example.dz', password: 'not the password 2' })
       .expect(401);
     const audit = await pool.query<{ count: string }>(
       "SELECT count(*) FROM platform.audit_events WHERE action = 'identity.login' AND outcome = 'DENIED'",

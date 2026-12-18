@@ -289,6 +289,10 @@ export class AuthController {
     if (result.status === 'INVALID_CREDENTIALS') {
       throw new SafeApplicationError('INVALID_CREDENTIALS');
     }
+    if (result.status === 'LOCKED')
+      throw new SafeApplicationError('ACCOUNT_LOCKED', {
+        retryAfterSeconds: Math.min(86_400, result.retryAfterSeconds),
+      });
     return result;
   }
 

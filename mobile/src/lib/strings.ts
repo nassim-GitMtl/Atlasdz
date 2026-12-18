@@ -834,11 +834,14 @@ const fr = {
     submit: 'Supprimer définitivement',
   },
   errors: {
-    INVALID_CREDENTIALS: 'E-mail, mot de passe ou code incorrect.',
+    INVALID_CREDENTIALS:
+      'E-mail, mot de passe ou code incorrect. Après 5 essais incorrects, le compte est bloqué 15 minutes.',
     ACCOUNT_CONFLICT: 'Un compte existe déjà avec cette adresse e-mail.',
     VALIDATION_FAILED: 'Certaines informations ne sont pas valides.',
     MALFORMED_REQUEST: 'Certaines informations ne sont pas valides.',
     RATE_LIMITED: 'Trop de tentatives. Réessayez dans quelques minutes.',
+    ACCOUNT_LOCKED:
+      'Compte bloqué 15 minutes après 5 essais incorrects. Réessayez un peu plus tard, ou utilisez « Mot de passe oublié ».',
     AUTHENTICATION_REQUIRED: 'Votre session a expiré. Reconnectez-vous.',
     SESSION_REVOKED: 'Votre session a expiré. Reconnectez-vous.',
     STEP_UP_AUTH_REQUIRED: 'Reconnectez-vous avec votre code d’authentification.',
@@ -1695,11 +1698,14 @@ const ar: Strings = {
     submit: 'حذف نهائي',
   },
   errors: {
-    INVALID_CREDENTIALS: 'البريد الإلكتروني أو كلمة المرور أو الرمز غير صحيح.',
+    INVALID_CREDENTIALS:
+      'البريد الإلكتروني أو كلمة المرور أو الرمز غير صحيح. بعد 5 محاولات خاطئة يُقفل الحساب 15 دقيقة.',
     ACCOUNT_CONFLICT: 'يوجد حساب بهذا البريد الإلكتروني.',
     VALIDATION_FAILED: 'بعض المعلومات غير صالحة.',
     MALFORMED_REQUEST: 'بعض المعلومات غير صالحة.',
     RATE_LIMITED: 'محاولات كثيرة. أعد المحاولة بعد دقائق.',
+    ACCOUNT_LOCKED:
+      'الحساب مقفل 15 دقيقة بعد 5 محاولات خاطئة. أعد المحاولة لاحقاً أو استعمل « نسيت كلمة المرور ».',
     AUTHENTICATION_REQUIRED: 'انتهت جلستك. سجّل الدخول مجددًا.',
     SESSION_REVOKED: 'انتهت جلستك. سجّل الدخول مجددًا.',
     STEP_UP_AUTH_REQUIRED: 'سجّل الدخول مجددًا برمز المصادقة.',
@@ -2564,11 +2570,14 @@ const en: Strings = {
     submit: 'Delete permanently',
   },
   errors: {
-    INVALID_CREDENTIALS: 'Incorrect email, password or code.',
+    INVALID_CREDENTIALS:
+      'Incorrect email, password or code. After 5 wrong tries, the account is locked for 15 minutes.',
     ACCOUNT_CONFLICT: 'An account already exists with this email address.',
     VALIDATION_FAILED: 'Some details are not valid.',
     MALFORMED_REQUEST: 'Some details are not valid.',
     RATE_LIMITED: 'Too many attempts. Try again in a few minutes.',
+    ACCOUNT_LOCKED:
+      'Account locked for 15 minutes after 5 wrong tries. Try again a little later, or use « Forgot password ».',
     AUTHENTICATION_REQUIRED: 'Your session expired. Sign in again.',
     SESSION_REVOKED: 'Your session expired. Sign in again.',
     STEP_UP_AUTH_REQUIRED: 'Sign in again with your authentication code.',

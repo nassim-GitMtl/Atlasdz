@@ -20,7 +20,8 @@ export const authCopy = {
     password: 'Mot de passe',
     passwordHint: 'Au moins 6 caractères.',
     busy: 'Patientez…',
-    invalid: 'E-mail, téléphone ou mot de passe incorrect.',
+    invalid:
+      'E-mail, téléphone ou mot de passe incorrect. Après 5 essais incorrects, le compte est bloqué 15 minutes.',
     exists: 'Un compte existe déjà avec cet e-mail ou ce téléphone. Connectez-vous.',
     weak: 'Mot de passe trop court : au moins 6 caractères (10 variés pour l’équipe Atlas DZ).',
     format: 'Vérifiez l’e-mail (ou le téléphone mobile) et le mot de passe.',
@@ -31,6 +32,8 @@ export const authCopy = {
     termsLink: 'Lire les conditions',
     seller: 'Ce compte est un compte vendeur. Connectez-vous depuis l’Espace vendeur.',
     limited: 'Trop de tentatives. Réessayez dans quelques minutes.',
+    locked:
+      'Compte bloqué 15 minutes après 5 essais incorrects. Réessayez un peu plus tard, ou utilisez « Mot de passe oublié ».',
     unavailable: 'Service momentanément indisponible. Réessayez.',
     csrf: 'La page a expiré. Rechargez-la puis réessayez.',
     localTitle: 'Compte de test local',
@@ -73,7 +76,8 @@ export const authCopy = {
     password: 'Password',
     passwordHint: 'At least 6 characters.',
     busy: 'Please wait…',
-    invalid: 'Incorrect email, phone or password.',
+    invalid:
+      'Incorrect email, phone or password. After 5 wrong tries, the account is locked for 15 minutes.',
     exists: 'An account already exists with this email or phone. Sign in.',
     weak: 'Password too short: at least 6 characters (10 varied for Atlas DZ staff).',
     format: 'Check the email (or mobile number) and the password.',
@@ -84,6 +88,8 @@ export const authCopy = {
     termsLink: 'Read the terms',
     seller: 'This is a seller account. Sign in from the Seller Center.',
     limited: 'Too many attempts. Try again in a few minutes.',
+    locked:
+      'Account locked for 15 minutes after 5 wrong tries. Try again a little later, or use « Forgot password ».',
     unavailable: 'Service briefly unavailable. Try again.',
     csrf: 'The page expired. Reload it and try again.',
     localTitle: 'Local test account',
@@ -122,7 +128,8 @@ export const authCopy = {
     password: 'كلمة المرور',
     passwordHint: '6 أحرف على الأقل.',
     busy: 'يرجى الانتظار…',
-    invalid: 'البريد الإلكتروني أو الهاتف أو كلمة المرور غير صحيحة.',
+    invalid:
+      'البريد الإلكتروني أو الهاتف أو كلمة المرور غير صحيحة. بعد 5 محاولات خاطئة يُقفل الحساب 15 دقيقة.',
     exists: 'يوجد حساب بهذا البريد الإلكتروني أو الهاتف. سجّل الدخول.',
     weak: 'كلمة المرور قصيرة: 6 أحرف على الأقل (10 متنوعة لفريق Atlas DZ).',
     format: 'تحقق من البريد الإلكتروني (أو رقم الهاتف المحمول) وكلمة المرور.',
@@ -133,6 +140,8 @@ export const authCopy = {
     termsLink: 'قراءة الشروط',
     seller: 'هذا حساب بائع. سجّل الدخول من فضاء البائع.',
     limited: 'محاولات كثيرة. أعد المحاولة بعد بضع دقائق.',
+    locked:
+      'الحساب مقفل 15 دقيقة بعد 5 محاولات خاطئة. أعد المحاولة لاحقاً أو استعمل « نسيت كلمة المرور ».',
     unavailable: 'الخدمة غير متاحة مؤقتًا. أعد المحاولة.',
     csrf: 'انتهت صلاحية الصفحة. أعد تحميلها ثم حاول مجددًا.',
     localTitle: 'حساب اختبار محلي',
@@ -164,6 +173,7 @@ export type AuthError =
   | 'format'
   | 'seller'
   | 'limited'
+  | 'locked'
   | 'unavailable'
   | 'csrf'
   | 'resetInvalid';

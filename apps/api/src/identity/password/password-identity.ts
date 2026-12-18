@@ -56,6 +56,8 @@ export type LoginResult =
       readonly otpauthUri: string;
     }
   | { readonly status: 'INVALID_CREDENTIALS' }
+  /** Only with the right password: a stranger guessing learns nothing (owner, 2026-12-18). */
+  | { readonly status: 'LOCKED'; readonly retryAfterSeconds: number }
   /** The account has several spaces: sign in again naming one (after a correct password). */
   | { readonly status: 'SPACE_REQUIRED'; readonly spaces: readonly LoginSpace[] }
   /** The requested space is not one of this account's (after a correct password). */
@@ -543,10 +545,13 @@ export class PasswordIdentityRepository {
     const found = await this.pool.query<
       Omit<AssignmentRow, 'actor_type' | 'scope_type' | 'scope_id'> & {
         assignments: Pick<AssignmentRow, 'actor_type' | 'scope_type' | 'scope_id'>[];
+        lock_seconds: number | null;
       }
     >(
       `SELECT c.user_id, c.password_hash, c.failed_attempts,
          (c.locked_until IS NOT NULL AND c.locked_until > clock_timestamp()) AS locked,
+         GREATEST(1, ceil(extract(epoch FROM c.locked_until - clock_timestamp())))::int
+           AS lock_seconds,
          u.status AS user_status, u.session_epoch,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('actor_type', a.actor_type,
@@ -569,6 +574,8 @@ export class PasswordIdentityRepository {
     }
     const assignments = account.assignments.filter((a) => LOGIN_SPACES.includes(a.actor_type));
     const passwordOk = await verifyPassword(input.password, account.password_hash);
+    if (account.locked && passwordOk && account.user_status === 'ACTIVE' && assignments.length > 0)
+      return { status: 'LOCKED', retryAfterSeconds: account.lock_seconds ?? LOCKOUT_MINUTES * 60 };
     if (
       account.locked ||
       account.user_status !== 'ACTIVE' ||

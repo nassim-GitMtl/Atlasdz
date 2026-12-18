@@ -22,7 +22,8 @@ export const authCopy = {
     continue: 'Continuer',
     busy: 'Patientez…',
     registered: 'Compte créé. Connectez-vous pour configurer la double authentification.',
-    invalid: 'E-mail, mot de passe ou code incorrect.',
+    invalid:
+      'E-mail, mot de passe ou code incorrect. Après 5 essais incorrects, le compte est bloqué 15 minutes.',
     exists: 'Un compte existe déjà avec cet e-mail.',
     weak: 'Mot de passe trop court : au moins 6 caractères (10 variés pour l’équipe Atlas DZ).',
     format: 'Vérifiez les champs du formulaire.',
@@ -41,6 +42,8 @@ export const authCopy = {
     switchToStaff: 'Passer à l’administration',
     switchToSeller: 'Passer à ma boutique',
     limited: 'Trop de tentatives. Réessayez dans quelques minutes.',
+    locked:
+      'Compte bloqué 15 minutes après 5 essais incorrects. Réessayez un peu plus tard, ou utilisez « Mot de passe oublié ».',
     unavailable: 'Service momentanément indisponible. Réessayez.',
     csrf: 'La page a expiré. Rechargez-la puis réessayez.',
     accountTitle: 'Statut de la boutique',
@@ -95,7 +98,8 @@ export const authCopy = {
     continue: 'Continue',
     busy: 'Please wait…',
     registered: 'Account created. Sign in to set up two-factor authentication.',
-    invalid: 'Incorrect email, password or code.',
+    invalid:
+      'Incorrect email, password or code. After 5 wrong tries, the account is locked for 15 minutes.',
     exists: 'An account already exists with this email.',
     weak: 'Password too short: at least 6 characters (10 varied for Atlas DZ staff).',
     format: 'Check the form fields.',
@@ -113,6 +117,8 @@ export const authCopy = {
     switchToStaff: 'Switch to administration',
     switchToSeller: 'Switch to my shop',
     limited: 'Too many attempts. Try again in a few minutes.',
+    locked:
+      'Account locked for 15 minutes after 5 wrong tries. Try again a little later, or use « Forgot password ».',
     unavailable: 'Service briefly unavailable. Try again.',
     csrf: 'The page expired. Reload it and try again.',
     accountTitle: 'Shop status',
@@ -164,7 +170,8 @@ export const authCopy = {
     continue: 'متابعة',
     busy: 'يرجى الانتظار…',
     registered: 'تم إنشاء الحساب. سجّل الدخول لإعداد المصادقة الثنائية.',
-    invalid: 'البريد الإلكتروني أو كلمة المرور أو الرمز غير صحيح.',
+    invalid:
+      'البريد الإلكتروني أو كلمة المرور أو الرمز غير صحيح. بعد 5 محاولات خاطئة يُقفل الحساب 15 دقيقة.',
     exists: 'يوجد حساب بهذا البريد الإلكتروني.',
     weak: 'كلمة المرور قصيرة: 6 أحرف على الأقل (10 متنوعة لفريق Atlas DZ).',
     format: 'تحقق من حقول النموذج.',
@@ -181,6 +188,8 @@ export const authCopy = {
     switchToStaff: 'الانتقال إلى الإدارة',
     switchToSeller: 'الانتقال إلى متجري',
     limited: 'محاولات كثيرة. أعد المحاولة بعد بضع دقائق.',
+    locked:
+      'الحساب مقفل 15 دقيقة بعد 5 محاولات خاطئة. أعد المحاولة لاحقاً أو استعمل « نسيت كلمة المرور ».',
     unavailable: 'الخدمة غير متاحة مؤقتًا. أعد المحاولة.',
     csrf: 'انتهت صلاحية الصفحة. أعد تحميلها ثم حاول مجددًا.',
     accountTitle: 'حالة المتجر',
@@ -222,6 +231,7 @@ export type AuthError =
   | 'phone'
   | 'customer'
   | 'limited'
+  | 'locked'
   | 'unavailable'
   | 'csrf'
   | 'resetInvalid';

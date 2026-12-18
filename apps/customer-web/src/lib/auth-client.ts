@@ -67,6 +67,7 @@ async function post(path: string, body: unknown, clientIp?: string): Promise<unk
   if (code === 'INVALID_CREDENTIALS') throw new AuthApiError('invalid');
   if (code === 'ACCOUNT_CONFLICT') throw new AuthApiError('exists');
   if (code === 'RATE_LIMITED') throw new AuthApiError('limited');
+  if (code === 'ACCOUNT_LOCKED') throw new AuthApiError('locked');
   if (code === 'VALIDATION_FAILED') {
     if (
       error.success &&
