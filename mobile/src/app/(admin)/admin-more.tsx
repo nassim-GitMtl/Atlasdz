@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { PushCard } from '@/components/push-notifications';
 import { Text } from '@/components/text';
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { say, type WhatsAppRow } from '@/lib/admin';
@@ -26,6 +27,7 @@ export default function AdminMore() {
   };
   return (
     <Screen refreshing={log.loading} onRefresh={() => void log.reload()}>
+      <PushCard />
       {SELLER_CENTER_URL ? (
         <Button
           label={say(

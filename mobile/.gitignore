@@ -44,3 +44,6 @@ yarn-error.*
 play-service-account.json
 *.jks
 *.keystore
+
+# Firebase app file (Android push); kept local, add as an EAS file variable for cloud builds
+google-services.json

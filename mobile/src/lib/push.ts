@@ -31,7 +31,10 @@ export function notifications(): Promise<Notifications | null> {
 export async function pushPermission(): Promise<PushPermission | null> {
   const module = await notifications();
   if (module === null) return null;
-  return (await module.getPermissionsAsync()).status as PushPermission;
+  const permission = await module.getPermissionsAsync();
+  // Android 13+ reports « denied » before it ever asked: still askable, so not refused yet.
+  if (permission.status !== 'granted' && permission.canAskAgain) return 'undetermined';
+  return permission.status as PushPermission;
 }
 
 /**

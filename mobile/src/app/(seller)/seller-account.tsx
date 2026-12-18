@@ -5,6 +5,7 @@ import { Text } from '@/components/text';
 
 import { HolidayCard } from '@/components/holiday-card';
 import { LogoCard } from '@/components/logo-card';
+import { PushCard } from '@/components/push-notifications';
 import { Badge, Button, Card, ListRow, Screen, text, Notice } from '@/components/ui';
 import { webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
@@ -37,6 +38,7 @@ export default function SellerAccountScreen() {
   ];
   return (
     <Screen>
+      <PushCard />
       {status ? (
         <Card>
           <Badge
