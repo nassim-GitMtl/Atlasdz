@@ -29,8 +29,8 @@ export default function LoginScreen() {
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function finish(next: SignInStep, actorHint: Actor) {
-    if (next.step === 'done') afterSignIn(actorHint);
+  async function finish(next: SignInStep) {
+    if (next.step === 'done') afterSignIn(next.actor);
     else setStep(next);
   }
 
@@ -50,8 +50,7 @@ export default function LoginScreen() {
       }
       if (chosen !== space) setSpace(chosen);
       const next = await session.signIn(email.trim(), password, code, chosen);
-      // A code step only happens for sellers; a direct sign-in is a customer.
-      await finish(next, code || chosen === 'seller_user' ? 'seller' : 'customer');
+      await finish(next);
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -101,13 +100,25 @@ export default function LoginScreen() {
           disabled={busy}
           onPress={() => void submit(undefined, 'customer')}
         />
-        <Button
-          label={t.login.spaceSeller}
-          variant="secondary"
-          busy={busy && space === 'seller_user'}
-          disabled={busy}
-          onPress={() => void submit(undefined, 'seller_user')}
-        />
+        {step.spaces.includes('seller_user') ? (
+          <Button
+            label={t.login.spaceSeller}
+            variant="secondary"
+            busy={busy && space === 'seller_user'}
+            disabled={busy}
+            onPress={() => void submit(undefined, 'seller_user')}
+          />
+        ) : null}
+        {/* Admin screens in the app (owner, 2026-12-18): the two-step code is asked next. */}
+        {step.spaces.includes('staff') ? (
+          <Button
+            label={t.login.spaceAdmin}
+            variant="secondary"
+            busy={busy && space === 'staff'}
+            disabled={busy}
+            onPress={() => void submit(undefined, 'staff')}
+          />
+        ) : null}
       </Screen>
     );
   }

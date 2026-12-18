@@ -5,6 +5,8 @@ const origin = (value: string | undefined) => (value ?? '').trim().replace(/\/+$
  * production the same domain also forwards the customer API (infra/release/vps/Caddyfile).
  */
 export const SHOP_URL = origin(process.env.EXPO_PUBLIC_SHOP_URL) || 'http://127.0.0.1:3001';
+/** The Seller Center website (full admin); empty: the app hides the link. */
+export const SELLER_CENTER_URL = origin(process.env.EXPO_PUBLIC_SELLER_CENTER_URL);
 /** The API; only differs from the shop in local development (API on its own port). */
 export const API_URL = origin(process.env.EXPO_PUBLIC_API_URL) || SHOP_URL;
 

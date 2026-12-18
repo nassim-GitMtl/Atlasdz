@@ -8,6 +8,12 @@ import { useSession } from '@/lib/session';
  */
 export default function NotFound() {
   const session = useSession();
-  const seller = session.status === 'signedIn' && session.actor === 'seller';
-  return <Redirect href={seller ? '/dashboard' : '/'} />;
+  const signedIn = session.status === 'signedIn';
+  const home =
+    signedIn && session.actor === 'seller'
+      ? '/dashboard'
+      : signedIn && session.actor === 'admin'
+        ? '/admin-home'
+        : '/';
+  return <Redirect href={home} />;
 }
