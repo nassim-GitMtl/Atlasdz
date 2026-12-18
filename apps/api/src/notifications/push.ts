@@ -165,6 +165,8 @@ const copy = {
     newOrderBody: (total: string, date: string) =>
       `Commande de ${total} DA à accepter avant le ${date}.`,
     statusTitle: 'Votre commande',
+    backInStock: 'De retour en stock',
+    newFrom: (shop: string) => `Nouveauté chez ${shop}`,
     cartTitle: 'Votre panier vous attend',
     cart: (n: number) =>
       n === 1
@@ -177,6 +179,8 @@ const copy = {
     staffTitle: 'Atlas DZ · للمعالجة',
     newOrderBody: (total: string, date: string) => `طلب بقيمة ${total} دج، اقبله قبل ${date}.`,
     statusTitle: 'طلبك',
+    backInStock: 'عاد إلى المخزون',
+    newFrom: (shop: string) => `جديد لدى ${shop}`,
     cartTitle: 'سلّتك في انتظارك',
     cart: (n: number) => (n === 1 ? 'منتج واحد ما زال في سلّتك.' : `${n} منتجات ما زالت في سلّتك.`),
     status: (seller: string, text: string) => `البائع «${seller}» ${text}.`,
@@ -187,6 +191,8 @@ const copy = {
     newOrderBody: (total: string, date: string) =>
       `Order of ${total} DZD to accept before ${date}.`,
     statusTitle: 'Your order',
+    backInStock: 'Back in stock',
+    newFrom: (shop: string) => `New at ${shop}`,
     cartTitle: 'Your cart is waiting',
     cart: (n: number) =>
       n === 1 ? '1 item is still in your cart.' : `${n} items are still in your cart.`,
@@ -194,6 +200,8 @@ const copy = {
   },
 } as const;
 const asLocale = (value: string): Locale => (value === 'ar' || value === 'en' ? value : 'fr');
+const titleIn = (title: { fr: string; ar: string; en?: string | undefined }, locale: Locale) =>
+  locale === 'ar' ? title.ar : locale === 'en' ? (title.en ?? title.fr) : title.fr;
 
 /**
  * Phone notifications next to the order emails: a new order for the seller team, status changes
@@ -228,6 +236,74 @@ export class PushNotifier {
             formatDate(order.acceptanceDeadline, locale),
           ),
           data: { path: `/seller/order/${order.id}` },
+        };
+      });
+    });
+  }
+
+  /** A product a customer waited for can be bought again (next to the e-mail), opening it. */
+  public async backInStock(
+    customerId: string,
+    product: { readonly slug: string; readonly title: { fr: string; ar: string; en?: string } },
+  ): Promise<void> {
+    await this.safely(async () => {
+      const devices = await this.pool.query<{ token: string; locale: string }>(
+        `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
+         WHERE d.user_id = $1 AND f.actor_type = 'customer'`,
+        [customerId],
+      );
+      return devices.rows.map((device) => {
+        const locale = asLocale(device.locale);
+        return {
+          to: device.token,
+          title: copy[locale].backInStock,
+          body: titleIn(product.title, locale),
+          data: { path: `/product/${product.slug}` },
+        };
+      });
+    });
+  }
+
+  /**
+   * A followed shop put a new product online (owner, 2026-12-18): one notification per follower's
+   * phone, at most one a day per shop (each follow is claimed before sending), opening it.
+   */
+  public async newFromFollowedShop(offerId: string): Promise<void> {
+    await this.safely(async () => {
+      const devices = await this.pool.query<{
+        token: string;
+        locale: string;
+        shop: string;
+        slug: string;
+        fr: string;
+        ar: string;
+        en: string | null;
+      }>(
+        `WITH offer AS (
+           SELECT o.seller_id, p.slug, p.title_fr, p.title_ar, p.title_en, s.name AS shop
+           FROM offers.offers o JOIN catalog.products p ON p.id = o.product_id
+           JOIN sellers.sellers s ON s.id = o.seller_id
+           WHERE o.id = $1 AND o.status = 'APPROVED' AND s.status = 'APPROVED'
+             AND o.created_at > clock_timestamp() - interval '7 days'),
+         claimed AS (
+           UPDATE commerce.shop_follows sf SET pushed_at = clock_timestamp() FROM offer
+           WHERE sf.seller_id = offer.seller_id
+             AND (sf.pushed_at IS NULL OR sf.pushed_at < clock_timestamp() - interval '1 day')
+           RETURNING sf.customer_id)
+         SELECT d.token, d.locale, offer.shop, offer.slug, offer.title_fr AS fr,
+           offer.title_ar AS ar, offer.title_en AS en
+         FROM claimed JOIN identity.push_devices d ON d.user_id = claimed.customer_id
+         ${LIVE_DEVICE} CROSS JOIN offer
+         WHERE f.actor_type = 'customer'`,
+        [offerId],
+      );
+      return devices.rows.map((device) => {
+        const locale = asLocale(device.locale);
+        return {
+          to: device.token,
+          title: copy[locale].newFrom(device.shop),
+          body: titleIn({ fr: device.fr, ar: device.ar, en: device.en ?? undefined }, locale),
+          data: { path: `/product/${device.slug}` },
         };
       });
     });

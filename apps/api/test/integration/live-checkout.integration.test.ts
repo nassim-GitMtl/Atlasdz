@@ -2595,6 +2595,25 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // Later checks read the buyer’s next order notification first.
     pushes.splice(pushesBeforeCart);
 
+    // Followed shops on the phone (owner, 2026-12-18): a new product reaches each follower's
+    // phone, opening it, at most once a day per shop.
+    await http().put(`/api/v1/follows/${sellerSlug}`).set(bearer(customer)).expect(200);
+    const followerPush = new PushNotifier(
+      pool,
+      pushTransport,
+      createTestLogger({ service: 'push-test', environment: 'test', level: 'silent' }),
+    );
+    const pushesBeforeNew = pushes.length;
+    await followerPush.newFromFollowedShop(offer.body.id);
+    await followerPush.newFromFollowedShop(offer.body.id);
+    const newProduct = pushes
+      .slice(pushesBeforeNew)
+      .filter((push) => push.to === 'ExponentPushToken[buyer-phone-01]');
+    assert.equal(newProduct.length, 1);
+    assert.deepEqual(newProduct[0]?.data, { path: `/product/${productSlug}` });
+    pushes.splice(pushesBeforeNew);
+    await http().delete(`/api/v1/follows/${sellerSlug}`).set(bearer(customer)).expect(200);
+
     // Low-stock alerts (owner, 2026-12-18): the shop's offer at or below its threshold (5 by
     // default) is e-mailed once; 0 turns them off.
     assert.deepEqual(

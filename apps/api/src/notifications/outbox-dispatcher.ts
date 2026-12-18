@@ -73,10 +73,12 @@ export class OutboxDispatcher {
    */
   private async backInStock(claim: OutboxClaim): Promise<void> {
     const { offerId } = claim.data;
-    if (this.notifier === null || typeof offerId !== 'string') return;
+    if ((this.notifier === null && this.push === null) || typeof offerId !== 'string') return;
     for (const alert of await this.stockAlerts.dueForOffer(offerId)) {
-      await this.notifier.backInStock(alert.customerId, alert);
-      await this.stockAlerts.markNotified(alert.id);
+      await this.notifier?.backInStock(alert.customerId, alert);
+      // Closed before the phone notification (which never fails), so a retry never repeats it.
+      if (await this.stockAlerts.markNotified(alert.id))
+        await this.push?.backInStock(alert.customerId, alert);
     }
   }
 
@@ -177,6 +179,9 @@ export class OutboxDispatcher {
     }
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.updated')
       await this.backInStock(claim);
+    // Followers hear of a followed shop's new product (owner, 2026-12-18).
+    if (claim.eventType === 'offer.activated' && typeof claim.data.offerId === 'string')
+      await this.push?.newFromFollowedShop(claim.data.offerId);
     if (claim.eventType === 'offer.activated' || claim.eventType === 'offer.rejected') {
       await this.offerDecision(claim);
       return;

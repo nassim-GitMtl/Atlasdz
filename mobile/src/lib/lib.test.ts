@@ -171,6 +171,8 @@ it('a notification opens only an order screen', () => {
   assert.equal(notificationPath({ path: `/seller/order/${id}` }), `/seller/order/${id}`);
   assert.equal(notificationPath({ path: '/admin-home' }), '/admin-home');
   assert.equal(notificationPath({ path: '/cart' }), '/cart');
+  assert.equal(notificationPath({ path: '/product/robe-kabyle-2' }), '/product/robe-kabyle-2');
+  assert.equal(notificationPath({ path: '/product/../admin' }), null);
   assert.equal(notificationPath({ path: '/cart/x' }), null);
   for (const data of [
     { path: 'https://evil.example/order/1' },
