@@ -24,7 +24,6 @@ import type {
 } from '@/lib/types';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
 import { courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
-import { OptionChips } from '@/components/option-chips';
 import { useRequest } from '@/lib/use-request';
 
 const TEST_GROUP = 'test';
@@ -68,11 +67,17 @@ export default function CheckoutScreen() {
     `checkout-sellers-${guest ? 'guest' : 'account'}-${only ?? 'all'}`,
     async () => {
       const found = new Map<string, string>();
+      // Each shop's items total, for its free shipping « dès X DA » (as on the website).
+      const subtotal = new Map<string, number>();
+      const count = (sellerId: string, amount: number) =>
+        subtotal.set(sellerId, (subtotal.get(sellerId) ?? 0) + amount);
       if (!guest) {
         const cart = await session.request<CustomerCart>('/api/v1/cart');
         for (const line of cart.items)
-          if (line.offer && (!only || line.offerId === only))
+          if (line.offer && (!only || line.offerId === only)) {
             found.set(line.offer.seller.id, line.offer.seller.name);
+            count(line.offer.seller.id, line.lineSubtotalMinor ?? 0);
+          }
       } else {
         const slugs = [...new Set(cartState.guestLines.map((line) => line.slug))];
         const products = await Promise.all(
@@ -83,13 +88,14 @@ export default function CheckoutScreen() {
           ),
         );
         for (const offer of products.flatMap((product) => product?.offers ?? []))
-          if (
-            (!only || offer.id === only) &&
-            cartState.guestLines.some((line) => line.offerId === offer.id)
-          )
+          if (!only || offer.id === only) {
+            const line = cartState.guestLines.find((item) => item.offerId === offer.id);
+            if (!line) continue;
             found.set(offer.seller.id, offer.seller.name);
+            count(offer.seller.id, offer.priceMinor * line.quantity);
+          }
       }
-      return [...found].map(([id, name]) => ({ id, name }));
+      return [...found].map(([id, name]) => ({ id, name, subtotalMinor: subtotal.get(id) ?? 0 }));
     },
   );
 
@@ -151,15 +157,42 @@ export default function CheckoutScreen() {
   // Each shop's parcel: its own delivery (mode above) or one of Atlas DZ's couriers.
   // Clients only pick home or office (owner, 2026-12-12): the shop picks the courier.
   const parcels: Readonly<Record<string, ParcelChoice>> = {};
-  const shopFee = useCallback(
-    (sellerId: string): number | null => {
+  // A shop's fee for one way of delivery, free once its items reach its free-shipping amount
+  // (the quote applies it too; owner, 2026-12-17).
+  const shopFeeFor = useCallback(
+    (sellerId: string, way: 'HOME' | 'STOP_DESK'): number | null => {
       const fee = currentFees?.find((item) => item.sellerId === sellerId);
       if (!fee) return null;
-      if (chosenMode === 'STOP_DESK') return fee.stopDeskFeeMinor ?? null;
-      return fee.available ? fee.shippingFeeMinor : null;
+      const base =
+        way === 'STOP_DESK'
+          ? (fee.stopDeskFeeMinor ?? null)
+          : fee.available
+            ? fee.shippingFeeMinor
+            : null;
+      const free = fee.freeShipping;
+      const subtotal =
+        sellerList.data?.find((seller) => seller.id === sellerId)?.subtotalMinor ?? 0;
+      if (
+        base !== null &&
+        free &&
+        subtotal >= free.minSubtotalMinor &&
+        (free.modes === 'BOTH' || free.modes === (way === 'STOP_DESK' ? 'DESK' : 'HOME'))
+      )
+        return 0;
+      return base;
     },
-    [currentFees, chosenMode],
+    [currentFees, sellerList.data],
   );
+  const shopFee = useCallback(
+    (sellerId: string) => shopFeeFor(sellerId, chosenMode),
+    [shopFeeFor, chosenMode],
+  );
+  const modeTotal = (way: 'HOME' | 'STOP_DESK') =>
+    sellerIds.reduce((sum, id) => sum + (shopFeeFor(id, way) ?? 0), 0);
+  const freeWord = locale === 'ar' ? 'مجاني' : locale === 'en' ? 'Free' : 'Gratuite';
+  const priceOrFree = (amount: number) => (amount === 0 ? freeWord : formatMoney(amount, locale));
+  const [whatsapp, setWhatsapp] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   // Blocked: a parcel with no way to travel, or an office chosen without a desk.
   const blocked =
     currentFees !== undefined &&
@@ -169,8 +202,6 @@ export default function CheckoutScreen() {
         return choice.option.mode === 'DESK' && choice.deskId === null;
       return shopFee(id) === null;
     });
-  const feeTotal = (pick: 'shippingFeeMinor' | 'stopDeskFeeMinor') =>
-    sellerIds.reduce((sum, id) => sum + (feeOf(id)?.[pick] ?? 0), 0);
 
   // Only addresses whose commune still exists are offered.
   const saved = library.addresses.filter((address) =>
@@ -231,6 +262,11 @@ export default function CheckoutScreen() {
             : {}),
         },
       });
+      // The customer asked for WhatsApp updates: saved before the order is placed.
+      if (whatsapp)
+        await session
+          .request('/api/v1/account/whatsapp', { method: 'POST', body: { optedIn: true } })
+          .catch(() => undefined);
       library.rememberAddress({
         contact: deliveryContact,
         destinationId: commune.id,
@@ -310,9 +346,9 @@ export default function CheckoutScreen() {
                 return (
                   <View key={seller.id} style={styles.feeRow}>
                     <Text style={styles.feeSeller}>{seller.name}</Text>
-                    <Text style={[styles.feeValue, !fee?.available && styles.feeNone]}>
-                      {fee?.available && fee.shippingFeeMinor !== null
-                        ? formatMoney(fee.shippingFeeMinor, locale)
+                    <Text style={[styles.feeValue, shopFee(seller.id) === null && styles.feeNone]}>
+                      {shopFee(seller.id) !== null
+                        ? priceOrFree(shopFee(seller.id) ?? 0)
                         : t.checkout.notDelivered}
                       {fee?.available && fee.deliveryDays
                         ? ` · ${formatDeliveryDays(fee.deliveryDays, locale)}`
@@ -324,25 +360,32 @@ export default function CheckoutScreen() {
               {blocked ? <Notice tone="error">{t.checkout.blocked}</Notice> : null}
               {stopDeskOffered ? (
                 <>
+                  {/* Two cards, as on the website checkout (approved 2026-12-17). */}
                   <Text style={text.body}>{t.checkout.mode}</Text>
-                  <OptionChips
-                    variants={[
-                      ...(homeBlocked
-                        ? []
-                        : [
-                            {
-                              id: 'HOME',
-                              label: `${t.checkout.home} — ${formatMoney(feeTotal('shippingFeeMinor'), locale)}`,
-                            },
-                          ]),
-                      {
-                        id: 'STOP_DESK',
-                        label: `${t.checkout.stopDesk} — ${formatMoney(feeTotal('stopDeskFeeMinor'), locale)}`,
-                      },
-                    ]}
-                    selected={chosenMode}
-                    onSelect={(id) => setMode(id === 'STOP_DESK' ? 'STOP_DESK' : 'HOME')}
-                  />
+                  <View accessibilityRole="radiogroup" style={styles.modes}>
+                    {(homeBlocked
+                      ? (['STOP_DESK'] as const)
+                      : (['HOME', 'STOP_DESK'] as const)
+                    ).map((way) => {
+                      const on = chosenMode === way;
+                      return (
+                        <Pressable
+                          key={way}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: on }}
+                          onPress={() => setMode(way)}
+                          style={[styles.modeCard, on && styles.modeCardOn]}
+                        >
+                          <Text style={styles.modeName}>
+                            {way === 'HOME' ? t.checkout.home : t.checkout.stopDesk}
+                          </Text>
+                          <Text style={[styles.modePrice, modeTotal(way) === 0 && styles.free]}>
+                            {priceOrFree(modeTotal(way))}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
                 </>
               ) : null}
@@ -401,14 +444,42 @@ export default function CheckoutScreen() {
             maxLength={20}
             error={coupon.trim() !== '' && !/^[A-Za-z0-9]{4,20}$/.test(coupon.trim())}
           />
-          <Field
-            label={t.checkout.note}
-            hint={t.checkout.noteHint}
-            value={contact.note ?? ''}
-            onChangeText={set('note')}
-            maxLength={200}
-            error={showErrors && errors.has('note')}
+          {/* WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default. */}
+          <Checkbox
+            checked={whatsapp}
+            label={
+              locale === 'ar'
+                ? 'استلام المتابعة ورسائل المتجر عبر واتساب (على هذا الرقم)'
+                : locale === 'en'
+                  ? 'Get order updates and shop messages on WhatsApp (this number)'
+                  : 'Recevoir le suivi et les messages de la boutique sur WhatsApp (à ce numéro)'
+            }
+            onToggle={() => setWhatsapp((value) => !value)}
           />
+          {noteOpen || contact.note ? (
+            <Field
+              label={t.checkout.note}
+              hint={t.checkout.noteHint}
+              value={contact.note ?? ''}
+              onChangeText={set('note')}
+              maxLength={200}
+              error={showErrors && errors.has('note')}
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setNoteOpen(true)}
+              style={styles.noteToggle}
+            >
+              <Text style={styles.noteToggleText}>
+                {locale === 'ar'
+                  ? '+ إضافة ملاحظة لعامل التوصيل'
+                  : locale === 'en'
+                    ? '+ Add a note for the courier'
+                    : '+ Ajouter une note pour le livreur'}
+              </Text>
+            </Pressable>
+          )}
           {preorder ? (
             <Checkbox
               checked={acceptPreorder}
@@ -455,6 +526,23 @@ const styles = StyleSheet.create({
   feeValue: { fontSize: 15, fontWeight: '800', color: colors.ink },
   feeNone: { color: colors.danger },
   chips: { gap: 10, paddingVertical: 2 },
+  modes: { flexDirection: 'row', gap: 10 },
+  modeCard: {
+    flex: 1,
+    minHeight: 64,
+    gap: 4,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  modeCardOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.soft },
+  modeName: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  modePrice: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  free: { color: colors.success },
+  noteToggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  noteToggleText: { fontSize: 15, fontWeight: '700', color: colors.primary },
   chip: {
     width: 220,
     borderRadius: radius,

@@ -118,7 +118,7 @@ export default function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <View style={[styles.navy, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.navy, { paddingTop: 8 }]}>
         <View style={styles.topBar}>
           <View
             style={styles.brand}
@@ -351,46 +351,50 @@ export default function HomeScreen() {
   );
 
   return (
-    <FlatList
-      style={styles.list}
-      contentContainerStyle={styles.content}
-      columnWrapperStyle={styles.row}
-      data={products}
-      keyExtractor={(product) => product.id}
-      numColumns={2}
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        shown.data ? (
-          <View style={styles.pad}>
-            <Empty icon="search-outline" text={t.home.empty} />
-          </View>
-        ) : undefined
-      }
-      renderItem={({ item }) => <ProductCard product={item} />}
-      onEndReached={() => void shown.loadMore()}
-      onEndReachedThreshold={0.5}
-      ListFooterComponent={
-        shown.hasMore ? (
-          <View style={styles.pad}>
-            <Button
-              label={t.home.more}
-              variant="secondary"
-              busy={shown.loadingMore}
-              onPress={() => void shown.loadMore()}
-            />
-          </View>
-        ) : undefined
-      }
-      refreshControl={
-        <RefreshControl
-          refreshing={shown.loading && !!shown.data}
-          onRefresh={() => {
-            void shown.reload();
-            void recent.reload();
-          }}
-        />
-      }
-    />
+    <View style={styles.screen}>
+      {/* Navy strip under the clock: the status bar stays readable while the page scrolls. */}
+      <View style={{ height: insets.top, backgroundColor: colors.navy }} />
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        columnWrapperStyle={styles.row}
+        data={products}
+        keyExtractor={(product) => product.id}
+        numColumns={2}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          shown.data ? (
+            <View style={styles.pad}>
+              <Empty icon="search-outline" text={t.home.empty} />
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item }) => <ProductCard product={item} />}
+        onEndReached={() => void shown.loadMore()}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          shown.hasMore ? (
+            <View style={styles.pad}>
+              <Button
+                label={t.home.more}
+                variant="secondary"
+                busy={shown.loadingMore}
+                onPress={() => void shown.loadMore()}
+              />
+            </View>
+          ) : undefined
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={shown.loading && !!shown.data}
+            onRefresh={() => {
+              void shown.reload();
+              void recent.reload();
+            }}
+          />
+        }
+      />
+    </View>
   );
 }
 
@@ -414,6 +418,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', gap: 10 },
   priceField: { flex: 1 },
   clearFilters: { color: colors.primary, textDecorationLine: 'underline', paddingVertical: 6 },
+  screen: { flex: 1, backgroundColor: colors.page },
   list: { flex: 1, backgroundColor: colors.page },
   content: { gap: 14, paddingBottom: 40 },
   row: { gap: 12, paddingHorizontal: gap },
