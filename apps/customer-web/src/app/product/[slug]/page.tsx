@@ -14,6 +14,7 @@ import { OfferSelector } from '@/components/offer-selector';
 import { DeliveryEstimate } from '@/components/delivery-estimate';
 import { SiteChrome } from '@/components/site-chrome';
 import type { Metadata } from 'next';
+import { getShopRating } from '@/lib/reviews-api';
 import { ReviewsSection } from '@/components/reviews-section';
 import { Money, Truck } from '@phosphor-icons/react/dist/ssr';
 import { ProductGrid } from '@/components/product-card';
@@ -127,7 +128,7 @@ export default async function ProductPage({
     throw error;
   }
   // Reviews are optional on the page: an outage there must not hide the product.
-  const [reviews, related, questions, viewerToken, sponsored] = await Promise.all([
+  const [reviews, related, questions, viewerToken, sponsored, shopRating] = await Promise.all([
     getReviews('products', slug).catch(() => null),
     // Real products from the same category; nothing is shown when there are none.
     getProductPage({ category: product.category.slug, limit: 5 })
@@ -137,6 +138,8 @@ export default async function ProductPage({
     getQuestions(slug).catch(() => null),
     customerToken(),
     getSponsoredProducts('PRODUCT', { category: product.category.slug, except: slug }),
+    // The shop's rating by its clients, by its name (owner, 2026-12-18).
+    product.offers[0] ? getShopRating(product.offers[0].seller.slug) : null,
   ]);
   // Sold out at every seller: offer the back-in-stock alert instead of a dead end.
   const soldOut = product.offers.every((offer) => offer.availableQuantity === 0);
@@ -211,6 +214,12 @@ export default async function ProductPage({
                   {lang(locale, 'Visiter la boutique', 'زيارة المتجر', 'Visit the shop')}{' '}
                   {shop.name}
                 </Link>
+              )}
+              {shop && shopRating && shopRating.average !== null && (
+                <span className="product-byline__rating">
+                  {' '}
+                  · {shopRating.average.toFixed(1)} ★ ({shopRating.count})
+                </span>
               )}
             </p>
             <h1>{title}</h1>

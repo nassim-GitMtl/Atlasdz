@@ -996,6 +996,28 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     const product = catalog.items.find((item) => item.offers.some((offer) => offer.id === offerId));
     const sellerSlug = product?.offers.find((offer) => offer.id === offerId)?.seller.slug;
     assert.ok(product && sellerSlug);
+
+    // The shop itself is rated once the order is delivered (owner, 2026-12-18).
+    const rateShop = (auth: string, rating?: unknown) =>
+      rating === undefined
+        ? http().get(`/api/v1/reviews/shop/${so.id}`).set('Authorization', auth)
+        : http().put(`/api/v1/reviews/shop/${so.id}`).set('Authorization', auth).send({ rating });
+    assert.deepEqual((await rateShop(customerAuth).expect(200)).body, {
+      sellerOrderId: so.id,
+      canRate: true,
+      rating: null,
+    });
+    await rateShop(customerAuth, 6).expect(422);
+    await rateShop(customerAuth, 2.5).expect(422);
+    await rateShop(sellerAuth, 5).expect(403);
+    await rateShop(customerAuth, 3).expect(200);
+    await rateShop(customerAuth, 5).expect(200);
+    assert.equal((await rateShop(customerAuth).expect(200)).body.rating, 5);
+    assert.deepEqual(
+      (await http().get(`/api/v1/catalog/sellers/${sellerSlug}/rating`).expect(200)).body,
+      { average: 5, count: 1 },
+    );
+    await http().get('/api/v1/catalog/sellers/no-such-shop/rating').expect(404);
     const publicPage = async () =>
       ReviewPageSchema.parse(
         (await http().get(`/api/v1/catalog/products/${product.slug}/reviews`).expect(200)).body,

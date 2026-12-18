@@ -2,7 +2,7 @@
 
 import type { OrderReviews } from '@atlas/contracts';
 import { useActionState } from 'react';
-import { reviewAction } from '@/app/orders/actions';
+import { reviewAction, shopRatingAction } from '@/app/orders/actions';
 import { text, type Locale } from '@/lib/i18n';
 import { reviewCopy } from '@/lib/review-copy';
 
@@ -76,6 +76,65 @@ export function ReviewForm({
           <p>{review.reply}</p>
         </div>
       )}
+    </form>
+  );
+}
+
+/** The shop of a delivered order: five radio stars (owner, 2026-12-18). */
+export function ShopRatingForm({
+  orderId,
+  sellerOrderId,
+  shopName,
+  rating,
+  locale,
+}: {
+  readonly orderId: string;
+  readonly sellerOrderId: string;
+  readonly shopName: string;
+  readonly rating: number | null;
+  readonly locale: Locale;
+}) {
+  const [state, action, pending] = useActionState(shopRatingAction, {});
+  const t = reviewCopy[locale];
+  const id = (name: string) => `shop-rating-${sellerOrderId}-${name}`;
+  return (
+    <form action={action} className="auth-form review-form">
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="sellerOrderId" value={sellerOrderId} />
+      <h4>
+        {t.shopTitle} · {shopName}
+      </h4>
+      <p className="auth-hint">{t.shopHint}</p>
+      <fieldset className="review-stars">
+        <legend>{t.rating}</legend>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n} htmlFor={id(String(n))}>
+            <input
+              id={id(String(n))}
+              type="radio"
+              name="rating"
+              value={n}
+              required
+              defaultChecked={rating === n}
+            />
+            <span aria-hidden="true">{'★'.repeat(n)}</span>
+            <span className="sr-only">{t.stars(n)}</span>
+          </label>
+        ))}
+      </fieldset>
+      {state.saved && (
+        <p role="status" className="notice success">
+          {t.shopSaved}
+        </p>
+      )}
+      {state.error && (
+        <p role="alert" className="cart-feedback">
+          {t.errors[state.error]}
+        </p>
+      )}
+      <button className="button button--primary" type="submit" disabled={pending}>
+        {t.shopSave}
+      </button>
     </form>
   );
 }

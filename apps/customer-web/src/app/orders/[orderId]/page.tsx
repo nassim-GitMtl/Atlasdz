@@ -12,14 +12,14 @@ import {
 import { SiteChrome } from '@/components/site-chrome';
 import { ReorderForm } from '@/components/reorder-form';
 import { OrderForm } from '@/components/order-forms';
-import { ReviewForm } from '@/components/review-form';
+import { ReviewForm, ShopRatingForm } from '@/components/review-form';
 import { reviewCopy } from '@/lib/review-copy';
 import { SellerSummary, OrderError, DeliveryContactSummary } from '@/components/order-summary';
 import { customerToken } from '@/lib/cart-api';
 import { getFollowLink, getOrder, OrderApiError } from '@/lib/orders-api';
 import { getAccount } from '@/lib/account-api';
 import { FollowLink } from '@/components/follow-link';
-import { getOrderReviews } from '@/lib/reviews-api';
+import { getOrderReviews, getShopRatingState } from '@/lib/reviews-api';
 import { liveCheckoutEnabled, orderText, orderDate } from '@/lib/orders-copy';
 import { orderProgress } from '@/lib/order-progress';
 import { formatMoney } from '@/lib/catalog-view';
@@ -78,6 +78,15 @@ export default async function OrderDetail({
               token ? await getOrderReviews(token, seller.id).catch(() => null) : null,
             ] as const,
         ),
+    ),
+  );
+  // The shop itself is rated too (owner, 2026-12-18), once the order is delivered.
+  const shopRatings = new Map(
+    await Promise.all(
+      [...reviews.keys()].map(
+        async (id) =>
+          [id, token ? await getShopRatingState(token, id).catch(() => null) : null] as const,
+      ),
     ),
   );
   // Ordered without an email: the private link is the way back to this order.
@@ -304,6 +313,17 @@ export default async function OrderDetail({
                       </li>
                     ))}
                   </ol>
+                  {shopRatings.get(seller.id)?.canRate && result.order && (
+                    <section className="order-reviews" aria-label={rate.shopTitle}>
+                      <ShopRatingForm
+                        orderId={result.order.id}
+                        sellerOrderId={seller.id}
+                        shopName={seller.snapshot.sellerName}
+                        rating={shopRatings.get(seller.id)?.rating ?? null}
+                        locale={locale}
+                      />
+                    </section>
+                  )}
                   {reviews.get(seller.id)?.canReview && result.order && (
                     <section className="order-reviews" aria-label={rate.title}>
                       <h3>{rate.title}</h3>

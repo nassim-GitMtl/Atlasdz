@@ -1,3 +1,4 @@
+import { formatRating } from '@/lib/reviews';
 import { Ionicons } from '@expo/vector-icons';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -34,6 +35,12 @@ export default function StoreScreen() {
   );
   const reviews = useRequest(`reviews:seller:${slug}`, () =>
     api<ReviewPage>(`/api/v1/catalog/sellers/${encodeURIComponent(slug)}/reviews`),
+  );
+  // The shop's own rating by its clients (owner, 2026-12-18).
+  const shopRating = useRequest(`shop-rating:${slug}`, () =>
+    api<{ average: number | null; count: number }>(
+      `/api/v1/catalog/sellers/${encodeURIComponent(slug)}/rating`,
+    ),
   );
   // The same message as a product: the store name and its shop page in the reader's language.
   const share = () =>
@@ -131,6 +138,12 @@ export default function StoreScreen() {
                 <Text style={[text.title, styles.name]}>{seller.data.name}</Text>
               </View>
               <VerifiedBadge verifiedAt={seller.data.verifiedAt} detailed />
+              {shopRating.data && shopRating.data.average !== null ? (
+                <Text style={text.muted}>
+                  {t.reviews.shopLine} · {formatRating(shopRating.data.average, locale)} ★ (
+                  {shopRating.data.count})
+                </Text>
+              ) : null}
               {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
               <Text style={text.muted}>{t.store.about}</Text>
               <Text style={text.body}>{localized(seller.data.description, locale)}</Text>

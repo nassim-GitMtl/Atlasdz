@@ -82,3 +82,46 @@ export const writeReview = (
     'PUT',
     input,
   );
+
+/** The buyer's stars for the shop of a delivered order (owner, 2026-12-18). */
+const ShopRatingStateSchema = z.object({
+  sellerOrderId: z.string(),
+  canRate: z.boolean(),
+  rating: z.number().int().min(1).max(5).nullable(),
+});
+export type ShopRatingState = z.infer<typeof ShopRatingStateSchema>;
+export const getShopRatingState = (token: string, sellerOrderId: string) =>
+  call(
+    `/api/v1/reviews/shop/${encodeURIComponent(sellerOrderId)}`,
+    ShopRatingStateSchema,
+    token,
+    'GET',
+  );
+export const rateShop = (token: string, sellerOrderId: string, rating: number) =>
+  call(
+    `/api/v1/reviews/shop/${encodeURIComponent(sellerOrderId)}`,
+    ShopRatingStateSchema,
+    token,
+    'PUT',
+    { rating },
+  );
+
+/** A shop's rating from its clients (public): null when unavailable. */
+const ShopRatingSchema = z.object({ average: z.number().nullable(), count: z.number().int() });
+export type ShopRating = z.infer<typeof ShopRatingSchema>;
+export async function getShopRating(slug: string): Promise<ShopRating | null> {
+  try {
+    const response = await fetch(
+      new URL(
+        `/api/v1/catalog/sellers/${encodeURIComponent(slug)}/rating`,
+        customerApiOrigin(process.env),
+      ),
+      { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) return null;
+    const parsed = ShopRatingSchema.safeParse(await response.json());
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}

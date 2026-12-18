@@ -40,6 +40,7 @@ export default function RateScreen() {
         <>
           <Text style={text.muted}>{t.reviews.rateHint}</Text>
           {data.canReview ? null : <Notice>{t.reviews.notYet}</Notice>}
+          {data.canReview ? <ShopRating sellerOrderId={data.sellerOrderId} /> : null}
           {data.items.map((item) => (
             // A reload with a newer saved review starts that form again.
             <ItemReview
@@ -52,6 +53,51 @@ export default function RateScreen() {
         </>
       ) : null}
     </Screen>
+  );
+}
+
+interface ShopRatingState {
+  readonly canRate: boolean;
+  readonly rating: number | null;
+}
+
+/** The shop itself gets 1 to 5 stars once the order is delivered (owner, 2026-12-18). */
+function ShopRating({ sellerOrderId }: { readonly sellerOrderId: string }) {
+  const { t } = useI18n();
+  const session = useSession();
+  const path = `/api/v1/reviews/shop/${sellerOrderId}`;
+  const state = useRequest(`shop-rating:${sellerOrderId}`, () =>
+    session.request<ShopRatingState>(path),
+  );
+  const [rating, setRating] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const shown = rating || state.data?.rating || 0;
+  if (!state.data?.canRate) return null;
+  async function save() {
+    if (shown < 1) {
+      setMessage({ tone: 'error', text: t.reviews.pickRating });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await session.request<ShopRatingState>(path, { method: 'PUT', body: { rating: shown } });
+      setMessage({ tone: 'success', text: t.reviews.shopSaved });
+    } catch (error) {
+      setMessage({ tone: 'error', text: errorMessage(t, errorCode(error)) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card>
+      <Text style={[text.body, styles.title]}>{t.reviews.shopTitle}</Text>
+      <Text style={text.muted}>{t.reviews.shopHint}</Text>
+      <StarPicker value={shown} label={t.reviews.shopTitle} onChange={setRating} />
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      <Button label={t.reviews.shopSave} busy={busy} onPress={() => void save()} />
+    </Card>
   );
 }
 

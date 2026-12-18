@@ -17,7 +17,7 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 %LOCALAPPDATA%\node-v24.24.0-win-x64; Docker blocked (WSL2 kernel missing) → integration in CI.
 
 - [x] F1 Commune on the account: picked anywhere → saved (000095), new browser/app restores it
-- [ ] F5 Shop ratings after a delivered order; score on shop + product pages
+- [x] F5 Shop ratings after a delivered order; score on shop + product pages
 - [ ] F6 Chat with a shop before ordering (product/shop page), same inbox as order messages
 - [ ] F7 Several wishlists on the account (device favorites move in on sign-in)
 - [ ] F8 Share a wishlist by a private link

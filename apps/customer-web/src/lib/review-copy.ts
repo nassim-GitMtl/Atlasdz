@@ -2,6 +2,10 @@
 export const reviewCopy = {
   fr: {
     title: 'Noter mes articles',
+    shopTitle: 'Noter la boutique',
+    shopHint: 'Service, préparation, livraison, réponses : votre note compte pour la boutique.',
+    shopSave: 'Noter la boutique',
+    shopSaved: 'Merci ! Votre note de la boutique est enregistrée.',
     hint: 'Votre note aide les autres acheteurs. Votre nom et votre e-mail ne sont jamais affichés.',
     rating: 'Votre note',
     stars: (n: number) => `${n} sur 5`,
@@ -22,6 +26,10 @@ export const reviewCopy = {
   },
   en: {
     title: 'Rate my items',
+    shopTitle: 'Rate the shop',
+    shopHint: 'Service, preparation, delivery, answers: your rating counts for the shop.',
+    shopSave: 'Rate the shop',
+    shopSaved: 'Thank you! Your shop rating is saved.',
     hint: 'Your rating helps other buyers. Your name and email are never shown.',
     rating: 'Your rating',
     stars: (n: number) => `${n} out of 5`,
@@ -42,6 +50,10 @@ export const reviewCopy = {
   },
   ar: {
     title: 'قيّم مشترياتي',
+    shopTitle: 'قيّم المتجر',
+    shopHint: 'الخدمة والتحضير والتوصيل والردود: تقييمك يُحتسب للمتجر.',
+    shopSave: 'قيّم المتجر',
+    shopSaved: 'شكرًا! تم حفظ تقييمك للمتجر.',
     hint: 'تقييمك يساعد المشترين الآخرين. لا يظهر اسمك ولا بريدك الإلكتروني أبدًا.',
     rating: 'تقييمك',
     stars: (n: number) => `${n} من 5`,

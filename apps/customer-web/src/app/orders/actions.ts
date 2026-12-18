@@ -28,7 +28,7 @@ import {
 } from '@/lib/orders-api';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
 import { readClicks, SPONSORED_COOKIE } from '@/lib/sponsored-clicks';
-import { ReviewApiError, writeReview, type ReviewFailure } from '@/lib/reviews-api';
+import { rateShop, ReviewApiError, writeReview, type ReviewFailure } from '@/lib/reviews-api';
 
 export interface OrderActionState {
   readonly error?: OrderFailure | 'invalid' | 'csrf' | 'exists' | 'limited';
@@ -245,6 +245,29 @@ export async function reviewAction(
     return { error: 'invalid' };
   try {
     await writeReview(token, sellerOrderId.data, productId.data, input.data);
+    revalidatePath(`/orders/${orderId.data}`);
+    return { saved: true };
+  } catch (error) {
+    return { error: error instanceof ReviewApiError ? error.code : 'unavailable' };
+  }
+}
+
+/** The buyer rates the shop of a delivered order, 1 to 5 stars (owner, 2026-12-18). */
+export async function shopRatingAction(
+  _state: ReviewActionState,
+  form: FormData,
+): Promise<ReviewActionState> {
+  if (!(await authorized())) return { error: 'csrf' };
+  const token = await customerToken();
+  if (!token) return { error: 'auth' };
+  const orderId = UuidSchema.safeParse(form.get('orderId'));
+  const sellerOrderId = UuidSchema.safeParse(form.get('sellerOrderId'));
+  const rating = Number(form.get('rating'));
+  if (!orderId.success || !sellerOrderId.success || !Number.isInteger(rating))
+    return { error: 'invalid' };
+  if (rating < 1 || rating > 5) return { error: 'invalid' };
+  try {
+    await rateShop(token, sellerOrderId.data, rating);
     revalidatePath(`/orders/${orderId.data}`);
     return { saved: true };
   } catch (error) {

@@ -10,6 +10,7 @@ import { SiteChrome } from '@/components/site-chrome';
 import { ReviewsSection } from '@/components/reviews-section';
 import { EmptyState } from '@/components/states';
 import { CatalogNotFoundError, getProductPage, getReviews, getSeller } from '@/lib/catalog-api';
+import { getShopRating } from '@/lib/reviews-api';
 import {
   copy,
   localizedHref,
@@ -86,9 +87,10 @@ export default async function StorePage({
     if (error instanceof CatalogNotFoundError) notFound();
     throw error;
   }
-  const [products, reviews] = await Promise.all([
+  const [products, reviews, shopRating] = await Promise.all([
     getProductPage({ seller: slug, limit: 100 }).then((page) => page.items),
     getReviews('sellers', slug).catch(() => null),
+    getShopRating(slug),
   ]);
   const t = copy[locale];
   // The shop's own departments, from its products (redesign R6).
@@ -133,8 +135,12 @@ export default async function StorePage({
             {/* Redesign R6 (canvas approved 2026-12-12): facts under the name. */}
             <p className="store-meta">
               {products.length} {lang(locale, 'produits', 'منتجات', 'products')}
+              {/* The shop's own rating by its clients (owner, 2026-12-18), then its items'. */}
+              {shopRating && shopRating.average !== null
+                ? ` · ${lang(locale, 'Boutique', 'المتجر', 'Shop')} ${shopRating.average.toFixed(1)} ★ (${shopRating.count})`
+                : ''}
               {reviews && reviews.summary.average !== null
-                ? ` · ${reviews.summary.average.toFixed(1)} ★ (${reviews.summary.count})`
+                ? ` · ${lang(locale, 'Articles', 'المنتجات', 'Items')} ${reviews.summary.average.toFixed(1)} ★ (${reviews.summary.count})`
                 : ''}
             </p>
             <ShareButton
