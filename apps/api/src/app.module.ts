@@ -186,6 +186,7 @@ import {
   CustomerAccountController,
   PASSWORD_IDENTITY,
   PasswordChangeController,
+  SessionRenewalController,
   SellerAccountController,
   SellerTeamController,
   MarketplaceStaffController,
@@ -401,6 +402,7 @@ export class AppModule {
           : [
               AuthController,
               PasswordChangeController,
+              SessionRenewalController,
               SellerAccountController,
               SellerTeamController,
               MarketplaceStaffController,

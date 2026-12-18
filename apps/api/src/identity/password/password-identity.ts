@@ -770,6 +770,74 @@ export class PasswordIdentityRepository {
     return { accessToken, expiresAt: time.expires_at.toISOString(), actorType: row.actor_type };
   }
 
+  /**
+   * Stay signed in (owner, 2026-12-18): a client or shop session used again at least a day after
+   * it was issued is swapped for a fresh 30-day one. Lifetimes stay immutable (migration 000003):
+   * the new sign-in replaces the old one, which is revoked, and phone notifications follow it.
+   * Null when the session is too recent, not renewable (staff) or no longer valid.
+   */
+  public async renewSession(sessionId: string, userId: string): Promise<IssuedSession | null> {
+    return inTransaction(this.pool, async (client) => {
+      const found = await client.query<
+        Pick<
+          AssignmentRow,
+          'user_id' | 'actor_type' | 'scope_type' | 'scope_id' | 'session_epoch'
+        > & {
+          family_id: string;
+          assurance_level: 'PRIMARY' | 'MFA';
+        }
+      >(
+        `SELECT s.user_id, s.family_id, s.actor_type, s.scope_type, s.scope_id,
+           s.assurance_level, u.session_epoch
+         FROM identity.sessions s
+         JOIN identity.users u ON u.id = s.user_id AND u.status = 'ACTIVE'
+         JOIN identity.session_families f ON f.id = s.family_id AND f.revoked_at IS NULL
+         WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.rotated_at IS NULL
+           AND s.expires_at > clock_timestamp()
+           AND s.issued_at < clock_timestamp() - interval '1 day'
+           AND s.issued_session_epoch = u.session_epoch
+           AND s.actor_type IN ('customer', 'seller_user')
+         FOR UPDATE OF s, f`,
+        [sessionId, userId],
+      );
+      const old = found.rows[0];
+      if (old === undefined) return null;
+      const issued = await this.issueSession(
+        client,
+        {
+          ...old,
+          password_hash: '',
+          failed_attempts: 0,
+          locked: false,
+          user_status: 'ACTIVE',
+        },
+        old.assurance_level === 'MFA',
+      );
+      const fresh = await client.query<{ family_id: string }>(
+        'SELECT family_id FROM identity.sessions WHERE token_hash = $1',
+        [tokenHash(issued.accessToken)],
+      );
+      const newFamily = fresh.rows[0]?.family_id;
+      if (newFamily === undefined) throw new Error('Renewed session was not stored');
+      await client.query(
+        'UPDATE identity.push_devices SET session_family_id = $1 WHERE session_family_id = $2',
+        [newFamily, old.family_id],
+      );
+      const at = (await client.query<{ t: Date }>('SELECT clock_timestamp() AS t')).rows[0]?.t;
+      await client.query(
+        `UPDATE identity.session_families SET revoked_at = $2, revoked_reason = 'Renewed'
+         WHERE id = $1 AND revoked_at IS NULL`,
+        [old.family_id, at],
+      );
+      await client.query(
+        `UPDATE identity.sessions SET revoked_at = $2, revoked_reason = 'Renewed'
+         WHERE family_id = $1 AND revoked_at IS NULL`,
+        [old.family_id, at],
+      );
+      return issued;
+    });
+  }
+
   public readonly credentialVerifier: AccessCredentialVerifierPort = {
     verify: async (rawCredential: string): Promise<CredentialVerificationResult> => {
       const rejected = { ok: false, code: 'CREDENTIAL_REJECTED' } as const;

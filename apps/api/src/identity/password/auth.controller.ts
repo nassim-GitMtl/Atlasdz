@@ -439,6 +439,27 @@ export class SellerTeamController {
   }
 }
 
+/**
+ * Stay signed in (owner, 2026-12-18): the app and the shop call this when a client or shop
+ * session is a day old or more; a fresh 30-day session replaces it (`UNCHANGED` otherwise).
+ */
+@Controller('api/v1/auth/session')
+export class SessionRenewalController {
+  public constructor(
+    @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
+  ) {}
+
+  @Post('renew')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @RateLimited('authenticated', 'identity.session.renew')
+  public async renew(@Req() request: AuthenticatedRequest) {
+    const principal = getRequestPrincipal(request);
+    const renewed = await this.identity.renewSession(principal.sessionId, principal.userId);
+    return renewed === null ? { status: 'UNCHANGED' } : { status: 'RENEWED', ...renewed };
+  }
+}
+
 /** Any signed-in account changes its password; other devices are signed out. */
 @Controller('api/v1/auth/password')
 export class PasswordChangeController {

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
 
 import { signInId } from './account-phone';
 import { api, ApiError, type RequestOptions } from './api';
@@ -42,6 +43,34 @@ export interface SellerRegistration {
 interface Stored {
   readonly token: string;
   readonly actor: Actor;
+  /** When the session was last offered for renewal (ms). */
+  readonly checkedAt?: number;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Stay signed in (owner, 2026-12-18): once a day, a session a day old or more is swapped for a
+ * fresh 30-day one, so a client who keeps using the app is never signed out. Offline or refused:
+ * the current session is kept as it is.
+ */
+async function renewed(saved: Stored): Promise<Stored> {
+  if (saved.checkedAt !== undefined && Date.now() - saved.checkedAt < DAY_MS) return saved;
+  try {
+    const result = await api<{ status: 'RENEWED' | 'UNCHANGED'; accessToken?: string }>(
+      '/api/v1/auth/session/renew',
+      { token: saved.token, body: {} },
+    );
+    const next: Stored = {
+      ...saved,
+      token: result.status === 'RENEWED' && result.accessToken ? result.accessToken : saved.token,
+      checkedAt: Date.now(),
+    };
+    await writeValue(TOKEN_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return saved;
+  }
 }
 
 interface Session {
@@ -152,7 +181,8 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
 
   useEffect(() => {
     void readValue(TOKEN_KEY).then(async (raw) => {
-      const saved = parseStored(raw);
+      const read = parseStored(raw);
+      const saved = read === null ? null : await renewed(read);
       token.current = saved?.token ?? null;
       ready.settle();
       if (saved === null) {
@@ -164,6 +194,19 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       await loadProfile(saved);
     });
   }, [loadProfile, ready]);
+
+  // Back in the foreground after a day or more: renew too (the app may stay open for days).
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || stored === null) return;
+      void renewed(stored).then((next) => {
+        if (next === stored || token.current !== stored.token) return;
+        token.current = next.token;
+        setStored(next);
+      });
+    });
+    return () => listener.remove();
+  }, [stored]);
 
   const request = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {

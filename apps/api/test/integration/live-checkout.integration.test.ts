@@ -825,6 +825,41 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ phone: '0661234567', password: `${password}x` })
       .expect(401);
 
+    // Stay signed in (owner, 2026-12-18): a session a day old or more is swapped for a new one.
+    const renew = (token: string) =>
+      http().post('/api/v1/auth/session/renew').set(bearer(token)).send({});
+    assert.equal((await renew(phoneSession).expect(200)).body.status, 'UNCHANGED');
+    const aging = await pool.connect();
+    try {
+      // Test only: lifetimes are immutable, so age the sign-in with the guards off.
+      await aging.query('BEGIN');
+      await aging.query('SET LOCAL session_replication_role = replica');
+      await aging.query(
+        `UPDATE identity.session_families SET created_at = created_at - interval '2 days'
+         WHERE id IN (SELECT family_id FROM identity.sessions s
+           JOIN identity.password_credentials c ON c.user_id = s.user_id
+           WHERE c.email = '213661234567@phone.atlas-dz.invalid')`,
+      );
+      await aging.query(
+        `UPDATE identity.sessions SET issued_at = issued_at - interval '2 days'
+         WHERE user_id = (SELECT user_id FROM identity.password_credentials
+           WHERE email = '213661234567@phone.atlas-dz.invalid')`,
+      );
+      await aging.query('COMMIT');
+    } finally {
+      aging.release();
+    }
+    const fresh = (await renew(phoneSession).expect(200)).body as {
+      status: string;
+      accessToken: string;
+      expiresAt: string;
+    };
+    assert.equal(fresh.status, 'RENEWED');
+    assert.ok(new Date(fresh.expiresAt).getTime() > Date.now() + 29 * 86_400_000);
+    await http().get('/api/v1/account').set(bearer(fresh.accessToken)).expect(200);
+    await http().get('/api/v1/account').set(bearer(phoneSession)).expect(401);
+    assert.equal((await renew(fresh.accessToken).expect(200)).body.status, 'UNCHANGED');
+
     // "Tell me when it is back": only for a sold-out product; one email when it is restocked.
     const stockOf = async () =>
       (await http().get(`/api/v1/seller/offers/${offer.body.id}`).set(bearer(seller)).expect(200))
