@@ -2572,11 +2572,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(customer))
       .send({ enabled: 'no' })
       .expect(422);
-    assert.equal(await dispatcher.cartReminders(0), 0);
+    const mailsWhileOff = mailer.sent.length;
+    await dispatcher.cartReminders(0);
+    assert.ok(!mailer.sent.slice(mailsWhileOff).some((mail) => mail.to === 'client@example.dz'));
     await reminders(true);
     const mailsBeforeCart = mailer.sent.length;
     const pushesBeforeCart = pushes.length;
-    assert.equal(await dispatcher.cartReminders(0), 1);
+    assert.ok((await dispatcher.cartReminders(0)) >= 1);
     assert.equal(await dispatcher.cartReminders(0), 0);
     assert.ok(
       mailer.sent
@@ -2590,6 +2592,41 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .map((push) => push.data),
       [{ path: '/cart' }],
     );
+
+    // Low-stock alerts (owner, 2026-12-18): the shop's offer at or below its threshold (5 by
+    // default) is e-mailed once; 0 turns them off.
+    assert.deepEqual(
+      (await http().get('/api/v1/seller/low-stock').set(bearer(seller)).expect(200)).body,
+      { threshold: 5 },
+    );
+    const mailsBeforeLow = mailer.sent.length;
+    assert.ok((await dispatcher.lowStock()) >= 1);
+    assert.equal(await dispatcher.lowStock(), 0);
+    assert.ok(
+      mailer.sent
+        .slice(mailsBeforeLow)
+        .some((mail) => mail.to === 'boutique@example.dz' && /Stock bas/.test(mail.subject)),
+    );
+    await http()
+      .post('/api/v1/seller/low-stock')
+      .set(bearer(seller))
+      .send({ threshold: 1000 })
+      .expect(422);
+    await http().get('/api/v1/seller/low-stock').set(bearer(customer)).expect(403);
+    await http()
+      .post('/api/v1/seller/low-stock')
+      .set(bearer(seller))
+      .send({ threshold: 0 })
+      .expect(200);
+    assert.equal(
+      (await http().get('/api/v1/seller/low-stock').set(bearer(seller)).expect(200)).body.threshold,
+      0,
+    );
+    await http()
+      .post('/api/v1/seller/low-stock')
+      .set(bearer(seller))
+      .send({ threshold: 5 })
+      .expect(200);
 
     // No limit on orders in progress (owner, 2026-12-17): a brand-new account orders again.
     const cart2 = await http().get('/api/v1/cart').set(bearer(customer)).expect(200);

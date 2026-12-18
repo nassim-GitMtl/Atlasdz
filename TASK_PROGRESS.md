@@ -25,7 +25,7 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 - [x] F10 Coupons: fixed DZD amounts besides percent (codes only; automatic stays %)
 - [x] F11 Flash sales: « Vente flash » label + countdown, home row and page (promotion in stock ending within 48 h; `?flash=true`)
 - [x] F12 Cart reminders (push + e-mail, once per cart, opt-out) (migration 000101; dispatcher `cartReminders`, every minute and in the Vercel tick)
-- [ ] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent
+- [x] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent (migration 000102; threshold 5 by default, 0 = never, on Seller Center › Offres › Stock faible; back-in-stock e-mails confirmed: sent when an offer goes live or is updated, not when a cancelled order puts stock back)
 
 ## Shipping + customer redesign (owner, 2026-12-12)
 

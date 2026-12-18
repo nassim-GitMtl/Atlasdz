@@ -388,6 +388,33 @@ export function cartReminderMail(
       };
 }
 
+/** Low stock (owner, 2026-12-18): the shop's offers that fell to its threshold, items left each. */
+export function lowStockMail(
+  to: string,
+  locale: Locale,
+  items: readonly { readonly title: string; readonly left: number }[],
+  link: string,
+): MailMessage {
+  const list = items.map((item) => `- ${item.title} : ${item.left}`).join('\n');
+  if (locale === 'en')
+    return {
+      to,
+      subject: `Atlas DZ — Low stock: ${items.length} offer(s)`,
+      text: `Hello,\n\nThese offers are running low (items left):\n${list}\n\nAdd stock before they sell out:\n${link}\n\nYou choose when to be told on the same page (0 = never).\n\nAtlas DZ`,
+    };
+  return locale === 'ar'
+    ? {
+        to,
+        subject: `أطلس دي زد — مخزون منخفض: ${items.length} عرض`,
+        text: `مرحبًا،\n\nهذه العروض قاربت على النفاد (القطع المتبقية):\n${list}\n\nأضف مخزونًا قبل نفادها:\n${link}\n\nتختار متى يصلك التنبيه في الصفحة نفسها (0 = أبدًا).\n\nأطلس دي زد`,
+      }
+    : {
+        to,
+        subject: `Atlas DZ — Stock bas : ${items.length} offre(s)`,
+        text: `Bonjour,\n\nCes offres arrivent bientôt en rupture (articles restants) :\n${list}\n\nAjoutez du stock avant la rupture :\n${link}\n\nVous choisissez quand être prévenu sur la même page (0 = jamais).\n\nAtlas DZ`,
+      };
+}
+
 /** What a promotion email is about (Seller Center "Mettre en avant"). */
 export interface PromotionNotice {
   readonly kind: string;

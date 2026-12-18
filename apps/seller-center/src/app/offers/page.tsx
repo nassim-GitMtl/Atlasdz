@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { OfferTable, type OfferRow } from '@/components/offer-table';
 import { ServiceState } from '@/components/states';
-import { listOffers, listOfferProducts } from '@/lib/api';
+import { getLowStockThreshold, listOffers, listOfferProducts } from '@/lib/api';
+import { lowStockAction } from './low-stock-action';
 import { sellerAccount } from '@/lib/auth';
 import {
   copy,
@@ -40,6 +41,10 @@ export default async function Offers({
   const holidayUntil = await sellerAccount(token)
     .then((account) => account.holidayUntil ?? null)
     .catch(() => null);
+  // The shop's « stock bas » level (owner, 2026-12-18); 5 if it cannot be read.
+  const lowStock = await getLowStockThreshold(token)
+    .then((setting) => setting.threshold)
+    .catch(() => 5);
   const result = await Promise.all([listOffers(token), listOfferProducts(token)])
     .then(([offers, products]) => ({
       offers: offers.items,
@@ -67,7 +72,10 @@ export default async function Offers({
     v === 'all' ||
     (v === 'live' && offer.status === 'APPROVED') ||
     (v === 'review' && offer.status === 'PENDING_REVIEW') ||
-    (v === 'low' && !ended(offer) && offer.availableQuantity > 0 && offer.availableQuantity <= 5) ||
+    (v === 'low' &&
+      !ended(offer) &&
+      offer.availableQuantity > 0 &&
+      offer.availableQuantity <= Math.max(lowStock, 1)) ||
     (v === 'out' && !ended(offer) && offer.availableQuantity === 0) ||
     (v === 'ended' && ended(offer));
   const shownOffers = result.offers
@@ -222,6 +230,48 @@ export default async function Offers({
               </Link>
             ))}
           </nav>
+          {view === 'low' && (
+            <form action={lowStockAction} className="notice">
+              <input type="hidden" name="lang" value={locale} />
+              <label htmlFor="low-stock-threshold">
+                {lang(
+                  locale,
+                  'M’écrire quand il reste au plus (articles, 0 = jamais) : ',
+                  'راسلني عندما يبقى على الأكثر (قطع، 0 = أبدًا): ',
+                  'E-mail me when at most this many are left (items, 0 = never): ',
+                )}
+              </label>
+              <input
+                id="low-stock-threshold"
+                name="threshold"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={999}
+                step={1}
+                required
+                defaultValue={lowStock}
+                style={{ width: '6em' }}
+              />{' '}
+              <button className="button secondary" type="submit">
+                {lang(locale, 'Enregistrer', 'حفظ', 'Save')}
+              </button>
+              {params.lowStock === 'saved' && (
+                <span role="status"> {lang(locale, 'Enregistré.', 'تم الحفظ.', 'Saved.')}</span>
+              )}
+              {params.lowStock === 'error' && (
+                <span role="alert">
+                  {' '}
+                  {lang(
+                    locale,
+                    'Non enregistré. Réessayez.',
+                    'لم يُحفظ. أعد المحاولة.',
+                    'Not saved. Try again.',
+                  )}
+                </span>
+              )}
+            </form>
+          )}
           <section className="offers-panel offer-workspace">
             <form className="offer-toolbar" method="get">
               <input type="hidden" name="lang" value={locale} />

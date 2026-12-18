@@ -357,6 +357,12 @@ export const listStopDesks = (token: string, sellerOrderId: string, provider: Co
   );
 export const listOffers = (token: string) =>
   request('/api/v1/seller/offers', OfferListSchema, token);
+/** Low-stock alerts (owner, 2026-12-18): items left that make an offer « stock bas » (0 = never). */
+const LowStockSchema = z.object({ threshold: z.number().int().min(0).max(999) });
+export const getLowStockThreshold = (token: string) =>
+  request('/api/v1/seller/low-stock', LowStockSchema, token);
+export const setLowStockThreshold = (token: string, threshold: number) =>
+  request('/api/v1/seller/low-stock', LowStockSchema, token, { threshold });
 export const listPendingOffers = (token: string) =>
   request('/api/v1/admin/offers?status=PENDING_REVIEW', OfferListSchema, token);
 export const createOffer = (token: string, input: CreateOfferInput) =>

@@ -145,6 +145,8 @@ describe('route access inventory', () => {
       'DeliveryDestinationsController.list:public',
       'HealthController.live:public',
       'HealthController.ready:public',
+      'LowStockController.get:permission-protected',
+      'LowStockController.set:permission-protected',
       'ModerationSettingsController.read:permission-protected',
       'ModerationSettingsController.setAll:permission-protected',
       'ModerationSettingsController.setSeller:permission-protected',

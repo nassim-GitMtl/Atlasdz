@@ -22,6 +22,7 @@ import {
   type BillNotice,
   backInStockMail,
   cartReminderMail,
+  lowStockMail,
   sellerInvitationMail,
 } from './mail-templates.js';
 import { deliver, type Mailer } from './mailer.js';
@@ -276,6 +277,39 @@ export class MarketplaceNotifier {
         contact.locale,
         title,
         this.shopLink(`/product/${product.slug}`, contact.locale),
+      ),
+    );
+  }
+
+  /** Offers that fell to the shop's low-stock threshold (owner, 2026-12-18): one e-mail. */
+  public async lowStock(
+    sellerId: string,
+    items: readonly {
+      readonly title: { readonly fr: string; readonly ar: string; readonly en: string | null };
+      readonly variant: string | null;
+      readonly left: number;
+    }[],
+  ): Promise<void> {
+    const contact = await this.sellerContact(sellerId);
+    if (!contact) return;
+    const name = (item: (typeof items)[number]) => {
+      const title =
+        contact.locale === 'ar'
+          ? item.title.ar
+          : contact.locale === 'en'
+            ? (item.title.en ?? item.title.fr)
+            : item.title.fr;
+      return item.variant ? `${title} (${item.variant})` : title;
+    };
+    const link = this.links.sellerWebOrigin
+      ? `${this.links.sellerWebOrigin}/offers?view=low&lang=${contact.locale}`
+      : '/offers?view=low';
+    await this.mailer.send(
+      lowStockMail(
+        contact.email,
+        contact.locale,
+        items.map((item) => ({ title: name(item), left: item.left })),
+        link,
       ),
     );
   }

@@ -371,6 +371,66 @@ export class OutboxDispatcher {
     return sent;
   }
 
+  /**
+   * Low-stock alerts (owner, 2026-12-18): a live offer at or below its shop's threshold is
+   * claimed and its shop e-mailed once (one e-mail per shop listing them); the claim is released
+   * if the e-mail fails. Offers back above the threshold can be announced again later.
+   */
+  public async lowStock(): Promise<number> {
+    if (this.notifier === null) return 0;
+    await this.pool.query(
+      `UPDATE offers.offers o SET low_stock_alerted_at = NULL FROM sellers.sellers s
+       WHERE s.id = o.seller_id AND o.low_stock_alerted_at IS NOT NULL
+         AND o.available_quantity > s.low_stock_threshold`,
+    );
+    const due = await this.pool.query<{
+      id: string;
+      seller_id: string;
+      fr: string;
+      ar: string;
+      en: string | null;
+      variant: string | null;
+      left: number;
+    }>(
+      `WITH due AS (
+         SELECT o.id FROM offers.offers o JOIN sellers.sellers s ON s.id = o.seller_id
+         WHERE o.status = 'APPROVED' AND s.status = 'APPROVED' AND o.low_stock_alerted_at IS NULL
+           AND s.low_stock_threshold > 0 AND o.available_quantity <= s.low_stock_threshold
+         ORDER BY o.seller_id, o.available_quantity LIMIT 100
+         FOR UPDATE OF o SKIP LOCKED)
+       UPDATE offers.offers o SET low_stock_alerted_at = clock_timestamp()
+       FROM due, catalog.products p, catalog.product_variants v
+       WHERE o.id = due.id AND p.id = o.product_id AND v.id = o.variant_id
+       RETURNING o.id, o.seller_id, p.title_fr AS fr, p.title_ar AS ar, p.title_en AS en,
+         CASE WHEN v.label = '' THEN NULL ELSE v.label END AS variant,
+         o.available_quantity AS left`,
+    );
+    const bySeller = new Map<string, (typeof due.rows)[number][]>();
+    for (const row of due.rows)
+      bySeller.set(row.seller_id, [...(bySeller.get(row.seller_id) ?? []), row]);
+    let sent = 0;
+    for (const [sellerId, rows] of bySeller) {
+      try {
+        await this.notifier.lowStock(
+          sellerId,
+          rows.map((row) => ({
+            title: { fr: row.fr, ar: row.ar, en: row.en },
+            variant: row.variant,
+            left: row.left,
+          })),
+        );
+        sent += 1;
+      } catch {
+        await this.pool.query(
+          'UPDATE offers.offers SET low_stock_alerted_at = NULL WHERE id = ANY($1::uuid[])',
+          [rows.map((row) => row.id)],
+        );
+        this.logger.warn({ code: 'LOW_STOCK_FAILED' }, 'low-stock e-mail failed; will retry');
+      }
+    }
+    return sent;
+  }
+
   public start(intervalMs = 5_000): void {
     let ticks = 0;
     this.timer = setInterval(() => {
@@ -383,6 +443,7 @@ export class OutboxDispatcher {
           await this.remind();
           await this.staffAlerts();
           await this.cartReminders();
+          await this.lowStock();
         }
       };
       this.running = work()
