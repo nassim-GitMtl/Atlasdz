@@ -3613,14 +3613,21 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       { phone: '0555 22 33 45', password: 'Karim choisit 2026!', acceptedTerms: true },
       403,
     );
-    const karim = await http()
-      .post('/api/v1/auth/login')
-      .send({ phone: '0555223345', password: 'Karim choisit 2026!' })
-      .expect(200);
-    const karimOrders = await http()
-      .get('/api/v1/orders')
-      .set(bearer(karim.body.accessToken as string))
-      .expect(200);
+    // Signed in through the repository, as the API does for a mobile (this journey already
+    // uses the minute's sign-ins).
+    const repoSignIn = async (address: string, secret: string) => {
+      const result = await identity.login(
+        { email: address, password: secret },
+        { correlationId: randomUUID() },
+      );
+      if (result.status !== 'AUTHENTICATED') throw new Error(`sign-in refused: ${result.status}`);
+      return result.accessToken;
+    };
+    const karim = await repoSignIn(
+      await identity.addressForPhone('213555223345'),
+      'Karim choisit 2026!',
+    );
+    const karimOrders = await http().get('/api/v1/orders').set(bearer(karim)).expect(200);
     assert.ok(
       karimOrders.body.items.some((item: { id: string }) => item.id === phoneOnlyOrder.body.id),
     );
@@ -3651,11 +3658,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       },
       200,
     );
-    for (const by of [{ email: laterEmail }, { phone: '0555223347' }])
-      await http()
-        .post('/api/v1/auth/login')
-        .send({ ...by, password: 'Plus tard 2026 !' })
-        .expect(200);
+    assert.equal(await identity.addressForPhone('213555223347'), laterEmail);
+    await repoSignIn(laterEmail, 'Plus tard 2026 !');
     assert.equal(await identity.guestLinkFor(laterEmail), null);
 
     // Revenue: the seller's month, a commission rate set by staff, the Pro plan and its free
