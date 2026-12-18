@@ -2019,6 +2019,16 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({})
       .expect(200);
     assert.equal(order.body.paymentState, 'CASH_ON_DELIVERY');
+    {
+      // Addresses on the account (owner, 2026-12-18): the order's details come back first.
+      const saved = (
+        await http().get('/api/v1/account/addresses').set(bearer(customer)).expect(200)
+      ).body.items as { id: string; destinationId: string; deliveryMode: string }[];
+      assert.equal(saved[0]?.destinationId, quote.body.destination.id);
+      assert.ok(['HOME', 'STOP_DESK'].includes(saved[0]?.deliveryMode ?? ''));
+      await http().get('/api/v1/account/addresses').set(bearer(seller)).expect(403);
+      await http().delete('/api/v1/account/addresses/not-an-id').set(bearer(customer)).expect(422);
+    }
     const sellerOrder = order.body.sellerOrders[0];
     assert.equal(sellerOrder.dataClass, 'live');
     {

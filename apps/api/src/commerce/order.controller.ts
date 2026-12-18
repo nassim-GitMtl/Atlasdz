@@ -33,6 +33,8 @@ import {
   type AuthenticatedRequest,
 } from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
+import { SharedDatabasePool } from '../shared-database-pool.js';
+import { rememberAddress } from './customer-addresses.js';
 import { RateLimited } from '../rate-limit/index.js';
 import {
   LOCAL_CHECKOUT_POLICY,
@@ -80,6 +82,9 @@ export class CheckoutController {
     @Optional()
     @Inject(COD_RISK)
     private readonly risk: CodRiskService | null = null,
+    @Optional()
+    @Inject(SharedDatabasePool)
+    private readonly database: SharedDatabasePool | null = null,
   ) {}
   @Post()
   @RequirePermission('order.create')
@@ -148,9 +153,13 @@ export class CheckoutController {
         if (decision === 'LIMIT_REACHED') throw new SafeApplicationError('COD_LIMIT_REACHED');
       }
     }
+    const quoted = placed ? null : await this.orders.getQuote(owner, quote);
     const order = await mapped(async () =>
       CustomerOrderSchema.parse(await this.orders.place(owner, quote, req.correlationId)),
     );
+    // Addresses on the account (owner, 2026-12-18); never a reason to fail the order.
+    if (quoted !== null && this.database !== null)
+      await rememberAddress(this.database.pool, owner, quoted).catch(() => undefined);
     return order;
   }
 }

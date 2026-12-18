@@ -16,11 +16,13 @@ import type { CheckoutQuote, CustomerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { withVariant } from '@/lib/collections';
+import { useLibrary } from '@/lib/library';
 
 export default function ReviewScreen() {
   const { quoteId } = useLocalSearchParams<{ quoteId: string }>();
   const { t, locale } = useI18n();
   const session = useSession();
+  const library = useLibrary();
   const quote = useRequest(`quote:${quoteId}`, () =>
     session.request<CheckoutQuote>(`/api/v1/checkout/quotes/${encodeURIComponent(quoteId)}`),
   );
@@ -42,6 +44,8 @@ export default function ReviewScreen() {
         `/api/v1/checkout/quotes/${data.id}/place`,
         { body: {}, headers: { 'idempotency-key': data.id } },
       );
+      // The order saved its address on the account: list it at once.
+      library.refreshAddresses();
       router.dismissAll();
       router.push(`/order/${order.id}`);
     } catch (error) {

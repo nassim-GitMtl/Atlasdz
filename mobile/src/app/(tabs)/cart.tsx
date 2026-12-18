@@ -16,6 +16,7 @@ import { imageUri } from '@/lib/config';
 import { formatDeliveryDays, formatMoney, localized } from '@/lib/format';
 import { buildGuestCart } from '@/lib/guest-cart';
 import { useI18n } from '@/lib/i18n';
+import { useLibrary } from '@/lib/library';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { colors, radius } from '@/lib/theme';
@@ -28,7 +29,19 @@ import { withVariant } from '@/lib/collections';
 export default function CartScreen() {
   const { t, locale } = useI18n();
   const deliveryCopy = cartDeliveryCopy[locale];
-  const [destinationId, setDestinationId] = useState<string | null>(null);
+  // The last commune is chosen again (owner, 2026-12-18): this phone's, else the account's.
+  const library = useLibrary();
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const destinationId = picked === undefined ? (library.delivery?.destinationId ?? null) : picked;
+  const setDestinationId = (id: string | null) => {
+    setPicked(id);
+    if (id !== null)
+      library.rememberDelivery({
+        destinationId: id,
+        wilayaId: null,
+        mode: library.delivery?.mode ?? 'HOME',
+      });
+  };
   const [refreshKey, setRefreshKey] = useState(0);
   const session = useSession();
   const badge = useCart();

@@ -150,6 +150,19 @@ export const creditSponsoredClicks = (token: string, orderId: string, clickIds: 
     token,
     { clickIds },
   );
+/** Addresses on the account (owner, 2026-12-18), last used first. */
+const AccountAddressSchema = z.object({
+  id: z.string(),
+  recipientName: z.string(),
+  phone: z.string(),
+  destinationId: z.string(),
+  wilayaId: z.string().nullable(),
+  deliveryMode: z.enum(['HOME', 'STOP_DESK']),
+});
+export type AccountAddress = z.infer<typeof AccountAddressSchema>;
+export const listAddresses = (token: string) =>
+  request('/api/v1/account/addresses', z.object({ items: z.array(AccountAddressSchema) }), token);
+
 export const listOrders = (token: string, limit?: number) =>
   request(
     limit === undefined ? '/api/v1/orders' : `/api/v1/orders?limit=${limit}`,

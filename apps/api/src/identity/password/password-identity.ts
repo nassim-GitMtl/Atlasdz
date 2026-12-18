@@ -1917,6 +1917,12 @@ export class PasswordIdentityRepository {
        FROM commerce.product_reviews WHERE customer_id = $1 ORDER BY created_at`,
       [userId],
     );
+    const addresses = await this.pool.query(
+      `SELECT recipient_name AS "recipientName", phone, destination_name AS "destination",
+         wilaya_name AS "wilaya", delivery_mode AS "deliveryMode", last_used_at AS "lastUsedAt"
+       FROM commerce.customer_addresses WHERE user_id = $1 ORDER BY last_used_at DESC`,
+      [userId],
+    );
     const sessions = await this.pool.query<{
       issued_at: Date;
       expires_at: Date;
@@ -1941,6 +1947,7 @@ export class PasswordIdentityRepository {
         quote: order.quote,
       })),
       cart: cart.rows,
+      addresses: addresses.rows,
       reviews: reviews.rows.map((review) => ({
         sellerOrderId: review.seller_order_id,
         productId: review.product_id,
@@ -2000,6 +2007,7 @@ export class PasswordIdentityRepository {
       ]);
       await client.query('DELETE FROM commerce.cart_items WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM commerce.stock_alerts WHERE customer_id = $1', [userId]);
+      await client.query('DELETE FROM commerce.customer_addresses WHERE user_id = $1', [userId]);
       // Questions are the customer's own words too: they leave with the account.
       await client.query('DELETE FROM catalog.product_questions WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM catalog.product_reports WHERE reporter_id = $1', [userId]);

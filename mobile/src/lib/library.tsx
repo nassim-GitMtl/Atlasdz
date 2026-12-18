@@ -16,15 +16,34 @@ import {
   rememberViewed,
   saveAddress,
   toggleFavorite,
+  type DeliveryChoice,
   type ProductSummary,
   type SavedAddress,
 } from './collections';
+import { localized } from './format';
+import { useI18n } from './i18n';
 import { readJson, writeJson } from './local-store';
 import { useSession } from './session';
-import type { CatalogProductList } from './types';
+import type { CatalogProductList, Localized } from './types';
 import { useRequest } from './use-request';
 
-const KEYS = { favorites: 'atlas.favorites', recent: 'atlas.recent', addresses: 'atlas.addresses' };
+const KEYS = {
+  favorites: 'atlas.favorites',
+  recent: 'atlas.recent',
+  addresses: 'atlas.addresses',
+  delivery: 'atlas.delivery',
+};
+
+/** An address kept on the account, as GET /api/v1/account/addresses returns it. */
+interface AccountAddress {
+  readonly id: string;
+  readonly recipientName: string;
+  readonly phone: string;
+  readonly destinationId: string;
+  readonly destinationName: Localized;
+  readonly wilayaId: string | null;
+  readonly deliveryMode: 'HOME' | 'STOP_DESK';
+}
 
 interface Library {
   readonly favorites: readonly ProductSummary[];
@@ -35,6 +54,11 @@ interface Library {
   readonly viewed: (item: ProductSummary) => void;
   readonly rememberAddress: (address: SavedAddress) => void;
   readonly forgetAddress: (address: SavedAddress) => void;
+  /** The last commune and delivery way: this phone's last choice, else the account's. */
+  readonly delivery: DeliveryChoice | null;
+  readonly rememberDelivery: (choice: DeliveryChoice) => void;
+  /** Reads the account's addresses again (after an order). */
+  readonly refreshAddresses: () => void;
 }
 
 const LibraryContext = createContext<Library | null>(null);
@@ -44,21 +68,44 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
   const [favorites, setFavorites] = useState<readonly ProductSummary[]>([]);
   const [recent, setRecent] = useState<readonly ProductSummary[]>([]);
   const [addresses, setAddresses] = useState<readonly SavedAddress[]>([]);
+  const [choice, setChoice] = useState<DeliveryChoice | null>(null);
+  const session = useSession();
+  const { locale } = useI18n();
 
   useEffect(() => {
     void Promise.all([
       readJson<ProductSummary[]>(KEYS.favorites, []),
       readJson<ProductSummary[]>(KEYS.recent, []),
       readJson<SavedAddress[]>(KEYS.addresses, []),
-    ]).then(([f, r, a]) => {
+      readJson<DeliveryChoice | null>(KEYS.delivery, null),
+    ]).then(([f, r, a, d]) => {
       setFavorites(f);
       setRecent(r);
       setAddresses(a);
+      setChoice(d);
     });
   }, []);
 
+  // Addresses on the account (owner, 2026-12-18): a signed-in client sees the ones every
+  // order saved, from the app, the shop or another phone.
+  const { status, actor, request } = session;
+  const customer = status === 'signedIn' && actor === 'customer';
+  const accountList = useRequest(customer ? 'account-addresses' : null, () =>
+    request<{ items: AccountAddress[] }>('/api/v1/account/addresses'),
+  );
+  const { reload: reloadAccount } = accountList;
+  const loadAccount = useCallback(() => reloadAccount(), [reloadAccount]);
+  const [removed, setRemoved] = useState<readonly string[]>([]);
+  // Offline or older API: the phone's own list stays.
+  const account = useMemo(
+    () =>
+      customer && accountList.data
+        ? accountList.data.items.filter((entry) => !removed.includes(entry.id))
+        : null,
+    [customer, accountList.data, removed],
+  );
+
   // Addresses are personal: they leave the phone's storage when the customer signs out.
-  const { status } = useSession();
   const previous = useRef(status);
   useEffect(() => {
     if (previous.current === 'signedIn' && status === 'signedOut') {
@@ -94,32 +141,102 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
     [update],
   );
   const rememberAddress = useCallback(
-    (address: SavedAddress) =>
+    (address: SavedAddress) => {
       update<readonly SavedAddress[]>(KEYS.addresses, setAddresses, (list) =>
         saveAddress(list, address),
-      ),
-    [update],
+      );
+      // The order saved it on the account too: show the account's list again.
+      if (customer) void loadAccount();
+    },
+    [update, customer, loadAccount],
   );
   const forgetAddress = useCallback(
-    (address: SavedAddress) =>
+    (address: SavedAddress) => {
       update<readonly SavedAddress[]>(KEYS.addresses, setAddresses, (list) =>
         list.filter((entry) => addressKey(entry) !== addressKey(address)),
-      ),
-    [update],
+      );
+      if (address.id === undefined) return;
+      const id = address.id;
+      setRemoved((list) => [...list, id]);
+      void request(`/api/v1/account/addresses/${id}`, { method: 'DELETE' }).catch(() =>
+        loadAccount(),
+      );
+    },
+    [update, request, loadAccount],
+  );
+  const rememberDelivery = useCallback(
+    (next: DeliveryChoice) =>
+      setChoice((current) => {
+        if (
+          current?.destinationId === next.destinationId &&
+          current.mode === next.mode &&
+          current.wilayaId === next.wilayaId
+        )
+          return current;
+        void writeJson(KEYS.delivery, next);
+        return next;
+      }),
+    [],
+  );
+
+  // Signed in: the account's addresses (the phone's own list is only for signed-out use).
+  const shown = useMemo<readonly SavedAddress[]>(
+    () =>
+      account === null
+        ? addresses
+        : account.map((entry) => ({
+            id: entry.id,
+            contact: { recipientName: entry.recipientName, phone: entry.phone },
+            destinationId: entry.destinationId,
+            destinationLabel: localized(entry.destinationName, locale),
+            wilayaId: entry.wilayaId ?? '',
+            deliveryMode: entry.deliveryMode,
+          })),
+    [account, addresses, locale],
+  );
+  const latest = account?.[0];
+  const delivery = useMemo<DeliveryChoice | null>(
+    () =>
+      choice ??
+      (latest
+        ? {
+            destinationId: latest.destinationId,
+            wilayaId: latest.wilayaId,
+            mode: latest.deliveryMode,
+          }
+        : null),
+    [choice, latest],
   );
 
   const value = useMemo<Library>(
     () => ({
       favorites,
       recent,
-      addresses,
+      addresses: shown,
       isFavorite: (slug) => favorites.some((item) => item.slug === slug),
       toggle,
       viewed,
       rememberAddress,
       forgetAddress,
+      delivery,
+      rememberDelivery,
+      refreshAddresses: () => {
+        if (customer) void loadAccount();
+      },
     }),
-    [favorites, recent, addresses, toggle, viewed, rememberAddress, forgetAddress],
+    [
+      favorites,
+      recent,
+      shown,
+      toggle,
+      viewed,
+      rememberAddress,
+      forgetAddress,
+      delivery,
+      rememberDelivery,
+      customer,
+      loadAccount,
+    ],
   );
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }

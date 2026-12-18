@@ -10,12 +10,23 @@ import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
 import { localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
-import { listOrders } from '@/lib/orders-api';
+import { listAddresses, listOrders } from '@/lib/orders-api';
 import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
 import { preorderSpan } from '@/lib/preorder';
 
-/** The buyer's last order details, offered again (always editable). */
+/**
+ * The buyer's last delivery details, offered again (always editable): the account's last
+ * address with its delivery way (owner, 2026-12-18), else the last order's.
+ */
 async function lastDelivery(token: string) {
+  const saved = (await listAddresses(token).catch(() => null))?.items[0];
+  if (saved)
+    return {
+      contact: { recipientName: saved.recipientName, phone: saved.phone },
+      destinationId: saved.destinationId,
+      wilayaId: saved.wilayaId ?? 'test',
+      mode: saved.deliveryMode,
+    };
   const recent = (await listOrders(token, 1)).items[0];
   const contact = recent?.quote.deliveryContact;
   const destination = recent?.quote.destination;

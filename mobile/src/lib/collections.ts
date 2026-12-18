@@ -45,12 +45,22 @@ export function rememberViewed(list: readonly ProductSummary[], item: ProductSum
   return [item, ...list.filter((entry) => entry.slug !== item.slug)].slice(0, max);
 }
 
-/** A delivery address kept on the phone, with the commune it was used for. */
+/** A delivery address with the commune it was used for (on the account when signed in). */
 export interface SavedAddress {
+  /** Set for an address kept on the account (owner, 2026-12-18). */
+  readonly id?: string;
   readonly contact: DeliveryContact;
   readonly destinationId: string;
   readonly destinationLabel: string;
   readonly wilayaId: string;
+  readonly deliveryMode?: 'HOME' | 'STOP_DESK';
+}
+
+/** The last commune and delivery way (owner, 2026-12-18), offered again at the cart and checkout. */
+export interface DeliveryChoice {
+  readonly destinationId: string;
+  readonly wilayaId: string | null;
+  readonly mode: 'HOME' | 'STOP_DESK';
 }
 
 export const addressKey = (address: SavedAddress) =>

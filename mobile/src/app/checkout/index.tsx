@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
@@ -144,7 +144,8 @@ export default function CheckoutScreen() {
   );
   const fees = useDeliveryFees(commune?.id ?? null, sellerIds, sellerIds.join(','), 0);
   const currentFees = commune ? fees.items : undefined;
-  const [mode, setMode] = useState<'HOME' | 'STOP_DESK'>('HOME');
+  // The last delivery way is chosen again (owner, 2026-12-18) where the shops offer it.
+  const [mode, setMode] = useState<'HOME' | 'STOP_DESK'>(library.delivery?.mode ?? 'HOME');
   const feeOf = (sellerId: string) => currentFees?.find((fee) => fee.sellerId === sellerId);
   const homeBlocked = currentFees?.some((fee) => !fee.available) ?? false;
   // Stop desk is offered for the order only if every seller of the cart offers it.
@@ -212,7 +213,29 @@ export default function CheckoutScreen() {
     setContact(address.contact);
     setWilaya(wilayas.find((w) => w.id === address.wilayaId) ?? null);
     setCommune({ id: address.destinationId, label: address.destinationLabel });
+    if (address.deliveryMode) setMode(address.deliveryMode);
   }
+
+  // Name and phone filled from the last address (that commune's first), once, if still empty.
+  const [prefilled, setPrefilled] = useState(false);
+  if (!prefilled && saved.length > 0) {
+    setPrefilled(true);
+    const last = saved.find((address) => address.destinationId === commune?.id) ?? saved[0];
+    if (last && !contact.recipientName.trim() && !contact.phone.trim())
+      setContact({
+        ...contact,
+        recipientName: last.contact.recipientName,
+        phone: last.contact.phone,
+      });
+  }
+
+  // Remember the commune and the way for the next order.
+  const { rememberDelivery } = library;
+  const communeId = commune?.id ?? null;
+  const wilayaKey = wilaya?.id ?? null;
+  useEffect(() => {
+    if (communeId) rememberDelivery({ destinationId: communeId, wilayaId: wilayaKey, mode });
+  }, [communeId, wilayaKey, mode, rememberDelivery]);
 
   const errors = contactErrors(contact);
   const set = (key: keyof DeliveryContact) => (value: string) =>

@@ -121,6 +121,8 @@ export function OrderForm({
     readonly contact: DeliveryContact;
     readonly destinationId: string;
     readonly wilayaId: string;
+    /** The way chosen last time (owner, 2026-12-18), where the shops offer it. */
+    readonly mode?: 'HOME' | 'STOP_DESK';
   } | null;
 }) {
   // Kept in state: React resets uncontrolled fields after a refused action.
@@ -173,7 +175,7 @@ export function OrderForm({
       .then((data: { items: Fee[] }) => setFees(data.items))
       .catch(() => setFees('error'));
   };
-  const [mode, setMode] = useState<'HOME' | 'STOP_DESK'>('HOME');
+  const [mode, setMode] = useState<'HOME' | 'STOP_DESK'>(initial?.mode ?? 'HOME');
   const feeOf = (sellerId: string) =>
     Array.isArray(fees) ? fees.find((fee) => fee.sellerId === sellerId) : undefined;
   const homeBlocked = Array.isArray(fees) && fees.some((fee) => !fee.available);

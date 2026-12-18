@@ -16,11 +16,14 @@ export function CartDestination({
   readonly onChange: (id: string | null) => void;
 }) {
   const { t, locale } = useI18n();
-  const [wilayaId, setWilayaId] = useState<string | null>(null);
+  const [chosenWilaya, setWilayaId] = useState<string | null>(null);
   const destinations = useRequest('cart-destinations', () =>
     api<{ items: DeliveryDestination[] }>('/api/v1/delivery/destinations'),
   );
   const items = destinations.data?.items ?? [];
+  // A remembered commune opens with its wilaya.
+  const remembered = value === null ? undefined : items.find((item) => item.id === value);
+  const wilayaId = chosenWilaya ?? (remembered ? destinationGroup(remembered) : null);
   const wilayas = [
     ...new Map(
       items
