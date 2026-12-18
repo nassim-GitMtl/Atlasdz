@@ -49,7 +49,8 @@ export default function CheckoutScreen() {
   // Signed out: the email comes with the delivery details and creates the account.
   const guest = session.status !== 'signedIn';
   const [email, setEmail] = useState('');
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  // Optional (owner, 2026-12-18): without one the order is followed in the app and by its link.
+  const emailValid = email.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const destinations = useRequest('destinations', () =>
     session.request<{ items: DeliveryDestination[] }>('/api/v1/delivery/destinations'),
   );
@@ -254,7 +255,7 @@ export default function CheckoutScreen() {
       let cart: CustomerCart | null = null;
       if (guest) {
         try {
-          await session.signInGuest(email.trim(), locale);
+          await session.signInGuest(email.trim() || null, locale);
         } catch (error) {
           setFailure(errorCode(error) === 'ACCOUNT_CONFLICT' ? 'GUEST_EXISTS' : errorCode(error));
           return;

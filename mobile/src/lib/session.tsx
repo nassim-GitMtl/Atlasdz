@@ -105,7 +105,8 @@ interface Session {
   readonly signInDemo: (actor: Actor) => Promise<void>;
   readonly register: (email: string, password: string, locale: Locale) => Promise<void>;
   /** Buy without an account: the API creates it and emails a link to choose a password. */
-  readonly signInGuest: (email: string, locale: Locale) => Promise<void>;
+  /** Without an email (null), the order is followed in the app and through its private link. */
+  readonly signInGuest: (email: string | null, locale: Locale) => Promise<void>;
   readonly registerSeller: (input: SellerRegistration) => Promise<SignInStep>;
   readonly signOut: () => Promise<void>;
   readonly refreshAccount: () => Promise<void>;
@@ -321,10 +322,10 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
   );
 
   const signInGuest = useCallback(
-    async (email: string, locale: Locale) => {
+    async (email: string | null, locale: Locale) => {
       const result = await api<{ accessToken: string }>('/api/v1/auth/register/guest', {
         // The set-password link opens the shop website.
-        body: { email, locale, origin: SHOP_URL },
+        body: { ...(email ? { email } : {}), locale, origin: SHOP_URL },
       });
       await keep({ token: result.accessToken, actor: 'customer' });
     },

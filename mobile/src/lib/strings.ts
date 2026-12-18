@@ -225,9 +225,9 @@ const fr = {
     decrease: 'Retirer un article',
   },
   checkout: {
-    email: 'Adresse e-mail (pour suivre la commande)',
+    email: 'Adresse e-mail (facultatif)',
     emailHint:
-      'Pas besoin de compte : nous le créons avec cet e-mail et vous envoyons un lien pour choisir un mot de passe.',
+      'Pas besoin de compte : nous le créons pour vous. Avec un e-mail, nous vous envoyons le suivi et un lien pour choisir un mot de passe.',
     guestExists:
       'Un compte existe déjà avec cet e-mail : connectez-vous pour terminer la commande (votre panier est conservé).',
     title: 'Livraison',
@@ -1131,8 +1131,9 @@ const ar: Strings = {
     decrease: 'إزالة قطعة',
   },
   checkout: {
-    email: 'البريد الإلكتروني (لمتابعة الطلب)',
-    emailHint: 'لا حاجة إلى حساب: ننشئه بهذا البريد ونرسل لك رابطًا لاختيار كلمة المرور.',
+    email: 'البريد الإلكتروني (اختياري)',
+    emailHint:
+      'لا حاجة إلى حساب: ننشئه لك. مع البريد نرسل لك المتابعة ورابطًا لاختيار كلمة المرور.',
     guestExists: 'يوجد حساب بهذا البريد: سجّل الدخول لإتمام الطلب (سلتك محفوظة).',
     title: 'التوصيل',
     saved: 'العناوين المحفوظة',
@@ -2012,9 +2013,9 @@ const en: Strings = {
     decrease: 'Remove one item',
   },
   checkout: {
-    email: 'Email address (to follow the order)',
+    email: 'Email address (optional)',
     emailHint:
-      'No account needed: we create it with this email and send you a link to choose a password.',
+      'No account needed: we create it for you. With an email, we send you updates and a link to choose a password.',
     guestExists:
       'An account already exists with this email: sign in to finish the order (your cart is kept).',
     title: 'Delivery',
