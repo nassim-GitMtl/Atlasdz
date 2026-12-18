@@ -193,6 +193,7 @@ export default function CheckoutScreen() {
   const priceOrFree = (amount: number) => (amount === 0 ? freeWord : formatMoney(amount, locale));
   const [whatsapp, setWhatsapp] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [couponOpen, setCouponOpen] = useState(false);
   // Blocked: a parcel with no way to travel, or an office chosen without a desk.
   const blocked =
     currentFees !== undefined &&
@@ -421,29 +422,27 @@ export default function CheckoutScreen() {
             autoComplete="tel"
             error={showErrors && errors.has('phone')}
           />
-          <Field
-            label={t.checkout.address}
-            value={contact.addressLine}
-            onChangeText={set('addressLine')}
-            autoComplete="street-address"
-            error={showErrors && errors.has('addressLine')}
-          />
-          <Field
-            label={t.checkout.city}
-            value={contact.city}
-            onChangeText={set('city')}
-            error={showErrors && errors.has('city')}
-          />
-          <Field
-            label={t.checkout.coupon}
-            hint={t.checkout.couponHint}
-            value={coupon}
-            onChangeText={setCoupon}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={20}
-            error={coupon.trim() !== '' && !/^[A-Za-z0-9]{4,20}$/.test(coupon.trim())}
-          />
+          {/* Address and city dropped (owner, 2026-12-18): the commune is enough, like the site. */}
+          {couponOpen || coupon !== '' ? (
+            <Field
+              label={t.checkout.coupon}
+              hint={t.checkout.couponHint}
+              value={coupon}
+              onChangeText={setCoupon}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={20}
+              error={coupon.trim() !== '' && !/^[A-Za-z0-9]{4,20}$/.test(coupon.trim())}
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setCouponOpen(true)}
+              style={styles.noteToggle}
+            >
+              <Text style={styles.noteToggleText}>+ {t.checkout.coupon}</Text>
+            </Pressable>
+          )}
           {/* WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default. */}
           <Checkbox
             checked={whatsapp}
