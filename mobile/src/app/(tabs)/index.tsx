@@ -28,6 +28,7 @@ import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { fontFor } from '@/lib/fonts';
+import { say } from '@/lib/notification-copy';
 import { colors, gap } from '@/lib/theme';
 import type { CatalogCategoryList, CatalogProduct, CatalogProductList, Locale } from '@/lib/types';
 import { usePaged } from '@/lib/use-paged';
@@ -113,6 +114,10 @@ export default function HomeScreen() {
             .catch(() => ({ category: item, products: [] as CatalogProduct[] })),
         ),
       ),
+  );
+  // Flash sales (owner, 2026-12-18): promotions ending within 48 hours, soonest first.
+  const flash = useRequest('flash', () =>
+    api<CatalogProductList>('/api/v1/catalog/products?flash=true&limit=8'),
   );
   const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
 
@@ -238,6 +243,29 @@ export default function HomeScreen() {
               </View>
             ))
           : null}
+        {!query && !category && flash.data && flash.data.items.length > 0 ? (
+          <>
+            <View style={styles.flashHead}>
+              <Text style={styles.section} accessibilityRole="header">
+                {say(locale, ['Ventes flash', 'تخفيضات خاطفة', 'Flash sales'])}
+              </Text>
+              <Pressable accessibilityRole="link" onPress={() => router.push('/flash')}>
+                <Text style={styles.flashMore}>
+                  {say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
+                </Text>
+              </Pressable>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recent}
+            >
+              {flash.data.items.map((item) => (
+                <ProductCard key={item.id} product={item} compact />
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
         {!query && !category && recent.items && recent.items.length > 0 ? (
           <>
             <Text style={styles.section}>{t.home.recent}</Text>
@@ -450,6 +478,8 @@ const styles = StyleSheet.create({
   languageText: { fontSize: 14, color: '#d6dcec' },
   languageTextActive: { color: colors.navy },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  flashHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  flashMore: { fontSize: 14, fontWeight: '800', color: colors.primary },
   sectionCount: { color: colors.muted, fontWeight: '700' },
   search: {
     flexDirection: 'row',

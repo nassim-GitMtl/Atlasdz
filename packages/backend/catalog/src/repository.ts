@@ -153,7 +153,10 @@ const publicProducts = (offerLimit = 50) => `
     ) ORDER BY o.effective_price, o.id) AS items,
       min(o.effective_price) AS best_price,
       min(o.handling_days) AS fastest_days,
-      bool_or(o.available_quantity > 0) AS in_stock
+      bool_or(o.available_quantity > 0) AS in_stock,
+      -- A flash sale (owner, 2026-12-18): a running promotion in stock ending within 48 hours.
+      min(o.promo_ends_at) FILTER (WHERE o.promo_active AND o.available_quantity > 0
+        AND o.promo_ends_at <= now() + interval '48 hours') AS flash_ends
     FROM (
       SELECT offer.*, s.slug AS seller_slug, s.name AS seller_name, pv.label AS variant_label,
         s.whatsapp_phone AS seller_whatsapp,
@@ -1192,9 +1195,11 @@ export class PostgresCatalogRepository {
       'price-desc': 'public_offers.best_price DESC, p.slug',
       fastest: 'public_offers.fastest_days ASC, public_offers.best_price ASC, p.slug',
       newest: 'p.created_at DESC, p.slug',
-    }[parsed.sort ?? 'recommended'];
+      flash: 'public_offers.flash_ends ASC, p.slug',
+    }[parsed.flash ? 'flash' : (parsed.sort ?? 'recommended')];
     // $4/$5: price range of the lowest current offer price (null: no bound).
     const filter = `${parsed.available ? 'AND public_offers.in_stock' : ''}
+      ${parsed.flash ? 'AND public_offers.flash_ends IS NOT NULL' : ''}
       AND ($4::bigint IS NULL OR public_offers.best_price >= $4)
       AND ($5::bigint IS NULL OR public_offers.best_price <= $5)
       AND ($6::text[] IS NULL OR p.slug = ANY($6::text[]))

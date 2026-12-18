@@ -10,19 +10,33 @@ import { fill, formatMoney, localized } from '@/lib/format';
 import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
 import { discountPercent } from '@/lib/promotion';
+import { isFlashSale } from '@/lib/flash';
+import { FlashCountdown } from './flash-countdown';
 import { colors } from '@/lib/theme';
 import type { CatalogProduct } from '@/lib/types';
 
 /** Catalogue card: lowest price, number of sellers, stock, favorite heart. */
-export function ProductCard({ product }: { readonly product: CatalogProduct }) {
+export function ProductCard({
+  product,
+  compact = false,
+}: {
+  readonly product: CatalogProduct;
+  readonly compact?: boolean;
+}) {
   const hidden = useHidden();
   // Every offer from a shop this customer blocked: the product does not show.
   if (product.offers.length > 0 && product.offers.every((o) => hidden.sellerBlocked(o.seller.id)))
     return null;
-  return <VisibleProductCard product={product} />;
+  return <VisibleProductCard product={product} compact={compact} />;
 }
 
-function VisibleProductCard({ product }: { readonly product: CatalogProduct }) {
+function VisibleProductCard({
+  product,
+  compact,
+}: {
+  readonly product: CatalogProduct;
+  readonly compact: boolean;
+}) {
   const { t } = useI18n();
   const inStock = product.offers.some((offer) => offer.availableQuantity > 0);
   const sellers = new Set(product.offers.map((offer) => offer.seller.id)).size;
@@ -42,6 +56,8 @@ function VisibleProductCard({ product }: { readonly product: CatalogProduct }) {
       meta={meta}
       from={product.offers.length > 1}
       regularPriceMinor={promoted?.regularPriceMinor ?? null}
+      promotionEndsAt={promoted?.promotionEndsAt ?? null}
+      compact={compact}
       autoPercent={product.offers.find((offer) => offer.autoDiscount)?.autoDiscount?.percentOff}
     />
   );
@@ -54,6 +70,7 @@ export function SummaryCard({
   compact = false,
   from = true,
   regularPriceMinor = null,
+  promotionEndsAt = null,
   autoPercent,
 }: {
   readonly item: ProductSummary;
@@ -62,11 +79,14 @@ export function SummaryCard({
   /** Several offers: the price shown is the lowest one. */
   readonly from?: boolean;
   readonly regularPriceMinor?: number | null;
+  /** When the promotion ends: within 48 hours it is a flash sale with a countdown. */
+  readonly promotionEndsAt?: string | null;
   /** The shop's automatic discount (owner, 2026-12-11), applied in the cart. */
   readonly autoPercent?: number | undefined;
 }) {
   const { t, locale } = useI18n();
   const title = localized(item.title, locale);
+  const flash = isFlashSale(promotionEndsAt) ? promotionEndsAt : null;
   return (
     <View style={[styles.card, compact && styles.compact]}>
       <Pressable
@@ -89,10 +109,15 @@ export function SummaryCard({
           {regularPriceMinor && regularPriceMinor > item.priceMinor ? (
             <View style={styles.promoRow}>
               <Text style={styles.promoTag}>
-                {fill(t.promo.tag, { n: discountPercent(item.priceMinor, regularPriceMinor) })}
+                {fill(flash ? t.promo.flash : t.promo.tag, {
+                  n: discountPercent(item.priceMinor, regularPriceMinor),
+                })}
               </Text>
               <Text style={styles.regular}>{formatMoney(regularPriceMinor, locale)}</Text>
             </View>
+          ) : null}
+          {flash && regularPriceMinor && regularPriceMinor > item.priceMinor ? (
+            <FlashCountdown endsAt={flash} locale={locale} />
           ) : null}
           {autoPercent ? (
             <Text style={styles.autoDiscount}>

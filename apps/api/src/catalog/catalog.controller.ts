@@ -97,6 +97,7 @@ export class CatalogController {
         ? { slugs: query['slugs'].split(',').filter(Boolean) }
         : {}),
       ...(query['available'] === undefined ? {} : { available: query['available'] === 'true' }),
+      ...(query['flash'] === undefined ? {} : { flash: query['flash'] === 'true' }),
     });
     if (!parsed.success) throw new SafeApplicationError('VALIDATION_FAILED');
     const list = CatalogProductListSchema.parse(await this.catalog.listProducts(parsed.data));

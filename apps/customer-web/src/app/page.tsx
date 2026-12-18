@@ -77,12 +77,14 @@ export default async function HomePage({
   const params = await searchParams;
   const locale = resolveLocale(params.lang);
   const c = editorial[locale];
-  const [page, categories, sponsored, shops] = await Promise.all([
+  const [page, categories, sponsored, shops, flash] = await Promise.all([
     getProductPage({ limit: 12 }),
     getCategories(),
     // Paid placements (approved canvas EDjqPJg5qiN7FN6SWesqmN), always marked "Sponsorisé".
     getSponsoredProducts('HOME'),
     getFeaturedShops(),
+    // Flash sales (owner, 2026-12-18): promotions ending within 48 hours, soonest first.
+    getProductPage({ flash: true, limit: 6 }).catch(() => null),
   ]);
   // Redesign R2 (canvas approved 2026-12-12): four department tiles with real product photos,
   // then rows in white cards. Only real data: no invented "best sellers".
@@ -176,6 +178,22 @@ export default async function HomePage({
           locale={locale}
           title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
         />
+        {flash && flash.items.length > 0 && (
+          <HomeRow
+            id="flash-title"
+            title={lang(locale, 'Ventes flash', 'تخفيضات خاطفة', 'Flash sales')}
+            hint={lang(
+              locale,
+              'Se terminent dans moins de 48 heures',
+              'تنتهي في أقل من 48 ساعة',
+              'Ending within 48 hours',
+            )}
+            more={flash.total > flash.items.length ? localizedHref('/flash', locale) : null}
+            locale={locale}
+          >
+            <ProductGrid locale={locale} products={flash.items} />
+          </HomeRow>
+        )}
         {deals.length > 0 && (
           <HomeRow
             id="deals-title"

@@ -694,10 +694,28 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(onSale.body.offers[0].priceMinor, 400000);
     assert.equal(onSale.body.offers[0].regularPriceMinor, 450000);
     assert.equal(Date.parse(onSale.body.offers[0].promotionEndsAt), Date.parse(endsAt));
+    // Flash sales (owner, 2026-12-18): only a promotion ending within 48 hours is listed.
+    const notFlash = await http().get('/api/v1/catalog/products?flash=true').expect(200);
+    assert.ok(!notFlash.body.items.some((item: { slug: string }) => item.slug === productSlug));
+    const flashed = await http()
+      .post(`/api/v1/seller/offers/${offer.body.id}`)
+      .set(bearer(seller))
+      .send({
+        ...base,
+        expectedVersion: promoted.body.rowVersion,
+        promotion: {
+          priceMinor: 400000,
+          startsAt,
+          endsAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+        },
+      })
+      .expect((response) => assert.ok([200, 201].includes(response.status)));
+    const flashList = await http().get('/api/v1/catalog/products?flash=true').expect(200);
+    assert.ok(flashList.body.items.some((item: { slug: string }) => item.slug === productSlug));
     const ended = await http()
       .post(`/api/v1/seller/offers/${offer.body.id}`)
       .set(bearer(seller))
-      .send({ ...base, expectedVersion: promoted.body.rowVersion, promotion: null })
+      .send({ ...base, expectedVersion: flashed.body.rowVersion, promotion: null })
       .expect((response) => assert.ok([200, 201].includes(response.status)));
     assert.equal(ended.body.promotion, null);
     const regular = await http().get(`/api/v1/catalog/products/${productSlug}`).expect(200);

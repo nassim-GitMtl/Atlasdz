@@ -433,6 +433,7 @@ const fr = {
     invalid:
       'Promotion incomplète : prix plus bas que le prix habituel et dates valides (90 jours au plus).',
     tag: 'Promo −{n} %',
+    flash: 'Vente flash −{n} %',
     until: 'jusqu’au {date}',
   },
   preorder: {
@@ -1330,6 +1331,7 @@ const ar: Strings = {
     end: 'اليوم الأخير (AAAA-MM-JJ)',
     invalid: 'التخفيض غير مكتمل: سعر أقل من المعتاد وتواريخ صحيحة (90 يومًا كحد أقصى).',
     tag: 'تخفيض −{n}٪',
+    flash: 'تخفيض خاطف −{n}٪',
     until: 'حتى {date}',
   },
   preorder: {
@@ -2214,6 +2216,7 @@ const en: Strings = {
     end: 'Last day (YYYY-MM-DD)',
     invalid: 'Incomplete promotion: a price below the usual one and valid dates (90 days at most).',
     tag: 'Sale −{n}%',
+    flash: 'Flash sale −{n}%',
     until: 'until {date}',
   },
   preorder: {

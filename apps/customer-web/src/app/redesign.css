@@ -1239,6 +1239,12 @@ textarea:focus-visible {
   font-size: 12px;
   font-weight: 600;
 }
+.flash-countdown {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
 .offer-price-block {
   display: flex;
   flex-direction: column;

@@ -346,8 +346,19 @@ export const ListProductsInputSchema = z
     slugs: z.array(CatalogSlugSchema).min(1).max(60).optional(),
     /** Only products with at least one seller delivering to this commune (as at checkout). */
     deliversTo: UuidSchema.optional(),
+    /** Only flash sales (owner, 2026-12-18): a running promotion on an offer in stock that
+     * ends within FLASH_SALE_HOURS, soonest end first. */
+    flash: z.boolean().optional(),
   })
   .strict();
+/** A promotion ending within this many hours is shown as a « Vente flash » with a countdown. */
+export const FLASH_SALE_HOURS = 48;
+/** Whether a promotion ending at endsAt is a flash sale at the instant now. */
+export function isFlashSale(endsAt: string | null | undefined, now: number = Date.now()): boolean {
+  if (!endsAt) return false;
+  const left = Date.parse(endsAt) - now;
+  return left > 0 && left <= FLASH_SALE_HOURS * 3_600_000;
+}
 
 export const CreateOfferInputSchema = z
   .object({

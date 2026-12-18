@@ -23,7 +23,7 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 - [x] F8 Share a wishlist by a private link
 - [x] F9 Follow shops: button, follower count, « Boutiques suivies » with new products and promotions (no phone push yet)
 - [x] F10 Coupons: fixed DZD amounts besides percent (codes only; automatic stays %)
-- [ ] F11 Flash sales: « Vente flash » label + countdown, home row and page
+- [x] F11 Flash sales: « Vente flash » label + countdown, home row and page (promotion in stock ending within 48 h; `?flash=true`)
 - [ ] F12 Cart reminders (push + e-mail, once per cart, opt-out)
 - [ ] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent
 
