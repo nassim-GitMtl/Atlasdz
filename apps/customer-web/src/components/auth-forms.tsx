@@ -33,12 +33,13 @@ export function AuthForm({
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="next" value={next} />
       <label htmlFor={id('email')}>
-        {t.email}
+        {mode === 'guest' ? t.email : t.emailOrPhone}
         <input
           id={id('email')}
           name="email"
-          type="email"
-          autoComplete="email"
+          // « E-mail ou téléphone » (owner, 2026-12-18): a mobile signs in like an email.
+          type={mode === 'guest' ? 'email' : 'text'}
+          autoComplete={mode === 'guest' ? 'email' : 'username'}
           inputMode="email"
           dir="ltr"
           required

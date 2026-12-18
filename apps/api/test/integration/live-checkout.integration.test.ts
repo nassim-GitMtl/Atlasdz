@@ -801,6 +801,30 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .expect(200)
     ).body.accessToken as string;
 
+    // Phone accounts (owner, 2026-12-18): sign up and sign in with a mobile, any usual format.
+    const byPhone = { phone: '0661 23 45 67', password, acceptedTerms: true };
+    await http().post('/api/v1/auth/register/customer').send(byPhone).expect(201);
+    await http().post('/api/v1/auth/register/customer').send(byPhone).expect(409);
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ ...byPhone, phone: '0212345678' })
+      .expect(422);
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ ...byPhone, email: 'both@example.dz' })
+      .expect(422);
+    const phoneSession = (
+      await http().post('/api/v1/auth/login').send({ phone: '+213661234567', password }).expect(200)
+    ).body.accessToken as string;
+    assert.equal(
+      (await http().get('/api/v1/account').set(bearer(phoneSession)).expect(200)).body.email,
+      '213661234567@phone.atlas-dz.invalid',
+    );
+    await http()
+      .post('/api/v1/auth/login')
+      .send({ phone: '0661234567', password: `${password}x` })
+      .expect(401);
+
     // "Tell me when it is back": only for a sold-out product; one email when it is restocked.
     const stockOf = async () =>
       (await http().get(`/api/v1/seller/offers/${offer.body.id}`).set(bearer(seller)).expect(200))

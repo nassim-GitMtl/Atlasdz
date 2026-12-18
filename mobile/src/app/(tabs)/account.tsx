@@ -10,6 +10,7 @@ import { webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
+import { phoneOfAccountEmail } from '@/lib/account-phone';
 import { colors } from '@/lib/theme';
 import type { Locale, NotificationPage, PhoneStatus } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
@@ -79,7 +80,13 @@ export default function AccountScreen() {
         />
       ) : null}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
-      {signedIn && session.account ? (
+      {signedIn && session.account && phoneOfAccountEmail(session.account.email) ? (
+        // Signed up with a mobile (owner, 2026-12-18): that number is the sign-in.
+        <Card>
+          <Text style={text.muted}>{t.account.phone}</Text>
+          <Text style={text.heading}>{phoneOfAccountEmail(session.account.email)}</Text>
+        </Card>
+      ) : signedIn && session.account && !session.account.email.endsWith('.invalid') ? (
         <Card>
           <Text style={text.muted}>{t.account.email}</Text>
           <Text style={text.heading}>{session.account.email}</Text>

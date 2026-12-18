@@ -586,6 +586,9 @@ const fr = {
     signInTab: 'Se connecter',
     registerTab: 'Créer un compte',
     email: 'Adresse e-mail',
+    emailOrPhone: 'E-mail ou téléphone',
+    phoneForgot:
+      'Compte par téléphone : la réinitialisation par WhatsApp arrive bientôt. Écrivez-nous depuis « Aide » en attendant.',
     password: 'Mot de passe',
     passwordHint: '6 caractères minimum.',
     submitSignIn: 'Se connecter',
@@ -1454,6 +1457,9 @@ const ar: Strings = {
     signInTab: 'تسجيل الدخول',
     registerTab: 'إنشاء حساب',
     email: 'البريد الإلكتروني',
+    emailOrPhone: 'البريد الإلكتروني أو الهاتف',
+    phoneForgot:
+      'حساب بالهاتف: إعادة التعيين عبر واتساب قريباً. راسلنا من « مساعدة » إلى ذلك الحين.',
     password: 'كلمة المرور',
     passwordHint: '6 أحرف على الأقل.',
     submitSignIn: 'تسجيل الدخول',
@@ -2313,6 +2319,9 @@ const en: Strings = {
     signInTab: 'Sign in',
     registerTab: 'Create an account',
     email: 'Email address',
+    emailOrPhone: 'Email or phone',
+    phoneForgot:
+      'Phone account: reset by WhatsApp is coming soon. Write to us from « Help » meanwhile.',
     password: 'Password',
     passwordHint: 'At least 6 characters.',
     submitSignIn: 'Sign in',

@@ -3,7 +3,7 @@ import { getWhatsApp } from '@/lib/orders-api';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isPlaceholderEmail } from '@atlas/contracts';
+import { isPlaceholderEmail, phoneOfAccountEmail } from '@atlas/contracts';
 import { ChangePasswordForm, DeleteAccountForm, PhoneForm } from '@/components/account-forms';
 import { CustomerSessionForm } from '@/components/cart-forms';
 import { SiteChrome } from '@/components/site-chrome';
@@ -32,6 +32,8 @@ export default async function Account({
     .then((choice) => choice.optedIn)
     .catch(() => false);
   const noEmail = isPlaceholderEmail(account.email);
+  // Signed up with a mobile (owner, 2026-12-18): that number is the sign-in.
+  const signInPhone = phoneOfAccountEmail(account.email);
   // Products the customer waits for (optional: an outage hides the list, not the page).
   const alerts = await listStockAlerts(token).catch(() => []);
   return (
@@ -129,7 +131,17 @@ export default async function Account({
         <div className="auth-grid">
           <div className="cart-empty" id="security">
             <h2>{t.email}</h2>
-            {noEmail ? (
+            {signInPhone ? (
+              <p>
+                {lang(
+                  locale,
+                  'Vous vous connectez avec votre téléphone : ',
+                  'تسجّل الدخول برقم هاتفك: ',
+                  'You sign in with your phone: ',
+                )}
+                <bdi dir="ltr">{signInPhone}</bdi>
+              </p>
+            ) : noEmail ? (
               // Ordered with a name and a phone only: the order's private link follows it.
               <p>
                 {lang(

@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { accountPhone } from '@atlas/contracts';
 import { z } from 'zod';
 import type { AuthError } from './auth-copy.ts';
 import { customerApiOrigin } from './customer-security.ts';
@@ -80,10 +81,19 @@ async function post(path: string, body: unknown, clientIp?: string): Promise<unk
   throw new AuthApiError('unavailable');
 }
 
-export async function loginCustomer(email: string, password: string, clientIp?: string) {
+/** « E-mail ou téléphone » (owner, 2026-12-18): an Algerian mobile goes as `phone`. */
+function signInId(identifier: string): { email: string } | { phone: string } {
+  return accountPhone(identifier) === null ? { email: identifier } : { phone: identifier };
+}
+
+export async function loginCustomer(identifier: string, password: string, clientIp?: string) {
   const result = LoginResponse.safeParse(
     // The shop is always the customer space (opened on first use for a seller or staff account).
-    await post('/api/v1/auth/login', { email, password, space: 'customer' }, clientIp),
+    await post(
+      '/api/v1/auth/login',
+      { ...signInId(identifier), password, space: 'customer' },
+      clientIp,
+    ),
   );
   if (!result.success) throw new AuthApiError('unavailable');
   if (result.data.status !== 'AUTHENTICATED' || result.data.actorType !== 'customer') {
@@ -93,7 +103,7 @@ export async function loginCustomer(email: string, password: string, clientIp?: 
 }
 
 export async function registerCustomer(
-  email: string,
+  identifier: string,
   password: string,
   locale: 'fr' | 'ar' | 'en',
   clientIp?: string,
@@ -101,7 +111,13 @@ export async function registerCustomer(
   await post(
     '/api/v1/auth/register/customer',
     // Only called once the form's terms box is ticked (app/login/actions.ts).
-    { email, password, locale, origin: process.env['CUSTOMER_WEB_ORIGIN'], acceptedTerms: true },
+    {
+      ...signInId(identifier),
+      password,
+      locale,
+      origin: process.env['CUSTOMER_WEB_ORIGIN'],
+      acceptedTerms: true,
+    },
     clientIp,
   );
 }

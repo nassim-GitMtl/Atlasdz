@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { accountPhone } from '@/lib/account-phone';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -73,6 +74,11 @@ export default function LoginScreen() {
 
   async function forgot() {
     setFailure(null);
+    // No mailbox behind a phone account: the reset code will come by WhatsApp later.
+    if (accountPhone(email) !== null) {
+      setNotice(t.login.phoneForgot);
+      return;
+    }
     try {
       // The reset link opens the shop website, the only page that sets a new password.
       await api('/api/v1/auth/password/forgot', {
@@ -129,13 +135,14 @@ export default function LoginScreen() {
         }}
       />
       <Field
-        label={t.login.email}
+        // « E-mail ou téléphone » (owner, 2026-12-18): a mobile signs in like an email.
+        label={mode === 'guest' ? t.login.email : t.login.emailOrPhone}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
+        autoComplete={mode === 'guest' ? 'email' : 'username'}
+        textContentType={mode === 'guest' ? 'emailAddress' : 'username'}
       />
       {mode === 'guest' ? (
         <Text style={text.muted}>{t.login.guestIntro}</Text>

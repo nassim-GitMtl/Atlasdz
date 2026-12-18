@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { signInId } from './account-phone';
 import { api, ApiError, type RequestOptions } from './api';
 import { SHOP_URL } from './config';
 import { pushToken } from './push';
@@ -196,7 +197,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       const ask = (chosen: AppSpace | undefined) =>
         api<LoginResult>('/api/v1/auth/login', {
           body: {
-            email,
+            ...signInId(email),
             password,
             ...(totpCode ? { totpCode } : {}),
             ...(chosen ? { space: chosen } : {}),
@@ -245,7 +246,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
     async (email: string, password: string, locale: Locale) => {
       // The sign-up screen only allows this once the terms and community rules are accepted.
       await api('/api/v1/auth/register/customer', {
-        body: { email, password, locale, acceptedTerms: true },
+        body: { ...signInId(email), password, locale, acceptedTerms: true },
       });
       await signIn(email, password);
     },

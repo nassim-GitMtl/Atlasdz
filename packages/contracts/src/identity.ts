@@ -60,3 +60,27 @@ export type SuspiciousLoginV1Payload = z.infer<typeof SuspiciousLoginV1PayloadSc
 export const GUEST_PLACEHOLDER_EMAIL_DOMAIN = 'guest.atlas-dz.invalid';
 export const isPlaceholderEmail = (email: string): boolean =>
   email.toLowerCase().endsWith('.invalid');
+
+/**
+ * Phone accounts (owner, 2026-12-18): a client may sign up with an Algerian mobile instead of an
+ * email. The account's sign-in address is then reserved and never mailed:
+ * `213555123456@phone.atlas-dz.invalid`, unique like any email.
+ */
+export const PHONE_ACCOUNT_EMAIL_DOMAIN = 'phone.atlas-dz.invalid';
+/** A mobile as stored for a phone account: 213 + 9 digits (05/06/07). Null when not one. */
+export function accountPhone(raw: string): string | null {
+  let digits = raw.replace(/[\s.\-()]/g, '');
+  if (digits.startsWith('+')) digits = digits.slice(1);
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (/^0[5-7][0-9]{8}$/.test(digits)) digits = `213${digits.slice(1)}`;
+  return /^213[5-7][0-9]{8}$/.test(digits) ? digits : null;
+}
+export const phoneAccountEmail = (phone: string): string =>
+  `${phone}@${PHONE_ACCOUNT_EMAIL_DOMAIN}`;
+/** « 0555 12 34 56 » for a phone account's sign-in address, null for any other address. */
+export function phoneOfAccountEmail(email: string): string | null {
+  const match = /^213([5-7][0-9]{8})@phone\.atlas-dz\.invalid$/i.exec(email);
+  return match?.[1]
+    ? `0${match[1]}`.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4')
+    : null;
+}

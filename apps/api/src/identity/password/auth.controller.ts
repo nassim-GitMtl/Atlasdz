@@ -7,6 +7,8 @@ import {
   SellerLegalSchema,
   UuidSchema,
   isPlaceholderEmail,
+  accountPhone,
+  phoneAccountEmail,
   shopPhone,
 } from '@atlas/contracts';
 import type { SessionSelfService } from '@atlas/identity';
@@ -76,6 +78,19 @@ function email(body: Body): string {
   // `.invalid` addresses are reserved for guests who order without an email.
   if (!EMAIL.test(value) || isPlaceholderEmail(value)) invalid('email');
   return value;
+}
+
+/**
+ * The sign-in address: the email, or for a phone account (owner, 2026-12-18) the reserved
+ * address of the Algerian mobile sent as `phone`. Exactly one of the two.
+ */
+function signInAddress(body: Body): { address: string; byPhone: boolean } {
+  if (body['phone'] === undefined) return { address: email(body), byPhone: false };
+  if (body['email'] !== undefined) invalid('email', 'UNKNOWN_FIELD');
+  const raw = body['phone'];
+  const phone = typeof raw === 'string' ? accountPhone(raw) : null;
+  if (phone === null) invalid('phone');
+  return { address: phoneAccountEmail(phone), byPhone: true };
 }
 
 function password(body: Body): string {
@@ -156,10 +171,11 @@ export class AuthController {
   @HttpCode(201)
   public async registerCustomer(@Req() request: Request, @Body() body: unknown) {
     this.throttle('register', request.ip ?? 'unknown');
-    const raw = object(body, ['email', 'password', 'locale', 'origin', 'acceptedTerms']);
+    const raw = object(body, ['email', 'phone', 'password', 'locale', 'origin', 'acceptedTerms']);
     // Terms and community rules (no offensive content: App Store guideline 1.2).
     if (raw['acceptedTerms'] !== true) throw new SafeApplicationError('VALIDATION_FAILED');
-    const input = { email: email(raw), password: password(raw), locale: locale(raw) };
+    const { address, byPhone } = signInAddress(raw);
+    const input = { email: address, password: password(raw), locale: locale(raw) };
     const origin = this.allowedOrigin(raw['origin']);
     const violation = passwordPolicyViolation(input.password, input.email);
     if (violation) policyFailure(violation);
@@ -167,7 +183,8 @@ export class AuthController {
       correlationId: request.correlationId,
     });
     if (result.status === 'CONFLICT') throw new SafeApplicationError('ACCOUNT_CONFLICT');
-    this.notifier.emailVerification(result.userId, origin);
+    // A phone account has no mailbox: nothing to verify by email.
+    if (!byPhone) this.notifier.emailVerification(result.userId, origin);
     return { status: 'CREATED' };
   }
 
@@ -253,7 +270,7 @@ export class AuthController {
   @HttpCode(200)
   public async login(@Req() request: Request, @Body() body: unknown) {
     this.throttle('login', request.ip ?? 'unknown');
-    const raw = object(body, ['email', 'password', 'totpCode', 'space']);
+    const raw = object(body, ['email', 'phone', 'password', 'totpCode', 'space']);
     const code = raw['totpCode'];
     if (code !== undefined && (typeof code !== 'string' || !/^[0-9]{6}$/.test(code))) {
       invalid('totpCode');
@@ -262,7 +279,7 @@ export class AuthController {
     if (space !== undefined && space !== 'customer' && space !== 'seller_user' && space !== 'staff')
       invalid('space');
     const input = {
-      email: email(raw),
+      email: signInAddress(raw).address,
       password: password(raw),
       totpCode: code,
       space: space as LoginSpace | undefined,
