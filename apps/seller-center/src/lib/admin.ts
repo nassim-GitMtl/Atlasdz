@@ -329,7 +329,8 @@ const SellerDetail = z.object({
       z.object({
         couponId: z.uuid(),
         code: z.string(),
-        percentOff: z.number(),
+        percentOff: z.number().nullable(),
+        amountOffMinor: z.number().nullable().optional(),
         minSubtotalMinor: z.number(),
         maxUses: z.number().nullable(),
         usedCount: z.number(),

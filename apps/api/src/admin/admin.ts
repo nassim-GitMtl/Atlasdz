@@ -556,14 +556,15 @@ export class AccountAdminService {
       this.pool.query<{
         id: string;
         code: string;
-        percent_off: number;
+        percent_off: number | null;
+        amount_off_minor: string | null;
         min_subtotal_minor: string;
         max_uses: number | null;
         used_count: number;
         ends_at: Date | null;
         active: boolean;
       }>(
-        `SELECT id, code, percent_off, min_subtotal_minor, max_uses, used_count, ends_at, active
+        `SELECT id, code, percent_off, amount_off_minor, min_subtotal_minor, max_uses, used_count, ends_at, active
          FROM sellers.coupons WHERE seller_id = $1 ORDER BY created_at DESC LIMIT 200`,
         [sellerId],
       ),
@@ -690,6 +691,7 @@ export class AccountAdminService {
         couponId: c.id,
         code: c.code,
         percentOff: c.percent_off,
+        amountOffMinor: c.amount_off_minor === null ? null : Number(c.amount_off_minor),
         minSubtotalMinor: Number(c.min_subtotal_minor),
         maxUses: c.max_uses,
         usedCount: c.used_count,

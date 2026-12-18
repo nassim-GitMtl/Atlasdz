@@ -117,7 +117,11 @@ function CouponCard({
         <Text style={[text.heading, styles.code]} numberOfLines={1}>
           {coupon.automatic ? t.coupons.automaticLabel : coupon.code}
         </Text>
-        <Text style={text.price}>−{coupon.percentOff} %</Text>
+        <Text style={text.price}>
+          {coupon.percentOff !== null
+            ? `−${coupon.percentOff} %`
+            : `−${formatMoney(coupon.amountOffMinor ?? 0, locale)}`}
+        </Text>
       </View>
       <View style={styles.row}>
         <Badge
@@ -145,13 +149,14 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
   const [automatic, setAutomatic] = useState(true);
   const [code, setCode] = useState('');
   const [percent, setPercent] = useState('');
+  const [amount, setAmount] = useState('');
   const [minimum, setMinimum] = useState('');
   const [maxUses, setMaxUses] = useState('');
   const [days, setDays] = useState<CouponDuration>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
-  const input = couponInput({ automatic, code, percent, minimum, maxUses, days });
+  const input = couponInput({ automatic, code, percent, amount, minimum, maxUses, days });
   const edit = (set: (value: string) => void) => (value: string) => {
     set(value);
     setCreated(null);
@@ -163,9 +168,10 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
     setFailure(null);
     try {
       await session.request('/api/v1/seller/coupons', { body: input });
-      setCreated(input.code ?? '−' + input.percentOff + ' %');
+      setCreated(input.code ?? '−' + String(input.percentOff ?? '') + ' %');
       setCode('');
       setPercent('');
+      setAmount('');
       setMinimum('');
       setMaxUses('');
       setDays(null);
@@ -214,13 +220,28 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
           maxLength={20}
         />
       )}
-      <Field
-        label={t.coupons.percent}
-        value={percent}
-        onChangeText={edit(setPercent)}
-        keyboardType="number-pad"
-        maxLength={2}
-      />
+      {automatic || amount.trim() === '' ? (
+        <Field
+          label={t.coupons.percent}
+          value={percent}
+          onChangeText={edit(setPercent)}
+          keyboardType="number-pad"
+          maxLength={2}
+        />
+      ) : null}
+      {automatic ? null : (
+        <Field
+          label={words(
+            'Ou un montant (DZD) à la place du %',
+            'أو مبلغ (د.ج) بدل النسبة',
+            'Or an amount (DZD) instead of %',
+          )}
+          value={amount}
+          onChangeText={edit(setAmount)}
+          keyboardType="decimal-pad"
+          maxLength={12}
+        />
+      )}
       <Field
         label={t.coupons.minimum}
         value={minimum}

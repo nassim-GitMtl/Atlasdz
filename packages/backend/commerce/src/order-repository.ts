@@ -413,22 +413,25 @@ async function lockedTerms(
     group.sellerLegal = found === null ? null : SellerLegalSchema.parse(found);
   }
   // Seller discounts: a typed code, or the shop's automatic discount (owner, 2026-12-11), takes a
-  // percentage off the items of that shop; the best eligible one applies. Every typed code must
+  // percentage or (codes only, 2026-12-18) a fixed amount off the items of that shop, never more
+  // than they cost; the eligible one taking the most off applies. Every typed code must
   // be valid for some shop in the cart.
   const codes = [...new Set(couponCodes.map((code) => code.trim().toUpperCase()))];
   for (const group of groups.values()) group.discount = null;
   const coupons = await client.query<{
     seller_id: string;
     code: string;
-    percent_off: number;
+    percent_off: number | null;
+    amount_off_minor: string | null;
     min_subtotal_minor: string;
     automatic: boolean;
   }>(
-    `SELECT seller_id, code, percent_off, min_subtotal_minor, automatic FROM sellers.coupons
+    `SELECT seller_id, code, percent_off, amount_off_minor, min_subtotal_minor, automatic
+     FROM sellers.coupons
      WHERE seller_id = ANY($1::uuid[]) AND (code = ANY($2::text[]) OR automatic) AND active
        AND (ends_at IS NULL OR ends_at > clock_timestamp())
        AND (max_uses IS NULL OR used_count < max_uses)
-     ORDER BY seller_id, percent_off DESC, automatic DESC, code FOR UPDATE`,
+     ORDER BY seller_id, automatic DESC, code FOR UPDATE`,
     [[...groups.keys()], codes],
   );
   const valid = new Set<string>();
@@ -439,9 +442,17 @@ async function lockedTerms(
         Number(row.min_subtotal_minor) <= group.itemsSubtotalMinor,
     );
     for (const row of eligible) if (!row.automatic || codes.includes(row.code)) valid.add(row.code);
-    const coupon = eligible[0];
+    const off = (row: (typeof eligible)[number]) =>
+      row.percent_off === null
+        ? Math.min(Number(row.amount_off_minor ?? 0), group.itemsSubtotalMinor)
+        : Math.floor((group.itemsSubtotalMinor * row.percent_off) / 100);
+    // The most off wins; on a tie the automatic one, then the code's name (stable).
+    const coupon = eligible.reduce<(typeof eligible)[number] | undefined>(
+      (best, row) => (best === undefined || off(row) > off(best) ? row : best),
+      undefined,
+    );
     if (!coupon) continue;
-    const amountMinor = Math.floor((group.itemsSubtotalMinor * coupon.percent_off) / 100);
+    const amountMinor = off(coupon);
     group.discount = {
       code: coupon.code,
       percentOff: coupon.percent_off,

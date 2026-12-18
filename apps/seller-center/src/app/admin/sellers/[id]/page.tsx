@@ -637,7 +637,10 @@ export default async function AdminSeller({
                       {d.coupons.map((c) => (
                         <li key={c.couponId}>
                           <span>
-                            <strong className="mono">{c.code}</strong> −{c.percentOff} %
+                            <strong className="mono">{c.code}</strong>{' '}
+                            {c.percentOff !== null
+                              ? `−${c.percentOff} %`
+                              : `−${money(c.amountOffMinor ?? 0, locale)}`}
                             <small>
                               {lang(locale, 'Utilisé', 'استُعمل', 'Used')} {c.usedCount}
                               {c.maxUses ? ` / ${c.maxUses}` : ''}

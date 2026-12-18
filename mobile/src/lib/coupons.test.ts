@@ -57,6 +57,19 @@ describe('coupon form', () => {
     ])
       assert.equal(couponInput(draft(bad), now), undefined, JSON.stringify(bad));
   });
+  it('takes a fixed amount in dinars for a code, never for an automatic discount', () => {
+    assert.deepEqual(couponInput(draft({ percent: '', amount: '500' }), now), {
+      code: 'BIENVENUE10',
+      amountOffMinor: 50_000,
+      minSubtotalMinor: 0,
+    });
+    assert.equal(couponInput(draft({ percent: '', amount: '0,5' }), now), undefined);
+    assert.deepEqual(couponInput(draft({ automatic: true, amount: '500' }), now), {
+      automatic: true,
+      percentOff: 10,
+      minSubtotalMinor: 0,
+    });
+  });
   it('ends at 23:59 Algiers time', () => {
     assert.equal(endOfDayIn(0, now), '2026-11-29T22:59:00.000Z');
   });

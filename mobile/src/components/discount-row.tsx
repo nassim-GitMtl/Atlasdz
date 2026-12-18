@@ -12,7 +12,7 @@ export function DiscountRow({
   readonly discount:
     | {
         readonly code: string;
-        readonly percentOff: number;
+        readonly percentOff: number | null;
         readonly amountMinor: number;
         readonly automatic?: boolean | undefined;
       }
@@ -31,8 +31,8 @@ export function DiscountRow({
             : locale === 'en'
               ? 'automatic'
               : 'automatique'
-          : discount.code}{' '}
-        (−{discount.percentOff} %)
+          : discount.code}
+        {discount.percentOff !== null ? ` (−${discount.percentOff} %)` : ''}
       </Text>
       <Text style={[text.muted, styles.good]}>−{formatMoney(discount.amountMinor, locale)}</Text>
     </View>

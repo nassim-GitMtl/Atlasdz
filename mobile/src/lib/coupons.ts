@@ -13,6 +13,8 @@ export interface CouponDraft {
   readonly automatic?: boolean;
   readonly code: string;
   readonly percent: string;
+  /** A code may take a fixed amount in dinars off instead (owner, 2026-12-18). */
+  readonly amount?: string;
   readonly minimum: string;
   readonly maxUses: string;
   readonly days: CouponDuration;
@@ -21,7 +23,8 @@ export interface CouponDraft {
 export interface CouponInput {
   readonly automatic?: true;
   readonly code?: string;
-  readonly percentOff: number;
+  readonly percentOff?: number;
+  readonly amountOffMinor?: number;
   readonly minSubtotalMinor: number;
   readonly maxUses?: number;
   readonly endsAt?: string;
@@ -37,9 +40,12 @@ export function endOfDayIn(days: number, now = Date.now()): string {
 export function couponInput(draft: CouponDraft, now = Date.now()): CouponInput | undefined {
   const code = draft.code.trim().toUpperCase();
   if (!draft.automatic && !/^[A-Z0-9]{4,20}$/.test(code)) return undefined;
-  if (!/^\d{1,2}$/.test(draft.percent.trim())) return undefined;
+  const byAmount = !draft.automatic && (draft.amount ?? '').trim() !== '';
+  const amountOffMinor = byAmount ? parseDinars(draft.amount ?? '') : undefined;
+  if (byAmount && (amountOffMinor === undefined || amountOffMinor < 100)) return undefined;
+  if (!byAmount && !/^\d{1,2}$/.test(draft.percent.trim())) return undefined;
   const percentOff = Number(draft.percent.trim());
-  if (percentOff < 1 || percentOff > 90) return undefined;
+  if (!byAmount && (percentOff < 1 || percentOff > 90)) return undefined;
   const minimum = draft.minimum.trim() === '' ? 0 : parseDinars(draft.minimum);
   if (minimum === undefined) return undefined;
   const uses = draft.maxUses.trim();
@@ -48,7 +54,7 @@ export function couponInput(draft: CouponDraft, now = Date.now()): CouponInput |
   if (maxUses !== undefined && (maxUses < 1 || maxUses > 100_000)) return undefined;
   return {
     ...(draft.automatic ? { automatic: true as const } : { code }),
-    percentOff,
+    ...(byAmount ? { amountOffMinor } : { percentOff }),
     minSubtotalMinor: minimum,
     ...(maxUses === undefined ? {} : { maxUses }),
     ...(draft.days === null ? {} : { endsAt: endOfDayIn(draft.days, now) }),

@@ -22,7 +22,7 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 - [x] F7 Several wishlists on the account (device favorites move in on sign-in)
 - [x] F8 Share a wishlist by a private link
 - [x] F9 Follow shops: button, follower count, « Boutiques suivies » with new products and promotions (no phone push yet)
-- [ ] F10 Coupons: fixed DZD amounts besides percent
+- [x] F10 Coupons: fixed DZD amounts besides percent (codes only; automatic stays %)
 - [ ] F11 Flash sales: « Vente flash » label + countdown, home row and page
 - [ ] F12 Cart reminders (push + e-mail, once per cart, opt-out)
 - [ ] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent

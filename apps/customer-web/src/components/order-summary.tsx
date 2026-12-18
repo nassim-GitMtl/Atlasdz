@@ -140,9 +140,8 @@ export function SellerSummary({
                 lang(locale, 'automatique', 'تلقائي', 'automatic')
               ) : (
                 <bdi dir="ltr">{snapshot.discount.code}</bdi>
-              )}{' '}
-              (−
-              {snapshot.discount.percentOff} %)
+              )}
+              {snapshot.discount.percentOff !== null && ` (−${snapshot.discount.percentOff} %)`}
             </dt>
             <dd>
               <bdi>−{formatMoney(snapshot.discount.amountMinor, locale)}</bdi>

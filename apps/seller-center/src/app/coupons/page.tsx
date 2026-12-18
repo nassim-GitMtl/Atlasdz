@@ -88,7 +88,11 @@ export default async function Coupons({
                               )
                             : coupon.code}
                         </strong>
-                        <span className="coupon-discount">−{coupon.percentOff} %</span>
+                        <span className="coupon-discount">
+                          {coupon.percentOff !== null
+                            ? `−${coupon.percentOff} %`
+                            : `−${money(coupon.amountOffMinor ?? 0, locale)}`}
+                        </span>
                         <small>
                           {coupon.active
                             ? lang(locale, 'Actif', 'مفعّل', 'Active')

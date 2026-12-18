@@ -7,9 +7,9 @@ const failure = (locale: Locale, error: string) =>
   error === 'invalid'
     ? lang(
         locale,
-        'Vérifiez le code (4 à 20 lettres ou chiffres), le pourcentage (1 à 90) et la date (future).',
-        'تحقق من الرمز (4 إلى 20 حرفًا أو رقمًا) والنسبة (1 إلى 90) والتاريخ (مستقبلي).',
-        'Check the code (4–20 letters or digits), the percentage (1–90) and the date (in the future).',
+        'Vérifiez le code (4 à 20 lettres ou chiffres), la réduction (1 à 90 % ou au moins 1 DZD) et la date (future).',
+        'تحقق من الرمز (4 إلى 20 حرفًا أو رقمًا) والتخفيض (1 إلى 90٪ أو 1 د.ج على الأقل) والتاريخ (مستقبلي).',
+        'Check the code (4–20 letters or digits), the discount (1–90% or at least 1 DZD) and the date (in the future).',
       )
     : error === 'exists'
       ? lang(
@@ -31,6 +31,9 @@ export function CreateCouponForm({ locale }: { readonly locale: Locale }) {
   const [state, action, pending] = useActionState(couponAction, {});
   // « Automatique » (owner, 2026-12-11): applied to every customer and shown on the products.
   const [mode, setMode] = useState<'automatic' | 'code'>('automatic');
+  // A code may also take a fixed amount in dinars off (owner, 2026-12-18).
+  const [kind, setKind] = useState<'percent' | 'amount'>('percent');
+  const amount = mode === 'code' && kind === 'amount';
   return (
     <form action={action} className="legal-form" key={state.done ?? 0}>
       <fieldset className="coupon-mode">
@@ -81,20 +84,49 @@ export function CreateCouponForm({ locale }: { readonly locale: Locale }) {
           />
         </div>
       )}
-      <div className="field">
-        <label htmlFor="coupon-percent">
-          {lang(locale, 'Réduction (%)', 'التخفيض (%)', 'Discount (%)')}
-        </label>
-        <input
-          id="coupon-percent"
-          name="percentOff"
-          type="number"
-          required
-          min={1}
-          max={90}
-          inputMode="numeric"
-        />
-      </div>
+      {mode === 'code' && (
+        <div className="field">
+          <label htmlFor="coupon-kind">
+            {lang(locale, 'Réduction en', 'التخفيض بـ', 'Discount in')}
+          </label>
+          <select
+            id="coupon-kind"
+            name="kind"
+            value={kind}
+            onChange={(event) => setKind(event.target.value === 'amount' ? 'amount' : 'percent')}
+          >
+            <option value="percent">
+              {lang(locale, 'Pourcentage (%)', 'نسبة (%)', 'Percentage (%)')}
+            </option>
+            <option value="amount">
+              {lang(locale, 'Montant (DZD)', 'مبلغ (د.ج)', 'Amount (DZD)')}
+            </option>
+          </select>
+        </div>
+      )}
+      {amount ? (
+        <div className="field">
+          <label htmlFor="coupon-amount">
+            {lang(locale, 'Réduction (DZD)', 'التخفيض (د.ج)', 'Discount (DZD)')}
+          </label>
+          <input id="coupon-amount" name="amountOff" required inputMode="decimal" maxLength={12} />
+        </div>
+      ) : (
+        <div className="field">
+          <label htmlFor="coupon-percent">
+            {lang(locale, 'Réduction (%)', 'التخفيض (%)', 'Discount (%)')}
+          </label>
+          <input
+            id="coupon-percent"
+            name="percentOff"
+            type="number"
+            required
+            min={1}
+            max={90}
+            inputMode="numeric"
+          />
+        </div>
+      )}
       <div className="field">
         <label htmlFor="coupon-minimum">
           {lang(

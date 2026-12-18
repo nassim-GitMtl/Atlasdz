@@ -1730,6 +1730,34 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       ]),
       [['MERCI10', false, 0]],
     );
+    {
+      // A code worth a fixed amount in dinars (owner, 2026-12-18); never an automatic one.
+      await http()
+        .post('/api/v1/seller/coupons')
+        .set(bearer(seller))
+        .send({ code: 'MOINS500', percentOff: 10, amountOffMinor: 50000 })
+        .expect(422);
+      await http()
+        .post('/api/v1/seller/coupons')
+        .set(bearer(seller))
+        .send({ automatic: true, amountOffMinor: 50000 })
+        .expect(422);
+      const fixed = await http()
+        .post('/api/v1/seller/coupons')
+        .set(bearer(seller))
+        .send({ code: 'MOINS500', amountOffMinor: 50000 })
+        .expect(201);
+      assert.equal(fixed.body.percentOff, null);
+      assert.equal(fixed.body.amountOffMinor, 50000);
+      const fixedQuote = await couponQuote('MOINS500').expect(201);
+      assert.equal(fixedQuote.body.sellers[0].discount.code, 'MOINS500');
+      assert.equal(fixedQuote.body.sellers[0].discount.percentOff, null);
+      assert.equal(fixedQuote.body.sellers[0].discount.amountMinor, 50000);
+      await http()
+        .post(`/api/v1/seller/coupons/${fixed.body.id}/disable`)
+        .set(bearer(seller))
+        .expect(200);
+    }
 
     // Free shipping « dès X DA » (owner, 2026-12-12): 0 once the shop's items reach it.
     {

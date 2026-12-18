@@ -206,7 +206,8 @@ export const SellerOrderSnapshotSchema = z
     discount: z
       .object({
         code: CouponCodeSchema,
-        percentOff: z.number().int().min(1).max(90),
+        /** Null for a code worth a fixed amount in dinars (owner, 2026-12-18). */
+        percentOff: z.number().int().min(1).max(90).nullable(),
         amountMinor: z.number().int().min(0).max(2_000_000_000),
         /** Applied without a code (the shop's automatic discount). */
         automatic: z.literal(true).optional(),
@@ -451,7 +452,9 @@ export const SellerCouponSchema = z
   .object({
     id: UuidSchema,
     code: CouponCodeSchema,
-    percentOff: z.number().int().min(1).max(90),
+    /** A code takes a percentage or a fixed amount in dinars off (owner, 2026-12-18). */
+    percentOff: z.number().int().min(1).max(90).nullable(),
+    amountOffMinor: z.number().int().min(100).max(2_000_000_000).nullable(),
     minSubtotalMinor: z.number().int().min(0).max(2_000_000_000),
     maxUses: z.number().int().min(1).max(100_000).nullable(),
     usedCount: z.number().int().min(0),
@@ -467,12 +470,20 @@ export const CreateSellerCouponInputSchema = z
     /** Required for a code to share; an automatic discount gets one made by the server. */
     code: CouponCodeSchema.optional(),
     automatic: z.boolean().optional(),
-    percentOff: z.number().int().min(1).max(90),
+    /** Exactly one of the two; an automatic discount is always a percentage. */
+    percentOff: z.number().int().min(1).max(90).optional(),
+    amountOffMinor: z.number().int().min(100).max(2_000_000_000).optional(),
     minSubtotalMinor: z.number().int().min(0).max(2_000_000_000).optional(),
     maxUses: z.number().int().min(1).max(100_000).nullable().optional(),
     endsAt: IsoTimestampSchema.nullable().optional(),
   })
-  .strict();
+  .strict()
+  .refine((input) => (input.percentOff === undefined) !== (input.amountOffMinor === undefined), {
+    message: 'A coupon takes a percentage or an amount off, not both.',
+  })
+  .refine((input) => !(input.automatic === true && input.amountOffMinor !== undefined), {
+    message: 'An automatic discount is a percentage.',
+  });
 export type SellerCoupon = z.infer<typeof SellerCouponSchema>;
 export type CreateSellerCouponInput = z.infer<typeof CreateSellerCouponInputSchema>;
 

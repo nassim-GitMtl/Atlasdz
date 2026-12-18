@@ -218,8 +218,8 @@ export function OrderDocument({
             <tr>
               <th scope="row" colSpan={3}>
                 {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')}{' '}
-                <bdi dir="ltr">{snapshot.discount.code}</bdi> (−
-                {snapshot.discount.percentOff} %)
+                <bdi dir="ltr">{snapshot.discount.code}</bdi>
+                {snapshot.discount.percentOff !== null && ` (−${snapshot.discount.percentOff} %)`}
               </th>
               <td>
                 <bdi>−{money(snapshot.discount.amountMinor, locale)}</bdi>

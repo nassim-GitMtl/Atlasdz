@@ -16,6 +16,7 @@ export class CouponError extends Error {
 const ISO = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const COUPON_JSON = `jsonb_build_object('id', id, 'code', code, 'percentOff', percent_off,
+  'amountOffMinor', amount_off_minor,
   'minSubtotalMinor', min_subtotal_minor, 'maxUses', max_uses, 'usedCount', used_count,
   'endsAt', CASE WHEN ends_at IS NULL THEN NULL ELSE ${ISO('ends_at')} END,
   'active', active, 'automatic', automatic, 'createdAt', ${ISO('created_at')})`;
@@ -55,19 +56,21 @@ export class PostgresCouponRepository {
       if ((count.rows[0]?.n ?? 0) >= COUPONS_PER_SELLER) throw new CouponError('LIMIT_REACHED');
       const inserted = await client.query<{ coupon: SellerCoupon }>(
         `INSERT INTO sellers.coupons
-           (seller_id, code, percent_off, min_subtotal_minor, max_uses, ends_at, automatic)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+           (seller_id, code, percent_off, min_subtotal_minor, max_uses, ends_at, automatic,
+            amount_off_minor)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (seller_id, code) DO NOTHING
          RETURNING ${COUPON_JSON} AS coupon`,
         [
           sellerId,
           // An automatic discount needs no code to share: the server names it.
           input.code ?? `AUTO${randomBytes(4).toString('hex').toUpperCase()}`,
-          input.percentOff,
+          input.percentOff ?? null,
           input.minSubtotalMinor ?? 0,
           input.maxUses ?? null,
           input.endsAt ?? null,
           input.automatic === true,
+          input.amountOffMinor ?? null,
         ],
       );
       const coupon = inserted.rows[0]?.coupon;
@@ -82,6 +85,7 @@ export class PostgresCouponRepository {
         {
           code: coupon.code,
           percentOff: coupon.percentOff,
+          amountOffMinor: coupon.amountOffMinor,
         },
         actorType,
       );

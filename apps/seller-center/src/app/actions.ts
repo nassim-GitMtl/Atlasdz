@@ -321,7 +321,10 @@ export async function couponAction(state: CouponState, form: FormData): Promise<
       const automatic = form.get('mode') === 'automatic';
       const input = CreateSellerCouponInputSchema.safeParse({
         ...(automatic ? { automatic: true } : { code: text('code') }),
-        percentOff: Number(text('percentOff')),
+        // A percentage, or (codes only, owner 2026-12-18) a fixed amount in dinars.
+        ...(!automatic && form.get('kind') === 'amount'
+          ? { amountOffMinor: moneyToMinor(text('amountOff')) ?? 0 }
+          : { percentOff: Number(text('percentOff')) }),
         minSubtotalMinor: minimum,
         ...(uses ? { maxUses: Number(uses) } : {}),
         // A date means "until the end of that day" in Algiers (UTC+1).

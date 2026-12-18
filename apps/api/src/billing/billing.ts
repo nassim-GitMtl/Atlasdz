@@ -247,7 +247,12 @@ export class BillingService {
          SELECT so.seller_id, count(DISTINCT so.id) AS delivered,
            sum((i->>'unitPriceMinor')::bigint * (i->>'quantity')::int) AS sales,
            sum(floor((i->>'unitPriceMinor')::bigint * (i->>'quantity')::int
-             * (1 - COALESCE((so.snapshot->'discount'->>'percentOff')::numeric, 0) / 100)
+             -- The shop's discount: a percentage, or (2026-12-18) a fixed amount spread over its items.
+             * (1 - COALESCE((so.snapshot->'discount'->>'percentOff')::numeric / 100,
+                 (so.snapshot->'discount'->>'amountMinor')::numeric / NULLIF((
+                   SELECT sum((x->>'unitPriceMinor')::bigint * (x->>'quantity')::int)
+                   FROM jsonb_array_elements(so.snapshot->'items') x), 0),
+                 0))
              * COALESCE(s.commission_bps, cc.commission_bps,
                  CASE WHEN s.plan = 'PRO' THEN b.pro_commission_bps ELSE b.commission_bps END)
              / 10000)) AS commission

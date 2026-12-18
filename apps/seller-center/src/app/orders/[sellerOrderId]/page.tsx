@@ -360,8 +360,9 @@ export default async function OrderDetail({
               <div>
                 <dt>
                   {lang(locale, 'Code promo', 'رمز التخفيض', 'Discount code')}{' '}
-                  <bdi dir="ltr">{result.order.snapshot.discount.code}</bdi> (−
-                  {result.order.snapshot.discount.percentOff} %)
+                  <bdi dir="ltr">{result.order.snapshot.discount.code}</bdi>
+                  {result.order.snapshot.discount.percentOff !== null &&
+                    ` (−${result.order.snapshot.discount.percentOff} %)`}
                 </dt>
                 <dd>
                   <bdi>−{money(result.order.snapshot.discount.amountMinor, locale)}</bdi>
