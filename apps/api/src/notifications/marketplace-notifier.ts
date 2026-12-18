@@ -263,7 +263,7 @@ export class MarketplaceNotifier {
     customerId: string,
     product: { readonly slug: string; readonly title: { fr: string; ar: string; en?: string } },
   ): Promise<void> {
-    const contact = await this.identity.emailForUser(customerId);
+    const contact = await this.identity.mailAddressForUser(customerId);
     if (contact === null) return;
     const title =
       contact.locale === 'ar'
@@ -316,7 +316,7 @@ export class MarketplaceNotifier {
 
   /** A cart that waited 24 hours (owner, 2026-12-18): one e-mail, with how to stop them. */
   public async cartReminder(customerId: string, items: number): Promise<void> {
-    const contact = await this.identity.emailForUser(customerId);
+    const contact = await this.identity.mailAddressForUser(customerId);
     if (contact === null) return;
     await this.mailer.send(
       cartReminderMail(
@@ -330,7 +330,7 @@ export class MarketplaceNotifier {
   }
 
   public async customerOrderPlaced(order: CustomerOrder, customerId: string): Promise<void> {
-    const contact = await this.identity.emailForUser(customerId);
+    const contact = await this.identity.mailAddressForUser(customerId);
     // Texted to the delivery phone once (when a gateway exists), and put in the email.
     const confirmLink =
       this.confirmations === null

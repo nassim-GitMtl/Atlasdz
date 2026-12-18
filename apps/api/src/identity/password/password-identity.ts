@@ -2084,6 +2084,22 @@ export class PasswordIdentityRepository {
 
   public async emailForUser(userId: string): Promise<{ email: string; locale: Locale } | null> {
     const result = await this.pool.query<{ email: string; locale: string }>(
+      `SELECT c.email, u.preferred_locale AS locale
+       FROM identity.password_credentials c
+       JOIN identity.users u ON u.id = c.user_id WHERE c.user_id = $1`,
+      [userId],
+    );
+    const row = result.rows[0];
+    return row ? { email: row.email, locale: asLocale(row.locale) } : null;
+  }
+  /**
+   * Where a customer's order e-mails go: the account's address, or for a guest that gave the
+   * e-mail of an existing account (owner, 2026-12-18), that e-mail.
+   */
+  public async mailAddressForUser(
+    userId: string,
+  ): Promise<{ email: string; locale: Locale } | null> {
+    const result = await this.pool.query<{ email: string; locale: string }>(
       `SELECT coalesce(u.claim_email, c.email) AS email, u.preferred_locale AS locale
        FROM identity.password_credentials c
        JOIN identity.users u ON u.id = c.user_id WHERE c.user_id = $1`,
