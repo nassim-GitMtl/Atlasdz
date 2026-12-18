@@ -361,6 +361,33 @@ export function backInStockMail(
       };
 }
 
+/** Cart reminder (owner, 2026-12-18): sent once for a cart that waited 24 hours. */
+export function cartReminderMail(
+  to: string,
+  locale: Locale,
+  items: number,
+  link: string,
+  accountLink: string,
+): MailMessage {
+  if (locale === 'en')
+    return {
+      to,
+      subject: 'Atlas DZ — Your cart is waiting',
+      text: `Hello,\n\n${items === 1 ? '1 item is' : `${items} items are`} still in your cart. Prices and stock may change: finish your order when you are ready.\n${link}\n\nOne reminder per cart. To stop these reminders: ${accountLink}\n\nAtlas DZ`,
+    };
+  return locale === 'ar'
+    ? {
+        to,
+        subject: 'أطلس دي زد — سلّتك في انتظارك',
+        text: `مرحبًا،\n\n${items === 1 ? 'منتج واحد ما زال' : `${items} منتجات ما زالت`} في سلّتك. قد تتغير الأسعار والمخزون: أكمل طلبك متى شئت.\n${link}\n\nتذكير واحد لكل سلة. لإيقاف هذه التذكيرات: ${accountLink}\n\nأطلس دي زد`,
+      }
+    : {
+        to,
+        subject: 'Atlas DZ — Votre panier vous attend',
+        text: `Bonjour,\n\n${items === 1 ? '1 article est' : `${items} articles sont`} toujours dans votre panier. Les prix et le stock peuvent changer : finalisez votre commande quand vous voulez.\n${link}\n\nUn seul rappel par panier. Pour ne plus recevoir ces rappels : ${accountLink}\n\nAtlas DZ`,
+      };
+}
+
 /** What a promotion email is about (Seller Center "Mettre en avant"). */
 export interface PromotionNotice {
   readonly kind: string;

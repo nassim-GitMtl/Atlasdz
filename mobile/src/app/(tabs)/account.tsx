@@ -39,6 +39,19 @@ export default function AccountScreen() {
       await whatsapp.reload();
     }
   };
+  // Cart reminders (owner, 2026-12-18): on unless the customer turns them off.
+  const cartReminders = useRequest(signedIn ? 'cart-reminders' : null, () =>
+    session.request<{ enabled: boolean }>('/api/v1/account/cart-reminders'),
+  );
+  const toggleCartReminders = async () => {
+    try {
+      await session.request('/api/v1/account/cart-reminders', {
+        body: { enabled: !(cartReminders.data?.enabled ?? true) },
+      });
+    } finally {
+      await cartReminders.reload();
+    }
+  };
   const { refreshAccount } = session;
   const reloadPhone = phone.reload;
   const reloadNotifications = notifications.reload;
@@ -162,6 +175,32 @@ export default function AccountScreen() {
             }
             onPress={() => void toggleWhatsApp()}
           />
+          {cartReminders.data ? (
+            <ListRow
+              icon="cart-outline"
+              label={
+                locale === 'ar'
+                  ? 'تذكيرات السلة'
+                  : locale === 'en'
+                    ? 'Cart reminders'
+                    : 'Rappels de panier'
+              }
+              detail={
+                cartReminders.data.enabled
+                  ? locale === 'ar'
+                    ? 'مفعّل'
+                    : locale === 'en'
+                      ? 'On'
+                      : 'Activé'
+                  : locale === 'ar'
+                    ? 'غير مفعّل'
+                    : locale === 'en'
+                      ? 'Off'
+                      : 'Désactivé'
+              }
+              onPress={() => void toggleCartReminders()}
+            />
+          ) : null}
           <ListRow
             icon="chatbubble-ellipses-outline"
             label={locale === 'ar' ? 'الرسائل' : 'Messages'}

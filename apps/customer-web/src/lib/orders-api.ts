@@ -210,6 +210,13 @@ export const getOrderSupport = (token: string, id: string) =>
     z.object({ detail: SupportDetailSchema.nullable() }).strict(),
     token,
   ).then((result) => result.detail);
+/** Cart reminders: on unless the customer turns them off (2026-12-18). */
+export const getCartReminders = (token: string) =>
+  request('/api/v1/account/cart-reminders', z.object({ enabled: z.boolean() }), token);
+export const setCartReminders = (token: string, enabled: boolean) =>
+  request('/api/v1/account/cart-reminders', z.object({ enabled: z.boolean() }), token, {
+    enabled,
+  });
 /** WhatsApp updates: the customer's choice (2026-12-10). */
 export const getWhatsApp = (token: string) =>
   request('/api/v1/account/whatsapp', z.object({ optedIn: z.boolean() }), token);

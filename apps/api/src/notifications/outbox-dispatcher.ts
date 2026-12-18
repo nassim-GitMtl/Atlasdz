@@ -16,6 +16,8 @@ export interface DispatcherOrders {
 
 /** Sellers get one reminder when an order still waits after this long. */
 export const REMINDER_AFTER_HOURS = 6;
+/** Clients are reminded of a cart that waited this long (owner, 2026-12-18). */
+export const CART_REMINDER_AFTER_HOURS = 24;
 
 /**
  * Drains the transactional outbox inside the API process (single-VPS deployment).
@@ -313,6 +315,62 @@ export class OutboxDispatcher {
     return sent;
   }
 
+  /**
+   * Cart reminders (owner, 2026-12-18): one e-mail and one phone notification for a cart that
+   * waited CART_REMINDER_AFTER_HOURS (not older than 3 days more), with an item still in stock,
+   * no order since, the client's account active and reminders not turned off. Changing the cart
+   * makes it a new cart, reminded a week after the last reminder at the earliest. The cart is
+   * claimed first and released if the e-mail fails; the phone notification never fails it.
+   */
+  public async cartReminders(afterHours = CART_REMINDER_AFTER_HOURS): Promise<number> {
+    if (this.notifier === null && this.push === null) return 0;
+    const due = await this.pool.query<{
+      customer_id: string;
+      previous: Date | null;
+      items: number;
+    }>(
+      `WITH due AS (
+         SELECT c.customer_id, c.reminded_at FROM commerce.carts c
+         JOIN identity.users u ON u.id = c.customer_id AND u.status = 'ACTIVE'
+         WHERE c.updated_at <= clock_timestamp() - make_interval(hours => $1)
+           AND c.updated_at > clock_timestamp() - make_interval(hours => $1 + 72)
+           AND (c.reminded_at IS NULL OR (c.reminded_at < c.updated_at
+             AND c.reminded_at < clock_timestamp() - interval '7 days'))
+           AND NOT EXISTS (SELECT 1 FROM commerce.cart_reminder_optouts x
+             WHERE x.user_id = c.customer_id)
+           AND NOT EXISTS (SELECT 1 FROM commerce.orders o
+             WHERE o.customer_id = c.customer_id AND o.created_at >= c.updated_at)
+           AND EXISTS (SELECT 1 FROM commerce.cart_items i
+             JOIN offers.offers f ON f.id = i.offer_id
+             WHERE i.customer_id = c.customer_id AND f.status = 'APPROVED'
+               AND f.available_quantity > 0)
+         ORDER BY c.updated_at LIMIT 20
+         FOR UPDATE OF c SKIP LOCKED)
+       UPDATE commerce.carts c SET reminded_at = clock_timestamp()
+       FROM due WHERE c.customer_id = due.customer_id
+       RETURNING c.customer_id, due.reminded_at AS previous,
+         (SELECT count(*)::int FROM commerce.cart_items i WHERE i.customer_id = c.customer_id)
+           AS items`,
+      [afterHours],
+    );
+    let sent = 0;
+    for (const row of due.rows) {
+      try {
+        await this.notifier?.cartReminder(row.customer_id, row.items);
+      } catch {
+        await this.pool.query('UPDATE commerce.carts SET reminded_at = $2 WHERE customer_id = $1', [
+          row.customer_id,
+          row.previous,
+        ]);
+        this.logger.warn({ code: 'CART_REMINDER_FAILED' }, 'cart reminder failed; will retry');
+        continue;
+      }
+      await this.push?.cartReminder(row.customer_id, row.items);
+      sent += 1;
+    }
+    return sent;
+  }
+
   public start(intervalMs = 5_000): void {
     let ticks = 0;
     this.timer = setInterval(() => {
@@ -324,6 +382,7 @@ export class OutboxDispatcher {
         if (ticks % Math.max(1, Math.round(60_000 / intervalMs)) === 0) {
           await this.remind();
           await this.staffAlerts();
+          await this.cartReminders();
         }
       };
       this.running = work()

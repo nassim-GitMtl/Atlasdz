@@ -1,4 +1,5 @@
 import { ShopFollowersController, ShopFollowsController } from './commerce/shop-follows.js';
+import { CartReminderController } from './commerce/cart-reminders.js';
 import { SharedWishlistController, WishlistsController } from './commerce/wishlists.js';
 import { ShopChatController } from './commerce/shop-chat.js';
 import { PublicShopRatingController, ShopRatingController } from './commerce/shop-ratings.js';
@@ -408,6 +409,7 @@ export class AppModule {
         WishlistsController,
         SharedWishlistController,
         ShopFollowsController,
+        CartReminderController,
         ShopFollowersController,
         SellerReviewsController,
         AdminReviewsController,

@@ -24,7 +24,7 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 - [x] F9 Follow shops: button, follower count, « Boutiques suivies » with new products and promotions (no phone push yet)
 - [x] F10 Coupons: fixed DZD amounts besides percent (codes only; automatic stays %)
 - [x] F11 Flash sales: « Vente flash » label + countdown, home row and page (promotion in stock ending within 48 h; `?flash=true`)
-- [ ] F12 Cart reminders (push + e-mail, once per cart, opt-out)
+- [x] F12 Cart reminders (push + e-mail, once per cart, opt-out) (migration 000101; dispatcher `cartReminders`, every minute and in the Vercel tick)
 - [ ] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent
 
 ## Shipping + customer redesign (owner, 2026-12-12)

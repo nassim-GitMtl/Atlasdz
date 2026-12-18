@@ -99,6 +99,7 @@ async function build(): Promise<Ready> {
     tick: async () => ({
       emails: await dispatcher.drain(),
       reminders: await dispatcher.remind(),
+      cartReminders: await dispatcher.cartReminders(),
       staffAlerts: await dispatcher.staffAlerts(),
       expired: live || pilot ? await orders.expireDue() : 0,
       // Reported deliveries nobody confirmed in 7 days (owner, 2026-12-11).

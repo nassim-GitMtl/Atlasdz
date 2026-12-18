@@ -165,6 +165,11 @@ const copy = {
     newOrderBody: (total: string, date: string) =>
       `Commande de ${total} DA à accepter avant le ${date}.`,
     statusTitle: 'Votre commande',
+    cartTitle: 'Votre panier vous attend',
+    cart: (n: number) =>
+      n === 1
+        ? '1 article est toujours dans votre panier.'
+        : `${n} articles sont toujours dans votre panier.`,
     status: (seller: string, text: string) => `Le vendeur « ${seller} » ${text}.`,
   },
   ar: {
@@ -172,6 +177,8 @@ const copy = {
     staffTitle: 'Atlas DZ · للمعالجة',
     newOrderBody: (total: string, date: string) => `طلب بقيمة ${total} دج، اقبله قبل ${date}.`,
     statusTitle: 'طلبك',
+    cartTitle: 'سلّتك في انتظارك',
+    cart: (n: number) => (n === 1 ? 'منتج واحد ما زال في سلّتك.' : `${n} منتجات ما زالت في سلّتك.`),
     status: (seller: string, text: string) => `البائع «${seller}» ${text}.`,
   },
   en: {
@@ -180,6 +187,9 @@ const copy = {
     newOrderBody: (total: string, date: string) =>
       `Order of ${total} DZD to accept before ${date}.`,
     statusTitle: 'Your order',
+    cartTitle: 'Your cart is waiting',
+    cart: (n: number) =>
+      n === 1 ? '1 item is still in your cart.' : `${n} items are still in your cart.`,
     status: (seller: string, text: string) => `The seller “${seller}” ${text}.`,
   },
 } as const;
@@ -218,6 +228,26 @@ export class PushNotifier {
             formatDate(order.acceptanceDeadline, locale),
           ),
           data: { path: `/seller/order/${order.id}` },
+        };
+      });
+    });
+  }
+
+  /** A cart that waited 24 hours (owner, 2026-12-18): one notification per phone, opening the cart. */
+  public async cartReminder(customerId: string, items: number): Promise<void> {
+    await this.safely(async () => {
+      const devices = await this.pool.query<{ token: string; locale: string }>(
+        `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
+         WHERE d.user_id = $1 AND f.actor_type = 'customer'`,
+        [customerId],
+      );
+      return devices.rows.map((device) => {
+        const locale = asLocale(device.locale);
+        return {
+          to: device.token,
+          title: copy[locale].cartTitle,
+          body: copy[locale].cart(items),
+          data: { path: '/cart' },
         };
       });
     });

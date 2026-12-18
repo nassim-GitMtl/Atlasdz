@@ -2548,6 +2548,49 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       1,
     );
 
+    // Cart reminders (owner, 2026-12-18): one e-mail and one push for a cart that waited,
+    // never when turned off, and not again for the same cart.
+    const cartBefore = await http().get('/api/v1/cart').set(bearer(customer)).expect(200);
+    await http()
+      .put(`/api/v1/cart/items/${offer.body.id}`)
+      .set(bearer(customer))
+      .send({ quantity: 1, expectedVersion: cartBefore.body.version })
+      .expect(200);
+    const reminders = (enabled: boolean) =>
+      http()
+        .post('/api/v1/account/cart-reminders')
+        .set(bearer(customer))
+        .send({ enabled })
+        .expect(200);
+    await reminders(false);
+    assert.deepEqual(
+      (await http().get('/api/v1/account/cart-reminders').set(bearer(customer)).expect(200)).body,
+      { enabled: false },
+    );
+    await http()
+      .post('/api/v1/account/cart-reminders')
+      .set(bearer(customer))
+      .send({ enabled: 'no' })
+      .expect(422);
+    assert.equal(await dispatcher.cartReminders(0), 0);
+    await reminders(true);
+    const mailsBeforeCart = mailer.sent.length;
+    const pushesBeforeCart = pushes.length;
+    assert.equal(await dispatcher.cartReminders(0), 1);
+    assert.equal(await dispatcher.cartReminders(0), 0);
+    assert.ok(
+      mailer.sent
+        .slice(mailsBeforeCart)
+        .some((mail) => mail.to === 'client@example.dz' && mail.text.includes('/cart')),
+    );
+    assert.deepEqual(
+      pushes
+        .slice(pushesBeforeCart)
+        .filter((push) => push.to === 'ExponentPushToken[buyer-phone-01]')
+        .map((push) => push.data),
+      [{ path: '/cart' }],
+    );
+
     // No limit on orders in progress (owner, 2026-12-17): a brand-new account orders again.
     const cart2 = await http().get('/api/v1/cart').set(bearer(customer)).expect(200);
     const refilled = await http()

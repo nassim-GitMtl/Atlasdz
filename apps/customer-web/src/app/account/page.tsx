@@ -1,5 +1,6 @@
 import { WhatsAppForm } from '@/components/whatsapp-form';
-import { getWhatsApp } from '@/lib/orders-api';
+import { CartReminderForm } from '@/components/cart-reminder-form';
+import { getCartReminders, getWhatsApp } from '@/lib/orders-api';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -31,6 +32,9 @@ export default async function Account({
   const whatsapp = await getWhatsApp(token)
     .then((choice) => choice.optedIn)
     .catch(() => false);
+  const cartReminders = await getCartReminders(token)
+    .then((choice) => choice.enabled)
+    .catch(() => null);
   const noEmail = isPlaceholderEmail(account.email);
   // Signed up with a mobile (owner, 2026-12-18): that number is the sign-in.
   const signInPhone = phoneOfAccountEmail(account.email);
@@ -223,6 +227,12 @@ export default async function Account({
             <h2>{lang(locale, 'Suivi par WhatsApp', 'المتابعة عبر واتساب', 'WhatsApp updates')}</h2>
             <WhatsAppForm locale={locale} optedIn={whatsapp} />
           </div>
+          {cartReminders !== null && (
+            <div className="cart-empty">
+              <h2>{lang(locale, 'Rappels de panier', 'تذكيرات السلة', 'Cart reminders')}</h2>
+              <CartReminderForm locale={locale} enabled={cartReminders} />
+            </div>
+          )}
           <div className="cart-empty" id="privacy">
             <h2>{t.privacyTitle}</h2>
             <p>{t.privacyBody}</p>

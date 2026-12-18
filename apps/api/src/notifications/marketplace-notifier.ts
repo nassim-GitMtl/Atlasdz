@@ -21,6 +21,7 @@ import {
   billMail,
   type BillNotice,
   backInStockMail,
+  cartReminderMail,
   sellerInvitationMail,
 } from './mail-templates.js';
 import { deliver, type Mailer } from './mailer.js';
@@ -275,6 +276,21 @@ export class MarketplaceNotifier {
         contact.locale,
         title,
         this.shopLink(`/product/${product.slug}`, contact.locale),
+      ),
+    );
+  }
+
+  /** A cart that waited 24 hours (owner, 2026-12-18): one e-mail, with how to stop them. */
+  public async cartReminder(customerId: string, items: number): Promise<void> {
+    const contact = await this.identity.emailForUser(customerId);
+    if (contact === null) return;
+    await this.mailer.send(
+      cartReminderMail(
+        contact.email,
+        contact.locale,
+        items,
+        this.shopLink('/cart', contact.locale),
+        this.shopLink('/account', contact.locale),
       ),
     );
   }
