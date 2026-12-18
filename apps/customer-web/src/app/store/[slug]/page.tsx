@@ -150,6 +150,13 @@ export default async function StorePage({
               origin={process.env['CUSTOMER_WEB_ORIGIN']}
             />
             <ShopWhatsapp number={seller.whatsapp} locale={locale} />
+            {/* Ask before ordering (owner, 2026-12-18). */}
+            <Link
+              className="button button--secondary"
+              href={localizedHref(`/messages/shop/${seller.slug}`, locale)}
+            >
+              {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
+            </Link>
             <StoreBlock sellerId={seller.id} name={seller.name} locale={locale} />
             {/* Legal details are no longer asked (owner, 2026-12-12): only with the switch on. */}
             {process.env['ATLAS_SELLER_LEGAL_REQUIRED'] === 'true' && seller.legal && (

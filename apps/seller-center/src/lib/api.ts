@@ -644,3 +644,37 @@ export const hideQuestion = (token: string, id: string) =>
     token,
     {},
   );
+
+/** Clients writing before an order (owner, 2026-12-18): one conversation per client. */
+const ShopChatSummarySchema = z.object({
+  id: z.string(),
+  client: z.string().nullable(),
+  product: z
+    .object({ slug: z.string(), title: z.object({ fr: z.string(), ar: z.string() }).nullable() })
+    .nullable(),
+  updatedAt: z.string(),
+  last: z.object({ body: z.string(), author: z.enum(['CUSTOMER', 'SELLER']) }).nullable(),
+  unread: z.boolean(),
+});
+export type ShopChatSummary = z.infer<typeof ShopChatSummarySchema>;
+const ShopChatSchema = ShopChatSummarySchema.extend({
+  messages: z.array(
+    z.object({
+      id: z.string(),
+      mine: z.boolean(),
+      body: z.string(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+export type ShopChat = z.infer<typeof ShopChatSchema>;
+export const listShopChats = (token: string) =>
+  request(
+    '/api/v1/shop-chat',
+    z.object({ items: z.array(ShopChatSummarySchema), unread: z.number() }),
+    token,
+  );
+export const getShopChat = (token: string, id: string) =>
+  request(`/api/v1/shop-chat/${encodeURIComponent(id)}`, ShopChatSchema, token);
+export const answerShopChat = (token: string, id: string, body: string) =>
+  request(`/api/v1/shop-chat/${encodeURIComponent(id)}`, ShopChatSchema, token, { body });

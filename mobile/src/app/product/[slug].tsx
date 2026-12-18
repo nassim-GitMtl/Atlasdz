@@ -1,3 +1,4 @@
+import { say } from '@/lib/notification-copy';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -308,6 +309,25 @@ export default function ProductScreen() {
                   </Text>
                 </Pressable>
                 <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
+                {buying ? (
+                  // Ask the shop before ordering (owner, 2026-12-18).
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() =>
+                      session.status === 'signedIn'
+                        ? router.push({
+                            pathname: '/messages/chat',
+                            params: { shop: offer.seller.slug, product: slug },
+                          })
+                        : router.push('/login')
+                    }
+                    style={styles.sellerLink}
+                  >
+                    <Text style={text.link}>
+                      {say(locale, ['Poser une question', 'اطرح سؤالًا', 'Ask a question'])}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 <ShopWhatsapp
                   number={offer.seller.whatsapp}
                   message={

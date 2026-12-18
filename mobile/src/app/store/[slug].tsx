@@ -1,3 +1,5 @@
+import { say } from '@/lib/notification-copy';
+import { useSession } from '@/lib/session';
 import { formatRating } from '@/lib/reviews';
 import { Ionicons } from '@expo/vector-icons';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
@@ -25,6 +27,7 @@ import { useRequest } from '@/lib/use-request';
 export default function StoreScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { t, locale } = useI18n();
+  const session = useSession();
   const seller = useRequest(`seller:${slug}`, () =>
     api<CatalogSeller>(`/api/v1/catalog/sellers/${encodeURIComponent(slug)}`),
   );
@@ -117,6 +120,18 @@ export default function StoreScreen() {
           ) : null}
           {blocked && blockedEntry ? <Notice tone="info">{t.moderation.blocked}</Notice> : null}
           {seller.data && !blocked ? <ShopWhatsapp number={seller.data.whatsapp} /> : null}
+          {seller.data && !blocked && session.actor !== 'seller' ? (
+            // Ask the shop before ordering (owner, 2026-12-18).
+            <Button
+              label={say(locale, ['Écrire à la boutique', 'راسل المتجر', 'Message the shop'])}
+              variant="secondary"
+              onPress={() =>
+                session.status === 'signedIn'
+                  ? router.push({ pathname: '/messages/chat', params: { shop: slug } })
+                  : router.push('/login')
+              }
+            />
+          ) : null}
           {blocked && blockedEntry ? (
             <Button
               label={t.moderation.unblock}

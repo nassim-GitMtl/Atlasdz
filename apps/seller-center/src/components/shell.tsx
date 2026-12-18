@@ -56,7 +56,7 @@ import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
-import { getBillAlert, getMessages, listNotifications } from '@/lib/api';
+import { getBillAlert, getMessages, listNotifications, listShopChats } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 import { AccountMenu, LanguageLinks } from './account-menu';
 import { MarkAllRead, NotificationBell } from './notification-bell';
@@ -441,10 +441,18 @@ export async function Shell({
   // Unread customer messages on the shop menu (left out if they cannot be read).
   if (signedIn && kind !== 'staff') {
     const token = await accessToken();
+    // Order conversations and clients writing before an order (owner, 2026-12-18).
     const unread = token
-      ? await getMessages(token)
-          .then((inbox) => inbox.unread)
-          .catch(() => 0)
+      ? (
+          await Promise.all([
+            getMessages(token)
+              .then((inbox) => inbox.unread)
+              .catch(() => 0),
+            listShopChats(token)
+              .then((inbox) => inbox.unread)
+              .catch(() => 0),
+          ])
+        ).reduce((sum, n) => sum + n, 0)
       : 0;
     if (unread > 0)
       shop.splice(

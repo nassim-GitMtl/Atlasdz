@@ -1,3 +1,4 @@
+import { ShopChatController } from './commerce/shop-chat.js';
 import { PublicShopRatingController, ShopRatingController } from './commerce/shop-ratings.js';
 import {
   AdminWhatsAppController,
@@ -401,6 +402,7 @@ export class AppModule {
         CustomerReviewsController,
         ShopRatingController,
         PublicShopRatingController,
+        ShopChatController,
         SellerReviewsController,
         AdminReviewsController,
         ...(options.localSessionIssuer === undefined ? [] : [LocalSessionController]),

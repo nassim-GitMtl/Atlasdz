@@ -10,6 +10,7 @@ import { useSession } from '@/lib/session';
 import { colors, radius } from '@/lib/theme';
 import type { MessageInbox } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import type { ShopChat } from './chat';
 
 /** Messages (owner, 2026-12-10): one conversation per order, for customers and shops. */
 export default function MessagesScreen() {
@@ -17,13 +18,20 @@ export default function MessagesScreen() {
   const session = useSession();
   const seller = session.actor === 'seller';
   const inbox = useRequest('messages', () => session.request<MessageInbox>('/api/v1/messages'));
+  // Conversations before an order (owner, 2026-12-18), for clients and shops alike.
+  const chats = useRequest('shop-chats', () =>
+    session.request<{ items: ShopChat[] }>('/api/v1/shop-chat'),
+  );
   const { reload } = inbox;
+  const { reload: reloadChats } = chats;
   useFocusEffect(
     useCallback(() => {
       void reload();
-    }, [reload]),
+      void reloadChats();
+    }, [reload, reloadChats]),
   );
   const items = inbox.data?.items ?? [];
+  const before = chats.data?.items ?? [];
   return (
     <Screen refreshing={inbox.loading && !!inbox.data} onRefresh={() => void reload()}>
       <LoadState
@@ -31,7 +39,45 @@ export default function MessagesScreen() {
         error={inbox.data ? undefined : inbox.error}
         onRetry={() => void reload()}
       />
-      {inbox.data && items.length === 0 ? (
+      {before.length > 0 ? (
+        <View style={styles.list}>
+          {before.map((thread, index) => {
+            const title = seller ? (thread.client ?? '') : thread.shop.name;
+            const mineLast = thread.last?.author === (seller ? 'SELLER' : 'CUSTOMER');
+            return (
+              <Pressable
+                key={thread.id}
+                accessibilityRole="link"
+                accessibilityLabel={`${title}, ${thread.last?.body ?? ''}${thread.unread ? `, ${say(locale, ['nouveau', 'جديد', 'new'])}` : ''}`}
+                onPress={() =>
+                  router.push({ pathname: '/messages/chat', params: { thread: thread.id } })
+                }
+                style={({ pressed }) => [
+                  styles.row,
+                  index > 0 && styles.rowLine,
+                  thread.unread && styles.rowUnread,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View style={styles.head}>
+                  <Text style={[styles.title, thread.unread && styles.bold]}>{title}</Text>
+                  <Text style={text.muted}>{relativeTime(thread.updatedAt, locale)}</Text>
+                </View>
+                <Text style={text.muted}>
+                  {say(locale, ['Question avant commande', 'سؤال قبل الطلب', 'Before ordering'])}
+                </Text>
+                {thread.last ? (
+                  <Text style={[styles.preview, thread.unread && styles.bold]} numberOfLines={1}>
+                    {mineLast ? `${say(locale, ['Vous', 'أنت', 'You'])} : ` : ''}
+                    {thread.last.body}
+                  </Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {inbox.data && items.length === 0 && before.length === 0 ? (
         <Empty
           icon="chatbubbles-outline"
           text={say(locale, [

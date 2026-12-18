@@ -1018,6 +1018,47 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
       { average: 5, count: 1 },
     );
     await http().get('/api/v1/catalog/sellers/no-such-shop/rating').expect(404);
+
+    // Chat with the shop before an order (owner, 2026-12-18): one thread per client and shop.
+    const chat = (auth: string, path: string, body?: object) =>
+      body === undefined
+        ? http().get(`/api/v1/shop-chat${path}`).set('Authorization', auth)
+        : http().post(`/api/v1/shop-chat${path}`).set('Authorization', auth).send(body);
+    await chat(customerAuth, `/shops/${sellerSlug}`, { body: '   ' }).expect(422);
+    await chat(sellerAuth, `/shops/${sellerSlug}`, { body: 'Bonjour' }).expect(403);
+    await chat(customerAuth, '/shops/no-such-shop', { body: 'Bonjour' }).expect(404);
+    const opened = (
+      await chat(customerAuth, `/shops/${sellerSlug}`, {
+        body: 'Bonjour, livrez-vous à Oran ?',
+        productSlug: product.slug,
+      }).expect(200)
+    ).body as { id: string; product: { slug: string } | null; messages: { mine: boolean }[] };
+    assert.equal(opened.product?.slug, product.slug);
+    assert.deepEqual(
+      opened.messages.map((m) => m.mine),
+      [true],
+    );
+    const again = (
+      await chat(customerAuth, `/shops/${sellerSlug}`, { body: 'Et à Tlemcen ?' }).expect(200)
+    ).body as { id: string; messages: unknown[] };
+    assert.equal(again.id, opened.id);
+    assert.equal(again.messages.length, 2);
+    const shopInbox = (await chat(sellerAuth, '').expect(200)).body as {
+      unread: number;
+      items: { id: string; client: string | null }[];
+    };
+    assert.equal(shopInbox.unread, 1);
+    assert.match(shopInbox.items[0]?.client ?? '', /^Client [0-9A-F]{4}$/);
+    const answered = (
+      await chat(sellerAuth, `/${opened.id}`, { body: 'Oui, partout.' }).expect(200)
+    ).body as { messages: { mine: boolean; author: string }[] };
+    assert.deepEqual(
+      answered.messages.map((m) => m.author),
+      ['CUSTOMER', 'CUSTOMER', 'SELLER'],
+    );
+    assert.equal(((await chat(sellerAuth, '').expect(200)).body as { unread: number }).unread, 0);
+    assert.equal(((await chat(customerAuth, '').expect(200)).body as { unread: number }).unread, 1);
+    await chat(customerAuth, `/${randomUUID()}`).expect(404);
     const publicPage = async () =>
       ReviewPageSchema.parse(
         (await http().get(`/api/v1/catalog/products/${product.slug}/reviews`).expect(200)).body,

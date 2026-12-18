@@ -215,6 +215,14 @@ export default async function ProductPage({
                   {shop.name}
                 </Link>
               )}
+              {shop && (
+                <>
+                  {' · '}
+                  <Link href={localizedHref(`/messages/shop/${shop.slug}?product=${slug}`, locale)}>
+                    {lang(locale, 'Poser une question', 'اطرح سؤالًا', 'Ask a question')}
+                  </Link>
+                </>
+              )}
               {shop && shopRating && shopRating.average !== null && (
                 <span className="product-byline__rating">
                   {' '}

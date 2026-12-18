@@ -4,7 +4,7 @@ import { SiteChrome } from '@/components/site-chrome';
 import { customerToken } from '@/lib/cart-api';
 import { lang, localizedHref, resolveLocale, type SearchParams } from '@/lib/i18n';
 import { relativeTime } from '@/lib/notification-copy';
-import { getMessages, OrderApiError } from '@/lib/orders-api';
+import { getMessages, listShopChats, OrderApiError } from '@/lib/orders-api';
 
 /** Messages (owner, 2026-12-10): one conversation per shop order, newest first. */
 export default async function Messages({
@@ -20,6 +20,8 @@ export default async function Messages({
         .then((data) => ({ data, error: undefined }))
         .catch((error: unknown) => ({ data: undefined, error }))
     : { data: undefined, error: new OrderApiError('auth') };
+  // Conversations started from a shop or a product page, before any order (owner, 2026-12-18).
+  const shops = token ? await listShopChats(token).catch(() => null) : null;
   return (
     <SiteChrome locale={locale} pathname="/messages" searchParams={query}>
       <section className="page-container order-page messages-page">
@@ -32,6 +34,41 @@ export default async function Messages({
             'Your conversations with shops, one per order. Write from an order.',
           )}
         </p>
+        {shops && shops.items.length > 0 && (
+          <>
+            <h2>
+              {lang(locale, 'Questions aux boutiques', 'أسئلة إلى المتاجر', 'Questions to shops')}
+            </h2>
+            <ul className="thread-list">
+              {shops.items.map((thread) => (
+                <li key={thread.id} className={thread.unread ? 'is-unread' : ''}>
+                  <Link href={localizedHref(`/messages/shop/${thread.shop.slug}`, locale)}>
+                    <span className="thread-list__head">
+                      <strong>{thread.shop.name}</strong>
+                      <time dateTime={thread.updatedAt}>
+                        {relativeTime(thread.updatedAt, locale)}
+                      </time>
+                    </span>
+                    {thread.last && (
+                      <span className="thread-list__preview">
+                        {thread.last.author === 'CUSTOMER'
+                          ? `${lang(locale, 'Vous', 'أنت', 'You')} : `
+                          : ''}
+                        {thread.last.body}
+                      </span>
+                    )}
+                    {thread.unread && (
+                      <span className="thread-list__ref">
+                        <span className="note-count">{lang(locale, 'Nouveau', 'جديد', 'New')}</span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <h2>{lang(locale, 'Commandes', 'الطلبات', 'Orders')}</h2>
+          </>
+        )}
         {result.data ? (
           result.data.items.length === 0 ? (
             <p className="note-empty">

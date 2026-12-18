@@ -4,7 +4,7 @@ import { ChatCircleText } from '@phosphor-icons/react/dist/ssr';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { EmptyState } from '@/components/status-badge';
-import { getMessages } from '@/lib/api';
+import { getMessages, listShopChats } from '@/lib/api';
 import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { relativeTime } from '@/lib/notification-copy';
 import { accessToken } from '@/lib/session';
@@ -21,6 +21,8 @@ export default async function Messages({
   const result = await getMessages(token)
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
+  // Clients who wrote before ordering (owner, 2026-12-18).
+  const clients = await listShopChats(token).catch(() => null);
   return (
     <Shell locale={locale} currentPath="/messages" signedIn>
       <div className="page-heading">
@@ -36,6 +38,50 @@ export default async function Messages({
           </p>
         </div>
       </div>
+      {clients && clients.items.length > 0 && (
+        <section className="panel">
+          <h2>
+            {lang(
+              locale,
+              'Questions avant commande',
+              'أسئلة قبل الطلب',
+              'Questions before ordering',
+            )}
+          </h2>
+          <ul className="thread-list">
+            {clients.items.map((thread) => (
+              <li key={thread.id} className={thread.unread ? 'is-unread' : ''}>
+                <Link href={href(`/messages/clients/${thread.id}`, locale)}>
+                  <span className="thread-list__head">
+                    <strong>
+                      {thread.client}
+                      {thread.product?.title
+                        ? ` · ${locale === 'ar' ? thread.product.title.ar : thread.product.title.fr}`
+                        : ''}
+                    </strong>
+                    <time dateTime={thread.updatedAt}>
+                      {relativeTime(thread.updatedAt, locale)}
+                    </time>
+                  </span>
+                  {thread.last && (
+                    <span className="thread-list__preview">
+                      {thread.last.author === 'SELLER'
+                        ? `${lang(locale, 'Vous', 'أنت', 'You')} : `
+                        : ''}
+                      {thread.last.body}
+                    </span>
+                  )}
+                  {thread.unread && (
+                    <span className="badge badge--action">
+                      {lang(locale, 'Nouveau', 'جديد', 'New')}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!result.data ? (
         <ServiceState error={result.error} locale={locale} retryPath="/messages" />
       ) : result.data.items.length === 0 ? (

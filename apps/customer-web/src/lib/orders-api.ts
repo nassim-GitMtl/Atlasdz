@@ -278,3 +278,41 @@ export const saveAccountLocation = (token: string, communeId: string) =>
   request('/api/v1/account/location', z.object({ status: z.literal('SAVED') }), token, {
     communeId,
   });
+
+/** Conversations with shops before an order (owner, 2026-12-18), one per shop. */
+const ShopChatSummarySchema = z.object({
+  id: z.string(),
+  shop: z.object({ name: z.string(), slug: z.string() }),
+  product: z
+    .object({ slug: z.string(), title: z.object({ fr: z.string(), ar: z.string() }).nullable() })
+    .nullable(),
+  updatedAt: z.string(),
+  last: z.object({ body: z.string(), author: z.enum(['CUSTOMER', 'SELLER']) }).nullable(),
+  unread: z.boolean(),
+});
+export type ShopChatSummary = z.infer<typeof ShopChatSummarySchema>;
+const ShopChatSchema = ShopChatSummarySchema.extend({
+  messages: z.array(
+    z.object({
+      id: z.string(),
+      author: z.enum(['CUSTOMER', 'SELLER']),
+      mine: z.boolean(),
+      body: z.string(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+export type ShopChat = z.infer<typeof ShopChatSchema>;
+export const listShopChats = (token: string) =>
+  request(
+    '/api/v1/shop-chat',
+    z.object({ items: z.array(ShopChatSummarySchema), unread: z.number() }),
+    token,
+  );
+export const getShopChat = (token: string, threadId: string) =>
+  request(`/api/v1/shop-chat/${encodeURIComponent(threadId)}`, ShopChatSchema, token);
+export const writeToShop = (token: string, shopSlug: string, body: string, productSlug?: string) =>
+  request(`/api/v1/shop-chat/shops/${encodeURIComponent(shopSlug)}`, ShopChatSchema, token, {
+    body,
+    ...(productSlug ? { productSlug } : {}),
+  });

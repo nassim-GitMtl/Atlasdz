@@ -2,7 +2,7 @@
 import { SupportBodySchema, UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { sendOrderMessage } from '@/lib/api';
+import { answerShopChat, sendOrderMessage } from '@/lib/api';
 import { trustedMutationOrigin } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -29,6 +29,27 @@ export async function sendMessageAction(
     return { error: true };
   }
   revalidatePath(`/messages/${order.data}`);
+  revalidatePath('/messages');
+  return { sent: Date.now() };
+}
+
+/** The shop answers a client who wrote before ordering (owner, 2026-12-18). */
+export async function answerShopChatAction(
+  _state: MessageState,
+  form: FormData,
+): Promise<MessageState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: true };
+  const token = await accessToken();
+  const thread = UuidSchema.safeParse(form.get('threadId'));
+  const body = SupportBodySchema.safeParse(form.get('body'));
+  if (!token || !thread.success || !body.success) return { error: true };
+  try {
+    await answerShopChat(token, thread.data, body.data);
+  } catch {
+    return { error: true };
+  }
+  revalidatePath(`/messages/clients/${thread.data}`);
   revalidatePath('/messages');
   return { sent: Date.now() };
 }
