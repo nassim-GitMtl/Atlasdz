@@ -194,6 +194,7 @@ describe('route access inventory', () => {
       'SessionsController.list:authenticated-only',
       'SessionsController.revokeOne:authenticated-only',
       'SessionsController.revokeOthers:authenticated-only',
+      'SharedWishlistController.get:public',
       'ShopChatController.get:permission-protected',
       'ShopChatController.list:permission-protected',
       'ShopChatController.send:permission-protected',
@@ -209,6 +210,14 @@ describe('route access inventory', () => {
       'SupportController.forOrder:permission-protected',
       'SupportController.get:permission-protected',
       'SupportController.list:permission-protected',
+      'WishlistsController.add:permission-protected',
+      'WishlistsController.create:permission-protected',
+      'WishlistsController.drop:permission-protected',
+      'WishlistsController.list:permission-protected',
+      'WishlistsController.remove:permission-protected',
+      'WishlistsController.rename:permission-protected',
+      'WishlistsController.share:permission-protected',
+      'WishlistsController.unshare:permission-protected',
     ]);
   });
 });

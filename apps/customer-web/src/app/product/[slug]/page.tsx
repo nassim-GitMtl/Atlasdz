@@ -15,6 +15,8 @@ import { DeliveryEstimate } from '@/components/delivery-estimate';
 import { SiteChrome } from '@/components/site-chrome';
 import type { Metadata } from 'next';
 import { getShopRating } from '@/lib/reviews-api';
+import { listWishlists } from '@/lib/wishlists-api';
+import { AddToList } from '@/components/wishlist-forms';
 import { ReviewsSection } from '@/components/reviews-section';
 import { Money, Truck } from '@phosphor-icons/react/dist/ssr';
 import { ProductGrid } from '@/components/product-card';
@@ -141,6 +143,8 @@ export default async function ProductPage({
     // The shop's rating by its clients, by its name (owner, 2026-12-18).
     product.offers[0] ? getShopRating(product.offers[0].seller.slug) : null,
   ]);
+  // Signed-in clients add the product to one of their lists (owner, 2026-12-18).
+  const lists = viewerToken ? await listWishlists(viewerToken).catch(() => null) : null;
   // Sold out at every seller: offer the back-in-stock alert instead of a dead end.
   const soldOut = product.offers.every((offer) => offer.availableQuantity === 0);
   const token = soldOut ? ((await customerToken()) ?? null) : null;
@@ -236,6 +240,7 @@ export default async function ProductPage({
                 {lang(locale, 'Modèle', 'الطراز', 'Model')} : <bdi>{model}</bdi>
               </p>
             )}
+            {lists && <AddToList slug={product.slug} lists={lists} locale={locale} />}
             <ShareButton
               title={title}
               locale={locale}

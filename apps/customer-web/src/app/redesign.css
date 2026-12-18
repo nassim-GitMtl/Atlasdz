@@ -4822,3 +4822,41 @@ a.auth-hint {
     bottom: calc(60px + env(safe-area-inset-bottom));
   }
 }
+
+/* Wishlists on the account (owner, 2026-12-18). */
+.account-lists {
+  display: grid;
+  gap: 1.25rem;
+  margin-block: 1rem 2rem;
+}
+.account-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #e3e6eb;
+  border-radius: 10px;
+  background: #fff;
+}
+.account-list h3 {
+  margin: 0;
+}
+.list-editor {
+  display: grid;
+  gap: 0.5rem;
+}
+.list-editor__share input {
+  width: min(100%, 26rem);
+}
+.list-editor details > summary,
+.add-to-list > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.add-to-list {
+  margin-block: 0.5rem;
+}
+.copy-favorites {
+  padding: 1rem;
+  border: 1px dashed #c9ced6;
+  border-radius: 10px;
+}

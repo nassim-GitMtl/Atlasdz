@@ -1059,6 +1059,51 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     assert.equal(((await chat(sellerAuth, '').expect(200)).body as { unread: number }).unread, 0);
     assert.equal(((await chat(customerAuth, '').expect(200)).body as { unread: number }).unread, 1);
     await chat(customerAuth, `/${randomUUID()}`).expect(404);
+
+    // Wishlists on the account, one shared by a link (owner, 2026-12-18).
+    type List = { id: string; name: string; shareToken: string | null; slugs: string[] };
+    const lists = (method: 'get' | 'post' | 'delete', path: string, body?: object) => {
+      const agent = http();
+      const url = `/api/v1/wishlists${path}`;
+      const call =
+        method === 'get' ? agent.get(url) : method === 'post' ? agent.post(url) : agent.delete(url);
+      return call.set('Authorization', customerAuth).send(body ?? {});
+    };
+    await lists('post', '', { name: '  ' }).expect(422);
+    const list = (await lists('post', '', { name: 'Cadeaux' }).expect(200)).body as List;
+    assert.deepEqual(list.slugs, []);
+    await lists('post', `/${list.id}/items`, { slugs: ['Not A Slug'] }).expect(422);
+    const filled = (
+      await lists('post', `/${list.id}/items`, { slugs: [product.slug, 'no-such-product'] }).expect(
+        200,
+      )
+    ).body as List;
+    assert.deepEqual(filled.slugs, [product.slug]);
+    assert.equal(
+      ((await lists('post', `/${list.id}`, { name: 'Pour Yasmine' }).expect(200)).body as List)
+        .name,
+      'Pour Yasmine',
+    );
+    await http().get('/api/v1/wishlists').set('Authorization', sellerAuth).expect(403);
+    await http()
+      .post(`/api/v1/wishlists/${list.id}/items`)
+      .set('Authorization', sellerAuth)
+      .send({ slugs: [product.slug] })
+      .expect(403);
+    const shared = (await lists('post', `/${list.id}/share`).expect(200)).body as List;
+    assert.match(shared.shareToken ?? '', /^[A-Za-z0-9_-]{24}$/);
+    assert.deepEqual(
+      (await http().get(`/api/v1/catalog/wishlists/${shared.shareToken}`).expect(200)).body,
+      { name: 'Pour Yasmine', slugs: [product.slug] },
+    );
+    await lists('delete', `/${list.id}/share`).expect(200);
+    await http().get(`/api/v1/catalog/wishlists/${shared.shareToken}`).expect(404);
+    assert.deepEqual(
+      ((await lists('delete', `/${list.id}/items/${product.slug}`).expect(200)).body as List).slugs,
+      [],
+    );
+    await lists('delete', `/${list.id}`).expect(204);
+    assert.deepEqual((await lists('get', '').expect(200)).body, { items: [] });
     const publicPage = async () =>
       ReviewPageSchema.parse(
         (await http().get(`/api/v1/catalog/products/${product.slug}/reviews`).expect(200)).body,

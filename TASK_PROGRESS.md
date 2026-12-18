@@ -19,8 +19,8 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 - [x] F1 Commune on the account: picked anywhere → saved (000095), new browser/app restores it
 - [x] F5 Shop ratings after a delivered order; score on shop + product pages
 - [x] F6 Chat with a shop before ordering (product/shop page), same inbox as order messages
-- [ ] F7 Several wishlists on the account (device favorites move in on sign-in)
-- [ ] F8 Share a wishlist by a private link
+- [x] F7 Several wishlists on the account (device favorites move in on sign-in)
+- [x] F8 Share a wishlist by a private link
 - [ ] F9 Follow shops: button, followed list, alerts for new products and promotions
 - [ ] F10 Coupons: fixed DZD amounts besides percent
 - [ ] F11 Flash sales: « Vente flash » label + countdown, home row and page

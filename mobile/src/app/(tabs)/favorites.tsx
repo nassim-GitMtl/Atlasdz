@@ -1,9 +1,12 @@
+import { router } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet } from 'react-native';
 
 import { SummaryCard } from '@/components/product-card';
-import { Empty, LoadState } from '@/components/ui';
+import { Button, Empty, LoadState } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
+import { say } from '@/lib/notification-copy';
+import { useSession } from '@/lib/session';
 import { colors, gap } from '@/lib/theme';
 
 /**
@@ -11,8 +14,9 @@ import { colors, gap } from '@/lib/theme';
  * are left out (they come back if a seller offers them again).
  */
 export default function FavoritesScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { favorites } = useLibrary();
+  const session = useSession();
   const current = useCurrentProducts(favorites);
   return (
     <FlatList
@@ -23,6 +27,16 @@ export default function FavoritesScreen() {
       data={current.items ?? []}
       keyExtractor={(item) => item.slug}
       renderItem={({ item }) => <SummaryCard item={item} />}
+      // The lists kept on the account (owner, 2026-12-18).
+      ListHeaderComponent={
+        session.actor === 'seller' ? undefined : (
+          <Button
+            label={say(locale, ['Mes listes', 'قوائمي', 'My lists'])}
+            variant="secondary"
+            onPress={() => router.push('/lists')}
+          />
+        )
+      }
       refreshControl={
         <RefreshControl
           refreshing={current.loading && current.items !== null}

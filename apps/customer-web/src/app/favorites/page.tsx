@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
+import { AccountLists } from '@/components/account-lists';
 import { FavoritesView } from '@/components/favorites-view';
+import { customerToken } from '@/lib/cart-api';
+import { listWishlists } from '@/lib/wishlists-api';
 import { SiteChrome } from '@/components/site-chrome';
 import { lang, resolveLocale, type SearchParams } from '@/lib/i18n';
 
@@ -12,6 +15,9 @@ export default async function Favorites({
 }) {
   const params = await searchParams;
   const locale = resolveLocale(params.lang);
+  // Signed in: the lists kept on the account too (owner, 2026-12-18).
+  const token = await customerToken();
+  const lists = token ? await listWishlists(token).catch(() => null) : null;
   return (
     <SiteChrome locale={locale} pathname="/favorites" searchParams={params}>
       <div className="page-shell favorites-page">
@@ -24,6 +30,7 @@ export default async function Favorites({
             'Saved on this device only, no account needed.',
           )}
         </p>
+        {lists && <AccountLists lists={lists} locale={locale} />}
         <FavoritesView locale={locale} />
       </div>
     </SiteChrome>

@@ -328,6 +328,17 @@ export default function ProductScreen() {
                     </Text>
                   </Pressable>
                 ) : null}
+                {buying ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => router.push({ pathname: '/lists', params: { add: slug } })}
+                    style={styles.sellerLink}
+                  >
+                    <Text style={text.link}>
+                      {say(locale, ['Ajouter à une liste', 'أضف إلى قائمة', 'Add to a list'])}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 <ShopWhatsapp
                   number={offer.seller.whatsapp}
                   message={
