@@ -226,12 +226,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   /** Enroll TOTP and return an MFA session; each call uses a fresh time step (no replay). */
+  const secrets = new Map<string, ReturnType<typeof base32Decode>>();
   async function mfaLogin(email: string): Promise<string> {
     const enrollment = await http()
       .post('/api/v1/auth/login')
       .send({ email, password })
       .expect(200);
     const secret = base32Decode(enrollment.body.secret as string);
+    secrets.set(email, secret);
     const login = await http()
       .post('/api/v1/auth/login')
       .send({ email, password, totpCode: totpCode(secret, step) })
@@ -2341,6 +2343,33 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     ]);
     assert.equal(await dispatcher.remind(0), 1);
     assert.equal(await dispatcher.remind(0), 0);
+
+    // « Changer d'espace »: client ⇄ shop without signing out; the shop asks for the code
+    // unless this sign-in already gave it; the old sign-in ends.
+    const switchTo = (token: string, body: object, status = 200) =>
+      http().post('/api/v1/auth/session/switch').set(bearer(token)).send(body).expect(status);
+    const shopper = (
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ email: 'boutique@example.dz', password, space: 'customer' })
+        .expect(200)
+    ).body.accessToken as string;
+    assert.equal((await switchTo(shopper, { space: 'seller_user' })).body.status, 'MFA_REQUIRED');
+    const shopSecret = secrets.get('boutique@example.dz');
+    assert.ok(shopSecret);
+    const toShop = await switchTo(shopper, {
+      space: 'seller_user',
+      totpCode: totpCode(shopSecret, step + 1),
+    });
+    assert.equal(toShop.body.status, 'AUTHENTICATED');
+    await http().get('/api/v1/seller/account').set(bearer(shopper)).expect(401);
+    await http().get('/api/v1/seller/account').set(bearer(toShop.body.accessToken)).expect(200);
+    const toClient = await switchTo(toShop.body.accessToken, { space: 'customer' });
+    assert.equal(toClient.body.status, 'AUTHENTICATED');
+    // Back to the shop: this sign-in already gave the code.
+    const backToShop = await switchTo(toClient.body.accessToken, { space: 'seller_user' });
+    assert.equal(backToShop.body.status, 'AUTHENTICATED');
+    await switchTo(backToShop.body.accessToken, { space: 'staff' }, 403);
 
     // The team's phones hear once about what started waiting (shop, products…), in one line.
     await registerPhone('ExponentPushToken[staff-phone-01]', staff);

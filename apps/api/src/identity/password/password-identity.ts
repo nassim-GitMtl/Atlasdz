@@ -783,6 +783,156 @@ export class PasswordIdentityRepository {
    * the new sign-in replaces the old one, which is revoked, and phone notifications follow it.
    * Null when the session is too recent, not renewable (staff) or no longer valid.
    */
+  /**
+   * « Changer d'espace » (owner, 2026-12-18): a signed-in user opens another of their spaces
+   * (client, shop, Atlas DZ team) without signing out. A shop or the team needs the two-step
+   * code unless this sign-in already gave one. The old sign-in ends; the phone's notifications
+   * follow the new one. Null when the current sign-in is no longer valid.
+   */
+  public async switchSpace(
+    sessionId: string,
+    userId: string,
+    input: { space: LoginSpace; totpCode?: string | undefined },
+    context: AuditContext,
+  ): Promise<
+    | ({ readonly status: 'AUTHENTICATED'; readonly spaces: readonly LoginSpace[] } & IssuedSession)
+    | { readonly status: 'MFA_REQUIRED' }
+    | { readonly status: 'CODE_INVALID' }
+    | { readonly status: 'SPACE_UNAVAILABLE'; readonly spaces: readonly LoginSpace[] }
+    | null
+  > {
+    const current = await this.pool.query<{
+      family_id: string;
+      assurance_level: 'PRIMARY' | 'MFA';
+      session_epoch: string;
+      assignments: Pick<AssignmentRow, 'actor_type' | 'scope_type' | 'scope_id'>[];
+    }>(
+      `SELECT s.family_id, s.assurance_level, u.session_epoch,
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object('actor_type', a.actor_type,
+             'scope_type', a.scope_type, 'scope_id', a.scope_id) ORDER BY a.valid_from)
+           FROM identity.user_role_assignments a
+           JOIN identity.roles r ON r.id = a.role_id
+           WHERE a.user_id = u.id AND a.revoked_at IS NULL AND r.is_system
+             AND r.status = 'ACTIVE' AND a.valid_from <= clock_timestamp()
+             AND (a.valid_until IS NULL OR a.valid_until > clock_timestamp())
+         ), '[]'::jsonb) AS assignments
+       FROM identity.sessions s
+       JOIN identity.users u ON u.id = s.user_id AND u.status = 'ACTIVE'
+       JOIN identity.session_families f ON f.id = s.family_id AND f.revoked_at IS NULL
+       WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.rotated_at IS NULL
+         AND s.expires_at > clock_timestamp() AND s.issued_session_epoch = u.session_epoch`,
+      [sessionId, userId],
+    );
+    const old = current.rows[0];
+    if (old === undefined) return null;
+    const assignments = old.assignments.filter((a) => LOGIN_SPACES.includes(a.actor_type));
+    const spaces = [...new Set(assignments.map((a) => a.actor_type as LoginSpace))];
+    const chosen = assignments.find((a) => a.actor_type === input.space);
+    const openCustomer = chosen === undefined && input.space === 'customer';
+    if (chosen === undefined && !openCustomer) return { status: 'SPACE_UNAVAILABLE', spaces };
+    const row: AssignmentRow = {
+      user_id: userId,
+      password_hash: '',
+      failed_attempts: 0,
+      locked: false,
+      user_status: 'ACTIVE',
+      session_epoch: old.session_epoch,
+      ...(chosen ?? { actor_type: 'customer', scope_type: 'GLOBAL', scope_id: null }),
+    };
+    const workSpace = row.actor_type === 'seller_user' || row.actor_type === 'staff';
+    let mfaStep: number | null = null;
+    if (workSpace && this.mfaRequired && old.assurance_level !== 'MFA') {
+      const factor = await this.pool.query<{
+        secret_ciphertext: Buffer;
+        confirmed_at: Date | null;
+        last_used_step: string | null;
+      }>(
+        'SELECT secret_ciphertext, confirmed_at, last_used_step FROM identity.totp_factors WHERE user_id = $1',
+        [userId],
+      );
+      const stored = factor.rows[0];
+      // The code is set up at a full sign-in to that space, never here.
+      if (stored === undefined || stored.confirmed_at === null)
+        return { status: 'SPACE_UNAVAILABLE', spaces };
+      if (input.totpCode === undefined || input.totpCode === '') return { status: 'MFA_REQUIRED' };
+      const secret = openSecret(this.requireKey(), stored.secret_ciphertext);
+      const lastStep = stored.last_used_step === null ? null : Number(stored.last_used_step);
+      mfaStep = verifyTotp(secret, input.totpCode, this.now(), lastStep);
+      if (mfaStep === null) {
+        await this.recordFailure(userId, context);
+        return { status: 'CODE_INVALID' };
+      }
+    }
+    const issued = await inTransaction(this.pool, async (client) => {
+      const locked = await client.query(
+        `SELECT 1 FROM identity.session_families WHERE id = $1 AND revoked_at IS NULL FOR UPDATE`,
+        [old.family_id],
+      );
+      if (locked.rowCount !== 1) return null;
+      if (mfaStep !== null) {
+        const used = await client.query(
+          `UPDATE identity.totp_factors SET last_used_step = $2
+           WHERE user_id = $1 AND (last_used_step IS NULL OR last_used_step < $2)`,
+          [userId, mfaStep],
+        );
+        if (used.rowCount !== 1) return 'CODE_INVALID' as const;
+      }
+      if (openCustomer)
+        await client.query(
+          `INSERT INTO identity.user_role_assignments
+             (user_id, role_id, actor_type, scope_type, granted_reason)
+           SELECT $1, r.id, r.actor_type, r.assignment_scope_type, 'Shopping with an existing account'
+           FROM identity.roles r WHERE r.code = 'CUSTOMER' AND r.status = 'ACTIVE' AND r.is_system
+           ON CONFLICT DO NOTHING`,
+          [userId],
+        );
+      const session = await this.issueSession(
+        client,
+        row,
+        mfaStep !== null || old.assurance_level === 'MFA' || (workSpace && !this.mfaRequired),
+      );
+      const fresh = await client.query<{ family_id: string }>(
+        'SELECT family_id FROM identity.sessions WHERE token_hash = $1',
+        [tokenHash(session.accessToken)],
+      );
+      const newFamily = fresh.rows[0]?.family_id;
+      if (newFamily === undefined) throw new Error('Switched session was not stored');
+      await client.query(
+        'UPDATE identity.push_devices SET session_family_id = $1 WHERE session_family_id = $2',
+        [newFamily, old.family_id],
+      );
+      const at = (await client.query<{ t: Date }>('SELECT clock_timestamp() AS t')).rows[0]?.t;
+      await client.query(
+        `UPDATE identity.session_families SET revoked_at = $2, revoked_reason = 'Space switched'
+         WHERE id = $1 AND revoked_at IS NULL`,
+        [old.family_id, at],
+      );
+      await client.query(
+        `UPDATE identity.sessions SET revoked_at = $2, revoked_reason = 'Space switched'
+         WHERE family_id = $1 AND revoked_at IS NULL`,
+        [old.family_id, at],
+      );
+      await audit(client, {
+        actorType: row.actor_type,
+        actorId: userId,
+        action: 'identity.space_switched',
+        outcome: 'SUCCEEDED',
+        entityType: 'user',
+        entityId: userId,
+        correlationId: context.correlationId,
+      });
+      return session;
+    });
+    if (issued === null) return null;
+    if (issued === 'CODE_INVALID') return { status: 'CODE_INVALID' };
+    return {
+      status: 'AUTHENTICATED',
+      ...issued,
+      spaces: openCustomer ? [...spaces, 'customer'] : spaces,
+    };
+  }
+
   public async renewSession(sessionId: string, userId: string): Promise<IssuedSession | null> {
     return inTransaction(this.pool, async (client) => {
       const found = await client.query<

@@ -43,6 +43,8 @@ export interface SellerRegistration {
 interface Stored {
   readonly token: string;
   readonly actor: Actor;
+  /** Every space of the account, for « Changer d'espace » (absent on older sign-ins). */
+  readonly spaces?: readonly AppSpace[];
   /** When the session was last offered for renewal (ms). */
   readonly checkedAt?: number;
 }
@@ -73,6 +75,19 @@ async function renewed(saved: Stored): Promise<Stored> {
   }
 }
 
+const actorOf = (actorType: string | undefined): Actor | null =>
+  actorType === 'seller_user'
+    ? 'seller'
+    : actorType === 'staff'
+      ? 'admin'
+      : actorType === 'customer'
+        ? 'customer'
+        : null;
+const appSpaces = (spaces: readonly string[] | undefined): readonly AppSpace[] | undefined =>
+  spaces?.filter(
+    (item): item is AppSpace => item === 'customer' || item === 'seller_user' || item === 'staff',
+  );
+
 interface Session {
   readonly status: 'loading' | 'signedOut' | 'signedIn';
   readonly actor: Actor | null;
@@ -94,6 +109,13 @@ interface Session {
   readonly registerSeller: (input: SellerRegistration) => Promise<SignInStep>;
   readonly signOut: () => Promise<void>;
   readonly refreshAccount: () => Promise<void>;
+  /** The account's spaces when known (« Changer d'espace »). */
+  readonly spaces: readonly AppSpace[] | null;
+  /**
+   * « Changer d'espace » without signing out (owner, 2026-12-18). `code`: send the 6-digit
+   * authenticator code with the same space.
+   */
+  readonly switchSpace: (space: AppSpace, totpCode?: string) => Promise<'done' | 'code'>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -265,19 +287,13 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       if (result.status === 'MFA_ENROLLMENT_REQUIRED') {
         return { step: 'enroll', secret: result.secret, otpauthUri: result.otpauthUri };
       }
-      const actor: Actor | null =
-        result.actorType === 'seller_user'
-          ? 'seller'
-          : result.actorType === 'staff'
-            ? 'admin'
-            : result.actorType === 'customer'
-              ? 'customer'
-              : null;
+      const actor = actorOf(result.actorType);
       if (actor === null) {
         await revoke(result.accessToken);
         throw new ApiError('SPACE_UNAVAILABLE', 403);
       }
-      await keep({ token: result.accessToken, actor });
+      const spaces = appSpaces(result.spaces);
+      await keep({ token: result.accessToken, actor, ...(spaces ? { spaces } : {}) });
       return { step: 'done', actor };
     },
     [keep],
@@ -338,6 +354,32 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
     await forget();
   }, [stored, forget]);
 
+  const switchSpace = useCallback(
+    async (space: AppSpace, totpCode?: string): Promise<'done' | 'code'> => {
+      if (stored === null) throw new ApiError('AUTHENTICATION_REQUIRED', 401);
+      const result = await request<{
+        status: 'AUTHENTICATED' | 'MFA_REQUIRED';
+        accessToken?: string;
+        actorType?: string;
+        spaces?: string[];
+      }>('/api/v1/auth/session/switch', {
+        body: { space, ...(totpCode ? { totpCode } : {}) },
+      });
+      if (result.status === 'MFA_REQUIRED') return 'code';
+      const actor = actorOf(result.actorType);
+      if (actor === null || !result.accessToken) throw new ApiError('SPACE_UNAVAILABLE', 403);
+      const spaces = appSpaces(result.spaces);
+      await keep({
+        token: result.accessToken,
+        actor,
+        checkedAt: Date.now(),
+        ...(spaces ? { spaces } : {}),
+      });
+      return 'done';
+    },
+    [stored, request, keep],
+  );
+
   const refreshAccount = useCallback(async () => {
     if (stored !== null) await loadProfile(stored);
   }, [stored, loadProfile]);
@@ -356,6 +398,8 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       registerSeller,
       signOut,
       refreshAccount,
+      spaces: stored?.spaces ?? null,
+      switchSpace,
     }),
     [
       status,
@@ -370,6 +414,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       registerSeller,
       signOut,
       refreshAccount,
+      switchSpace,
     ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

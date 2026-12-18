@@ -5,6 +5,7 @@ import { Text } from '@/components/text';
 
 import { HolidayCard } from '@/components/holiday-card';
 import { LogoCard } from '@/components/logo-card';
+import { SpaceRow } from '@/components/space-row';
 import { PushCard } from '@/components/push-notifications';
 import { Badge, Button, Card, ListRow, Screen, text, Notice } from '@/components/ui';
 import { webPage } from '@/lib/config';
@@ -38,6 +39,7 @@ export default function SellerAccountScreen() {
   ];
   return (
     <Screen>
+      <SpaceRow />
       <PushCard />
       {status ? (
         <Card>

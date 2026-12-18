@@ -3,6 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { PushCard } from '@/components/push-notifications';
 import { Text } from '@/components/text';
+import { SpaceRow } from '@/components/space-row';
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { say, type WhatsAppRow } from '@/lib/admin';
 import { SELLER_CENTER_URL } from '@/lib/config';
@@ -27,6 +28,7 @@ export default function AdminMore() {
   };
   return (
     <Screen refreshing={log.loading} onRefresh={() => void log.reload()}>
+      <SpaceRow />
       <PushCard />
       {SELLER_CENTER_URL ? (
         <Button

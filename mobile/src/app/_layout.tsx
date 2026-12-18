@@ -124,6 +124,10 @@ function Navigator() {
             />
           </Stack.Protected>
           <Stack.Screen name="login" options={{ presentation: 'modal', title: t.login.title }} />
+          <Stack.Screen
+            name="space"
+            options={{ presentation: 'modal', title: t.login.switchTitle }}
+          />
           <Stack.Screen name="product/[slug]" options={{ title: '' }} />
           <Stack.Screen name="store/[slug]" options={{ title: '' }} />
           <Stack.Screen name="reviews/[slug]" options={{ title: t.reviews.title }} />

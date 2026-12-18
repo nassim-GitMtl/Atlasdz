@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Card, Empty, ListRow, Notice, Screen, text } from '@/components/ui';
+import { SpaceRow } from '@/components/space-row';
 import { errorCode } from '@/lib/api';
 import { webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
@@ -118,6 +119,7 @@ export default function AccountScreen() {
           )}
         </Card>
       ) : null}
+      <SpaceRow />
       {signedIn ? (
         <Card>
           <ListRow

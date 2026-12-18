@@ -462,6 +462,37 @@ export class SessionRenewalController {
     const renewed = await this.identity.renewSession(principal.sessionId, principal.userId);
     return renewed === null ? { status: 'UNCHANGED' } : { status: 'RENEWED', ...renewed };
   }
+
+  /**
+   * « Changer d'espace » (owner, 2026-12-18): client ⇄ shop ⇄ Atlas DZ team without signing out.
+   * `MFA_REQUIRED`: send the 6-digit code with the same request.
+   */
+  @Post('switch')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @RateLimited('authenticated', 'identity.session.switch')
+  public async switch(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
+    const principal = getRequestPrincipal(request);
+    const raw = object(body, ['space', 'totpCode']);
+    const space = raw['space'];
+    if (space !== 'customer' && space !== 'seller_user' && space !== 'staff') invalid('space');
+    const code = raw['totpCode'];
+    if (code !== undefined && (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)))
+      invalid('totpCode');
+    const result = await this.identity.switchSpace(
+      principal.sessionId,
+      principal.userId,
+      { space: space as LoginSpace, totpCode: code as string | undefined },
+      { correlationId: request.correlationId },
+    );
+    if (result === null) throw new SafeApplicationError('SESSION_REVOKED');
+    if (result.status === 'CODE_INVALID') invalid('totpCode', 'TOTP_INVALID');
+    if (result.status === 'SPACE_UNAVAILABLE') throw new SafeApplicationError('FORBIDDEN');
+    return result;
+  }
 }
 
 /** Any signed-in account changes its password; other devices are signed out. */
