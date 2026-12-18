@@ -2592,6 +2592,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .map((push) => push.data),
       [{ path: '/cart' }],
     );
+    // Later checks read the buyer’s next order notification first.
+    pushes.splice(pushesBeforeCart);
 
     // Low-stock alerts (owner, 2026-12-18): the shop's offer at or below its threshold (5 by
     // default) is e-mailed once; 0 turns them off.
