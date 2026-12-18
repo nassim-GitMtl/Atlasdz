@@ -1,3 +1,4 @@
+import { ShopFollowersController, ShopFollowsController } from './commerce/shop-follows.js';
 import { SharedWishlistController, WishlistsController } from './commerce/wishlists.js';
 import { ShopChatController } from './commerce/shop-chat.js';
 import { PublicShopRatingController, ShopRatingController } from './commerce/shop-ratings.js';
@@ -406,6 +407,8 @@ export class AppModule {
         ShopChatController,
         WishlistsController,
         SharedWishlistController,
+        ShopFollowsController,
+        ShopFollowersController,
         SellerReviewsController,
         AdminReviewsController,
         ...(options.localSessionIssuer === undefined ? [] : [LocalSessionController]),

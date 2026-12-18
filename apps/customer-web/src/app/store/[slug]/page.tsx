@@ -11,6 +11,9 @@ import { ReviewsSection } from '@/components/reviews-section';
 import { EmptyState } from '@/components/states';
 import { CatalogNotFoundError, getProductPage, getReviews, getSeller } from '@/lib/catalog-api';
 import { getShopRating } from '@/lib/reviews-api';
+import { FollowButton } from '@/components/follow-button';
+import { customerToken } from '@/lib/cart-api';
+import { followerCount, listFollows } from '@/lib/follows-api';
 import {
   copy,
   localizedHref,
@@ -87,11 +90,19 @@ export default async function StorePage({
     if (error instanceof CatalogNotFoundError) notFound();
     throw error;
   }
-  const [products, reviews, shopRating] = await Promise.all([
+  const [products, reviews, shopRating, followers, token] = await Promise.all([
     getProductPage({ seller: slug, limit: 100 }).then((page) => page.items),
     getReviews('sellers', slug).catch(() => null),
     getShopRating(slug),
+    followerCount(slug),
+    customerToken(),
   ]);
+  // Followed by this client? (owner, 2026-12-18)
+  const following = token
+    ? await listFollows(token)
+        .then((items) => items.some((item) => item.shop.slug === slug))
+        .catch(() => false)
+    : false;
   const t = copy[locale];
   // The shop's own departments, from its products (redesign R6).
   const rayon = typeof query.rayon === 'string' ? query.rayon : undefined;
@@ -135,6 +146,9 @@ export default async function StorePage({
             {/* Redesign R6 (canvas approved 2026-12-12): facts under the name. */}
             <p className="store-meta">
               {products.length} {lang(locale, 'produits', 'منتجات', 'products')}
+              {followers
+                ? ` · ${followers} ${lang(locale, followers > 1 ? 'abonnés' : 'abonné', 'متابع', followers > 1 ? 'followers' : 'follower')}`
+                : ''}
               {/* The shop's own rating by its clients (owner, 2026-12-18), then its items'. */}
               {shopRating && shopRating.average !== null
                 ? ` · ${lang(locale, 'Boutique', 'المتجر', 'Shop')} ${shopRating.average.toFixed(1)} ★ (${shopRating.count})`
@@ -150,6 +164,12 @@ export default async function StorePage({
               origin={process.env['CUSTOMER_WEB_ORIGIN']}
             />
             <ShopWhatsapp number={seller.whatsapp} locale={locale} />
+            <FollowButton
+              shop={seller.slug}
+              following={following}
+              signedIn={Boolean(token)}
+              locale={locale}
+            />
             {/* Ask before ordering (owner, 2026-12-18). */}
             <Link
               className="button button--secondary"

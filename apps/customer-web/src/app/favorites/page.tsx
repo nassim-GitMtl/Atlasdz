@@ -4,7 +4,8 @@ import { FavoritesView } from '@/components/favorites-view';
 import { customerToken } from '@/lib/cart-api';
 import { listWishlists } from '@/lib/wishlists-api';
 import { SiteChrome } from '@/components/site-chrome';
-import { lang, resolveLocale, type SearchParams } from '@/lib/i18n';
+import Link from 'next/link';
+import { lang, localizedHref, resolveLocale, type SearchParams } from '@/lib/i18n';
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -30,6 +31,13 @@ export default async function Favorites({
             'Saved on this device only, no account needed.',
           )}
         </p>
+        {token && (
+          <p>
+            <Link href={localizedHref('/following', locale)}>
+              {lang(locale, 'Boutiques suivies →', 'المتاجر المتابَعة ←', 'Followed shops →')}
+            </Link>
+          </p>
+        )}
         {lists && <AccountLists lists={lists} locale={locale} />}
         <FavoritesView locale={locale} />
       </div>

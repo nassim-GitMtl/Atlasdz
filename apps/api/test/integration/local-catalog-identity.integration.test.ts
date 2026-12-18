@@ -1104,6 +1104,38 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     );
     await lists('delete', `/${list.id}`).expect(204);
     assert.deepEqual((await lists('get', '').expect(200)).body, { items: [] });
+
+    // Follow a shop (owner, 2026-12-18).
+    const followers = async () =>
+      (
+        (await http().get(`/api/v1/catalog/sellers/${sellerSlug}/followers`).expect(200)).body as {
+          count: number;
+        }
+      ).count;
+    assert.equal(await followers(), 0);
+    await http().put('/api/v1/follows/no-such-shop').set('Authorization', customerAuth).expect(404);
+    await http().put(`/api/v1/follows/${sellerSlug}`).set('Authorization', sellerAuth).expect(403);
+    await http()
+      .put(`/api/v1/follows/${sellerSlug}`)
+      .set('Authorization', customerAuth)
+      .expect(200);
+    await http()
+      .put(`/api/v1/follows/${sellerSlug}`)
+      .set('Authorization', customerAuth)
+      .expect(200);
+    assert.equal(await followers(), 1);
+    const followed = (
+      await http().get('/api/v1/follows').set('Authorization', customerAuth).expect(200)
+    ).body as { items: { shop: { slug: string }; newProducts: number; newest: string[] }[] };
+    assert.equal(followed.items[0]?.shop.slug, sellerSlug);
+    assert.equal(followed.items[0]?.newProducts, 0);
+    assert.ok(followed.items[0]?.newest.includes(product.slug));
+    await http().post('/api/v1/follows/seen').set('Authorization', customerAuth).expect(200);
+    await http()
+      .delete(`/api/v1/follows/${sellerSlug}`)
+      .set('Authorization', customerAuth)
+      .expect(200);
+    assert.equal(await followers(), 0);
     const publicPage = async () =>
       ReviewPageSchema.parse(
         (await http().get(`/api/v1/catalog/products/${product.slug}/reviews`).expect(200)).body,

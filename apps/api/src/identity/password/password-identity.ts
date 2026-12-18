@@ -2108,6 +2108,11 @@ export class PasswordIdentityRepository {
        WHERE w.customer_id = $1 GROUP BY w.id ORDER BY w.created_at`,
       [userId],
     );
+    const follows = await this.pool.query(
+      `SELECT s.name AS "shop", f.created_at AS "followedAt" FROM commerce.shop_follows f
+       JOIN sellers.sellers s ON s.id = f.seller_id WHERE f.customer_id = $1 ORDER BY f.created_at`,
+      [userId],
+    );
     const sessions = await this.pool.query<{
       issued_at: Date;
       expires_at: Date;
@@ -2137,6 +2142,7 @@ export class PasswordIdentityRepository {
       shopRatings: shopRatings.rows,
       shopMessages: shopMessages.rows,
       wishlists: wishlists.rows,
+      followedShops: follows.rows,
       reviews: reviews.rows.map((review) => ({
         sellerOrderId: review.seller_order_id,
         productId: review.product_id,
@@ -2202,6 +2208,7 @@ export class PasswordIdentityRepository {
       // Conversations with shops before an order are the client's own words too.
       await client.query('DELETE FROM commerce.shop_threads WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM commerce.wishlists WHERE customer_id = $1', [userId]);
+      await client.query('DELETE FROM commerce.shop_follows WHERE customer_id = $1', [userId]);
       // Questions are the customer's own words too: they leave with the account.
       await client.query('DELETE FROM catalog.product_questions WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM catalog.product_reports WHERE reporter_id = $1', [userId]);

@@ -121,6 +121,9 @@ export default function StoreScreen() {
           {blocked && blockedEntry ? <Notice tone="info">{t.moderation.blocked}</Notice> : null}
           {seller.data && !blocked ? <ShopWhatsapp number={seller.data.whatsapp} /> : null}
           {seller.data && !blocked && session.actor !== 'seller' ? (
+            <FollowShop slug={slug} />
+          ) : null}
+          {seller.data && !blocked && session.actor !== 'seller' ? (
             // Ask the shop before ordering (owner, 2026-12-18).
             <Button
               label={say(locale, ['Écrire à la boutique', 'راسل المتجر', 'Message the shop'])}
@@ -188,6 +191,48 @@ export default function StoreScreen() {
       ListEmptyComponent={
         products.data ? <Empty icon="storefront-outline" text={t.store.empty} /> : undefined
       }
+    />
+  );
+}
+
+/** « Suivre » a shop (owner, 2026-12-18); signed-out visitors are sent to sign in. */
+function FollowShop({ slug }: { readonly slug: string }) {
+  const { locale } = useI18n();
+  const session = useSession();
+  const customer = session.status === 'signedIn' && session.actor === 'customer';
+  const follows = useRequest(customer ? 'follows' : null, () =>
+    session.request<{ items: { shop: { slug: string } }[] }>('/api/v1/follows'),
+  );
+  const [busy, setBusy] = useState(false);
+  const following = follows.data?.items.some((item) => item.shop.slug === slug) ?? false;
+  async function toggle() {
+    if (!customer) {
+      router.push('/login');
+      return;
+    }
+    setBusy(true);
+    try {
+      await session.request(`/api/v1/follows/${encodeURIComponent(slug)}`, {
+        method: following ? 'DELETE' : 'PUT',
+        ...(following ? {} : { body: {} }),
+      });
+      await follows.reload();
+    } catch {
+      // Unchanged: the button keeps its state.
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Button
+      label={
+        following
+          ? say(locale, ['Suivie ✓', 'متابَع ✓', 'Following ✓'])
+          : say(locale, ['Suivre la boutique', 'تابع المتجر', 'Follow the shop'])
+      }
+      variant={following ? 'secondary' : 'primary'}
+      busy={busy}
+      onPress={() => void toggle()}
     />
   );
 }

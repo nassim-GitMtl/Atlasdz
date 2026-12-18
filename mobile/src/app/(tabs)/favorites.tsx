@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { FlatList, RefreshControl, StyleSheet } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { SummaryCard } from '@/components/product-card';
 import { Button, Empty, LoadState } from '@/components/ui';
@@ -30,11 +30,18 @@ export default function FavoritesScreen() {
       // The lists kept on the account (owner, 2026-12-18).
       ListHeaderComponent={
         session.actor === 'seller' ? undefined : (
-          <Button
-            label={say(locale, ['Mes listes', 'قوائمي', 'My lists'])}
-            variant="secondary"
-            onPress={() => router.push('/lists')}
-          />
+          <View style={styles.links}>
+            <Button
+              label={say(locale, ['Mes listes', 'قوائمي', 'My lists'])}
+              variant="secondary"
+              onPress={() => router.push('/lists')}
+            />
+            <Button
+              label={say(locale, ['Boutiques suivies', 'المتاجر المتابَعة', 'Followed shops'])}
+              variant="secondary"
+              onPress={() => router.push('/following')}
+            />
+          </View>
         )
       }
       refreshControl={
@@ -62,4 +69,5 @@ const styles = StyleSheet.create({
   list: { flex: 1, backgroundColor: colors.cream },
   content: { padding: gap, gap: 12, paddingBottom: 40 },
   row: { gap: 12 },
+  links: { gap: 8, marginBottom: 4 },
 });
