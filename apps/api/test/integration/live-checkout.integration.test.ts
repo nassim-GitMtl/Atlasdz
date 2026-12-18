@@ -3489,12 +3489,15 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     }
 
     // Guest checkout: no sign-up. The account is created for the email, signed in, and a
-    // 7-day link to choose a password is emailed. An existing address must sign in instead.
+    // 7-day link to choose a password is emailed. An address that has an account orders too
+    // (owner, 2026-12-18): as a guest whose orders move into that account (checked below).
     const guestEmail = 'invite@example.dz';
-    await http()
+    const mailsBeforeClaim = mailer.sent.length;
+    const claimGuest = await http()
       .post('/api/v1/auth/register/guest')
-      .send({ email: 'client@example.dz' })
-      .expect(409);
+      .send({ email: 'client@example.dz', locale: 'fr', origin: 'http://localhost:3001' })
+      .expect(201);
+    const claimToken = claimGuest.body.accessToken as string;
     await http()
       .post('/api/v1/auth/register/guest')
       .send({ email: guestEmail, origin: 'https://evil.example' })
@@ -3712,6 +3715,68 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(await identity.addressForPhone('213555223347'), laterEmail);
     await repoSignIn(laterEmail, 'Plus tard 2026 !');
     assert.equal(await identity.guestLinkFor(laterEmail), null);
+
+    // Ordered without signing in with the e-mail of an existing account: no welcome link to
+    // that address, and the order moves into the account (its e-mail verified) when its owner
+    // connects; the guest no longer lists it.
+    await flush();
+    assert.ok(
+      !mailer.sent
+        .slice(mailsBeforeClaim)
+        .some((mail) => mail.to === 'client@example.dz' && /compte est prêt/.test(mail.subject)),
+    );
+    const claimAccount = await http().get('/api/v1/account').set(bearer(claimToken)).expect(200);
+    assert.match(claimAccount.body.email, /@guest\.atlas-dz\.invalid$/);
+    await restock(2);
+    const claimCart = await http().get('/api/v1/cart').set(bearer(claimToken)).expect(200);
+    const claimFilled = await http()
+      .put(`/api/v1/cart/items/${offer.body.id}`)
+      .set(bearer(claimToken))
+      .send({ quantity: 1, expectedVersion: claimCart.body.version })
+      .expect(200);
+    await http()
+      .post('/api/v1/account/phone/start')
+      .set(bearer(claimToken))
+      .send({ phone: '0555 22 33 50' })
+      .expect(202);
+    const claimCode = /([0-9]{6})/.exec(texts.at(-1)?.message ?? '')?.[1] ?? '';
+    await http()
+      .post('/api/v1/account/phone/confirm')
+      .set(bearer(claimToken))
+      .send({ phone: '+213555223350', code: claimCode })
+      .expect(200);
+    const claimQuote = await http()
+      .post('/api/v1/checkout/quotes')
+      .set(bearer(claimToken))
+      .send({
+        expectedCartVersion: claimFilled.body.version,
+        destinationId: destination.id,
+        deliveryContact: { recipientName: 'Client sans connexion', phone: '+213555223350' },
+      })
+      .expect(201);
+    const claimOrder = await http()
+      .post(`/api/v1/checkout/quotes/${claimQuote.body.id}/place`)
+      .set(bearer(claimToken))
+      .set('Idempotency-Key', claimQuote.body.id)
+      .send({})
+      .expect(200);
+    await pool.query(
+      `UPDATE identity.password_credentials
+       SET email_verified_at = coalesce(email_verified_at, clock_timestamp())
+       WHERE email = 'client@example.dz'`,
+    );
+    const ownerOrders = await http().get('/api/v1/orders').set(bearer(customer)).expect(200);
+    assert.ok(
+      ownerOrders.body.items.some((item: { id: string }) => item.id === claimOrder.body.id),
+    );
+    const guestLeft = await http().get('/api/v1/orders').set(bearer(claimToken)).expect(200);
+    assert.ok(!guestLeft.body.items.some((item: { id: string }) => item.id === claimOrder.body.id));
+    // Orders stay immutable otherwise: never moved to a guest, nor any other change.
+    await assert.rejects(
+      pool.query('UPDATE commerce.orders SET created_at = created_at WHERE id = $1', [
+        claimOrder.body.id,
+      ]),
+    );
 
     // Revenue: the seller's month, a commission rate set by staff, the Pro plan and its free
     // promotion, a promotion started by staff and shown first in search, and the pause of a shop

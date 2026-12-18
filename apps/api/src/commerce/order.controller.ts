@@ -170,6 +170,9 @@ export class CustomerOrdersController {
     @Optional()
     @Inject(ORDER_CONFIRMATION)
     private readonly confirmations: OrderConfirmationService | null = null,
+    @Optional()
+    @Inject(SharedDatabasePool)
+    private readonly database: SharedDatabasePool | null = null,
   ) {}
   /** The client confirms the order (or says it is not theirs) from their account (2026-12-12). */
   @Post(':orderId/confirmation')
@@ -224,6 +227,11 @@ export class CustomerOrdersController {
     const count = limit === undefined ? 50 : Number(limit);
     if (!Number.isInteger(count) || count < 1 || count > 50)
       throw new SafeApplicationError('VALIDATION_FAILED');
+    // Orders placed without signing in with the account's verified e-mail or mobile (owner,
+    // 2026-12-18), e.g. once the mobile was verified after connecting.
+    await this.database?.pool
+      .query('SELECT commerce.adopt_guest_orders($1)', [customer(req)])
+      .catch(() => undefined);
     return {
       items: CustomerOrderSchema.array().parse(
         await this.orders.listCustomerOrders(customer(req), count),

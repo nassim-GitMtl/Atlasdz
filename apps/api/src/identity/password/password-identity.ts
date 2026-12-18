@@ -274,6 +274,22 @@ export class PasswordIdentityRepository {
     return (found.rowCount ?? 0) > 0;
   }
 
+  /**
+   * Orders placed without signing in with this account's verified e-mail or mobile move into it
+   * (owner, 2026-12-18). Best effort: the sign-in or the list never fails because of it.
+   */
+  public async adoptGuestOrders(userId: string): Promise<number> {
+    try {
+      const moved = await this.pool.query<{ moved: number }>(
+        'SELECT commerce.adopt_guest_orders($1) AS moved',
+        [userId],
+      );
+      return moved.rows[0]?.moved ?? 0;
+    } catch {
+      return 0;
+    }
+  }
+
   /** Whether the signed-in customer is a guest, and the mobile it signs in with if any. */
   public async guestState(userId: string): Promise<{ guest: boolean; signInPhone: string | null }> {
     const found = await this.pool.query<{ guest: boolean; phone: string | null }>(
@@ -426,7 +442,7 @@ export class PasswordIdentityRepository {
    * and returns a single-use set-password token valid 7 days (sent by email by the caller).
    */
   public async registerGuest(
-    input: { email: string; locale: Locale },
+    input: { email: string; locale: Locale; claimEmail?: string },
     context: AuditContext,
   ): Promise<GuestRegistrationResult> {
     const unusable = await hashPassword(randomBytes(32).toString('base64url'));
@@ -435,7 +451,11 @@ export class PasswordIdentityRepository {
       return await inTransaction(this.pool, async (client) => {
         const userId = await this.createUser(client, input.email, unusable, input.locale);
         // A guest until a password is chosen (owner, 2026-12-18).
-        await client.query('UPDATE identity.users SET guest = true WHERE id = $1', [userId]);
+        // The e-mail it gave when that one has an account: its orders move there (000106).
+        await client.query(
+          'UPDATE identity.users SET guest = true, claim_email = $2 WHERE id = $1',
+          [userId, input.claimEmail ?? null],
+        );
         await this.assignRole(client, userId, 'CUSTOMER', null, 'Guest checkout');
         await client.query(
           `INSERT INTO identity.password_reset_tokens (user_id, token_hash, expires_at)
@@ -737,6 +757,8 @@ export class PasswordIdentityRepository {
       ...account,
       ...(chosen ?? { actor_type: 'customer', scope_type: 'GLOBAL', scope_id: null }),
     };
+    // A client connecting gets the orders placed without signing in with its e-mail or mobile.
+    if (row.actor_type === 'customer') await this.adoptGuestOrders(row.user_id);
 
     const workSpace = row.actor_type === 'seller_user' || row.actor_type === 'staff';
     const needsMfa = workSpace && this.mfaRequired;
@@ -2062,7 +2084,8 @@ export class PasswordIdentityRepository {
 
   public async emailForUser(userId: string): Promise<{ email: string; locale: Locale } | null> {
     const result = await this.pool.query<{ email: string; locale: string }>(
-      `SELECT c.email, u.preferred_locale AS locale FROM identity.password_credentials c
+      `SELECT coalesce(u.claim_email, c.email) AS email, u.preferred_locale AS locale
+       FROM identity.password_credentials c
        JOIN identity.users u ON u.id = c.user_id WHERE c.user_id = $1`,
       [userId],
     );
@@ -2080,8 +2103,8 @@ export class PasswordIdentityRepository {
       order_id: string;
       seller_name: string;
     }>(
-      `SELECT c.email, u.preferred_locale AS locale, o.id AS order_id,
-         so.snapshot->>'sellerName' AS seller_name
+      `SELECT coalesce(u.claim_email, c.email) AS email, u.preferred_locale AS locale,
+         o.id AS order_id, so.snapshot->>'sellerName' AS seller_name
        FROM commerce.seller_orders so
        JOIN commerce.orders o ON o.id = so.order_id
        JOIN identity.password_credentials c ON c.user_id = o.customer_id

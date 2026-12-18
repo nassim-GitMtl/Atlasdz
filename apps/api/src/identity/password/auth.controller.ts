@@ -214,12 +214,24 @@ export class AuthController {
     const requestedLocale = locale(raw);
     const origin = this.allowedOrigin(raw['origin']);
     if (withEmail) this.throttle('register', address);
-    const result = await this.identity.registerGuest(
+    let result = await this.identity.registerGuest(
       { email: address, locale: requestedLocale },
       { correlationId: request.correlationId },
     );
+    // An e-mail that already has an account (owner, 2026-12-18): the client still orders without
+    // signing in; the order moves into that account when its owner connects.
+    const claimed = result.status === 'CONFLICT' && withEmail;
+    if (claimed)
+      result = await this.identity.registerGuest(
+        {
+          email: `${randomUUID()}@${GUEST_PLACEHOLDER_EMAIL_DOMAIN}`,
+          locale: requestedLocale,
+          claimEmail: address,
+        },
+        { correlationId: request.correlationId },
+      );
     if (result.status === 'CONFLICT') throw new SafeApplicationError('ACCOUNT_CONFLICT');
-    if (withEmail)
+    if (withEmail && !claimed)
       this.notifier.guestAccount(address, requestedLocale, result.setPasswordToken, origin);
     return { status: 'AUTHENTICATED', ...result.session };
   }
