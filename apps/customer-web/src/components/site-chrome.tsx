@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 
 import {
+  contentLocale,
   copy,
   languageSwitchHref,
   localizedHref,
@@ -40,7 +41,7 @@ import { SearchSuggest } from './search-suggest';
 import { InstallApp } from './pwa';
 import { LEGAL_PAGES, legalTitles } from '@/lib/legal-content';
 import { getCart, customerToken } from '@/lib/cart-api';
-import { listNotifications } from '@/lib/orders-api';
+import { getAccountLocation, listNotifications } from '@/lib/orders-api';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
 import { readGuestCart } from '@/lib/guest-cart';
@@ -112,10 +113,22 @@ const navCopy = {
   },
 } as const;
 
-/** The commune chosen once on the site (cookie), shown and changeable from the header. */
+/**
+ * The commune chosen once on the site (cookie), shown and changeable from the header. A new
+ * browser of a signed-in client starts from the account's commune (owner, 2026-12-18).
+ */
 async function DeliverToSlot({ locale }: { readonly locale: Locale }) {
   const saved = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
-  return <DeliverTo locale={locale} saved={saved} />;
+  if (saved) return <DeliverTo locale={locale} saved={saved} />;
+  const token = await customerToken();
+  const commune = token
+    ? await getAccountLocation(token)
+        .then((location) => location.commune)
+        .catch(() => null)
+    : null;
+  if (!commune) return <DeliverTo locale={locale} saved={null} />;
+  const restored = { id: commune.id, name: commune.name[contentLocale(locale)] };
+  return <DeliverTo locale={locale} saved={restored} fromAccount />;
 }
 
 /** Items in the cart (account cart, or the cookie cart when signed out). */

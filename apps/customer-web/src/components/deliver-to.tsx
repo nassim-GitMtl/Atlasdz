@@ -1,7 +1,7 @@
 'use client';
 import { MapPin } from '@phosphor-icons/react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { rememberCommune, type SavedCommune } from '@/lib/commune-cookie';
 import { contentLocale, type Locale } from '@/lib/i18n';
 
@@ -67,11 +67,19 @@ const pretty = (name: string) =>
 export function DeliverTo({
   locale,
   saved,
+  fromAccount = false,
 }: {
   readonly locale: Locale;
   readonly saved: SavedCommune | null;
+  /** `saved` came from the account, not this browser: written into the cookie once shown. */
+  readonly fromAccount?: boolean;
 }) {
   const t = copy[locale];
+  const savedId = saved?.id;
+  const savedName = saved?.name;
+  useEffect(() => {
+    if (fromAccount && savedId && savedName) rememberCommune(savedId, savedName, true);
+  }, [fromAccount, savedId, savedName]);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [places, setPlaces] = useState<Place[] | 'loading' | 'error' | null>(null);

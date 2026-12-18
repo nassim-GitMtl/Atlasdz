@@ -9,6 +9,24 @@
 On "continue": do the first unchecked non-owner step, tick it, commit, push.
 **[owner]** items wait for the owner: never fake them.
 
+## Engagement features (owner: "do all", 2026-12-18)
+
+Defaults while the owner has not chosen: chat open before an order (product/shop page); cart
+reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixed DZD. Items
+2, 3, 4, 13 of the owner's list of 14 were not given. Windows PC: Node 24 portable in
+%LOCALAPPDATA%\node-v24.24.0-win-x64; Docker blocked (WSL2 kernel missing) → integration in CI.
+
+- [x] F1 Commune on the account: picked anywhere → saved (000095), new browser/app restores it
+- [ ] F5 Shop ratings after a delivered order; score on shop + product pages
+- [ ] F6 Chat with a shop before ordering (product/shop page), same inbox as order messages
+- [ ] F7 Several wishlists on the account (device favorites move in on sign-in)
+- [ ] F8 Share a wishlist by a private link
+- [ ] F9 Follow shops: button, followed list, alerts for new products and promotions
+- [ ] F10 Coupons: fixed DZD amounts besides percent
+- [ ] F11 Flash sales: « Vente flash » label + countdown, home row and page
+- [ ] F12 Cart reminders (push + e-mail, once per cart, opt-out)
+- [ ] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent
+
 ## Shipping + customer redesign (owner, 2026-12-12)
 
 Decisions in memory: shipping-choices, order-client-confirmation. Canvas approved: claude.ai/artifact/NDfjGJBBAqaw2ay9QXtjkH ("use it").

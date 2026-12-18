@@ -93,6 +93,11 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
   const accountList = useRequest(customer ? 'account-addresses' : null, () =>
     request<{ items: AccountAddress[] }>('/api/v1/account/addresses'),
   );
+  // The commune on the account (owner, 2026-12-18): picked last on the site, the app or another
+  // phone, else the last order's.
+  const accountLocation = useRequest(customer ? 'account-location' : null, () =>
+    request<{ commune: { id: string; wilayaId: string } | null }>('/api/v1/account/location'),
+  );
   const { reload: reloadAccount } = accountList;
   const loadAccount = useCallback(() => reloadAccount(), [reloadAccount]);
   const [removed, setRemoved] = useState<readonly string[]>([]);
@@ -174,9 +179,15 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
         )
           return current;
         void writeJson(KEYS.delivery, next);
+        // A new commune is kept on the account too (best effort; the phone keeps it anyway).
+        if (customer && current?.destinationId !== next.destinationId)
+          void request('/api/v1/account/location', {
+            method: 'POST',
+            body: { communeId: next.destinationId },
+          }).catch(() => undefined);
         return next;
       }),
-    [],
+    [customer, request],
   );
 
   // Signed in: the account's addresses (the phone's own list is only for signed-out use).
@@ -195,17 +206,24 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
     [account, addresses, locale],
   );
   const latest = account?.[0];
+  const saved = accountLocation.data?.commune;
   const delivery = useMemo<DeliveryChoice | null>(
     () =>
       choice ??
-      (latest
+      (saved
         ? {
-            destinationId: latest.destinationId,
-            wilayaId: latest.wilayaId,
-            mode: latest.deliveryMode,
+            destinationId: saved.id,
+            wilayaId: saved.wilayaId,
+            mode: latest?.deliveryMode ?? 'HOME',
           }
-        : null),
-    [choice, latest],
+        : latest
+          ? {
+              destinationId: latest.destinationId,
+              wilayaId: latest.wilayaId,
+              mode: latest.deliveryMode,
+            }
+          : null),
+    [choice, saved, latest],
   );
 
   const value = useMemo<Library>(

@@ -2030,6 +2030,28 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       assert.ok(['HOME', 'STOP_DESK'].includes(saved[0]?.deliveryMode ?? ''));
       await http().get('/api/v1/account/addresses').set(bearer(seller)).expect(403);
       await http().delete('/api/v1/account/addresses/not-an-id').set(bearer(customer)).expect(422);
+      // The commune on the account: the last order's until one is picked, then the picked one.
+      const location = () =>
+        http().get('/api/v1/account/location').set(bearer(customer)).expect(200);
+      assert.equal((await location()).body.commune?.id, quote.body.destination.id);
+      const other = await pool.query<{ id: string }>(
+        `SELECT id FROM locations.communes WHERE is_active AND id <> $1 LIMIT 1`,
+        [quote.body.destination.id],
+      );
+      const picked = other.rows[0]?.id ?? quote.body.destination.id;
+      await http()
+        .post('/api/v1/account/location')
+        .set(bearer(customer))
+        .send({ communeId: picked })
+        .expect(200, { status: 'SAVED' });
+      assert.equal((await location()).body.commune?.id, picked);
+      await http()
+        .post('/api/v1/account/location')
+        .set(bearer(customer))
+        .send({ communeId: '00000000-0000-4000-8000-000000000000' })
+        .expect(422);
+      await http().post('/api/v1/account/location').set(bearer(customer)).send({}).expect(422);
+      await http().get('/api/v1/account/location').set(bearer(seller)).expect(403);
     }
     const sellerOrder = order.body.sellerOrders[0];
     assert.equal(sellerOrder.dataClass, 'live');

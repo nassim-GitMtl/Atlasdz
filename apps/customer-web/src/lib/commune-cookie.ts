@@ -1,3 +1,5 @@
+import { keepCommuneOnAccount } from '@/app/account/location-actions';
+
 /**
  * The shopper's commune, chosen once (header, product page or checkout) and kept a year: it
  * shows each seller's delivery price everywhere and is preselected at checkout. Only the
@@ -20,11 +22,16 @@ export function readCommune(raw: string | undefined | null): SavedCommune | null
   return ID.test(id) ? { id, name: rest.join('|').slice(0, 80) } : null;
 }
 
-/** Browser only. */
-export function rememberCommune(id: string, name: string) {
+/**
+ * Browser only. A new pick is also kept on the signed-in client's account (owner, 2026-12-18);
+ * `fromAccount` writes the account's commune into this browser without sending it back.
+ */
+export function rememberCommune(id: string, name: string, fromAccount = false) {
   if (!ID.test(id)) return;
+  const changed = savedCommune()?.id !== id;
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   document.cookie = `${COMMUNE_COOKIE}=${encodeURIComponent(`${id}|${name.slice(0, 80)}`)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  if (changed && !fromAccount) void keepCommuneOnAccount(id).catch(() => undefined);
 }
 
 /** Browser only. */

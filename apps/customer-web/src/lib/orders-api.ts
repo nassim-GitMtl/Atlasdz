@@ -261,3 +261,20 @@ export const confirmDelivery = (token: string, id: string, expectedVersion: numb
     token,
     { expectedVersion },
   );
+
+/** The commune on the account (owner, 2026-12-18): picked last, else the last order's. */
+const AccountLocationSchema = z.object({
+  commune: z
+    .object({
+      id: z.string(),
+      name: z.object({ fr: z.string(), ar: z.string() }),
+      wilayaId: z.string(),
+    })
+    .nullable(),
+});
+export const getAccountLocation = (token: string) =>
+  request('/api/v1/account/location', AccountLocationSchema, token);
+export const saveAccountLocation = (token: string, communeId: string) =>
+  request('/api/v1/account/location', z.object({ status: z.literal('SAVED') }), token, {
+    communeId,
+  });

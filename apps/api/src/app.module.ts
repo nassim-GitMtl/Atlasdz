@@ -102,7 +102,10 @@ import { HealthController } from './health/health.controller.js';
 import { ReadinessState } from './health/readiness-state.js';
 import { PostgresIdentityInfrastructure } from './identity/postgres-identity-infrastructure.js';
 import { SharedDatabasePool } from './shared-database-pool.js';
-import { CustomerAddressesController } from './commerce/customer-addresses.js';
+import {
+  CustomerAddressesController,
+  CustomerLocationController,
+} from './commerce/customer-addresses.js';
 import { PushDevicesController } from './notifications/push-devices.controller.js';
 import {
   SELLER_COUPONS,
@@ -425,6 +428,7 @@ export class AppModule {
               AccessController,
               WhatsAppConsentController,
               CustomerAddressesController,
+              CustomerLocationController,
               AdminWhatsAppController,
               ContentReportsController,
               AccountBlocksController,

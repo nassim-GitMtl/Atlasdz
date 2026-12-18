@@ -1,5 +1,5 @@
 import { SafeApplicationError, type CheckoutQuote } from '@atlas/contracts';
-import { Controller, Delete, Get, HttpCode, Inject, Param, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
 import type { Pool } from 'pg';
 import {
   getRequestPrincipal,
@@ -110,5 +110,68 @@ export class CustomerAddressesController {
       'DELETE FROM commerce.customer_addresses WHERE id = $1 AND user_id = $2',
       [id, this.customer(req)],
     );
+  }
+}
+
+interface LocationRow {
+  id: string;
+  name_fr: string;
+  name_ar: string;
+  wilaya_id: string;
+}
+
+/**
+ * The commune on the account (owner, 2026-12-18): the one the client last picked anywhere, else
+ * the commune of their last order. A new browser or phone starts from it.
+ */
+@Controller('api/v1/account/location')
+@RequirePermission('order.create')
+export class CustomerLocationController {
+  public constructor(@Inject(SharedDatabasePool) private readonly database: SharedDatabasePool) {}
+
+  private customer(req: AuthenticatedRequest) {
+    const p = getRequestPrincipal(req);
+    if (p.actorType !== 'customer') throw new SafeApplicationError('FORBIDDEN');
+    return p.userId;
+  }
+
+  @Get()
+  @RateLimited('authenticated', 'account.location.read')
+  public async get(@Req() req: AuthenticatedRequest) {
+    const { rows } = await this.database.pool.query<LocationRow>(
+      `SELECT c.id, c.name_fr, c.name_ar, c.wilaya_id FROM locations.communes c
+       WHERE c.is_active AND c.id = COALESCE(
+         (SELECT commune_id FROM commerce.customer_locations WHERE user_id = $1),
+         (SELECT destination_id FROM commerce.customer_addresses WHERE user_id = $1
+          ORDER BY last_used_at DESC LIMIT 1))`,
+      [this.customer(req)],
+    );
+    const row = rows[0];
+    return {
+      commune: row
+        ? { id: row.id, name: { fr: row.name_fr, ar: row.name_ar }, wilayaId: row.wilaya_id }
+        : null,
+    };
+  }
+
+  @Post()
+  @HttpCode(200)
+  @RateLimited('authenticated', 'account.location.write')
+  public async save(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    const communeId =
+      typeof body === 'object' && body !== null && 'communeId' in body
+        ? (body as { communeId: unknown }).communeId
+        : undefined;
+    if (typeof communeId !== 'string' || !UUID.test(communeId))
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    const { rowCount } = await this.database.pool.query(
+      `INSERT INTO commerce.customer_locations (user_id, commune_id)
+       SELECT $1, c.id FROM locations.communes c WHERE c.id = $2 AND c.is_active
+       ON CONFLICT (user_id) DO UPDATE
+         SET commune_id = EXCLUDED.commune_id, updated_at = clock_timestamp()`,
+      [this.customer(req), communeId],
+    );
+    if (rowCount !== 1) throw new SafeApplicationError('VALIDATION_FAILED');
+    return { status: 'SAVED' as const };
   }
 }
