@@ -451,6 +451,8 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       email: 'privacy@example.dz',
       locale: 'fr',
       emailVerified: false,
+      guest: false,
+      signInPhone: null,
     });
     const exported = await http().get('/api/v1/account/export').set(auth).expect(200);
     assert.equal(exported.body.account.email, 'privacy@example.dz');
