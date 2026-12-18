@@ -1,5 +1,6 @@
 import { WhatsAppForm } from '@/components/whatsapp-form';
 import { CartReminderForm } from '@/components/cart-reminder-form';
+import { CompleteAccountForm } from '@/components/complete-account-form';
 import { getCartReminders, getWhatsApp } from '@/lib/orders-api';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -44,6 +45,12 @@ export default async function Account({
     <SiteChrome locale={locale} pathname="/account" searchParams={params}>
       <section className="page-container auth-page">
         <h1>{t.title}</h1>
+        {account.guest && (
+          <div className="cart-empty" id="finish">
+            <h2>{lang(locale, 'Finaliser mon compte', 'إتمام حسابي', 'Finish my account')}</h2>
+            <CompleteAccountForm locale={locale} email={noEmail ? null : account.email} />
+          </div>
+        )}
         {/* Redesign R7 (canvas approved 2026-12-12): one tile per account area. */}
         <nav className="account-tiles" aria-label={t.title}>
           {(

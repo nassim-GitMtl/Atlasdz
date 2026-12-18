@@ -84,13 +84,13 @@ function email(body: Body): string {
  * The sign-in address: the email, or for a phone account (owner, 2026-12-18) the reserved
  * address of the Algerian mobile sent as `phone`. Exactly one of the two.
  */
-function signInAddress(body: Body): { address: string; byPhone: boolean } {
-  if (body['phone'] === undefined) return { address: email(body), byPhone: false };
+function signInAddress(body: Body): { address: string; byPhone: boolean; phone: string | null } {
+  if (body['phone'] === undefined) return { address: email(body), byPhone: false, phone: null };
   if (body['email'] !== undefined) invalid('email', 'UNKNOWN_FIELD');
   const raw = body['phone'];
   const phone = typeof raw === 'string' ? accountPhone(raw) : null;
   if (phone === null) invalid('phone');
-  return { address: phoneAccountEmail(phone), byPhone: true };
+  return { address: phoneAccountEmail(phone), byPhone: true, phone };
 }
 
 function password(body: Body): string {
@@ -174,15 +174,25 @@ export class AuthController {
     const raw = object(body, ['email', 'phone', 'password', 'locale', 'origin', 'acceptedTerms']);
     // Terms and community rules (no offensive content: App Store guideline 1.2).
     if (raw['acceptedTerms'] !== true) throw new SafeApplicationError('VALIDATION_FAILED');
-    const { address, byPhone } = signInAddress(raw);
+    const { address, byPhone, phone } = signInAddress(raw);
     const input = { email: address, password: password(raw), locale: locale(raw) };
     const origin = this.allowedOrigin(raw['origin']);
     const violation = passwordPolicyViolation(input.password, input.email);
     if (violation) policyFailure(violation);
+    // A mobile another account signs in with (owner, 2026-12-18) is taken too.
+    if (phone !== null && (await this.identity.phoneTaken(phone)))
+      throw new SafeApplicationError('ACCOUNT_CONFLICT');
     const result = await this.identity.registerCustomer(input, {
       correlationId: request.correlationId,
     });
-    if (result.status === 'CONFLICT') throw new SafeApplicationError('ACCOUNT_CONFLICT');
+    if (result.status === 'CONFLICT') {
+      // The guest account of this e-mail (ordered without an account): its owner gets a link
+      // to choose a password there, keeping every earlier order (owner, 2026-12-18).
+      const link = byPhone ? null : await this.identity.guestLinkFor(address);
+      if (link === null) throw new SafeApplicationError('ACCOUNT_CONFLICT');
+      this.notifier.guestAccount(address, link.locale, link.token, origin);
+      return { status: 'CREATED' };
+    }
     // A phone account has no mailbox: nothing to verify by email.
     if (!byPhone) this.notifier.emailVerification(result.userId, origin);
     return { status: 'CREATED' };
@@ -278,8 +288,11 @@ export class AuthController {
     const space = raw['space'];
     if (space !== undefined && space !== 'customer' && space !== 'seller_user' && space !== 'staff')
       invalid('space');
+    const signIn = signInAddress(raw);
     const input = {
-      email: signInAddress(raw).address,
+      // A mobile may sign in to an account whose address is an e-mail (owner, 2026-12-18).
+      email:
+        signIn.phone === null ? signIn.address : await this.identity.addressForPhone(signIn.phone),
       password: password(raw),
       totpCode: code,
       space: space as LoginSpace | undefined,
@@ -854,7 +867,17 @@ export class AdminSellersController {
 export class CustomerAccountController {
   public constructor(
     @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
+    @Inject(MARKETPLACE_NOTIFIER) private readonly notifier: MarketplaceNotifier,
+    @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
   ) {}
+
+  private allowedOrigin(value: unknown): string | null {
+    if (value === undefined) return null;
+    if (typeof value !== 'string' || !this.config.corsAllowedOrigins.includes(value)) {
+      invalid('origin');
+    }
+    return value;
+  }
 
   private customer(request: AuthenticatedRequest): string {
     const principal = getRequestPrincipal(request);
@@ -869,11 +892,61 @@ export class CustomerAccountController {
     const userId = this.customer(request);
     const contact = await this.identity.emailForUser(userId);
     if (contact === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    const state = await this.identity.guestState(userId);
     return {
       email: contact.email,
       locale: contact.locale,
       emailVerified: await this.identity.isEmailVerified(userId),
+      // Ordered without an account and no password yet (owner, 2026-12-18).
+      guest: state.guest,
+      signInPhone: state.signInPhone,
     };
+  }
+
+  /**
+   * « Finaliser mon compte » (owner, 2026-12-18): the signed-in guest chooses a password and an
+   * e-mail and/or mobile to sign in with (one is needed when the guest gave no e-mail); every
+   * earlier order stays on the account. Only the guest's own session can do this.
+   */
+  @Post('complete')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @RateLimited('authenticated', 'identity.account.complete')
+  public async complete(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
+    const userId = this.customer(request);
+    const raw = object(body, ['email', 'phone', 'password', 'acceptedTerms', 'origin']);
+    if (raw['acceptedTerms'] !== true) throw new SafeApplicationError('VALIDATION_FAILED');
+    const newEmail = raw['email'] === undefined || raw['email'] === '' ? null : email(raw);
+    let phone: string | null = null;
+    if (raw['phone'] !== undefined && raw['phone'] !== '') {
+      phone = typeof raw['phone'] === 'string' ? accountPhone(raw['phone']) : null;
+      if (phone === null) invalid('phone');
+    }
+    const current = await this.identity.emailForUser(userId);
+    if (current === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    // Without an e-mail of its own, the guest needs one of the two to sign in again.
+    if (newEmail === null && phone === null && isPlaceholderEmail(current.email))
+      invalid('email', 'REQUIRED');
+    const secret = password(raw);
+    const violation = passwordPolicyViolation(
+      secret,
+      newEmail ?? (phone === null ? current.email : phoneAccountEmail(phone)),
+    );
+    if (violation) policyFailure(violation);
+    const origin = this.allowedOrigin(raw['origin']);
+    const outcome = await this.identity.completeGuest(
+      userId,
+      { password: secret, email: newEmail, phone },
+      { correlationId: request.correlationId },
+    );
+    if (outcome === 'NOT_GUEST') throw new SafeApplicationError('FORBIDDEN');
+    if (outcome === 'CONFLICT') throw new SafeApplicationError('ACCOUNT_CONFLICT');
+    if (newEmail !== null && newEmail !== current.email)
+      this.notifier.emailVerification(userId, origin);
+    return { status: 'COMPLETED' };
   }
 
   /** Right of access: a JSON copy of the customer's data. */

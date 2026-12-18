@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import {
   AccountApiError,
   changePassword,
+  completeAccount,
   confirmPhone,
   deleteAccount,
   startPhone,
@@ -26,7 +27,10 @@ export interface AccountState {
     | 'csrf'
     | 'weak'
     | 'same'
-    | 'mismatch';
+    | 'mismatch'
+    | 'taken'
+    | 'invalid'
+    | 'terms';
   readonly step?: 'code' | 'done';
   readonly phone?: string;
 }
@@ -39,6 +43,33 @@ async function guard(): Promise<string | AccountState> {
 function failure(error: unknown): AccountState {
   if (!(error instanceof AccountApiError)) return { error: 'unavailable' };
   return { error: error.code === 'password' ? 'passwordError' : error.code };
+}
+
+/** « Finaliser mon compte » (owner, 2026-12-18): the guest keeps its account and orders. */
+export async function completeAccountAction(
+  _state: AccountState,
+  form: FormData,
+): Promise<AccountState> {
+  const token = await guard();
+  if (typeof token !== 'string') return token;
+  if (form.get('acceptedTerms') !== 'on') return { error: 'terms' };
+  const password = String(form.get('password') ?? '');
+  if (password !== String(form.get('confirm') ?? '')) return { error: 'mismatch' };
+  const email = String(form.get('email') ?? '').trim();
+  const phone = String(form.get('phone') ?? '').trim();
+  const origin = process.env['CUSTOMER_WEB_ORIGIN'];
+  try {
+    await completeAccount(token, {
+      password,
+      ...(email ? { email } : {}),
+      ...(phone ? { phone } : {}),
+      ...(origin ? { origin } : {}),
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath('/account');
+  return { step: 'done' };
 }
 
 export async function phoneAction(state: AccountState, form: FormData): Promise<AccountState> {

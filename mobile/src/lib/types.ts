@@ -83,6 +83,8 @@ export interface Account {
   readonly email: string;
   readonly locale: Locale;
   readonly emailVerified: boolean;
+  /** Ordered without an account, no password yet (owner, 2026-12-18). */
+  readonly guest?: boolean;
 }
 
 export interface SellerAccount {

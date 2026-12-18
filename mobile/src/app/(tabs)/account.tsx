@@ -94,6 +94,28 @@ export default function AccountScreen() {
         />
       ) : null}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+      {signedIn && session.account?.guest ? (
+        // « Finaliser mon compte » (owner, 2026-12-18): keeps every order made without an account.
+        <Card>
+          <Text style={text.body}>
+            {locale === 'ar'
+              ? 'طلبت بدون حساب: اختر كلمة مرور لتجد طلباتك من أي جهاز.'
+              : locale === 'en'
+                ? 'You ordered without an account: choose a password to find your orders from any device.'
+                : 'Vous avez commandé sans compte : choisissez un mot de passe pour retrouver vos commandes depuis n’importe quel appareil.'}
+          </Text>
+          <Button
+            label={
+              locale === 'ar'
+                ? 'إتمام حسابي'
+                : locale === 'en'
+                  ? 'Finish my account'
+                  : 'Finaliser mon compte'
+            }
+            onPress={() => router.push('/finish-account')}
+          />
+        </Card>
+      ) : null}
       {signedIn && session.account && phoneOfAccountEmail(session.account.email) ? (
         // Signed up with a mobile (owner, 2026-12-18): that number is the sign-in.
         <Card>

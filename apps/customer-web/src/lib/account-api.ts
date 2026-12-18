@@ -10,7 +10,9 @@ export type AccountFailure =
   | 'limited'
   | 'unavailable'
   | 'weak'
-  | 'same';
+  | 'same'
+  | 'taken'
+  | 'invalid';
 export class AccountApiError extends Error {
   constructor(readonly code: AccountFailure) {
     super(code);
@@ -56,6 +58,8 @@ async function call<T>(
     if (response.status === 401 || response.status === 403) throw new AccountApiError('auth');
     if (code === 'ACCOUNT_HAS_OPEN_ORDERS') throw new AccountApiError('openOrders');
     if (code === 'RATE_LIMITED') throw new AccountApiError('limited');
+    if (code === 'ACCOUNT_CONFLICT') throw new AccountApiError('taken');
+    if (reason === 'REQUIRED' || reason === 'INVALID') throw new AccountApiError('invalid');
     if (reason === 'PHONE_INVALID') throw new AccountApiError('phoneInvalid');
     if (reason === 'PHONE_CODE_INVALID') throw new AccountApiError('codeInvalid');
     if (reason === 'PASSWORD_UNCHANGED') throw new AccountApiError('same');
@@ -72,9 +76,21 @@ export const getAccount = (token: string) =>
       email: z.string(),
       locale: z.enum(['fr', 'ar', 'en']),
       emailVerified: z.boolean(),
+      // Ordered without an account, no password yet (owner, 2026-12-18).
+      guest: z.boolean().optional(),
+      signInPhone: z.string().nullish(),
     }),
     token,
   );
+/** « Finaliser mon compte »: the guest's password and its e-mail and/or mobile to sign in. */
+export const completeAccount = (
+  token: string,
+  input: { email?: string; phone?: string; password: string; origin?: string },
+) =>
+  call('/api/v1/account/complete', z.object({ status: z.literal('COMPLETED') }), token, {
+    ...input,
+    acceptedTerms: true,
+  });
 export const getPhone = (token: string) =>
   call(
     '/api/v1/account/phone',

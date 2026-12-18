@@ -3596,6 +3596,76 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       'mail sent to a reserved address',
     );
 
+    // « Finaliser mon compte » (owner, 2026-12-18): only the guest's own session chooses a
+    // password and a mobile to sign in with; that mobile then reaches the same account and its
+    // earlier orders, and nobody can sign up with it again.
+    assert.equal(phoneOnlyAccount.body.guest, true);
+    const finish = (token: string, body: object, status: number) =>
+      http().post('/api/v1/account/complete').set(bearer(token)).send(body).expect(status);
+    await finish(phoneOnlyToken, { password: 'Karim choisit 2026!', acceptedTerms: true }, 422);
+    await finish(
+      phoneOnlyToken,
+      { phone: '0555 22 33 45', password: 'Karim choisit 2026!', acceptedTerms: true },
+      200,
+    );
+    await finish(
+      phoneOnlyToken,
+      { phone: '0555 22 33 45', password: 'Karim choisit 2026!', acceptedTerms: true },
+      403,
+    );
+    const karim = await http()
+      .post('/api/v1/auth/login')
+      .send({ phone: '0555223345', password: 'Karim choisit 2026!' })
+      .expect(200);
+    const karimOrders = await http()
+      .get('/api/v1/orders')
+      .set(bearer(karim.body.accessToken as string))
+      .expect(200);
+    assert.ok(
+      karimOrders.body.items.some((item: { id: string }) => item.id === phoneOnlyOrder.body.id),
+    );
+    assert.equal(
+      (await http().get('/api/v1/account').set(bearer(phoneOnlyToken)).expect(200)).body.guest,
+      false,
+    );
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ phone: '0555 22 33 45', password, acceptedTerms: true })
+      .expect(409);
+
+    // A guest with an e-mail who later signs up with it gets a link to its own account (which
+    // keeps its orders) instead of « account exists »; the mobile added then signs in too.
+    const laterEmail = 'plus-tard@example.dz';
+    const later = await http()
+      .post('/api/v1/auth/register/guest')
+      .send({ email: laterEmail, locale: 'fr', origin: 'http://localhost:3001' })
+      .expect(201);
+    const mailsBeforeLater = mailer.sent.length;
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ email: laterEmail, password, acceptedTerms: true, origin: 'http://localhost:3001' })
+      .expect(201);
+    await settle(() => mailer.sent.slice(mailsBeforeLater).some((mail) => mail.to === laterEmail));
+    await finish(
+      later.body.accessToken as string,
+      {
+        email: laterEmail,
+        phone: '0555 22 33 47',
+        password: 'Plus tard 2026 !',
+        acceptedTerms: true,
+      },
+      200,
+    );
+    for (const by of [{ email: laterEmail }, { phone: '0555223347' }])
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ ...by, password: 'Plus tard 2026 !' })
+        .expect(200);
+    await http()
+      .post('/api/v1/auth/register/customer')
+      .send({ email: laterEmail, password, acceptedTerms: true })
+      .expect(409);
+
     // Revenue: the seller's month, a commission rate set by staff, the Pro plan and its free
     // promotion, a promotion started by staff and shown first in search, and the pause of a shop
     // whose statement is overdue until staff record the payment.

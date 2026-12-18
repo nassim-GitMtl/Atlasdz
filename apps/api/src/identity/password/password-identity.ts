@@ -1,4 +1,8 @@
-import { ONBOARDING_SHOP_DESCRIPTION_MIN, type SellerLegal } from '@atlas/contracts';
+import {
+  ONBOARDING_SHOP_DESCRIPTION_MIN,
+  phoneAccountEmail,
+  type SellerLegal,
+} from '@atlas/contracts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type {
   AccessCredentialVerifierPort,
@@ -247,6 +251,139 @@ export class PasswordIdentityRepository {
     if (assigned.rowCount !== 1) throw new Error(`System role ${roleCode} is unavailable`);
   }
 
+  /**
+   * The sign-in address of a mobile (owner, 2026-12-18): the e-mail of the account that added
+   * it as its sign-in mobile, otherwise the mobile's own phone-account address.
+   */
+  public async addressForPhone(phone: string): Promise<string> {
+    const found = await this.pool.query<{ email: string }>(
+      `SELECT c.email FROM identity.sign_in_phones s
+       JOIN identity.password_credentials c ON c.user_id = s.user_id WHERE s.phone = $1`,
+      [phone],
+    );
+    return found.rows[0]?.email ?? phoneAccountEmail(phone);
+  }
+
+  /** Whether a mobile already signs in to an account (its own phone account or an added one). */
+  public async phoneTaken(phone: string): Promise<boolean> {
+    const found = await this.pool.query(
+      `SELECT 1 FROM identity.sign_in_phones WHERE phone = $1
+       UNION ALL SELECT 1 FROM identity.password_credentials WHERE email = $2`,
+      [phone, phoneAccountEmail(phone)],
+    );
+    return (found.rowCount ?? 0) > 0;
+  }
+
+  /** Whether the signed-in customer is a guest, and the mobile it signs in with if any. */
+  public async guestState(userId: string): Promise<{ guest: boolean; signInPhone: string | null }> {
+    const found = await this.pool.query<{ guest: boolean; phone: string | null }>(
+      `SELECT u.guest, s.phone FROM identity.users u
+       LEFT JOIN identity.sign_in_phones s ON s.user_id = u.id WHERE u.id = $1`,
+      [userId],
+    );
+    return { guest: found.rows[0]?.guest ?? false, signInPhone: found.rows[0]?.phone ?? null };
+  }
+
+  /**
+   * The guest account of this address, if it is one: a new 7-day link to choose its password
+   * (sent by the caller to that address, which proves it), instead of « account exists ».
+   */
+  public async guestLinkFor(email: string): Promise<{ token: string; locale: Locale } | null> {
+    const found = await this.pool.query<{ user_id: string; locale: string }>(
+      `SELECT c.user_id, u.preferred_locale AS locale FROM identity.password_credentials c
+       JOIN identity.users u ON u.id = c.user_id AND u.guest AND u.status = 'ACTIVE'
+       WHERE c.email = $1`,
+      [email],
+    );
+    const row = found.rows[0];
+    if (row === undefined) return null;
+    const recent = await this.pool.query<{ count: string }>(
+      `SELECT count(*) FROM identity.password_reset_tokens
+       WHERE user_id = $1 AND created_at > clock_timestamp() - interval '1 hour'`,
+      [row.user_id],
+    );
+    if (Number(recent.rows[0]?.count ?? 0) >= 5) return null;
+    const token = randomBytes(32).toString('base64url');
+    await this.pool.query(
+      `INSERT INTO identity.password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, clock_timestamp() + interval '7 days')`,
+      [row.user_id, tokenHash(token)],
+    );
+    return { token, locale: asLocale(row.locale) };
+  }
+
+  /**
+   * « Finaliser mon compte » (owner, 2026-12-18): the signed-in guest chooses a password and
+   * signs in from now on with its e-mail and/or mobile; earlier orders stay on the account.
+   * The e-mail (when given) becomes the sign-in address and must be confirmed again; the mobile
+   * is added as a second way in (or is the sign-in address when there is no e-mail).
+   */
+  public async completeGuest(
+    userId: string,
+    input: { password: string; email: string | null; phone: string | null },
+    context: AuditContext,
+  ): Promise<'COMPLETED' | 'NOT_GUEST' | 'CONFLICT'> {
+    const passwordHash = await hashPassword(input.password);
+    try {
+      return await inTransaction(this.pool, async (client) => {
+        const user = await client.query<{ guest: boolean }>(
+          'SELECT guest FROM identity.users WHERE id = $1 FOR UPDATE',
+          [userId],
+        );
+        if (user.rows[0]?.guest !== true) return 'NOT_GUEST' as const;
+        if (input.phone !== null) {
+          const taken = await client.query(
+            `SELECT 1 FROM identity.password_credentials WHERE email = $1 AND user_id <> $2
+             UNION ALL SELECT 1 FROM identity.sign_in_phones WHERE phone = $3 AND user_id <> $2`,
+            [phoneAccountEmail(input.phone), userId, input.phone],
+          );
+          if ((taken.rowCount ?? 0) > 0) return 'CONFLICT' as const;
+        }
+        const address =
+          input.email ?? (input.phone === null ? null : phoneAccountEmail(input.phone));
+        await client.query(
+          `UPDATE identity.password_credentials
+           SET password_hash = $2, failed_attempts = 0, locked_until = NULL,
+               email = COALESCE($3, email),
+               email_verified_at = CASE WHEN $3::text IS NULL OR $3 = email
+                 THEN email_verified_at ELSE NULL END,
+               password_changed_at = clock_timestamp(), updated_at = clock_timestamp()
+           WHERE user_id = $1`,
+          [userId, passwordHash, address],
+        );
+        if (input.phone !== null && input.email !== null)
+          await client.query(
+            'INSERT INTO identity.sign_in_phones (phone, user_id) VALUES ($1, $2)',
+            [input.phone, userId],
+          );
+        await client.query(
+          `UPDATE identity.users SET guest = false, terms_accepted_at = clock_timestamp(),
+             row_version = row_version + 1, updated_at = clock_timestamp() WHERE id = $1`,
+          [userId],
+        );
+        await client.query(
+          `UPDATE identity.password_reset_tokens SET used_at = clock_timestamp()
+           WHERE user_id = $1 AND used_at IS NULL`,
+          [userId],
+        );
+        await audit(client, {
+          actorType: 'customer',
+          actorId: userId,
+          action: 'identity.guest_completed',
+          outcome: 'SUCCEEDED',
+          entityType: 'user',
+          entityId: userId,
+          correlationId: context.correlationId,
+          after: { email: input.email !== null, phone: input.phone !== null },
+        });
+        return 'COMPLETED' as const;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) return 'CONFLICT';
+      throw error;
+    }
+  }
+
   public async registerCustomer(
     input: { email: string; password: string; locale: Locale },
     context: AuditContext,
@@ -297,6 +434,8 @@ export class PasswordIdentityRepository {
     try {
       return await inTransaction(this.pool, async (client) => {
         const userId = await this.createUser(client, input.email, unusable, input.locale);
+        // A guest until a password is chosen (owner, 2026-12-18).
+        await client.query('UPDATE identity.users SET guest = true WHERE id = $1', [userId]);
         await this.assignRole(client, userId, 'CUSTOMER', null, 'Guest checkout');
         await client.query(
           `INSERT INTO identity.password_reset_tokens (user_id, token_hash, expires_at)
@@ -1829,8 +1968,9 @@ export class PasswordIdentityRepository {
          WHERE user_id = $1 AND used_at IS NULL`,
         [userId],
       );
+      // A guest who chose a password from the link has a full account now.
       await client.query(
-        `UPDATE identity.users SET session_epoch = session_epoch + 1,
+        `UPDATE identity.users SET guest = false, session_epoch = session_epoch + 1,
            row_version = row_version + 1, updated_at = clock_timestamp()
          WHERE id = $1`,
         [userId],
@@ -2143,6 +2283,13 @@ export class PasswordIdentityRepository {
       shopMessages: shopMessages.rows,
       wishlists: wishlists.rows,
       followedShops: follows.rows,
+      signInPhone:
+        (
+          await this.pool.query<{ phone: string }>(
+            'SELECT phone FROM identity.sign_in_phones WHERE user_id = $1',
+            [userId],
+          )
+        ).rows[0]?.phone ?? null,
       reviews: reviews.rows.map((review) => ({
         sellerOrderId: review.seller_order_id,
         productId: review.product_id,
@@ -2204,6 +2351,7 @@ export class PasswordIdentityRepository {
       await client.query('DELETE FROM commerce.stock_alerts WHERE customer_id = $1', [userId]);
       await client.query('DELETE FROM commerce.customer_addresses WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM commerce.customer_locations WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM identity.sign_in_phones WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM commerce.shop_ratings WHERE customer_id = $1', [userId]);
       // Conversations with shops before an order are the client's own words too.
       await client.query('DELETE FROM commerce.shop_threads WHERE customer_id = $1', [userId]);

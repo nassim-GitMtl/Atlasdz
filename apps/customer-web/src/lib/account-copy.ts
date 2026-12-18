@@ -43,6 +43,9 @@ export const accountCopy = {
     weak: 'Mot de passe trop court : au moins 6 caractères (10 variés pour l’équipe Atlas DZ).',
     same: 'Choisissez un mot de passe différent de l’actuel.',
     mismatch: 'Les deux nouveaux mots de passe ne correspondent pas.',
+    taken: 'Cet e-mail ou ce mobile appartient déjà à un autre compte.',
+    invalid: 'Indiquez un e-mail ou un mobile valide.',
+    terms: 'Acceptez les conditions pour continuer.',
   },
   en: {
     title: 'My account',
@@ -88,6 +91,9 @@ export const accountCopy = {
     weak: 'Password too short: at least 6 characters (10 varied for Atlas DZ staff).',
     same: 'Choose a password different from the current one.',
     mismatch: 'The two new passwords do not match.',
+    taken: 'This email or mobile already belongs to another account.',
+    invalid: 'Enter a valid email or mobile.',
+    terms: 'Accept the terms to continue.',
   },
   ar: {
     title: 'حسابي',
@@ -132,5 +138,8 @@ export const accountCopy = {
     weak: 'كلمة المرور قصيرة: 6 أحرف على الأقل (10 متنوعة لفريق Atlas DZ).',
     same: 'اختر كلمة مرور مختلفة عن الحالية.',
     mismatch: 'كلمتا المرور الجديدتان غير متطابقتين.',
+    taken: 'هذا البريد أو الهاتف مستعمل في حساب آخر.',
+    invalid: 'أدخل بريدًا أو هاتفًا صحيحًا.',
+    terms: 'وافق على الشروط للمتابعة.',
   },
 } as const;
