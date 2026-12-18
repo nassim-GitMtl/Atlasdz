@@ -99,14 +99,25 @@ export const firstItem = (item: OrderNotification, locale: Locale) =>
   text(item.detail?.firstItem, locale);
 
 const intl = (locale: Locale) => (locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-GB' : 'fr-DZ');
+/**
+ * « à l’instant », « il y a 5 min »… written out: Android's JavaScript engine (Hermes) has no
+ * Intl.RelativeTimeFormat, which crashed the Notifications screen (2026-12-18).
+ */
 export function relativeTime(iso: string, locale: Locale, now = Date.now()): string {
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(intl(locale), { numeric: 'auto', style: 'short' });
+  const seconds = Math.round((now - new Date(iso).getTime()) / 1000);
   const abs = Math.abs(seconds);
-  if (abs < 60) return format.format(0, 'second');
-  if (abs < 3600) return format.format(Math.round(seconds / 60), 'minute');
-  if (abs < 86400) return format.format(Math.round(seconds / 3600), 'hour');
-  if (abs < 7 * 86400) return format.format(Math.round(seconds / 86400), 'day');
+  if (abs < 60) return say(locale, ['à l’instant', 'الآن', 'just now']);
+  const ago = (n: number, unit: readonly [string, string, string]) =>
+    seconds < 0
+      ? say(locale, [`dans ${n} ${unit[0]}`, `بعد ${n} ${unit[1]}`, `in ${n} ${unit[2]}`])
+      : say(locale, [`il y a ${n} ${unit[0]}`, `منذ ${n} ${unit[1]}`, `${n} ${unit[2]} ago`]);
+  if (abs < 3600) return ago(Math.round(abs / 60), ['min', 'د', 'min']);
+  if (abs < 86400) return ago(Math.round(abs / 3600), ['h', 'سا', 'h']);
+  if (abs < 7 * 86400) {
+    const days = Math.round(abs / 86400);
+    if (days === 1 && seconds > 0) return say(locale, ['hier', 'أمس', 'yesterday']);
+    return ago(days, ['j', 'ي', 'd']);
+  }
   return new Date(iso).toLocaleDateString(intl(locale), { day: 'numeric', month: 'short' });
 }
 export function dayLabel(iso: string, locale: Locale, now = Date.now()): string {
