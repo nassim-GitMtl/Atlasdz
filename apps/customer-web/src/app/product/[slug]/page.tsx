@@ -271,6 +271,43 @@ export default async function ProductPage({
                 waiting={waiting}
               />
             )}
+          </aside>
+          <div className="product-detail__content product-detail__details">
+            <h2 className="product-about__title">
+              {lang(locale, 'À propos de cet article', 'حول هذا المنتج', 'About this item')}
+            </h2>
+            <p className="product-description">{text(product.description, locale)}</p>
+            {product.specs && product.specs.length > 0 && (
+              <>
+                <h2 className="product-about__title">
+                  {lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}
+                </h2>
+                <table className="product-specs-table">
+                  <tbody>
+                    {product.specs.map((spec) => (
+                      <tr key={spec.key}>
+                        <th scope="row">{PRODUCT_SPEC_LABELS[spec.key][locale]}</th>
+                        <td>
+                          <bdi>{spec.value}</bdi>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="product-specs__note">
+                  {lang(
+                    locale,
+                    'Caractéristiques indiquées par le vendeur.',
+                    'مواصفات كما ذكرها البائع.',
+                    'Characteristics as stated by the seller.',
+                  )}
+                </p>
+              </>
+            )}
+            {/* Delivery beside the description, so the buy box stays short (owner, 2026-12-18). */}
+            <h2 className="product-about__title">
+              {lang(locale, 'Livraison et paiement', 'التوصيل والدفع', 'Delivery and payment')}
+            </h2>
             <DeliveryEstimate
               locale={locale}
               sellers={[
@@ -315,39 +352,6 @@ export default async function ProductPage({
               <Truck aria-hidden="true" size={18} />
               <span>{facts.shipping}</span>
             </p>
-          </aside>
-          <div className="product-detail__content product-detail__details">
-            <h2 className="product-about__title">
-              {lang(locale, 'À propos de cet article', 'حول هذا المنتج', 'About this item')}
-            </h2>
-            <p className="product-description">{text(product.description, locale)}</p>
-            {product.specs && product.specs.length > 0 && (
-              <>
-                <h2 className="product-about__title">
-                  {lang(locale, 'Caractéristiques', 'المواصفات', 'Characteristics')}
-                </h2>
-                <table className="product-specs-table">
-                  <tbody>
-                    {product.specs.map((spec) => (
-                      <tr key={spec.key}>
-                        <th scope="row">{PRODUCT_SPEC_LABELS[spec.key][locale]}</th>
-                        <td>
-                          <bdi>{spec.value}</bdi>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="product-specs__note">
-                  {lang(
-                    locale,
-                    'Caractéristiques indiquées par le vendeur.',
-                    'مواصفات كما ذكرها البائع.',
-                    'Characteristics as stated by the seller.',
-                  )}
-                </p>
-              </>
-            )}
           </div>
         </section>
         {/* Phones (canvas 2b): « Ajouter au panier » and « Acheter » stay at hand. */}
