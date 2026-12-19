@@ -409,6 +409,17 @@ export function OrderForm({
               </label>
             </fieldset>
           )}
+          {/* Home delivery alone, still shown (owner, 2026-12-19). */}
+          {!stopDeskOffered && Array.isArray(fees) && fees.length > 0 && !homeBlocked && (
+            <fieldset className="delivery-mode">
+              <legend>{c.mode}</legend>
+              <label className="mode-card">
+                <input type="radio" name="deliveryMode" value="HOME" checked readOnly />
+                <span className="mode-card__name">{c.home}</span>
+                <bdi className="mode-card__price">{priceOrFree(modeTotal('HOME'))}</bdi>
+              </label>
+            </fieldset>
+          )}
           <fieldset
             className="delivery-contact-fields"
             aria-describedby="contact-hint"

@@ -385,14 +385,17 @@ export default function CheckoutScreen() {
                 );
               })}
               {blocked ? <Notice tone="error">{t.checkout.blocked}</Notice> : null}
-              {stopDeskOffered ? (
+              {stopDeskOffered || !homeBlocked ? (
                 <>
-                  {/* Two cards, as on the website checkout (approved 2026-12-17). */}
+                  {/* Two cards, as on the website checkout (approved 2026-12-17); « À domicile »
+                      alone when no office is offered (owner, 2026-12-19: always shown). */}
                   <Text style={text.body}>{t.checkout.mode}</Text>
                   <View accessibilityRole="radiogroup" style={styles.modes}>
                     {(homeBlocked
                       ? (['STOP_DESK'] as const)
-                      : (['HOME', 'STOP_DESK'] as const)
+                      : stopDeskOffered
+                        ? (['HOME', 'STOP_DESK'] as const)
+                        : (['HOME'] as const)
                     ).map((way) => {
                       const on = chosenMode === way;
                       return (
@@ -413,7 +416,9 @@ export default function CheckoutScreen() {
                       );
                     })}
                   </View>
-                  <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
+                  {stopDeskOffered ? (
+                    <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
+                  ) : null}
                 </>
               ) : null}
             </Card>
