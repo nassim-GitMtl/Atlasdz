@@ -217,17 +217,19 @@ export default function CheckoutScreen() {
     if (address.deliveryMode) setMode(address.deliveryMode);
   }
 
-  // Name and phone filled from the last address (that commune's first), once, if still empty.
+  // The latest used address fills the whole form, once (owner, 2026-12-19: always the last one),
+  // unless the customer already picked a commune or typed a name or phone.
   const [prefilled, setPrefilled] = useState(false);
   if (!prefilled && saved.length > 0) {
     setPrefilled(true);
-    const last = saved.find((address) => address.destinationId === commune?.id) ?? saved[0];
-    if (last && !contact.recipientName.trim() && !contact.phone.trim())
-      setContact({
-        ...contact,
-        recipientName: last.contact.recipientName,
-        phone: last.contact.phone,
-      });
+    const last = saved[0];
+    if (
+      last &&
+      selectedCommune === undefined &&
+      !contact.recipientName.trim() &&
+      !contact.phone.trim()
+    )
+      applyAddress(last);
   }
 
   // Remember the commune and the way for the next order.
