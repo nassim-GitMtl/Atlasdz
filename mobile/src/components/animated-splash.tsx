@@ -2,12 +2,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 
-// The opening screen (owner, 2026-12-19): the native splash's logo, at the same size on the
-// same white, turns while the app gets ready, then fades into the app. It turns a loop at a
-// time (120°, a pause, three times), and a full turn ends where it started, so the loop never jumps.
-export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => void }) {
+// The logo's turn, shared by the opening screen and the page loader.
+function useTurningLogo() {
   const turn = useState(() => new Animated.Value(0))[0];
-  const fade = useState(() => new Animated.Value(1))[0];
 
   useEffect(() => {
     const spin = Animated.loop(
@@ -27,6 +24,22 @@ export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => 
     return () => spin.stop();
   }, [turn]);
 
+  const rotate = turn.interpolate({ inputRange: [0, 3], outputRange: ['0deg', '360deg'] });
+  // A slight dip mid-turn gives the knot a little spring.
+  const scale = turn.interpolate({
+    inputRange: [0, 0.5, 1, 1.5, 2, 2.5, 3],
+    outputRange: [1, 0.9, 1, 0.9, 1, 0.9, 1],
+  });
+  return { transform: [{ rotate }, { scale }] };
+}
+
+// The opening screen (owner, 2026-12-19): the native splash's logo, at the same size on the
+// same white, turns while the app gets ready, then fades into the app. It turns a loop at a
+// time (120°, a pause, three times), and a full turn ends where it started, so the loop never jumps.
+export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => void }) {
+  const fade = useState(() => new Animated.Value(1))[0];
+  const spin = useTurningLogo();
+
   useEffect(() => {
     if (!done) return;
     Animated.timing(fade, {
@@ -39,12 +52,6 @@ export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => 
     });
   }, [done, fade, onGone]);
 
-  const rotate = turn.interpolate({ inputRange: [0, 3], outputRange: ['0deg', '360deg'] });
-  // A slight dip mid-turn gives the knot a little spring.
-  const scale = turn.interpolate({
-    inputRange: [0, 0.5, 1, 1.5, 2, 2.5, 3],
-    outputRange: [1, 0.9, 1, 0.9, 1, 0.9, 1],
-  });
   const grow = fade.interpolate({ inputRange: [0, 1], outputRange: [1.25, 1] });
 
   return (
@@ -57,12 +64,27 @@ export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => 
       <Animated.View style={{ transform: [{ scale: grow }] }}>
         <Animated.Image
           source={require('../../assets/splash-icon.png')}
-          style={[styles.logo, { transform: [{ rotate }, { scale }] }]}
+          style={[styles.logo, spin]}
           resizeMode="contain"
           accessibilityIgnoresInvertColors
         />
       </Animated.View>
     </Animated.View>
+  );
+}
+
+// The page loader (owner, 2026-12-19): a small turning logo instead of the system spinner.
+export function LogoSpinner({ label, size = 44 }: { label?: string; size?: number }) {
+  const spin = useTurningLogo();
+  return (
+    <Animated.Image
+      source={require('../../assets/splash-icon.png')}
+      style={[{ width: size, height: size }, spin]}
+      resizeMode="contain"
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityIgnoresInvertColors
+    />
   );
 }
 

@@ -1,3 +1,4 @@
+import { LogoSpinner } from '@/components/animated-splash';
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import {
@@ -172,7 +173,7 @@ export function LoadState({
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.olive} accessibilityLabel={t.common.loading} />
+        <LogoSpinner label={t.common.loading} />
       </View>
     );
   }
