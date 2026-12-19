@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NotificationBell } from '@/components/notification-center';
+import { HeaderActions } from '@/components/space-pill';
 import { TabIcon } from '@/components/tab-icon';
 import { useCart } from '@/lib/cart';
 import { fontFor } from '@/lib/fonts';
@@ -23,7 +24,7 @@ export default function ShopTabs() {
         headerTitleStyle: { fontFamily: fontFor(800, rtl), color: '#fff' },
         headerStyle: { backgroundColor: colors.navy },
         headerShadowVisible: false,
-        headerRight: () => <NotificationBell />,
+        headerRight: () => <HeaderActions bell={<NotificationBell />} />,
         tabBarLabelStyle: { fontFamily: fontFor(700, rtl), fontSize: 11, lineHeight: 15 },
       }}
     >

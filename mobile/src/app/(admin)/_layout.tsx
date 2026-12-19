@@ -1,3 +1,4 @@
+import { HeaderActions } from '@/components/space-pill';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,6 +39,8 @@ export default function AdminTabs() {
         headerTintColor: '#fff',
         headerTitleStyle: { fontFamily: fontFor(800, rtl), color: '#fff' },
         headerStyle: { backgroundColor: colors.navy },
+        // Back to the shop or the seller space from every screen (owner, 2026-12-19).
+        headerRight: () => <HeaderActions />,
         headerShadowVisible: false,
         tabBarLabelStyle: { fontFamily: fontFor(700, rtl), fontSize: 11, lineHeight: 15 },
       }}

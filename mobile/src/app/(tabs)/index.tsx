@@ -20,6 +20,7 @@ import { Button, Checkbox, Empty, Field, LoadState, Segmented } from '@/componen
 import { filterParams, parsePriceBound } from '@/lib/price-filter';
 import { CommuneFilter } from '@/components/commune-filter';
 import { CommuneSheet, usePlaces } from '@/components/commune-sheet';
+import { HeaderActions } from '@/components/space-pill';
 import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
 import { api } from '@/lib/api';
@@ -120,8 +121,18 @@ export default function HomeScreen() {
   const places = usePlaces();
   const homeName = (() => {
     const place = places.items.find((d) => d.id === home);
+    // The register writes French names in capitals: « SOUR » reads « Sour ».
+    const pretty = (name: string) =>
+      name === name.toUpperCase()
+        ? name
+            .toLowerCase()
+            .replace(
+              /(^|[\s'’-])(\p{L})/gu,
+              (_, sep: string, letter: string) => sep + letter.toUpperCase(),
+            )
+        : name;
     return place
-      ? `${localized(place.name, locale)}${place.wilaya ? `, ${localized(place.wilaya.name, locale)}` : ''}`
+      ? `${pretty(localized(place.name, locale))}${place.wilaya ? `, ${pretty(localized(place.wilaya.name, locale))}` : ''}`
       : null;
   })();
   const nearFree = useRequest(home ? `near-free-${home}` : null, () =>
@@ -163,7 +174,7 @@ export default function HomeScreen() {
             <Text style={styles.wordmark}>atlas dz</Text>
           </View>
           {/* The bell replaces the language switch, now in Account (owner, 2026-12-18). */}
-          <NotificationBell />
+          <HeaderActions bell={<NotificationBell />} />
         </View>
         <View style={styles.search}>
           <TextInput
@@ -214,40 +225,6 @@ export default function HomeScreen() {
         </View>
       ) : null}
       <View style={styles.body}>
-        {!query && !category
-          ? (tiles.data ?? []).map(({ category: item, products: items }) => (
-              <View key={item.slug} style={styles.tile}>
-                <Text style={styles.tileTitle} accessibilityRole="header">
-                  {localized(item.title, locale)}
-                </Text>
-                <View style={styles.tileGrid}>
-                  {items.slice(0, 4).map((product) => (
-                    <Pressable
-                      key={product.id}
-                      accessibilityRole="link"
-                      accessibilityLabel={localized(product.title, locale)}
-                      onPress={() => router.push(`/product/${product.slug}`)}
-                      style={styles.tilePart}
-                    >
-                      <Photo uri={imageUri(product.imageUrl, 'small')} style={styles.tileImage} />
-                      <Text style={styles.tileName} numberOfLines={1}>
-                        {localized(product.title, locale)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setCategory(item.slug)}
-                  style={styles.tileMore}
-                >
-                  <Text style={styles.tileMoreText}>
-                    {discover} {localized(item.title, locale)}
-                  </Text>
-                </Pressable>
-              </View>
-            ))
-          : null}
         <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
         {!query && !category ? (
           <Pressable
@@ -283,6 +260,40 @@ export default function HomeScreen() {
                   </ScrollView>
                 </View>
               ))
+          : null}
+        {!query && !category
+          ? (tiles.data ?? []).map(({ category: item, products: items }) => (
+              <View key={item.slug} style={styles.tile}>
+                <Text style={styles.tileTitle} accessibilityRole="header">
+                  {localized(item.title, locale)}
+                </Text>
+                <View style={styles.tileGrid}>
+                  {items.slice(0, 4).map((product) => (
+                    <Pressable
+                      key={product.id}
+                      accessibilityRole="link"
+                      accessibilityLabel={localized(product.title, locale)}
+                      onPress={() => router.push(`/product/${product.slug}`)}
+                      style={styles.tilePart}
+                    >
+                      <Photo uri={imageUri(product.imageUrl, 'small')} style={styles.tileImage} />
+                      <Text style={styles.tileName} numberOfLines={1}>
+                        {localized(product.title, locale)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setCategory(item.slug)}
+                  style={styles.tileMore}
+                >
+                  <Text style={styles.tileMoreText}>
+                    {discover} {localized(item.title, locale)}
+                  </Text>
+                </Pressable>
+              </View>
+            ))
           : null}
         {!query && !category && flash.data && flash.data.items.length > 0 ? (
           <>

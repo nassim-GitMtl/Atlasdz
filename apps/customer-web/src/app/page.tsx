@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
+import { pretty } from '@/lib/place-name';
 import { ProductGrid } from '@/components/product-card';
 import { ProductPhoto } from '@/components/product-photo';
 import { RecentStrip } from '@/components/recent-strip';
@@ -216,9 +217,9 @@ export default async function HomePage({
             )}
             hint={lang(
               locale,
-              `Dès un article, vers ${home?.name ?? ''}`,
-              `ابتداءً من منتج واحد، إلى ${home?.name ?? ''}`,
-              `From one item, to ${home?.name ?? ''}`,
+              `Dès un article, vers ${pretty(home?.name ?? '')}`,
+              `ابتداءً من منتج واحد، إلى ${pretty(home?.name ?? '')}`,
+              `From one item, to ${pretty(home?.name ?? '')}`,
             )}
             more={null}
             locale={locale}

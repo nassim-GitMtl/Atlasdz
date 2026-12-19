@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { rememberCommune, type SavedCommune } from '@/lib/commune-cookie';
 import { contentLocale, type Locale } from '@/lib/i18n';
+import { pretty } from '@/lib/place-name';
 
 type Place = {
   id: string;
@@ -60,17 +61,6 @@ const copy = {
     later: 'لاحقًا',
   },
 } as const;
-
-/** The register writes French names in capitals: « MOSTAGANEM » reads « Mostaganem ». */
-const pretty = (name: string) =>
-  name === name.toUpperCase()
-    ? name
-        .toLowerCase()
-        .replace(
-          /(^|[\s'’-])(\p{L})/gu,
-          (_, sep: string, letter: string) => sep + letter.toUpperCase(),
-        )
-    : name;
 
 /**
  * Header: the shopper's commune, chosen once (kept in a cookie), so delivery prices show on

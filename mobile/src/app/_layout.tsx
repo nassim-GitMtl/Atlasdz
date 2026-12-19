@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotificationBell, NotificationCenter } from '@/components/notification-center';
+import { HeaderActions } from '@/components/space-pill';
 import { PushNotifications } from '@/components/push-notifications';
 import { ShopTabBar } from '@/components/shop-tab-bar';
 import { CartProvider } from '@/lib/cart';
@@ -52,7 +53,10 @@ function Navigator() {
               headerBackTitle: t.common.back,
               contentStyle: { backgroundColor: colors.cream },
               // The notifications bell on every client screen (owner, 2026-12-18).
-              headerRight: seller || admin ? undefined : () => <NotificationBell />,
+              // The space pill everywhere (owner, 2026-12-19), with the bell for clients.
+              headerRight: () => (
+                <HeaderActions bell={seller || admin ? undefined : <NotificationBell />} />
+              ),
             }}
           >
             <Stack.Protected guard={admin}>

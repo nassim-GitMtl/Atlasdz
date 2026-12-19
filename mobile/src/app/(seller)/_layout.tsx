@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeaderActions } from '@/components/space-pill';
 import { TabIcon } from '@/components/tab-icon';
 import { fontFor } from '@/lib/fonts';
 import { useI18n } from '@/lib/i18n';
@@ -22,6 +23,8 @@ export default function SellerTabs() {
         headerTitleStyle: { fontFamily: fontFor(800, rtl) },
         headerStyle: { backgroundColor: colors.card },
         headerShadowVisible: false,
+        // Back to the shop or the team from every screen (owner, 2026-12-19).
+        headerRight: () => <HeaderActions tone="light" />,
         tabBarLabelStyle: { fontFamily: fontFor(700, rtl), fontSize: 11, lineHeight: 15 },
       }}
     >
