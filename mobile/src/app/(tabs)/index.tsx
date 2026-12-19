@@ -19,6 +19,7 @@ import { ProductCard, SummaryCard } from '@/components/product-card';
 import { Button, Checkbox, Empty, Field, LoadState, Segmented } from '@/components/ui';
 import { filterParams, parsePriceBound } from '@/lib/price-filter';
 import { CommuneFilter } from '@/components/commune-filter';
+import { CommuneSheet, usePlaces } from '@/components/commune-sheet';
 import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
 import { api } from '@/lib/api';
@@ -113,6 +114,40 @@ export default function HomeScreen() {
     api<CatalogProductList>('/api/v1/catalog/products?flash=true&limit=8'),
   );
   const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
+  // « Près de chez vous » (owner, 2026-12-19): from the commune kept on the phone or account.
+  const [picking, setPicking] = useState(false);
+  const home = library.delivery?.destinationId ?? null;
+  const places = usePlaces();
+  const homeName = (() => {
+    const place = places.items.find((d) => d.id === home);
+    return place
+      ? `${localized(place.name, locale)}${place.wilaya ? `, ${localized(place.wilaya.name, locale)}` : ''}`
+      : null;
+  })();
+  const nearFree = useRequest(home ? `near-free-${home}` : null, () =>
+    api<CatalogProductList>(
+      `/api/v1/catalog/products?deliversTo=${home}&near=FREE_SHIPPING&limit=8`,
+    ),
+  );
+  const nearShops = useRequest(home ? `near-shops-${home}` : null, () =>
+    api<CatalogProductList>(`/api/v1/catalog/products?deliversTo=${home}&near=LOCAL_SHOPS&limit=8`),
+  );
+  const nearRows = [
+    {
+      key: 'free',
+      title: say(locale, [
+        'Livraison gratuite chez vous',
+        'توصيل مجاني إليك',
+        'Free delivery to you',
+      ]),
+      items: nearFree.data?.items ?? [],
+    },
+    {
+      key: 'shops',
+      title: say(locale, ['Boutiques de votre wilaya', 'متاجر ولايتك', 'Shops in your wilaya']),
+      items: nearShops.data?.items ?? [],
+    },
+  ];
 
   const header = (
     <View style={styles.header}>
@@ -212,6 +247,42 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
             ))
+          : null}
+        <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
+        {!query && !category ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setPicking(true)}
+            style={styles.deliverTo}
+          >
+            <Ionicons name="location" size={18} color={colors.primary} />
+            <Text style={styles.deliverToText} numberOfLines={1}>
+              {homeName
+                ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${homeName}`
+                : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
+        {!query && !category
+          ? nearRows
+              .filter((row) => row.items.length > 0)
+              .map((row) => (
+                <View key={row.key}>
+                  <Text style={styles.section} accessibilityRole="header">
+                    {row.title}
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.recent}
+                  >
+                    {row.items.map((item) => (
+                      <ProductCard key={item.id} product={item} compact />
+                    ))}
+                  </ScrollView>
+                </View>
+              ))
           : null}
         {!query && !category && flash.data && flash.data.items.length > 0 ? (
           <>
@@ -431,6 +502,18 @@ const styles = StyleSheet.create({
   wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   flashHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  deliverTo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  deliverToText: { flex: 1, color: colors.ink, fontWeight: '700' },
   flashMore: { fontSize: 14, fontWeight: '800', color: colors.primary },
   sectionCount: { color: colors.muted, fontWeight: '700' },
   search: {

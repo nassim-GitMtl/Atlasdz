@@ -188,6 +188,8 @@ export async function getProductPage(
     readonly deliversTo?: string;
     /** Only flash sales (promotions ending within 48 hours), soonest end first. */
     readonly flash?: boolean;
+    /** « Près de chez vous » with deliversTo: free shipping there, or a shop in that wilaya. */
+    readonly near?: 'FREE_SHIPPING' | 'LOCAL_SHOPS';
     readonly page?: number;
     readonly limit?: number;
   } = {},
@@ -203,6 +205,7 @@ export async function getProductPage(
   if (filters.slugs?.length) query.set('slugs', filters.slugs.join(','));
   if (filters.deliversTo) query.set('deliversTo', filters.deliversTo);
   if (filters.flash) query.set('flash', 'true');
+  if (filters.near && filters.deliversTo) query.set('near', filters.near);
   if (filters.page && filters.page > 1) query.set('page', String(filters.page));
   query.set('limit', String(filters.limit ?? 24));
   const result = await requestJson(

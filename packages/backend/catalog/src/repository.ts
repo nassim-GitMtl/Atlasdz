@@ -107,20 +107,44 @@ const MATCHES = (column: string) => `catalog.search_text(${column}) LIKE catalog
  * A public offer of the product whose seller delivers to the commune, resolved as at checkout:
  * the seller's own rate for the commune decides unless it inherits the wilaya rate.
  */
-const DELIVERS_TO = (product: string, commune: string) => `
-  SELECT 1 FROM offers.offers dto JOIN sellers.sellers dts ON dts.id = dto.seller_id
-  WHERE dto.product_id = ${product} AND dto.status = 'APPROVED' AND dts.status = 'APPROVED'
-    AND (dts.holiday_until IS NULL OR dts.holiday_until <= now()) AND NOT dts.billing_paused
+/** The shop of offer alias `o` (seller alias `s`) is open and delivers to the commune. */
+const DELIVERS = (o: string, s: string, commune: string) => `
+  ${o}.status = 'APPROVED' AND ${s}.status = 'APPROVED'
+    AND (${s}.holiday_until IS NULL OR ${s}.holiday_until <= now()) AND NOT ${s}.billing_paused
     AND (
       EXISTS (SELECT 1 FROM sellers.delivery_rates r
-              WHERE r.seller_id = dto.seller_id AND r.commune_id = ${commune}
+              WHERE r.seller_id = ${o}.seller_id AND r.commune_id = ${commune}
                 AND NOT r.use_wilaya_rate AND r.enabled)
       OR (EXISTS (SELECT 1 FROM sellers.delivery_rates r
-                  WHERE r.seller_id = dto.seller_id AND r.commune_id = ${commune}
+                  WHERE r.seller_id = ${o}.seller_id AND r.commune_id = ${commune}
                     AND r.use_wilaya_rate)
           AND EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates w
                       JOIN locations.communes lc ON lc.wilaya_id = w.wilaya_id
-                      WHERE lc.id = ${commune} AND w.seller_id = dto.seller_id AND w.enabled)))`;
+                      WHERE lc.id = ${commune} AND w.seller_id = ${o}.seller_id AND w.enabled)))`;
+const DELIVERS_TO = (product: string, commune: string) => `
+  SELECT 1 FROM offers.offers dto JOIN sellers.sellers dts ON dts.id = dto.seller_id
+  WHERE dto.product_id = ${product} AND ${DELIVERS('dto', 'dts', commune)}`;
+/**
+ * « Près de chez vous » (owner, 2026-12-19), for a commune: FREE_SHIPPING, a shop delivering
+ * there whose free shipping covers the commune's wilaya from this one item's price; LOCAL_SHOPS,
+ * a shop delivering there whose pickup commune is in the same wilaya.
+ */
+const NEAR = (product: string, commune: string, near: string) => `
+  SELECT 1 FROM offers.offers nro JOIN sellers.sellers nrs ON nrs.id = nro.seller_id
+  JOIN locations.communes home ON home.id = ${commune}
+  WHERE nro.product_id = ${product} AND nro.available_quantity > 0
+    AND ${DELIVERS('nro', 'nrs', commune)}
+    AND CASE ${near}
+      WHEN 'FREE_SHIPPING' THEN EXISTS (SELECT 1 FROM sellers.free_shipping fs
+        WHERE fs.seller_id = nro.seller_id AND fs.enabled
+          AND (cardinality(fs.wilaya_ids) = 0 OR home.wilaya_id = ANY(fs.wilaya_ids))
+          AND fs.min_subtotal_minor <= CASE WHEN nro.promo_price_minor IS NOT NULL
+              AND (nro.promo_starts_at IS NULL OR nro.promo_starts_at <= now())
+              AND (nro.promo_ends_at IS NULL OR nro.promo_ends_at > now())
+            THEN nro.promo_price_minor ELSE nro.price_minor END)
+      WHEN 'LOCAL_SHOPS' THEN EXISTS (SELECT 1 FROM locations.communes pc
+        WHERE pc.id = nrs.pickup_commune_id AND pc.wilaya_id = home.wilaya_id)
+      ELSE false END`;
 
 /** Public products with their offers: lists carry the best 50, the product page all of them. */
 const publicProducts = (offerLimit = 50) => `
@@ -1203,7 +1227,8 @@ export class PostgresCatalogRepository {
       AND ($4::bigint IS NULL OR public_offers.best_price >= $4)
       AND ($5::bigint IS NULL OR public_offers.best_price <= $5)
       AND ($6::text[] IS NULL OR p.slug = ANY($6::text[]))
-      AND ($7::uuid IS NULL OR EXISTS (${DELIVERS_TO('p.id', '$7')}))`;
+      AND ($7::uuid IS NULL OR EXISTS (${DELIVERS_TO('p.id', '$7')}))
+      AND ($8::text IS NULL OR EXISTS (${NEAR('p.id', '$7', '$8')}))`;
     const values = [
       // NFKC turns Arabic presentation forms, full-width letters and ligatures into plain text.
       parsed.query ? `%${escapeCatalogSearch(parsed.query.normalize('NFKC'))}%` : null,
@@ -1213,11 +1238,12 @@ export class PostgresCatalogRepository {
       parsed.maxPrice ?? null,
       parsed.slugs ?? null,
       parsed.deliversTo ?? null,
+      parsed.near ?? null,
     ];
     const result = await this.pool.query<{ product: unknown; total: string }>(
       `
       SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${publicProducts()} ${filter}
-      ORDER BY ${order}, p.id LIMIT $8 OFFSET $9
+      ORDER BY ${order}, p.id LIMIT $9 OFFSET $10
     `,
       [...values, pageSize, (page - 1) * pageSize],
     );

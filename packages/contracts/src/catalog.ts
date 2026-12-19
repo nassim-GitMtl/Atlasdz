@@ -349,8 +349,14 @@ export const ListProductsInputSchema = z
     /** Only flash sales (owner, 2026-12-18): a running promotion on an offer in stock that
      * ends within FLASH_SALE_HOURS, soonest end first. */
     flash: z.boolean().optional(),
+    /**
+     * « Près de chez vous » (owner, 2026-12-19), with deliversTo: FREE_SHIPPING, the shop
+     * delivers free to that wilaya from this item alone; LOCAL_SHOPS, the shop is in that wilaya.
+     */
+    near: z.enum(['FREE_SHIPPING', 'LOCAL_SHOPS']).optional(),
   })
-  .strict();
+  .strict()
+  .refine((input) => !input.near || input.deliversTo, 'near needs deliversTo');
 /** A promotion ending within this many hours is shown as a « Vente flash » with a countdown. */
 export const FLASH_SALE_HOURS = 48;
 /** Whether a promotion ending at endsAt is a flash sale at the instant now. */

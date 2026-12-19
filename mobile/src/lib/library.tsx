@@ -57,6 +57,8 @@ interface Library {
   /** The last commune and delivery way: this phone's last choice, else the account's. */
   readonly delivery: DeliveryChoice | null;
   readonly rememberDelivery: (choice: DeliveryChoice) => void;
+  /** Phone storage and the account (when signed in) have been read: `delivery` is final. */
+  readonly deliveryKnown: boolean;
   /** Reads the account's addresses again (after an order). */
   readonly refreshAddresses: () => void;
 }
@@ -69,6 +71,7 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
   const [recent, setRecent] = useState<readonly ProductSummary[]>([]);
   const [addresses, setAddresses] = useState<readonly SavedAddress[]>([]);
   const [choice, setChoice] = useState<DeliveryChoice | null>(null);
+  const [stored, setStored] = useState(false);
   const session = useSession();
   const { locale } = useI18n();
 
@@ -83,6 +86,7 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
       setRecent(r);
       setAddresses(a);
       setChoice(d);
+      setStored(true);
     });
   }, []);
 
@@ -226,6 +230,11 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
     [choice, saved, latest],
   );
 
+  const deliveryKnown =
+    stored &&
+    status !== 'loading' &&
+    (!customer || choice !== null || (!accountLocation.loading && !accountList.loading));
+
   const value = useMemo<Library>(
     () => ({
       favorites,
@@ -238,6 +247,7 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
       forgetAddress,
       delivery,
       rememberDelivery,
+      deliveryKnown,
       refreshAddresses: () => {
         if (customer) void loadAccount();
       },
@@ -252,6 +262,7 @@ export function LibraryProvider({ children }: { readonly children: ReactNode }) 
       forgetAddress,
       delivery,
       rememberDelivery,
+      deliveryKnown,
       customer,
       loadAccount,
     ],

@@ -4,6 +4,8 @@ import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
+import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { ProductGrid } from '@/components/product-card';
 import { ProductPhoto } from '@/components/product-photo';
 import { RecentStrip } from '@/components/recent-strip';
@@ -86,6 +88,15 @@ export default async function HomePage({
     // Flash sales (owner, 2026-12-18): promotions ending within 48 hours, soonest first.
     getProductPage({ flash: true, limit: 6 }).catch(() => null),
   ]);
+  // « Près de chez vous » (owner, 2026-12-19): from the commune chosen on this browser.
+  const home = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
+  const [freeNear, localShops] = home
+    ? await Promise.all(
+        (['FREE_SHIPPING', 'LOCAL_SHOPS'] as const).map((near) =>
+          getProductPage({ deliversTo: home.id, near, limit: 6 }).catch(() => null),
+        ),
+      )
+    : [null, null];
   // Redesign R2 (canvas approved 2026-12-12): four department tiles with real product photos,
   // then rows in white cards. Only real data: no invented "best sellers".
   const departments = [...categories]
@@ -192,6 +203,48 @@ export default async function HomePage({
             locale={locale}
           >
             <ProductGrid locale={locale} products={flash.items} />
+          </HomeRow>
+        )}
+        {freeNear && freeNear.items.length > 0 && (
+          <HomeRow
+            id="near-free-title"
+            title={lang(
+              locale,
+              'Livraison gratuite chez vous',
+              'توصيل مجاني إليك',
+              'Free delivery to you',
+            )}
+            hint={lang(
+              locale,
+              `Dès un article, vers ${home?.name ?? ''}`,
+              `ابتداءً من منتج واحد، إلى ${home?.name ?? ''}`,
+              `From one item, to ${home?.name ?? ''}`,
+            )}
+            more={null}
+            locale={locale}
+          >
+            <ProductGrid locale={locale} products={freeNear.items} />
+          </HomeRow>
+        )}
+        {localShops && localShops.items.length > 0 && (
+          <HomeRow
+            id="near-shops-title"
+            title={lang(
+              locale,
+              'Boutiques de votre wilaya',
+              'متاجر ولايتك',
+              'Shops in your wilaya',
+            )}
+            hint={lang(
+              locale,
+              'Expédié depuis votre wilaya',
+              'يُشحن من ولايتك',
+              'Shipped from your wilaya',
+            )}
+            more={null}
+            locale={locale}
+          >
+            <ProductGrid locale={locale} products={localShops.items} />
           </HomeRow>
         )}
         {deals.length > 0 && (

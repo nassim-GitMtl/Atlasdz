@@ -804,6 +804,39 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.ok((await deliverable(destination.id)).includes(productSlug));
     assert.ok(!(await deliverable(elsewhere.id)).includes(productSlug));
     await http().get('/api/v1/catalog/products?deliversTo=not-a-uuid').expect(422);
+    // « Près de chez vous » (owner, 2026-12-19): free shipping to the wilaya, or a local shop.
+    const near = async (kind: string) =>
+      (
+        await http()
+          .get(`/api/v1/catalog/products?deliversTo=${destination.id}&near=${kind}`)
+          .expect(200)
+      ).body.items.map((item: { slug: string }) => item.slug);
+    await http().get('/api/v1/catalog/products?near=LOCAL_SHOPS').expect(422);
+    await http()
+      .get(`/api/v1/catalog/products?deliversTo=${destination.id}&near=ELSEWHERE`)
+      .expect(422);
+    assert.ok(!(await near('LOCAL_SHOPS')).includes(productSlug));
+    assert.ok(!(await near('FREE_SHIPPING')).includes(productSlug));
+    await pool.query('UPDATE sellers.sellers SET pickup_commune_id = $1 WHERE id = $2', [
+      destination.id,
+      sellerId,
+    ]);
+    assert.ok((await near('LOCAL_SHOPS')).includes(productSlug));
+    await pool.query('UPDATE sellers.sellers SET pickup_commune_id = NULL WHERE id = $1', [
+      sellerId,
+    ]);
+    const freeShipping = (minSubtotalMinor: number, enabled = true) =>
+      http()
+        .post('/api/v1/seller/delivery/free-shipping')
+        .set(bearer(seller))
+        .send({ enabled, minSubtotalMinor, modes: 'BOTH', wilayaIds: [] })
+        .expect(200);
+    await freeShipping(0);
+    assert.ok((await near('FREE_SHIPPING')).includes(productSlug));
+    // Free only from more than this item costs: not « gratuite » for one item.
+    await freeShipping(100_000_000);
+    assert.ok(!(await near('FREE_SHIPPING')).includes(productSlug));
+    await freeShipping(0, false);
 
     // Customer registers, fills the cart and places a cash-on-delivery order.
     await http()

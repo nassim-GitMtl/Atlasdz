@@ -1,0 +1,183 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PlacePicker, type Place } from '@/components/place-picker';
+import { Text } from '@/components/text';
+import { Button, LoadState } from '@/components/ui';
+import { api } from '@/lib/api';
+import { localized } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
+import { useLibrary } from '@/lib/library';
+import { readJson, writeJson } from '@/lib/local-store';
+import { say } from '@/lib/notification-copy';
+import { colors } from '@/lib/theme';
+import type { DeliveryDestination } from '@/lib/types';
+import { useRequest } from '@/lib/use-request';
+
+/** Times the sheet opened by itself (at most twice: « Plus tard » once). */
+const ASKED = 'atlas.communeAsked';
+/** Once per app launch. */
+let shownThisLaunch = false;
+
+/** The register's communes grouped by wilaya, sorted for the pickers. */
+export function usePlaces() {
+  const { locale } = useI18n();
+  const destinations = useRequest('destinations', () =>
+    api<{ items: DeliveryDestination[] }>('/api/v1/delivery/destinations'),
+  );
+  const items = useMemo(
+    () => (destinations.data?.items ?? []).filter((d) => d.wilaya),
+    [destinations.data],
+  );
+  const wilayas = useMemo(() => {
+    const byId = new Map<string, Place & { code: string }>();
+    for (const d of items)
+      if (d.wilaya)
+        byId.set(d.wilaya.id, {
+          id: d.wilaya.id,
+          code: d.wilaya.code,
+          label: `${d.wilaya.code} — ${localized(d.wilaya.name, locale)}`,
+        });
+    return [...byId.values()].sort((a, b) => a.code.localeCompare(b.code));
+  }, [items, locale]);
+  return { destinations, items, wilayas };
+}
+
+/**
+ * The commune asked once at first opening (owner, 2026-12-19) when neither the phone nor the
+ * account has one; `forced` opens it from « Livrer à ». Saved on the phone and the account.
+ */
+export function CommuneSheet({
+  forced = false,
+  onClose,
+}: {
+  readonly forced?: boolean;
+  readonly onClose?: () => void;
+}) {
+  const { locale } = useI18n();
+  const insets = useSafeAreaInsets();
+  const library = useLibrary();
+  const [auto, setAuto] = useState(false);
+  const [wilaya, setWilaya] = useState<Place | null>(null);
+  const [commune, setCommune] = useState<Place | null>(null);
+  const { destinations, items, wilayas } = usePlaces();
+
+  const needed = library.deliveryKnown && library.delivery === null;
+  useEffect(() => {
+    if (!needed || shownThisLaunch) return;
+    shownThisLaunch = true;
+    void readJson<number>(ASKED, 0).then((asked) => {
+      if (asked >= 2) return;
+      void writeJson(ASKED, asked + 1);
+      setAuto(true);
+    });
+  }, [needed]);
+
+  const communes = useMemo(
+    () =>
+      items
+        .filter((d) => d.wilaya?.id === wilaya?.id)
+        .map((d) => ({ id: d.id, label: localized(d.name, locale) }))
+        .sort((a, b) => a.label.localeCompare(b.label, locale)),
+    [items, wilaya, locale],
+  );
+  const close = () => {
+    setAuto(false);
+    onClose?.();
+  };
+  const save = () => {
+    if (!commune) return;
+    library.rememberDelivery({
+      destinationId: commune.id,
+      wilayaId: wilaya?.id ?? null,
+      mode: library.delivery?.mode ?? 'HOME',
+    });
+    void writeJson(ASKED, 2);
+    close();
+  };
+
+  return (
+    <Modal visible={forced || auto} transparent animationType="slide" onRequestClose={close}>
+      <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="close">
+        <Pressable
+          style={[styles.sheet, { paddingBottom: 18 + insets.bottom }]}
+          onPress={() => undefined}
+          accessibilityViewIsModal
+        >
+          <View style={styles.titleRow}>
+            <Ionicons name="location" size={22} color={colors.primary} />
+            <Text style={styles.title} accessibilityRole="header">
+              {say(locale, [
+                'Où livrer vos commandes ?',
+                'أين نوصل طلباتك؟',
+                'Where should we deliver?',
+              ])}
+            </Text>
+          </View>
+          <Text style={styles.hint}>
+            {say(locale, [
+              'Vos prix de livraison, les boutiques et les offres près de chez vous.',
+              'أسعار التوصيل، والمتاجر والعروض القريبة منك.',
+              'Your delivery prices, and the shops and offers near you.',
+            ])}
+          </Text>
+          <LoadState
+            loading={destinations.loading && !destinations.data}
+            error={destinations.data ? undefined : destinations.error}
+            onRetry={() => void destinations.reload()}
+          />
+          {destinations.data ? (
+            <>
+              <PlacePicker
+                label={say(locale, ['Wilaya', 'الولاية', 'Wilaya'])}
+                value={wilaya}
+                places={wilayas}
+                onChange={(place) => {
+                  setWilaya(place);
+                  setCommune(null);
+                }}
+              />
+              <PlacePicker
+                label={say(locale, ['Commune', 'البلدية', 'Commune'])}
+                value={commune}
+                places={communes}
+                disabled={wilaya === null}
+                onChange={setCommune}
+              />
+            </>
+          ) : null}
+          <Button
+            label={say(locale, ['Enregistrer', 'حفظ', 'Save'])}
+            disabled={!commune}
+            onPress={save}
+          />
+          <Pressable accessibilityRole="button" onPress={close} style={styles.later}>
+            <Text style={styles.laterText}>
+              {forced
+                ? say(locale, ['Fermer', 'إغلاق', 'Close'])
+                : say(locale, ['Plus tard', 'لاحقًا', 'Later'])}
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.45)' },
+  sheet: {
+    gap: 12,
+    padding: 20,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    backgroundColor: colors.card,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 20, fontWeight: '800', color: colors.ink },
+  hint: { color: colors.muted },
+  later: { alignItems: 'center', paddingVertical: 10 },
+  laterText: { color: colors.muted, fontWeight: '700' },
+});
