@@ -11,6 +11,7 @@ import {
   confirmForCustomer,
   rejectSellerOrder,
   processSellerOrder,
+  chooseOrderOffice,
 } from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
@@ -121,6 +122,23 @@ export async function customerConfirmedAction(
   revalidatePath('/orders');
   revalidatePath(`/orders/${id.data}`);
   return {};
+}
+
+/** The courier office a pickup order goes to (owner, 2026-12-19). */
+export async function chooseOfficeAction(form: FormData): Promise<void> {
+  const h = await headers();
+  const token = await accessToken();
+  const id = UuidSchema.safeParse(form.get('sellerOrderId'));
+  const office = UuidSchema.safeParse(form.get('officeId'));
+  if (
+    trustedMutationOrigin(process.env, h.get('origin'), h.get('host')) &&
+    token &&
+    id.success &&
+    office.success
+  ) {
+    await chooseOrderOffice(token, id.data, office.data).catch(() => undefined);
+    revalidatePath(`/orders/${id.data}`);
+  }
 }
 
 /** « OWN:yalidine », « ATLAS:<id> », « SHOP » or « OTHER » with its typed name. */

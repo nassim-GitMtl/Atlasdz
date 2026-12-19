@@ -246,7 +246,26 @@ export default function OrderScreen() {
                     {fill(t.order.tracking, { tracking: sellerOrder.shipment.trackingReference })}
                   </Text>
                 ) : null}
-                {sellerOrder.courierPickup ? (
+                {sellerOrder.pickupOffice ? (
+                  // The office the shop chose, with its map (owner, 2026-12-19).
+                  <>
+                    <Text style={text.body}>
+                      {fill(t.order.pickupOffice, { name: sellerOrder.pickupOffice.name })}
+                      {sellerOrder.pickupOffice.address
+                        ? `\n${sellerOrder.pickupOffice.address}`
+                        : ''}
+                    </Text>
+                    {sellerOrder.pickupOffice.mapsUrl ? (
+                      <Button
+                        label={t.order.openMap}
+                        variant="secondary"
+                        onPress={() =>
+                          void Linking.openURL(sellerOrder.pickupOffice?.mapsUrl ?? '')
+                        }
+                      />
+                    ) : null}
+                  </>
+                ) : sellerOrder.courierPickup ? (
                   <Text style={text.body}>{pickupLine(sellerOrder.courierPickup, t)}</Text>
                 ) : null}
                 {sellerOrder.courierStatus ? (

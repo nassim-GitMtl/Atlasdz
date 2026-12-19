@@ -5,6 +5,10 @@ import {
   CustomerInboxController,
 } from './notifications/inbox.controller.js';
 import { LowStockController } from './commerce/low-stock.js';
+import {
+  SellerOrderOfficeController,
+  ShippingOfficesController,
+} from './commerce/shipping-offices.js';
 import { SharedWishlistController, WishlistsController } from './commerce/wishlists.js';
 import { ShopChatController } from './commerce/shop-chat.js';
 import { PublicShopRatingController, ShopRatingController } from './commerce/shop-ratings.js';
@@ -418,6 +422,8 @@ export class AppModule {
         CustomerInboxController,
         AnnouncementController,
         LowStockController,
+        ShippingOfficesController,
+        SellerOrderOfficeController,
         ShopFollowersController,
         SellerReviewsController,
         AdminReviewsController,

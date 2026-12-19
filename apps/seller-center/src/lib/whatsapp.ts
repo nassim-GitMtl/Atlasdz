@@ -26,15 +26,9 @@ function productLink(
   return `${origin}/product/${slug}${locale === 'ar' ? '?lang=ar' : ''}`;
 }
 
-/**
- * A confirmation message the seller sends from their own WhatsApp (prefilled, editable before
- * sending; owner, 2026-12-19: shop name, products with their link, amount and place). `site` is
- * the shop website's origin, for the product links (no links without it).
- */
-export function confirmationMessage(order: SellerOrder, locale: 'fr' | 'ar', site = ''): string {
+/** The order's items, one line each (at most 5), with their product link when known. */
+function itemLines(order: SellerOrder, locale: 'fr' | 'ar', site: string): string[] {
   const ar = locale === 'ar';
-  const name = order.deliveryContact?.recipientName?.trim() ?? '';
-  const shop = order.snapshot.sellerName;
   const shown = order.snapshot.items.slice(0, 5);
   const items = shown.map((item) => {
     const title = (ar ? item.title.ar : item.title.fr).slice(0, 120);
@@ -44,12 +38,111 @@ export function confirmationMessage(order: SellerOrder, locale: 'fr' | 'ar', sit
   });
   const more = order.snapshot.items.length - shown.length;
   if (more > 0) items.push(ar ? `• + ${more} منتجات أخرى` : `• + ${more} autre(s) article(s)`);
+  return items;
+}
+
+/** The commune and wilaya delivered to (« Bab Ezzouar, Alger »), or ''. */
+function placeOf(order: SellerOrder, locale: 'fr' | 'ar'): string {
+  const ar = locale === 'ar';
   const rate = order.snapshot.deliveryRate;
   const names = rate ? [rate.destination.name, rate.destination.wilaya?.name] : [];
-  const place = [
-    ...new Set(names.flatMap((label) => (label ? [ar ? label.ar : label.fr] : []))),
-  ].join(ar ? '، ' : ', ');
-  const stopDesk = rate?.mode === 'STOP_DESK';
+  return [...new Set(names.flatMap((label) => (label ? [ar ? label.ar : label.fr] : [])))].join(
+    ar ? '، ' : ', ',
+  );
+}
+
+/**
+ * The « expédiée » message (owner, 2026-12-19, same look as the confirmation): the items, the
+ * courier and tracking number, and for a pickup the office's name, address and Google Maps link.
+ */
+export function shippedMessage(order: SellerOrder, locale: 'fr' | 'ar', site = ''): string {
+  const ar = locale === 'ar';
+  const name = order.deliveryContact?.recipientName?.trim() ?? '';
+  const shop = order.snapshot.sellerName;
+  const items = itemLines(order, locale, site);
+  const place = placeOf(order, locale);
+  const pickup = order.snapshot.deliveryRate?.mode === 'STOP_DESK';
+  const total = amount(order.snapshot.totalMinor);
+  const parcel = order.shipment;
+  const carrier = parcel?.carrier ?? order.carrier?.label ?? null;
+  const office =
+    order.pickupOffice ??
+    (order.courierPickup
+      ? {
+          name: order.courierPickup.name,
+          address: order.courierPickup.address ?? null,
+          mapsUrl: null,
+        }
+      : null);
+  const lines = ar
+    ? [
+        `السلام عليكم${name ? ` ${name}` : ''} 👋`,
+        '',
+        `معك *${shop}* على أطلس دي زد. خبر سار: تم إرسال طلبك 🚚`,
+        '',
+        '🛍️ *طلبك:*',
+        ...items,
+        '',
+        carrier ? `📦 شركة التوصيل: ${carrier}` : null,
+        parcel?.trackingReference ? `🔎 رقم التتبع: *${parcel.trackingReference}*` : null,
+        ...(pickup
+          ? office
+            ? [
+                `🏢 *الاستلام من المكتب:* ${office.name}`,
+                office.address ? `📍 العنوان: ${office.address}` : null,
+                office.mapsUrl ? `🗺️ الموقع على الخريطة:\n${office.mapsUrl}` : null,
+              ]
+            : [`🏢 الاستلام من مكتب شركة التوصيل${place ? `: ${place}` : ''}`]
+          : [place ? `🏠 التوصيل إلى: ${place}` : null, 'سيتصل بك عامل التوصيل قبل المرور.']),
+        `💰 المبلغ عند الاستلام: *${total} دج*`,
+        '',
+        'لأي سؤال، رُدّ على هذه الرسالة.',
+        'شكرًا على ثقتك 🙏',
+        shop,
+      ]
+    : [
+        `Bonjour${name ? ` ${name}` : ''} 👋`,
+        '',
+        `C’est *${shop}* sur Atlas DZ. Bonne nouvelle : votre commande est expédiée 🚚`,
+        '',
+        '🛍️ *Votre commande :*',
+        ...items,
+        '',
+        carrier ? `📦 Transporteur : ${carrier}` : null,
+        parcel?.trackingReference ? `🔎 Numéro de suivi : *${parcel.trackingReference}*` : null,
+        ...(pickup
+          ? office
+            ? [
+                `🏢 *À retirer au bureau :* ${office.name}`,
+                office.address ? `📍 Adresse : ${office.address}` : null,
+                office.mapsUrl ? `🗺️ Itinéraire Google Maps :\n${office.mapsUrl}` : null,
+              ]
+            : [`🏢 Retrait au bureau du transporteur${place ? ` : ${place}` : ''}`]
+          : [
+              place ? `🏠 Livraison à : ${place}` : null,
+              'Le livreur vous appellera avant de passer.',
+            ]),
+        `💰 À payer à la réception : *${total} DA*`,
+        '',
+        'Une question ? Répondez simplement à ce message.',
+        'Merci pour votre confiance 🙏',
+        shop,
+      ];
+  return lines.filter((line) => line !== null).join('\n');
+}
+
+/**
+ * A confirmation message the seller sends from their own WhatsApp (prefilled, editable before
+ * sending; owner, 2026-12-19: shop name, products with their link, amount and place). `site` is
+ * the shop website's origin, for the product links (no links without it).
+ */
+export function confirmationMessage(order: SellerOrder, locale: 'fr' | 'ar', site = ''): string {
+  const ar = locale === 'ar';
+  const name = order.deliveryContact?.recipientName?.trim() ?? '';
+  const shop = order.snapshot.sellerName;
+  const items = itemLines(order, locale, site);
+  const place = placeOf(order, locale);
+  const stopDesk = order.snapshot.deliveryRate?.mode === 'STOP_DESK';
   const total = amount(order.snapshot.totalMinor);
   const lines = ar
     ? [
@@ -120,18 +213,8 @@ export function stepMessage(order: SellerOrder, locale: 'fr' | 'ar', site = ''):
       return ar
         ? `${hello} تم قبول طلبك وهو قيد التحضير. ${pay} سنُعلمك عند الإرسال. شكرًا.`
         : `${hello} Votre commande est acceptée et en préparation. ${pay} Nous vous prévenons dès l’envoi. Merci.`;
-    case 'SHIPPED': {
-      const parcel = order.shipment;
-      const pickup = order.snapshot.deliveryRate?.mode === 'STOP_DESK';
-      const via = parcel
-        ? ar
-          ? ` مع ${parcel.carrier}، رقم التتبع: ${parcel.trackingReference}.`
-          : ` avec ${parcel.carrier}, numéro de suivi : ${parcel.trackingReference}.`
-        : '.';
-      return ar
-        ? `${hello} تم إرسال طلبك${via} ${pay}${pickup ? ' الاستلام من مكتب شركة التوصيل.' : ''} شكرًا.`
-        : `${hello} Votre commande est expédiée${via} ${pay}${pickup ? ' Retrait au bureau du transporteur.' : ''} Merci.`;
-    }
+    case 'SHIPPED':
+      return shippedMessage(order, locale, site);
     case 'DELIVERY_REPORTED':
       return ar
         ? `${hello} شكرًا على طلبك! يمكنك تأكيد الاستلام في أطلس دي زد (طلباتي).`

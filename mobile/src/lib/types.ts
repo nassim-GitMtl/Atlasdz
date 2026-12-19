@@ -31,6 +31,7 @@ export type {
   SellerCarriers,
   SellerOrder,
   SellerOrderNote,
+  ShippingOffice,
 } from '../../../packages/contracts/src/orders';
 export type {
   NotificationPage,

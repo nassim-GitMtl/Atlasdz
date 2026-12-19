@@ -180,7 +180,11 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
       FROM jsonb_array_elements(so.snapshot->'items') li) HAVING count(*) > 0),'{}'::jsonb)
   -- The shop's own WhatsApp, for the customer to write to (owner, 2026-12-11).
   || COALESCE((SELECT jsonb_build_object('sellerWhatsapp',ws.whatsapp_phone) FROM sellers.sellers ws
-    WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb))`;
+    WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb)
+  -- The courier office the shop chose for a pickup order (owner, 2026-12-19).
+  || COALESCE((SELECT jsonb_build_object('pickupOffice',jsonb_build_object('name',oo.name,
+      'address',oo.address,'mapsUrl',oo.maps_url))
+    FROM commerce.seller_order_offices oo WHERE oo.seller_order_id=so.id),'{}'::jsonb))`;
 async function readOrder(
   db: Pool | PoolClient,
   customerId: string,

@@ -1,4 +1,7 @@
 import {
+  SellerOrderOfficeSchema,
+  ShippingOfficeSchema,
+  type ShippingOfficeInput,
   CatalogProductSchema,
   OnboardingSchema,
   ShopProfileSchema,
@@ -581,6 +584,31 @@ export const confirmForCustomer = (
     SellerOrderSchema,
     token,
     input,
+  );
+/** The shop's courier offices (owner, 2026-12-19): name, address, Google Maps link. */
+export const listShippingOffices = (token: string) =>
+  request(
+    '/api/v1/seller/shipping-offices',
+    z.object({ items: ShippingOfficeSchema.array().max(30) }).strict(),
+    token,
+  );
+export const addShippingOffice = (token: string, input: ShippingOfficeInput) =>
+  request('/api/v1/seller/shipping-offices', ShippingOfficeSchema, token, input);
+export const removeShippingOffice = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/shipping-offices/${encodeURIComponent(id)}`,
+    z.undefined(),
+    token,
+    undefined,
+    'DELETE',
+  );
+/** The office a pickup order goes to; the client sees it with its map. */
+export const chooseOrderOffice = (token: string, sellerOrderId: string, officeId: string) =>
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(sellerOrderId)}/office`,
+    z.object({ pickupOffice: SellerOrderOfficeSchema }).strict(),
+    token,
+    { officeId },
   );
 export const processSellerOrder = (token: string, id: string, command: ProcessSellerOrderInput) =>
   request(

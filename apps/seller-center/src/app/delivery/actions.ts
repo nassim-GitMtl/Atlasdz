@@ -1,5 +1,6 @@
 'use server';
 import {
+  ShippingOfficeInputSchema,
   ConnectCourierInputSchema,
   CourierProviderSchema,
   SetSellerDeliveryRateInputSchema,
@@ -21,6 +22,8 @@ import {
   setPickup,
   setFreeShipping,
   setDefaultCarrier,
+  addShippingOffice,
+  removeShippingOffice,
 } from '@/lib/api';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
@@ -345,4 +348,46 @@ export async function defaultCarrierAction(
   }
   revalidatePath('/delivery');
   return { done: true };
+}
+
+/** « Bureaux d'expédition » (owner, 2026-12-19): adds an office with its Google Maps link. */
+export async function addOfficeAction(
+  _state: FreeShippingState,
+  form: FormData,
+): Promise<FreeShippingState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const text = (key: string) => {
+    const value = String(form.get(key) ?? '').trim();
+    return value === '' ? undefined : value;
+  };
+  const input = ShippingOfficeInputSchema.safeParse({
+    name: text('name') ?? '',
+    ...(text('address') ? { address: text('address') } : {}),
+    ...(text('mapsUrl') ? { mapsUrl: text('mapsUrl') } : {}),
+  });
+  if (!input.success) return { error: 'invalid' };
+  try {
+    await addShippingOffice(token, input.data);
+  } catch {
+    return { error: 'invalid' };
+  }
+  revalidatePath('/delivery');
+  return { done: true };
+}
+
+/** Removes one office (orders already sent there keep their copy). */
+export async function removeOfficeAction(form: FormData): Promise<void> {
+  const h = await headers();
+  const token = await accessToken();
+  const id = String(form.get('officeId') ?? '');
+  if (
+    trustedMutationOrigin(process.env, h.get('origin'), h.get('host')) &&
+    token &&
+    UuidSchema.safeParse(id).success
+  )
+    await removeShippingOffice(token, id).catch(() => undefined);
+  revalidatePath('/delivery');
 }

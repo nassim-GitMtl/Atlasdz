@@ -120,6 +120,17 @@ export default function SellerAccountScreen() {
           label={t.seller.delivery}
           onPress={() => router.push('/seller/delivery')}
         />
+        <ListRow
+          icon="business-outline"
+          label={
+            locale === 'ar'
+              ? 'مكاتب الشحن'
+              : locale === 'en'
+                ? 'Shipping offices'
+                : 'Bureaux d’expédition'
+          }
+          onPress={() => router.push('/seller/offices')}
+        />
         {/* Discount codes change the shop's prices: the owner's, once the shop is approved. */}
         {session.seller?.role !== 'STAFF' && session.seller?.status === 'APPROVED' ? (
           <ListRow

@@ -292,6 +292,8 @@ const fr = {
     total: 'Total',
     carrier: 'Transporteur : {carrier}',
     tracking: 'Suivi : {tracking}',
+    pickupOffice: 'À retirer au bureau : {name}',
+    openMap: 'Itinéraire Google Maps',
     courierStatus: 'Selon le transporteur ({date}) : {stage}',
     courierPickup: 'À retirer au bureau du transporteur : {office}',
     courierStages: {
@@ -1196,6 +1198,8 @@ const ar: Strings = {
     total: 'المجموع',
     carrier: 'شركة النقل: {carrier}',
     tracking: 'رقم التتبع: {tracking}',
+    pickupOffice: 'يُستلم من المكتب: {name}',
+    openMap: 'الموقع على خرائط Google',
     courierStatus: 'حسب شركة التوصيل ({date}): {stage}',
     courierPickup: 'يُستلم من مكتب شركة التوصيل: {office}',
     courierStages: {
@@ -2082,6 +2086,8 @@ const en: Strings = {
     total: 'Total',
     carrier: 'Carrier: {carrier}',
     tracking: 'Tracking: {tracking}',
+    pickupOffice: 'Collect at the office: {name}',
+    openMap: 'Directions on Google Maps',
     courierStatus: 'According to the courier ({date}): {stage}',
     courierPickup: 'Collect at the courier office: {office}',
     courierStages: {

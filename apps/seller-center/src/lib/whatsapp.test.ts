@@ -74,7 +74,30 @@ test('each step has its own message; closed orders have none', () => {
   const shipped = at('SHIPPED', {
     shipment: { method: 'SELLER_ARRANGED', carrier: 'Yalidine', trackingReference: 'YAL123' },
   });
-  assert.match(shipped, /expédiée avec Yalidine, numéro de suivi : YAL123/);
+  assert.ok(shipped.includes('votre commande est expédiée 🚚'));
+  assert.ok(shipped.includes('📦 Transporteur : Yalidine\n🔎 Numéro de suivi : *YAL123*'));
+  assert.ok(shipped.includes('🏠 Livraison à : Bab Ezzouar, Alger'));
+  // Collected at an office: the office's name, address and Google Maps link.
+  const desk = stepMessage(
+    {
+      ...order,
+      status: 'SHIPPED',
+      shipment: null,
+      snapshot: {
+        ...order.snapshot,
+        deliveryRate: { ...order.snapshot.deliveryRate, mode: 'STOP_DESK' },
+      },
+      pickupOffice: {
+        name: 'Yalidine Bab Ezzouar',
+        address: 'Cité 5 Juillet',
+        mapsUrl: 'https://maps.app.goo.gl/abc',
+      },
+    } as SellerOrder,
+    'ar',
+  );
+  assert.ok(desk?.includes('🏢 *الاستلام من المكتب:* Yalidine Bab Ezzouar'));
+  assert.ok(desk?.includes('📍 العنوان: Cité 5 Juillet'));
+  assert.ok(desk?.includes('https://maps.app.goo.gl/abc'));
   assert.match(at('DELIVERY_REPORTED'), /confirmer la réception/);
   assert.match(at('DELIVERY_FAILED'), /Quand êtes-vous disponible/);
   assert.match(

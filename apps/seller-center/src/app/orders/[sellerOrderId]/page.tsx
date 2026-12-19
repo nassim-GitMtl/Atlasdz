@@ -19,7 +19,9 @@ import {
   listOrderNotes,
   listStopDesks,
   getSellerCarriers,
+  listShippingOffices,
 } from '@/lib/api';
+import { chooseOfficeAction } from '@/app/orders/actions';
 import { OrderParcel } from '@/components/courier-forms';
 import { carrierName } from '@/lib/courier-copy';
 import { whatsappLink } from '@/lib/whatsapp';
@@ -71,6 +73,15 @@ export default async function OrderDetail({
     // The couriers to pick from at acceptance (owner, 2026-12-12); optional.
     getSellerCarriers(token).catch(() => null),
   ]);
+  // The shop's offices, for an order collected at an office (owner, 2026-12-19).
+  const pickupOrder =
+    result.order?.snapshot.deliveryRate?.mode === 'STOP_DESK' &&
+    ['ACCEPTED', 'PREPARING', 'SHIPPED', 'DELIVERY_FAILED'].includes(result.order.status);
+  const offices = pickupOrder
+    ? await listShippingOffices(token)
+        .then((data) => data.items)
+        .catch(() => null)
+    : null;
   const parcelAccount = couriers?.find((account) => account.provider === parcel?.provider);
   // Courier offices are read only when needed: the customer chose stop desk at checkout, or the
   // seller asks (the customer prefers it on the phone); open live orders without a parcel.
@@ -273,6 +284,75 @@ export default async function OrderDetail({
             </div>
           )}
           {notes && <OrderNotes sellerOrderId={sellerOrderId} notes={notes} locale={locale} />}
+          {(pickupOrder || result.order.pickupOffice) && (
+            <section id="order-office" className="delivery-contact-summary">
+              <h2>{lang(locale, 'Bureau de retrait', 'مكتب الاستلام', 'Pickup office')}</h2>
+              {result.order.pickupOffice ? (
+                <p>
+                  <strong>{result.order.pickupOffice.name}</strong>
+                  {result.order.pickupOffice.address && ` · ${result.order.pickupOffice.address}`}
+                  {result.order.pickupOffice.mapsUrl && (
+                    <>
+                      {' · '}
+                      <a
+                        href={result.order.pickupOffice.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Google Maps
+                      </a>
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p>
+                  {lang(
+                    locale,
+                    'Choisissez le bureau où le client retirera son colis : il le verra avec le lien Google Maps, et il sera dans le message WhatsApp d’expédition.',
+                    'اختر المكتب الذي سيستلم منه الزبون طرده: سيراه مع رابط خرائط Google، وسيكون في رسالة واتساب الإرسال.',
+                    'Pick the office where the customer collects the parcel: they see it with its Google Maps link, and it is in the WhatsApp shipping message.',
+                  )}
+                </p>
+              )}
+              {pickupOrder && offices && offices.length > 0 && (
+                <form action={chooseOfficeAction} className="admin-inline">
+                  <input type="hidden" name="sellerOrderId" value={result.order.id} />
+                  <select
+                    name="officeId"
+                    required
+                    defaultValue=""
+                    aria-label={lang(locale, 'Bureau', 'المكتب', 'Office')}
+                  >
+                    <option value="" disabled>
+                      {lang(locale, 'Choisir un bureau…', 'اختر مكتبًا…', 'Pick an office…')}
+                    </option>
+                    {offices.map((office) => (
+                      <option key={office.id} value={office.id}>
+                        {office.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="button secondary small" type="submit">
+                    {result.order.pickupOffice
+                      ? lang(locale, 'Changer', 'تغيير', 'Change')
+                      : lang(locale, 'Choisir', 'اختيار', 'Choose')}
+                  </button>
+                </form>
+              )}
+              {pickupOrder && offices && offices.length === 0 && (
+                <p>
+                  <Link href={href('/delivery', locale)}>
+                    {lang(
+                      locale,
+                      'Ajoutez vos bureaux d’expédition (Livraison)',
+                      'أضف مكاتب الشحن (التوصيل)',
+                      'Add your shipping offices (Delivery)',
+                    )}
+                  </Link>
+                </p>
+              )}
+            </section>
+          )}
           <section id="order-customer" className="delivery-contact-summary">
             <h2>{t.deliveryContact}</h2>
             <p>{t.contactHint}</p>

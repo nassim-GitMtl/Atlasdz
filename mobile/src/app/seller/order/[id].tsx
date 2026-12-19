@@ -35,7 +35,13 @@ import { deliverySlip } from '@/lib/seller-tools';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { colors } from '@/lib/theme';
-import type { CarrierChoice, CustomerSignal, SellerCarriers, SellerOrder } from '@/lib/types';
+import type {
+  CarrierChoice,
+  CustomerSignal,
+  SellerCarriers,
+  SellerOrder,
+  ShippingOffice,
+} from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
@@ -181,6 +187,28 @@ export default function SellerOrderScreen() {
   }
 
   const data = order.data;
+  // The office a pickup order goes to (owner, 2026-12-19): picked from the shop's offices.
+  const pickupOpen =
+    data?.snapshot.deliveryRate?.mode === 'STOP_DESK' &&
+    ['ACCEPTED', 'PREPARING', 'SHIPPED', 'DELIVERY_FAILED'].includes(data.status);
+  const offices = useRequest(pickupOpen ? 'seller-offices' : null, () =>
+    session.request<{ items: ShippingOffice[] }>('/api/v1/seller/shipping-offices'),
+  );
+  async function chooseOffice(officeId: string) {
+    if (!data) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await session.request(`/api/v1/seller/orders/${data.id}/office`, { body: { officeId } });
+    } catch (error) {
+      setFailure(errorCode(error));
+    } finally {
+      setBusy(false);
+      await order.reload();
+    }
+  }
+  const officeWords = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
   const next = data ? nextSellerAction(data.status) : null;
   const contact = data?.deliveryContact;
   const destination = data?.snapshot.deliveryRate?.destination;
@@ -268,6 +296,53 @@ export default function SellerOrderScreen() {
               />
             ) : null}
           </Card>
+          {data && (pickupOpen || data.pickupOffice) ? (
+            <Card>
+              <Text style={text.muted}>
+                {officeWords('Bureau de retrait', 'مكتب الاستلام', 'Pickup office')}
+              </Text>
+              {data.pickupOffice ? (
+                <>
+                  <Text style={text.heading}>{data.pickupOffice.name}</Text>
+                  {data.pickupOffice.address ? (
+                    <Text style={text.body}>{data.pickupOffice.address}</Text>
+                  ) : null}
+                </>
+              ) : (
+                <Text style={text.body}>
+                  {officeWords(
+                    'Choisissez le bureau où le client retirera son colis : il le verra avec le lien Google Maps, et il sera dans le message WhatsApp d’expédition.',
+                    'اختر المكتب الذي سيستلم منه الزبون طرده: سيراه مع رابط خرائط Google، وسيكون في رسالة واتساب الإرسال.',
+                    'Pick the office where the customer collects the parcel: they see it with its Google Maps link, and it is in the WhatsApp shipping message.',
+                  )}
+                </Text>
+              )}
+              {pickupOpen
+                ? (offices.data?.items ?? [])
+                    .filter((office) => office.name !== data.pickupOffice?.name)
+                    .map((office) => (
+                      <Button
+                        key={office.id}
+                        label={office.name}
+                        variant="secondary"
+                        busy={busy}
+                        onPress={() => void chooseOffice(office.id)}
+                      />
+                    ))
+                : null}
+              {pickupOpen && offices.data && offices.data.items.length === 0 ? (
+                <Button
+                  label={officeWords(
+                    'Ajouter mes bureaux d’expédition',
+                    'إضافة مكاتب الشحن',
+                    'Add my shipping offices',
+                  )}
+                  variant="secondary"
+                  onPress={() => router.push('/seller/offices')}
+                />
+              ) : null}
+            </Card>
+          ) : null}
           {contact ? (
             <Card>
               <Text style={text.muted}>{t.seller.customer}</Text>

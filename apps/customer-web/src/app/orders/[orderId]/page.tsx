@@ -258,7 +258,45 @@ export default async function OrderDetail({
                       </strong>
                     </p>
                   )}
-                  {seller.courierPickup && (
+                  {seller.pickupOffice && (
+                    // The office the shop chose, with its map (owner, 2026-12-19).
+                    <p className="courier-pickup">
+                      {lang(
+                        locale,
+                        'À retirer au bureau',
+                        'يُستلم من المكتب',
+                        'Collect at the office',
+                      )}
+                      {lang(locale, ' : ', ' : ', ': ')}
+                      <strong>
+                        <bdi>{seller.pickupOffice.name}</bdi>
+                      </strong>
+                      {seller.pickupOffice.address && (
+                        <>
+                          {' — '}
+                          <bdi>{seller.pickupOffice.address}</bdi>
+                        </>
+                      )}
+                      {seller.pickupOffice.mapsUrl && (
+                        <>
+                          {' · '}
+                          <a
+                            href={seller.pickupOffice.mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {lang(
+                              locale,
+                              'Itinéraire Google Maps',
+                              'الموقع على خرائط Google',
+                              'Directions on Google Maps',
+                            )}
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {seller.courierPickup && !seller.pickupOffice && (
                     // Stop desk: the seller chose this office with the customer's agreement.
                     <p className="courier-pickup">
                       {lang(

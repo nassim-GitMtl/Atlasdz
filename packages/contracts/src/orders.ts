@@ -340,8 +340,59 @@ export const SellerOrderHistorySchema = z
     reason: z.string().min(1).max(80),
   })
   .strict();
+const MAPS_HOSTS = new Set([
+  'maps.app.goo.gl',
+  'goo.gl',
+  'maps.google.com',
+  'www.google.com',
+  'google.com',
+  'maps.google.dz',
+  'www.google.dz',
+  'google.dz',
+]);
+/** A Google Maps link (https; short maps.app.goo.gl links included), nothing else. */
+export function isGoogleMapsUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  if (!MAPS_HOSTS.has(url.hostname)) return false;
+  if (url.hostname === 'maps.app.goo.gl' || url.hostname.startsWith('maps.google.')) return true;
+  return url.pathname.startsWith('/maps');
+}
+const officeName = z.string().trim().min(2).max(120);
+const officeAddress = z.string().trim().min(2).max(300);
+const officeMapsUrl = z.string().trim().max(500).refine(isGoogleMapsUrl, 'A Google Maps link');
+/** A shop's courier office (owner, 2026-12-19): where clients collect their parcels. */
+export const ShippingOfficeInputSchema = z
+  .object({
+    name: officeName,
+    address: officeAddress.optional(),
+    mapsUrl: officeMapsUrl.optional(),
+  })
+  .strict();
+export type ShippingOfficeInput = z.infer<typeof ShippingOfficeInputSchema>;
+export const ShippingOfficeSchema = z
+  .object({
+    id: UuidSchema,
+    name: z.string(),
+    address: z.string().nullable(),
+    mapsUrl: z.string().nullable(),
+  })
+  .strict();
+export type ShippingOffice = z.infer<typeof ShippingOfficeSchema>;
+/** The office chosen for one order, as copied when the shop picked it. */
+export const SellerOrderOfficeSchema = z
+  .object({ name: z.string(), address: z.string().nullable(), mapsUrl: z.string().nullable() })
+  .strict();
+export const ChooseOrderOfficeInputSchema = z.object({ officeId: UuidSchema }).strict();
 export const SellerOrderSchema = z
   .object({
+    /** The courier office the shop chose for a pickup order (owner, 2026-12-19). */
+    pickupOffice: SellerOrderOfficeSchema.optional(),
     id: UuidSchema,
     /**
      * Orders placed under the client-confirmation rule (2026-12-12): when the client confirmed

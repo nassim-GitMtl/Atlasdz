@@ -98,6 +98,17 @@ function Navigator() {
                 }}
               />
               <Stack.Screen
+                name="seller/offices"
+                options={{
+                  title:
+                    locale === 'ar'
+                      ? 'مكاتب الشحن'
+                      : locale === 'en'
+                        ? 'Shipping offices'
+                        : 'Bureaux d’expédition',
+                }}
+              />
+              <Stack.Screen
                 name="seller/whatsapp"
                 options={{
                   title:
