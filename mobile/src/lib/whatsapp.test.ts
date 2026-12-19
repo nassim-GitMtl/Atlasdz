@@ -12,26 +12,52 @@ test('Algerian mobile numbers become WhatsApp numbers; others are refused', () =
 });
 
 const order = {
+  status: 'AWAITING_SELLER',
+  shipment: null,
   snapshot: {
     sellerName: 'Boutique Amina',
     totalMinor: 1350000,
     items: [
-      { title: { fr: 'Friteuse 5 L', ar: 'مقلاة 5 ل' }, variantLabel: 'Noir', quantity: 1 },
-      { title: { fr: 'Bol', ar: 'وعاء' }, variantLabel: null, quantity: 2 },
+      {
+        productId: '11111111-1111-4111-8111-111111111111',
+        title: { fr: 'Friteuse 5 L', ar: 'مقلاة 5 ل' },
+        variantLabel: 'Noir',
+        quantity: 1,
+      },
+      {
+        productId: '22222222-2222-4222-8222-222222222222',
+        title: { fr: 'Bol', ar: 'وعاء' },
+        variantLabel: null,
+        quantity: 2,
+      },
     ],
-    deliveryRate: { destination: { name: { fr: 'Bab Ezzouar', ar: 'باب الزوار' } } },
+    deliveryRate: {
+      destination: {
+        name: { fr: 'Bab Ezzouar', ar: 'باب الزوار' },
+        wilaya: { name: { fr: 'Alger', ar: 'الجزائر' } },
+      },
+    },
   },
   deliveryContact: { recipientName: 'Karim', phone: '0555123456' },
+  productLinks: [{ productId: '11111111-1111-4111-8111-111111111111', slug: 'friteuse-5-l' }],
 } as unknown as SellerOrder;
 
-test('the message states items, amount on delivery and destination, in French or Arabic', () => {
-  const fr = confirmationMessage(order, 'fr');
-  assert.match(fr, /Bonjour Karim, c’est Boutique Amina/);
-  assert.match(fr, /Friteuse 5 L \(Noir\) × 1, Bol × 2/);
-  assert.match(fr, /13\s500 DA, livraison à Bab Ezzouar/);
-  const ar = confirmationMessage(order, 'ar');
-  assert.match(ar, /مقلاة 5 ل/);
-  assert.match(ar, /التوصيل إلى باب الزوار/);
+test('the message names the shop, each product with its link, the amount and the place', () => {
+  const site = 'https://atlas.example';
+  const fr = confirmationMessage(order, 'fr', site);
+  const has = (message: string, part: string) => assert.ok(message.includes(part), part);
+  assert.ok(fr.startsWith('Bonjour Karim 👋'));
+  has(fr, 'C’est *Boutique Amina* sur Atlas DZ');
+  has(fr, '• Friteuse 5 L (Noir) × 1\nhttps://atlas.example/product/friteuse-5-l\n• Bol × 2\n');
+  assert.match(fr, /\*13\s500 DA\* \(livraison comprise\)/u);
+  has(fr, '📍 Livraison à : Bab Ezzouar, Alger');
+  has(fr, 'répondez simplement *OUI*');
+  const ar = confirmationMessage(order, 'ar', site);
+  has(ar, 'معك *Boutique Amina*');
+  has(ar, '• مقلاة 5 ل (Noir) × 1\nhttps://atlas.example/product/friteuse-5-l?lang=ar');
+  has(ar, '📍 التوصيل إلى: باب الزوار، الجزائر');
+  has(ar, '*نعم*');
+  assert.ok(!confirmationMessage(order, 'fr').includes('https:'));
 });
 
 test('the link opens WhatsApp on the buyer with the message, or is absent without a phone', () => {

@@ -27,6 +27,7 @@ import {
 } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { SHOP_URL } from '@/lib/config';
 import { whatsappLink } from '@/lib/whatsapp';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 import { statusTone } from '@/lib/order-status';
@@ -272,9 +273,15 @@ export default function SellerOrderScreen() {
               <Text style={text.muted}>{t.seller.customer}</Text>
               <Text style={text.heading}>{contact.recipientName}</Text>
               <Text style={text.body}>
-                {contact.addressLine}, {contact.city}
-                {destination ? ` — ${localized(destination.name, locale)}` : ''}
-                {destination?.wilaya ? `, ${localized(destination.wilaya.name, locale)}` : ''}
+                {/* Only the parts the client gave (no « , — » when the street is empty). */}
+                {[
+                  contact.addressLine?.trim(),
+                  contact.city?.trim(),
+                  destination ? localized(destination.name, locale) : '',
+                  destination?.wilaya ? localized(destination.wilaya.name, locale) : '',
+                ]
+                  .filter((part, index, all) => part && all.indexOf(part) === index)
+                  .join(', ')}
               </Text>
               {contact.note ? (
                 <Text style={text.muted}>
@@ -289,7 +296,7 @@ export default function SellerOrderScreen() {
               {data
                 ? (['fr', 'ar'] as const).map((language) => {
                     // The seller's own WhatsApp, with the step's message they edit and send.
-                    const link = whatsappLink(data, language);
+                    const link = whatsappLink(data, language, SHOP_URL);
                     const confirm = data.status === 'AWAITING_SELLER';
                     return link ? (
                       <Button

@@ -160,6 +160,7 @@ export default async function OrderDetail({
                 locale={locale}
                 shipDefaults={shipDefaults}
                 carriers={carriers}
+                site={process.env['CUSTOMER_WEB_ORIGIN'] ?? ''}
               />
             )}
             {['ACCEPTED', 'PREPARING'].includes(result.order.status) &&
@@ -312,7 +313,13 @@ export default async function OrderDetail({
                 // The seller's own WhatsApp: the step's message, edited and sent by the seller.
                 <p className="whatsapp-confirm">
                   {(['fr', 'ar'] as const).map((language) => {
-                    const link = result.order ? whatsappLink(result.order, language) : null;
+                    const link = result.order
+                      ? whatsappLink(
+                          result.order,
+                          language,
+                          process.env['CUSTOMER_WEB_ORIGIN'] ?? '',
+                        )
+                      : null;
                     const confirm = result.order?.status === 'AWAITING_SELLER';
                     // Short labels side by side (approved 2026-12-17); the title says what they do.
                     const words: readonly [string, string, string] =

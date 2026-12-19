@@ -11,34 +11,97 @@ export function whatsappNumber(raw: string): string | null {
 const amount = (minor: number) =>
   new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 2 }).format(minor / 100);
 
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** The item's product page on the shop website, in the message's language; null without one. */
+function productLink(
+  order: SellerOrder,
+  productId: string,
+  locale: 'fr' | 'ar',
+  site: string,
+): string | null {
+  const slug = order.productLinks?.find((link) => link.productId === productId)?.slug;
+  const origin = site.replace(/\/+$/, '');
+  if (!/^https?:\/\//.test(origin) || !slug || !SLUG.test(slug)) return null;
+  return `${origin}/product/${slug}${locale === 'ar' ? '?lang=ar' : ''}`;
+}
+
 /**
  * A confirmation message the seller sends from their own WhatsApp (prefilled, editable before
- * sending): the items, the amount to pay on delivery and where it is delivered.
+ * sending; owner, 2026-12-19: shop name, products with their link, amount and place). `site` is
+ * the shop website's origin, for the product links (no links without it).
  */
-export function confirmationMessage(order: SellerOrder, locale: 'fr' | 'ar'): string {
-  const name = order.deliveryContact?.recipientName ?? '';
-  const items = order.snapshot.items
-    .map((item) => {
-      const title = locale === 'ar' ? item.title.ar : item.title.fr;
-      return `${title}${item.variantLabel ? ` (${item.variantLabel})` : ''} × ${item.quantity}`;
-    })
-    .join(', ')
-    .slice(0, 300);
+export function confirmationMessage(order: SellerOrder, locale: 'fr' | 'ar', site = ''): string {
+  const ar = locale === 'ar';
+  const name = order.deliveryContact?.recipientName?.trim() ?? '';
+  const shop = order.snapshot.sellerName;
+  const shown = order.snapshot.items.slice(0, 5);
+  const items = shown.map((item) => {
+    const title = (ar ? item.title.ar : item.title.fr).slice(0, 120);
+    const link = productLink(order, item.productId, locale, site);
+    const option = item.variantLabel ? ` (${item.variantLabel})` : '';
+    return `• ${title}${option} × ${item.quantity}${link ? `\n${link}` : ''}`;
+  });
+  const more = order.snapshot.items.length - shown.length;
+  if (more > 0) items.push(ar ? `• + ${more} منتجات أخرى` : `• + ${more} autre(s) article(s)`);
   const rate = order.snapshot.deliveryRate;
-  const place = rate ? (locale === 'ar' ? rate.destination.name.ar : rate.destination.name.fr) : '';
+  const names = rate ? [rate.destination.name, rate.destination.wilaya?.name] : [];
+  const place = [
+    ...new Set(names.flatMap((label) => (label ? [ar ? label.ar : label.fr] : []))),
+  ].join(ar ? '، ' : ', ');
   const stopDesk = rate?.mode === 'STOP_DESK';
   const total = amount(order.snapshot.totalMinor);
-  const shop = order.snapshot.sellerName;
-  return locale === 'ar'
-    ? `السلام عليكم ${name}، معك ${shop} (أطلس دي زد). طلبت: ${items}. المبلغ الواجب دفعه عند الاستلام: ${total} دج، ${stopDesk ? `الاستلام من مكتب شركة التوصيل (${place})` : `التوصيل إلى ${place}`}. هل تؤكد طلبك بالرد بـ «نعم»؟ شكرًا.`
-    : `Bonjour ${name}, c’est ${shop} (Atlas DZ). Vous avez commandé : ${items}. À payer à la livraison : ${total} DA, ${stopDesk ? `retrait au bureau du transporteur (${place})` : `livraison à ${place}`}. Pouvez-vous confirmer votre commande en répondant « OUI » ? Merci.`;
+  const lines = ar
+    ? [
+        `السلام عليكم${name ? ` ${name}` : ''} 👋`,
+        '',
+        `معك *${shop}* على أطلس دي زد. شكرًا على طلبك!`,
+        '',
+        '🛍️ *طلبك:*',
+        ...items,
+        '',
+        `💰 المبلغ عند الاستلام: *${total} دج* (التوصيل مشمول)`,
+        place
+          ? stopDesk
+            ? `📍 الاستلام من مكتب شركة التوصيل: ${place}`
+            : `📍 التوصيل إلى: ${place}`
+          : null,
+        '',
+        'لتأكيد طلبك، يكفي الرد بـ *نعم* ✅',
+        'لإلغائه، رُدّ بـ *لا*.',
+        '',
+        'شكرًا على ثقتك 🙏',
+        shop,
+      ]
+    : [
+        `Bonjour${name ? ` ${name}` : ''} 👋`,
+        '',
+        `C’est *${shop}* sur Atlas DZ. Merci pour votre commande !`,
+        '',
+        '🛍️ *Votre commande :*',
+        ...items,
+        '',
+        `💰 À payer à la livraison : *${total} DA* (livraison comprise)`,
+        place
+          ? stopDesk
+            ? `📍 Retrait au bureau du transporteur : ${place}`
+            : `📍 Livraison à : ${place}`
+          : null,
+        '',
+        'Pour confirmer, répondez simplement *OUI* ✅',
+        'Pour annuler, répondez *NON*.',
+        '',
+        'Merci pour votre confiance 🙏',
+        shop,
+      ];
+  return lines.filter((line) => line !== null).join('\n');
 }
 
 /**
  * The message for the order's current step (owner, 2026-12-11: « Prévenir le client sur
  * WhatsApp » at each step). Null when there is nothing to tell the customer.
  */
-export function stepMessage(order: SellerOrder, locale: 'fr' | 'ar'): string | null {
+export function stepMessage(order: SellerOrder, locale: 'fr' | 'ar', site = ''): string | null {
   const ar = locale === 'ar';
   const name = order.deliveryContact?.recipientName ?? '';
   const shop = order.snapshot.sellerName;
@@ -51,7 +114,7 @@ export function stepMessage(order: SellerOrder, locale: 'fr' | 'ar'): string | n
     : `À payer à la livraison : ${total} DA.`;
   switch (order.status) {
     case 'AWAITING_SELLER':
-      return confirmationMessage(order, locale);
+      return confirmationMessage(order, locale, site);
     case 'ACCEPTED':
     case 'PREPARING':
       return ar
@@ -87,9 +150,9 @@ export function stepMessage(order: SellerOrder, locale: 'fr' | 'ar'): string | n
 }
 
 /** Opens WhatsApp on the buyer's number with the step's message; null without phone or message. */
-export function whatsappLink(order: SellerOrder, locale: 'fr' | 'ar'): string | null {
+export function whatsappLink(order: SellerOrder, locale: 'fr' | 'ar', site = ''): string | null {
   const phone = order.deliveryContact ? whatsappNumber(order.deliveryContact.phone) : null;
-  const message = stepMessage(order, locale);
+  const message = stepMessage(order, locale, site);
   return phone === null || message === null
     ? null
     : `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;

@@ -25,9 +25,12 @@ export function ProcessOrderForm({
   locale,
   shipDefaults,
   carriers,
+  site = '',
 }: {
   readonly order: SellerOrder;
   readonly locale: Locale;
+  /** The shop website's origin, for the product links in the WhatsApp message. */
+  readonly site?: string;
   /** From the courier parcel, when one was created: the seller only confirms. */
   readonly shipDefaults?:
     { readonly carrier: string; readonly trackingReference: string } | undefined;
@@ -45,7 +48,7 @@ export function ProcessOrderForm({
     order.customerConfirmation !== undefined &&
     (!order.customerConfirmation.shopConfirmedAt || order.customerConfirmation.disowned);
   if (waiting && order.customerConfirmation)
-    return <CustomerConfirmation order={order} locale={locale} />;
+    return <CustomerConfirmation order={order} locale={locale} site={site} />;
   return (
     <form action={action} className="order-reject-form">
       <input name="sellerOrderId" type="hidden" value={order.id} />
@@ -139,9 +142,11 @@ export function ProcessOrderForm({
 function CustomerConfirmation({
   order,
   locale,
+  site,
 }: {
   readonly order: SellerOrder;
   readonly locale: Locale;
+  readonly site: string;
 }) {
   const [state, action, pending] = useActionState(customerConfirmedAction, {});
   const [noteState, noteAction, notePending] = useActionState(addOrderNoteAction, {});
@@ -211,7 +216,7 @@ function CustomerConfirmation({
           </a>
         )}
         {(['fr', 'ar'] as const).map((language) => {
-          const link = whatsappLink(order, language);
+          const link = whatsappLink(order, language, site);
           return (
             link && (
               <a

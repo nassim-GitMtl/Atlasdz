@@ -372,6 +372,18 @@ export const SellerOrderSchema = z
       .array(z.string().regex(/^213([5-7][0-9]{8}|[2-4][0-9]{7})$/))
       .max(2)
       .optional(),
+    /**
+     * The product pages of the order's items now (not part of the snapshot), for the links in
+     * the shop's WhatsApp confirmation (owner, 2026-12-19).
+     */
+    productLinks: z
+      .array(
+        z
+          .object({ productId: UuidSchema, slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/) })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
     /** The shop's own WhatsApp now (not part of the order snapshot), for the customer. */
     sellerWhatsapp: z
       .string()

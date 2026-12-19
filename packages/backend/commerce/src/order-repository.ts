@@ -173,6 +173,11 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
   || COALESCE((SELECT jsonb_build_object('sellerPhones',
       to_jsonb(array_remove(ARRAY[ps.phone_1, ps.phone_2], NULL)))
     FROM sellers.sellers ps WHERE ps.id=so.seller_id AND ps.phone_1 IS NOT NULL),'{}'::jsonb)
+  -- The items' product pages, for the links in the shop's WhatsApp message (owner, 2026-12-19).
+  || COALESCE((SELECT jsonb_build_object('productLinks',
+      jsonb_agg(jsonb_build_object('productId',lp.id,'slug',lp.slug) ORDER BY lp.id))
+    FROM catalog.products lp WHERE lp.id IN (SELECT (li->>'productId')::uuid
+      FROM jsonb_array_elements(so.snapshot->'items') li) HAVING count(*) > 0),'{}'::jsonb)
   -- The shop's own WhatsApp, for the customer to write to (owner, 2026-12-11).
   || COALESCE((SELECT jsonb_build_object('sellerWhatsapp',ws.whatsapp_phone) FROM sellers.sellers ws
     WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb))`;
