@@ -7,6 +7,7 @@ import { TabIcon } from '@/components/tab-icon';
 import { useCart } from '@/lib/cart';
 import { fontFor } from '@/lib/fonts';
 import { useI18n } from '@/lib/i18n';
+import { HidingTabBar } from '@/lib/tab-bar-scroll';
 import { colors, tabBarStyle } from '@/lib/theme';
 
 export default function ShopTabs() {
@@ -15,6 +16,7 @@ export default function ShopTabs() {
   const cart = useCart();
   return (
     <Tabs
+      tabBar={(props) => <HidingTabBar {...props} />}
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,

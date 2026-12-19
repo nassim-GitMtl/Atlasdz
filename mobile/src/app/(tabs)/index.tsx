@@ -1,9 +1,9 @@
 import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  FlatList,
+  Animated,
   Image,
   Pressable,
   RefreshControl,
@@ -28,6 +28,7 @@ import type { SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { onListScroll } from '@/lib/tab-bar-scroll';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { NotificationBell } from '@/components/notification-center';
 import { say } from '@/lib/notification-copy';
@@ -117,6 +118,18 @@ export default function HomeScreen() {
   const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
   // « Près de chez vous » (owner, 2026-12-19): from the commune kept on the phone or account.
   const [picking, setPicking] = useState(false);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+        listener: (event: { nativeEvent: { contentOffset: { y: number } } }) =>
+          onListScroll(event.nativeEvent.contentOffset.y),
+      }),
+    [scrollY],
+  );
+  const [brandH, setBrandH] = useState(0);
+  const [searchH, setSearchH] = useState(0);
   const home = library.delivery?.destinationId ?? null;
   const places = usePlaces();
   const homeName = (() => {
@@ -160,10 +173,20 @@ export default function HomeScreen() {
     },
   ];
 
-  const header = (
-    <View style={styles.header}>
+  // Amazon-style top: the logo row scrolls away, the search field stays
+  // pinned under the clock (owner, 2026-12-19).
+  const lift = scrollY.interpolate({
+    inputRange: [-400, 0, Math.max(brandH + 12, 1)],
+    outputRange: [400, 0, -(brandH + 12)],
+    extrapolate: 'clamp',
+  });
+  const pinned = (
+    <Animated.View style={[styles.pinned, { transform: [{ translateY: lift }] }]}>
       <View style={[styles.navy, { paddingTop: 8 }]}>
-        <View style={styles.topBar}>
+        <View
+          style={styles.topBar}
+          onLayout={(event) => setBrandH(event.nativeEvent.layout.height)}
+        >
           <View
             style={styles.brand}
             accessible
@@ -176,7 +199,10 @@ export default function HomeScreen() {
           {/* The bell replaces the language switch, now in Account (owner, 2026-12-18). */}
           <HeaderActions bell={<NotificationBell />} />
         </View>
-        <View style={styles.search}>
+        <View
+          style={styles.search}
+          onLayout={(event) => setSearchH(event.nativeEvent.layout.height)}
+        >
           <TextInput
             accessibilityLabel={t.home.search}
             placeholder={t.home.search}
@@ -212,6 +238,12 @@ export default function HomeScreen() {
         </View>
         <SearchSuggestions text={draft} visible={draft.trim() !== query} />
       </View>
+    </Animated.View>
+  );
+
+  const header = (
+    <View style={styles.header}>
+      <View style={{ height: 8 + brandH + 12 + searchH + 12, backgroundColor: colors.navy }} />
       {categories.length > 0 ? (
         // Categories bar (approved 2026-12-10), on the navy sub-bar like the website.
         <View style={styles.navySub}>
@@ -434,46 +466,52 @@ export default function HomeScreen() {
     <View style={styles.screen}>
       {/* Navy strip under the clock: the status bar stays readable while the page scrolls. */}
       <View style={{ height: insets.top, backgroundColor: colors.navy }} />
-      <FlatList
-        style={styles.list}
-        contentContainerStyle={styles.content}
-        columnWrapperStyle={styles.row}
-        data={products}
-        keyExtractor={(product) => product.id}
-        numColumns={2}
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          shown.data ? (
-            <View style={styles.pad}>
-              <Empty icon="search-outline" text={t.home.empty} />
-            </View>
-          ) : undefined
-        }
-        renderItem={({ item }) => <ProductCard product={item} />}
-        onEndReached={() => void shown.loadMore()}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          shown.hasMore ? (
-            <View style={styles.pad}>
-              <Button
-                label={t.home.more}
-                variant="secondary"
-                busy={shown.loadingMore}
-                onPress={() => void shown.loadMore()}
-              />
-            </View>
-          ) : undefined
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={shown.loading && !!shown.data}
-            onRefresh={() => {
-              void shown.reload();
-              void recent.reload();
-            }}
-          />
-        }
-      />
+      <View style={styles.clip}>
+        <Animated.FlatList
+          style={styles.list}
+          contentContainerStyle={[styles.content, { paddingBottom: 40 + 66 + insets.bottom }]}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          columnWrapperStyle={styles.row}
+          data={products}
+          keyExtractor={(product) => product.id}
+          numColumns={2}
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            shown.data ? (
+              <View style={styles.pad}>
+                <Empty icon="search-outline" text={t.home.empty} />
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item }) => <ProductCard product={item} />}
+          onEndReached={() => void shown.loadMore()}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            shown.hasMore ? (
+              <View style={styles.pad}>
+                <Button
+                  label={t.home.more}
+                  variant="secondary"
+                  busy={shown.loadingMore}
+                  onPress={() => void shown.loadMore()}
+                />
+              </View>
+            ) : undefined
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={shown.loading && !!shown.data}
+              progressViewOffset={8 + brandH + 12 + searchH + 12}
+              onRefresh={() => {
+                void shown.reload();
+                void recent.reload();
+              }}
+            />
+          }
+        />
+        {pinned}
+      </View>
     </View>
   );
 }
@@ -500,6 +538,8 @@ const styles = StyleSheet.create({
   clearFilters: { color: colors.primary, textDecorationLine: 'underline', paddingVertical: 6 },
   screen: { flex: 1, backgroundColor: colors.page },
   list: { flex: 1, backgroundColor: colors.page },
+  clip: { flex: 1, overflow: 'hidden' },
+  pinned: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 },
   content: { gap: 14, paddingBottom: 40 },
   row: { gap: 12, paddingHorizontal: gap },
   pad: { paddingHorizontal: gap },
