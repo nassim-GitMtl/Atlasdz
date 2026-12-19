@@ -3606,6 +3606,18 @@ dd.checkout-summary__total {
 .site-header .header-sub a:hover {
   text-decoration: underline;
 }
+/* White panels opened from the dark header keep dark text (the header's white links made the
+   category names and notification titles invisible, 2026-12-18). */
+.site-header .category-menu__panel a,
+.site-header .bell-panel a,
+.site-header .bell-panel button {
+  color: var(--ink);
+  text-decoration: none;
+}
+.site-header .category-menu__panel .category-menu__all,
+.site-header .bell-panel .bell-panel__all {
+  color: var(--blue);
+}
 .site-header .service-nav .sell-link {
   color: #ffd27a;
   font-weight: 700;
