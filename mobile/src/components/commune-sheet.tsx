@@ -60,9 +60,24 @@ export function CommuneSheet({
   const insets = useSafeAreaInsets();
   const library = useLibrary();
   const [auto, setAuto] = useState(false);
-  const [wilaya, setWilaya] = useState<Place | null>(null);
-  const [commune, setCommune] = useState<Place | null>(null);
+  // null = not touched yet: the pickers show the commune already chosen (owner, 2026-12-19).
+  const [picked, setPicked] = useState<{ wilaya: Place | null; commune: Place | null } | null>(
+    null,
+  );
   const { destinations, items, wilayas } = usePlaces();
+  const current = useMemo(() => {
+    const place = items.find((d) => d.id === library.delivery?.destinationId);
+    if (!place?.wilaya) return { wilaya: null, commune: null };
+    const wilayaId = place.wilaya.id;
+    return {
+      wilaya: wilayas.find((w) => w.id === wilayaId) ?? null,
+      commune: { id: place.id, label: localized(place.name, locale) },
+    };
+  }, [items, wilayas, library.delivery?.destinationId, locale]);
+  const wilaya = picked ? picked.wilaya : current.wilaya;
+  const commune = picked ? picked.commune : current.commune;
+  const setWilaya = (next: Place | null) => setPicked({ wilaya: next, commune: null });
+  const setCommune = (next: Place | null) => setPicked({ wilaya, commune: next });
 
   const needed = library.deliveryKnown && library.delivery === null;
   useEffect(() => {
@@ -85,6 +100,7 @@ export function CommuneSheet({
   );
   const close = () => {
     setAuto(false);
+    setPicked(null);
     onClose?.();
   };
   const save = () => {
@@ -134,10 +150,7 @@ export function CommuneSheet({
                 label={say(locale, ['Wilaya', 'الولاية', 'Wilaya'])}
                 value={wilaya}
                 places={wilayas}
-                onChange={(place) => {
-                  setWilaya(place);
-                  setCommune(null);
-                }}
+                onChange={setWilaya}
               />
               <PlacePicker
                 label={say(locale, ['Commune', 'البلدية', 'Commune'])}
