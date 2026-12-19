@@ -10,6 +10,7 @@ import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { afterSignIn } from '@/lib/navigation';
 import { type AppSpace, useSession } from '@/lib/session';
+import { say } from '@/lib/notification-copy';
 import { errorMessage } from '@/lib/strings';
 import { colors } from '@/lib/theme';
 
@@ -25,7 +26,7 @@ const ICON: Record<AppSpace, IconName> = {
  * Boutique, Ma boutique or Administration. Hidden for accounts with only one space.
  */
 export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -47,6 +48,13 @@ export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' 
     (space) => space === 'customer' || known.includes(space),
   );
   const ink = tone === 'dark' ? '#fff' : colors.ink;
+  // Short words in the pill (approved 2026-12-19); the sheet keeps the full names.
+  const short = (space: AppSpace) =>
+    space === 'seller_user'
+      ? say(locale, ['Vendeur', 'البائع', 'Seller'])
+      : space === 'staff'
+        ? say(locale, ['Admin', 'الإدارة', 'Admin'])
+        : say(locale, ['Boutique', 'المتجر', 'Shop']);
 
   async function go(space: AppSpace) {
     if (space === current) return setOpen(false);
@@ -81,7 +89,7 @@ export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' 
       >
         <Ionicons name={ICON[current]} size={16} color={ink} />
         <Text style={[styles.pillText, { color: ink }]} numberOfLines={1}>
-          {label(current)}
+          {short(current)}
         </Text>
         <Ionicons name="chevron-down" size={14} color={ink} />
       </Pressable>
