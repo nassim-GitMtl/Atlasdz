@@ -1312,10 +1312,10 @@ textarea:focus-visible {
     display: none;
   }
 }
-/* Product photo gallery: cover, then the seller's extra photos as thumbnails. */
+/* Product photo gallery: cover, then the seller's extra photos as thumbnails. It stays at the
+   top of the page instead of following the scroll (owner, 2026-12-18). */
 .product-gallery {
-  position: sticky;
-  top: 25px;
+  align-self: start;
   display: grid;
   gap: 10px;
   min-width: 0;
