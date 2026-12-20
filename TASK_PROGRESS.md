@@ -349,4 +349,4 @@ may cancel until « Acheté »; stages TO_BUY → BOUGHT → ARRIVED, then the n
 - [x] PO2 Seller Center: offer deposit field, Précommandes page (À accepter / Liste / Arrivés)
 - [x] PO3 Shop website: product page deposit, order timeline
 - [x] PO4 App: order timeline and deposit
-- [ ] PO5 Deploy test copy
+- [x] PO5 Deploy test copy
