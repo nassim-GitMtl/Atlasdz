@@ -138,6 +138,13 @@ export function ReviewItem({
         </View>
       </View>
       <View style={styles.badges}>
+        {/* Initials and wilaya of the order (owner, 2026-12-20). */}
+        {review.reviewer?.initials ? (
+          <Text style={styles.author}>
+            {review.reviewer.initials}
+            {review.reviewer.wilaya ? ` · ${localized(review.reviewer.wilaya, locale)}` : ''}
+          </Text>
+        ) : null}
         <Badge label={t.reviews.verified} tone="good" />
       </View>
       {showProduct ? (
@@ -184,6 +191,7 @@ export function PublicReviewItem({
 }
 
 const styles = StyleSheet.create({
+  author: { fontSize: 13, fontWeight: '700', color: colors.ink },
   stars: { flexDirection: 'row', gap: 2, alignItems: 'center' },
   headEnd: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   mirror: { transform: [{ scaleX: -1 }] },
@@ -207,7 +215,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lineText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  badges: { flexDirection: 'row' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   reply: { backgroundColor: colors.soft, borderRadius: radius, padding: 12, gap: 4 },
   replyTitle: { fontWeight: '700', color: colors.olive },
 });

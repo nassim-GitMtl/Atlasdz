@@ -15,6 +15,7 @@ import { compareOffers, formatMoney, offerTotal } from '@/lib/catalog-view';
 import { copy, lang, localizedHref, type Locale } from '@/lib/i18n';
 import { AddCartForm } from './cart-forms';
 import { preorderCopy, preorderText } from '@/lib/preorder';
+import { stockLabel } from '@/lib/stock';
 
 type Offer = CatalogProduct['offers'][number];
 
@@ -161,7 +162,11 @@ export function OfferSelector({
                 </strong>
                 <span>
                   <Storefront aria-hidden="true" size={15} />
-                  {available ? `${offer.availableQuantity} ${t.stock}` : t.unavailable}
+                  {available ? (
+                    <StockText quantity={offer.availableQuantity} locale={locale} />
+                  ) : (
+                    t.unavailable
+                  )}
                 </span>
               </span>
               <span className="offer-meta">
@@ -257,4 +262,10 @@ export function OfferSelector({
       </aside>
     </section>
   );
+}
+
+/** « En stock », or « Plus que N en stock » when 5 or fewer are left (owner, 2026-12-20). */
+function StockText({ quantity, locale }: { readonly quantity: number; readonly locale: Locale }) {
+  const { text, low } = stockLabel(quantity, locale);
+  return <span className={low ? 'stock-low' : undefined}>{text}</span>;
 }

@@ -5069,3 +5069,15 @@ a.auth-hint {
 .product-stars strong {
   color: #171c24;
 }
+
+/* Low stock (owner, 2026-12-20): real quantity, only from 5 left. */
+.stock-low {
+  color: #b45309;
+  font-weight: 700;
+}
+
+/* Who wrote a review: initials and wilaya only (owner, 2026-12-20). */
+.review-author {
+  font-weight: 700;
+  color: #171c24;
+}

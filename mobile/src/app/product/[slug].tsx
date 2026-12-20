@@ -1,4 +1,5 @@
 import { say } from '@/lib/notification-copy';
+import { isLowStock, stockWords } from '@/lib/stock';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -244,9 +245,17 @@ export default function ProductScreen() {
             {shown.length === 0 ? <Notice tone="info">{t.variants.noOffer}</Notice> : null}
             {offer ? (
               <Card>
-                <Text style={offer.availableQuantity > 0 ? styles.inStock : text.muted}>
+                <Text
+                  style={
+                    offer.availableQuantity <= 0
+                      ? text.muted
+                      : isLowStock(offer.availableQuantity)
+                        ? styles.lowStock
+                        : styles.inStock
+                  }
+                >
                   {offer.availableQuantity > 0
-                    ? fill(t.product.stock, { n: offer.availableQuantity })
+                    ? say(locale, stockWords(offer.availableQuantity))
                     : t.product.outOfStock}
                   {offer.preorder ? null : (
                     <Text style={text.muted}>
@@ -511,11 +520,20 @@ export default function ProductScreen() {
             <Text style={styles.barAmount} numberOfLines={1}>
               {formatMoney(offer.priceMinor, locale)}
             </Text>
-            <Text style={sellable ? styles.barStock : text.muted} numberOfLines={1}>
+            <Text
+              style={
+                !sellable
+                  ? text.muted
+                  : !offer.preorder && isLowStock(offer.availableQuantity)
+                    ? [styles.barStock, styles.barLow]
+                    : styles.barStock
+              }
+              numberOfLines={1}
+            >
               {offer.preorder
                 ? t.preorder.badge
                 : sellable
-                  ? say(locale, ['En stock', 'متوفر', 'In stock'])
+                  ? say(locale, stockWords(offer.availableQuantity))
                   : t.product.outOfStock}
             </Text>
           </View>
@@ -561,6 +579,8 @@ const styles = StyleSheet.create({
   shopLine: { fontSize: 14, fontWeight: '700', color: colors.primary, minHeight: 24 },
   headTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, lineHeight: 27 },
   inStock: { fontSize: 15, fontWeight: '800', color: colors.success },
+  lowStock: { fontSize: 15, fontWeight: '800', color: colors.warning },
+  barLow: { color: colors.warning },
   pill: {
     flex: 1,
     minHeight: 46,

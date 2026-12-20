@@ -65,7 +65,7 @@ export function RatingBadge({
   );
 }
 
-/** Published reviews: average, then the latest ten (reviewers are never named). */
+/** Published reviews: average, then the latest ten (reviewers shown by initials only). */
 export function ReviewsSection({
   page,
   locale,
@@ -108,6 +108,13 @@ export function ReviewsSection({
                     >
                       {stars(review.rating)}
                     </span>
+                    {/* Initials and wilaya of the order (owner, 2026-12-20). */}
+                    {review.reviewer?.initials ? (
+                      <span className="review-author">
+                        <bdi>{review.reviewer.initials}</bdi>
+                        {review.reviewer.wilaya ? ` · ${text(review.reviewer.wilaya, locale)}` : ''}
+                      </span>
+                    ) : null}
                     <span className="review-verified">{t.verified}</span>
                     <time dateTime={review.createdAt}>
                       {day.format(new Date(review.createdAt))}

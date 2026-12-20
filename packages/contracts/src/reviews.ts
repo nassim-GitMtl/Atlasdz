@@ -68,6 +68,14 @@ export const PublicReviewSchema = z
     repliedAt: IsoTimestampSchema.nullable(),
     createdAt: IsoTimestampSchema,
     updatedAt: IsoTimestampSchema,
+    /** Initials of the order's delivery name (« L. M. ») and its wilaya; never the full name. */
+    reviewer: z
+      .object({
+        initials: z.string().min(2).max(8).nullable(),
+        wilaya: CatalogLocalizedTextSchema.nullable(),
+      })
+      .strict()
+      .nullish(),
   })
   .strict();
 export type PublicReview = z.infer<typeof PublicReviewSchema>;

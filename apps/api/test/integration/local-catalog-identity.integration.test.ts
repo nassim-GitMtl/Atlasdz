@@ -1149,6 +1149,9 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
       !JSON.stringify(visible).includes('70000000-0000-4000-8000-000000000002'),
       'public reviews never identify the buyer',
     );
+    // Only the initials of the delivery name (« TEST Recipient »), never the name itself.
+    assert.equal(visible.items[0]?.reviewer?.initials, 'T. R.');
+    assert.ok(!JSON.stringify(visible).includes('Recipient'), 'no delivery name in public reviews');
     await http().get('/api/v1/catalog/products/no-such-product/reviews').expect(404);
     await http().get(`/api/v1/catalog/products/${product.slug}/reviews?limit=5`).expect(422);
 

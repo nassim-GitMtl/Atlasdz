@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { isLowStock, stockWords } from './stock';
 
 import { api, ApiError } from './api';
 import { API_URL, imageUri, shareLink, SHOP_URL, webPage } from './config';
@@ -193,4 +194,11 @@ it('a notification opens only an order screen', () => {
     'path',
   ])
     assert.equal(notificationPath(data), null);
+});
+
+it('clients never see the exact stock, only « Plus que N » from 5 left', () => {
+  assert.deepEqual(stockWords(9), ['En stock', 'متوفر', 'In stock']);
+  assert.equal(stockWords(5)[0], 'Plus que 5 en stock');
+  assert.equal(isLowStock(0), false);
+  assert.equal(isLowStock(1), true);
 });

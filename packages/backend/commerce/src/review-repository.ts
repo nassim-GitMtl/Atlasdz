@@ -32,10 +32,27 @@ export type ReviewActor =
 const REVIEWABLE = new Set(['DELIVERY_REPORTED', 'DELIVERED']);
 const stamp = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+/**
+ * A little about who wrote it (owner, 2026-12-20): initials of the order's delivery name
+ * (« L. M. ») and the wilaya it went to. Worked out here, so the full name never leaves.
+ */
+const REVIEWER = `(SELECT jsonb_build_object(
+    'initials', CASE WHEN cardinality(w.words) = 0 OR w.words[1] = '' THEN NULL
+      ELSE upper(left(w.words[1], 1)) || '.' || CASE WHEN cardinality(w.words) > 1
+        THEN ' ' || upper(left(w.words[cardinality(w.words)], 1)) || '.' ELSE '' END END,
+    'wilaya', COALESCE(cq.snapshot->'destination'->'wilaya'->'name',
+      CASE WHEN cq.snapshot->'destination'->>'kind' = 'WILAYA' THEN cq.snapshot->'destination'->'name' END))
+  FROM commerce.seller_orders rso
+  JOIN commerce.orders rco ON rco.id = rso.order_id
+  JOIN commerce.checkout_quotes cq ON cq.id = rco.quote_id
+  CROSS JOIN LATERAL (SELECT regexp_split_to_array(
+    btrim(COALESCE(cq.snapshot->'deliveryContact'->>'recipientName', '')), '\\s+') AS words) w
+  WHERE rso.id = r.seller_order_id)`;
 const publicColumns = `r.id, r.rating, r.body,
   jsonb_strip_nulls(jsonb_build_object('fr', p.title_fr, 'ar', p.title_ar, 'en', p.title_en)) AS "productTitle",
   s.name AS "sellerName", r.reply, ${stamp('r.replied_at')} AS "repliedAt",
-  ${stamp('r.created_at')} AS "createdAt", ${stamp('r.updated_at')} AS "updatedAt"`;
+  ${stamp('r.created_at')} AS "createdAt", ${stamp('r.updated_at')} AS "updatedAt",
+  ${REVIEWER} AS "reviewer"`;
 const sellerColumns = `${publicColumns}, r.product_id AS "productId",
   r.seller_order_id AS "sellerOrderId", r.status, r.row_version AS version`;
 const staffColumns = `${sellerColumns}, r.moderation_reason AS "moderationReason"`;
