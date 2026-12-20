@@ -1,8 +1,11 @@
+import { cookies } from 'next/headers';
 import { WhatsAppForm } from '@/components/whatsapp-form';
 import { CartReminderForm } from '@/components/cart-reminder-form';
 import { CompleteAccountForm } from '@/components/complete-account-form';
 import { getCartReminders, getDeals, getWhatsApp } from '@/lib/orders-api';
 import { DealsForm } from '@/components/deals-form';
+import { AdsChoice } from '@/components/ads-consent';
+import { ADS_COOKIE, adsConfigured, marketingConfig } from '@/lib/marketing';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -37,6 +40,7 @@ export default async function Account({
   const cartReminders = await getCartReminders(token)
     .then((choice) => choice.enabled)
     .catch(() => null);
+  const adsChoice = (await cookies()).get(ADS_COOKIE)?.value;
   const deals = await getDeals(token)
     .then((choice) => choice.enabled)
     .catch(() => null);
@@ -258,6 +262,9 @@ export default async function Account({
             <a className="button button--secondary" href="/account/export" download>
               {t.download}
             </a>
+            {adsConfigured(marketingConfig(process.env)) && (
+              <AdsChoice locale={locale} choice={adsChoice === 'yes' ? 'yes' : 'no'} />
+            )}
             <h3>{t.deleteTitle}</h3>
             <p>{t.deleteBody}</p>
             {noEmail ? (

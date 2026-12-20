@@ -165,7 +165,8 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: 'Cookies',
           paragraphs: [
-            'Un seul cookie technique de session, nécessaire à la connexion. Aucun cookie publicitaire.',
+            'Un cookie technique de session, nécessaire à la connexion. Les statistiques de visite ne déposent aucun cookie et ne gardent aucune donnée personnelle.',
+            'Les outils de mesure publicitaire de Meta et TikTok ne sont chargés que si vous les acceptez dans le bandeau. Votre choix est gardé dans un cookie (atlas_ads) pendant un an et se change à tout moment dans Compte › Confidentialité.',
           ],
         },
       ],
@@ -287,7 +288,10 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         },
         {
           heading: 'ملفات تعريف الارتباط',
-          paragraphs: ['ملف تقني واحد للجلسة، ضروري لتسجيل الدخول. لا ملفات إعلانية.'],
+          paragraphs: [
+            'ملف تقني للجلسة، ضروري لتسجيل الدخول. إحصاءات الزيارات لا تضع أي ملف ولا تحفظ أي بيانات شخصية.',
+            'أدوات قياس الإعلانات من Meta وTikTok لا تُحمَّل إلا إذا قبلتها في الشريط. يُحفظ اختيارك في ملف (atlas_ads) لمدة سنة ويمكن تغييره في أي وقت من الحساب › الخصوصية.',
+          ],
         },
       ],
     },

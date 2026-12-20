@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy, newNonce } from '@/lib/csp';
+import { marketingConfig, marketingSources } from '@/lib/marketing';
 import { customerApiOrigin } from '@/lib/customer-security';
 
 /** As in lib/cart-api.ts (not imported: it reads next/headers). */
@@ -51,7 +52,12 @@ export async function proxy(request: NextRequest) {
   const lang = request.nextUrl.searchParams.get('lang');
   headers.set('x-atlas-locale', lang === 'ar' || lang === 'en' ? lang : 'fr');
   // Next.js takes the nonce from the request's policy and puts it on its scripts.
-  const policy = contentSecurityPolicy(newNonce(), process.env.NODE_ENV === 'development');
+  // Marketing tools that are switched on (owner, 2026-12-20) may send their measurements.
+  const policy = contentSecurityPolicy(
+    newNonce(),
+    process.env.NODE_ENV === 'development',
+    marketingSources(marketingConfig(process.env)),
+  );
   headers.set('content-security-policy', policy);
   const renewal = await renewedSession(request);
   if (renewal !== null && renewal !== 'checked') {

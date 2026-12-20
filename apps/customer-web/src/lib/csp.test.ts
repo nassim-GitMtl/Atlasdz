@@ -17,3 +17,13 @@ test('a new nonce for every response', () => {
   assert.notEqual(first, newNonce());
   assert.match(first, /^[A-Za-z0-9+/]{40,}={0,2}$/);
 });
+
+test('marketing tools add only their own origins', () => {
+  const policy = contentSecurityPolicy('n', false, {
+    connect: ['https://www.facebook.com'],
+    img: ['https://www.facebook.com'],
+  });
+  assert.match(policy, /connect-src 'self' https:\/\/www\.facebook\.com(;|$)/);
+  assert.match(policy, /img-src 'self' data: blob: https:\/\/www\.facebook\.com(;|$)/);
+  assert.match(contentSecurityPolicy('n'), /connect-src 'self'(;|$)/);
+});

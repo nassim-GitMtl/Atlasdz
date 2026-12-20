@@ -18,6 +18,7 @@ import { SellerSummary, OrderError, DeliveryContactSummary } from '@/components/
 import { customerToken } from '@/lib/cart-api';
 import { getDeals, getFollowLink, getOrder, OrderApiError } from '@/lib/orders-api';
 import { DealsForm } from '@/components/deals-form';
+import { TrackEvent } from '@/components/track-event';
 import { getAccount } from '@/lib/account-api';
 import { FollowLink } from '@/components/follow-link';
 import { getOrderReviews, getShopRatingState } from '@/lib/reviews-api';
@@ -138,6 +139,13 @@ export default async function OrderDetail({
                 orderId={orderId}
                 locale={locale}
                 total={formatMoney(result.order.quote.totalMinor, locale)}
+              />
+            )}
+            {query.placed === '1' && (
+              <TrackEvent
+                event="Purchase"
+                id={orderId}
+                valueMinor={result.order.quote.totalMinor}
               />
             )}
             {offerDeals && <DealsForm locale={locale} enabled={false} place="order" />}

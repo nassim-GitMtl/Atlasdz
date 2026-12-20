@@ -6,7 +6,9 @@ import './redesign.css';
 
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { AdsConsentBanner } from '@/components/ads-consent';
+import { ADS_COOKIE, adsConfigured, marketingConfig, pixelLoaders } from '@/lib/marketing';
 
 import { ServiceWorker } from '@/components/pwa';
 import { SpeedReporter } from '@/components/speed-reporter';
@@ -57,7 +59,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
-  const locale = resolveLocale((await headers()).get('x-atlas-locale'));
+  const requestHeaders = await headers();
+  const locale = resolveLocale(requestHeaders.get('x-atlas-locale'));
+  // Marketing tools (owner, 2026-12-20): ads only after consent; statistics are cookieless.
+  const marketing = marketingConfig(process.env);
+  const nonce = requestHeaders.get('content-security-policy')?.match(/'nonce-([^']+)'/)?.[1];
+  const adsChoice = (await cookies()).get(ADS_COOKIE)?.value;
   // Report and block: what this customer chose not to see (nothing when signed out).
   const token = await customerToken();
   const hidden = token ? await getHiddenContent(token).catch(() => null) : null;
@@ -76,6 +83,20 @@ export default async function RootLayout({ children }: { readonly children: Reac
         <HiddenProvider data={hidden} signedIn={Boolean(token)}>
           {children}
         </HiddenProvider>
+        {adsConfigured(marketing) && adsChoice === 'yes' && (
+          <script nonce={nonce} dangerouslySetInnerHTML={{ __html: pixelLoaders(marketing) }} />
+        )}
+        {marketing.umamiScript && (
+          <script
+            defer
+            nonce={nonce}
+            src={marketing.umamiScript}
+            data-website-id={marketing.umamiSite ?? undefined}
+          />
+        )}
+        {adsConfigured(marketing) && adsChoice !== 'yes' && adsChoice !== 'no' && (
+          <AdsConsentBanner locale={locale} />
+        )}
         <ServiceWorker />
         <SpeedReporter app="SHOP" />
       </body>

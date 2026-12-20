@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { PRODUCT_SPEC_LABELS, type CatalogProduct } from '@atlas/contracts';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { OfferSelector } from '@/components/offer-selector';
+import { TrackEvent } from '@/components/track-event';
 import { DeliveryEstimate } from '@/components/delivery-estimate';
 import { SiteChrome } from '@/components/site-chrome';
 import type { Metadata } from 'next';
@@ -165,6 +166,9 @@ export default async function ProductPage({
   );
   return (
     <SiteChrome locale={locale} pathname={`/product/${slug}`} searchParams={query}>
+      {cheapest && (
+        <TrackEvent event="ViewContent" id={product.id} valueMinor={cheapest.priceMinor} />
+      )}
       <script
         type="application/ld+json"
         // Data only (never executed); `<` is escaped so seller text cannot close the tag.

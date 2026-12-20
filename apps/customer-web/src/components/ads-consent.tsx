@@ -1,0 +1,100 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { lang, localizedHref, type Locale } from '@/lib/i18n';
+import { ADS_COOKIE } from '@/lib/marketing';
+
+const remember = (choice: 'yes' | 'no' | null) => {
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie =
+    choice === null
+      ? `${ADS_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax${secure}`
+      : `${ADS_COOKIE}=${choice}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+};
+
+/**
+ * Ad measurement consent (owner, 2026-12-20): one bottom banner on the first visit, « Refuser »
+ * as easy as « Accepter ». Meta and TikTok load only after « Accepter ».
+ */
+export function AdsConsentBanner({ locale }: { readonly locale: Locale }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  const choose = (choice: 'yes' | 'no') => {
+    remember(choice);
+    setOpen(false);
+    if (choice === 'yes') router.refresh();
+  };
+  return (
+    <section
+      className="ads-consent"
+      role="region"
+      aria-label={lang(locale, 'Mesure des publicités', 'قياس الإعلانات', 'Ad measurement')}
+    >
+      <p>
+        {lang(
+          locale,
+          'Nous utilisons des outils de Meta et TikTok pour mesurer nos publicités.',
+          'نستعمل أدوات Meta وTikTok لقياس إعلاناتنا.',
+          'We use Meta and TikTok tools to measure our ads.',
+        )}{' '}
+        <a href={localizedHref('/legal/confidentialite', locale)}>
+          {lang(locale, 'En savoir plus', 'اعرف المزيد', 'Learn more')}
+        </a>
+      </p>
+      <div className="ads-consent__actions">
+        <button type="button" className="button button--secondary" onClick={() => choose('no')}>
+          {lang(locale, 'Refuser', 'رفض', 'Refuse')}
+        </button>
+        <button type="button" className="button button--secondary" onClick={() => choose('yes')}>
+          {lang(locale, 'Accepter', 'قبول', 'Accept')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Compte › Confidentialité: the current choice and a way to change it. */
+export function AdsChoice({
+  locale,
+  choice,
+}: {
+  readonly locale: Locale;
+  readonly choice: 'yes' | 'no' | null;
+}) {
+  const router = useRouter();
+  return (
+    <div className="whatsapp-form">
+      <p>
+        {choice === 'yes'
+          ? lang(
+              locale,
+              'Mesure des publicités (Meta, TikTok) : acceptée.',
+              'قياس الإعلانات (Meta، TikTok): مقبول.',
+              'Ad measurement (Meta, TikTok): accepted.',
+            )
+          : lang(
+              locale,
+              'Mesure des publicités (Meta, TikTok) : refusée.',
+              'قياس الإعلانات (Meta، TikTok): مرفوض.',
+              'Ad measurement (Meta, TikTok): refused.',
+            )}
+      </p>
+      <button
+        type="button"
+        className="button button--secondary"
+        onClick={() => {
+          remember(choice === 'yes' ? 'no' : 'yes');
+          // Tools already loaded stop with a fresh page.
+          if (choice === 'yes') location.reload();
+          else router.refresh();
+        }}
+      >
+        {choice === 'yes'
+          ? lang(locale, 'Refuser', 'رفض', 'Refuse')
+          : lang(locale, 'Accepter', 'قبول', 'Accept')}
+      </button>
+    </div>
+  );
+}
