@@ -21,3 +21,24 @@ test('filters become catalogue parameters in centimes', () => {
 test('the commune filter becomes deliversTo', () => {
   assert.deepEqual(filterParams({ inStock: false, commune: { id: 'c-1' } }), { deliversTo: 'c-1' });
 });
+
+test('shop filters become catalogue parameters (owner, 2026-12-20)', () => {
+  assert.deepEqual(
+    filterParams({
+      inStock: false,
+      brands: ['Samsung', 'Xiaomi'],
+      toggles: ['fast', 'free', 'pickup', 'promo', 'ready', 'verified', 'stars'],
+    }),
+    {
+      brands: 'Samsung,Xiaomi',
+      maxHandlingDays: '3',
+      freeShipping: 'true',
+      stopDesk: 'true',
+      promo: 'true',
+      readyOnly: 'true',
+      verified: 'true',
+      minRating: '4',
+    },
+  );
+  assert.deepEqual(filterParams({ inStock: false, brands: [], toggles: [] }), {});
+});

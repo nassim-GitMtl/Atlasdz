@@ -17,7 +17,13 @@ import { Text, TextInput } from '@/components/text';
 import { Photo } from '@/components/photo';
 import { ProductCard, SummaryCard } from '@/components/product-card';
 import { Button, Checkbox, Empty, Field, LoadState, Segmented } from '@/components/ui';
-import { filterParams, parsePriceBound } from '@/lib/price-filter';
+import {
+  FAST_HANDLING_DAYS,
+  filterParams,
+  parsePriceBound,
+  TOGGLES,
+  type Toggle,
+} from '@/lib/price-filter';
 import { CommuneFilter } from '@/components/commune-filter';
 import { CommuneSheet, usePlaces } from '@/components/commune-sheet';
 import { HeaderActions } from '@/components/space-pill';
@@ -44,6 +50,20 @@ const SERVER_SORT: Record<SortMode, string> = {
 };
 type ProductPage = CatalogProductList & { readonly nextCursor: string | null };
 
+const TOGGLE_WORDS: Record<Toggle, readonly [string, string, string]> = {
+  fast: [
+    `Expédié en ${FAST_HANDLING_DAYS} jours max`,
+    `يُشحن خلال ${FAST_HANDLING_DAYS} أيام كحد أقصى`,
+    `Ships within ${FAST_HANDLING_DAYS} days`,
+  ],
+  free: ['Livraison gratuite', 'توصيل مجاني', 'Free delivery'],
+  pickup: ['Retrait en point relais', 'الاستلام من نقطة التسليم', 'Pickup point'],
+  promo: ['En promotion', 'في تخفيض', 'On sale'],
+  ready: ['Masquer les précommandes', 'إخفاء الطلبات المسبقة', 'Hide pre-orders'],
+  verified: ['Vendeur vérifié', 'بائع موثَّق', 'Verified seller'],
+  stars: ['4 étoiles et plus', '4 نجوم فأكثر', '4 stars and up'],
+};
+
 export default function HomeScreen() {
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
@@ -62,10 +82,16 @@ export default function HomeScreen() {
     min?: number;
     max?: number;
     commune?: Place;
+    brands: readonly string[];
+    toggles: readonly Toggle[];
   }>({
     inStock: false,
+    brands: [],
+    toggles: [],
   });
   const activeFilters =
+    filters.brands.length +
+    filters.toggles.length +
     Number(filters.inStock) +
     Number(filters.min !== undefined) +
     Number(filters.max !== undefined) +
@@ -93,6 +119,13 @@ export default function HomeScreen() {
     return { ...list, nextCursor: page * (list.pageSize ?? 24) < total ? String(page + 1) : null };
   });
   const products = shown.items;
+  // The « Marque » choices of every match; chosen brands stay listed even with no match.
+  const brandChoices = [
+    ...(shown.data?.brands ?? []),
+    ...filters.brands
+      .filter((name) => !(shown.data?.brands ?? []).some((item) => item.name === name))
+      .map((name) => ({ name, count: 0 })),
+  ];
 
   // Department cards (shop redesign R2, approved 2026-12-12): the four busiest categories, each
   // with four of its real products, as on the website's home page.
@@ -401,6 +434,44 @@ export default function HomeScreen() {
               label={t.home.inStock}
               onToggle={() => setFilters((current) => ({ ...current, inStock: !current.inStock }))}
             />
+            {/* Shop filters (owner, 2026-12-20), as on the website. */}
+            {TOGGLES.map((toggle) => (
+              <Checkbox
+                key={toggle}
+                checked={filters.toggles.includes(toggle)}
+                label={say(locale, TOGGLE_WORDS[toggle])}
+                onToggle={() =>
+                  setFilters((current) => ({
+                    ...current,
+                    toggles: current.toggles.includes(toggle)
+                      ? current.toggles.filter((item) => item !== toggle)
+                      : [...current.toggles, toggle],
+                  }))
+                }
+              />
+            ))}
+            {brandChoices.length > 0 ? (
+              <>
+                <Text style={styles.filterHeading}>
+                  {say(locale, ['Marque', 'العلامة', 'Brand'])}
+                </Text>
+                {brandChoices.map((brand) => (
+                  <Checkbox
+                    key={brand.name}
+                    checked={filters.brands.includes(brand.name)}
+                    label={brand.count > 0 ? `${brand.name} (${brand.count})` : brand.name}
+                    onToggle={() =>
+                      setFilters((current) => ({
+                        ...current,
+                        brands: current.brands.includes(brand.name)
+                          ? current.brands.filter((item) => item !== brand.name)
+                          : [...current.brands, brand.name],
+                      }))
+                    }
+                  />
+                ))}
+              </>
+            ) : null}
             <CommuneFilter
               value={filters.commune ?? null}
               onChange={(commune) =>
@@ -440,12 +511,22 @@ export default function HomeScreen() {
                 }))
               }
             />
+            {shown.data ? (
+              <Button
+                label={say(locale, [
+                  `Voir ${shown.data.total ?? products.length} produits`,
+                  `عرض ${shown.data.total ?? products.length} منتج`,
+                  `See ${shown.data.total ?? products.length} products`,
+                ])}
+                onPress={() => setFiltersOpen(false)}
+              />
+            ) : null}
             {activeFilters ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
                   setPriceDraft({ min: '', max: '' });
-                  setFilters({ inStock: false });
+                  setFilters({ inStock: false, brands: [], toggles: [] });
                 }}
               >
                 <Text style={styles.clearFilters}>{t.home.clearFilters}</Text>
@@ -535,6 +616,7 @@ const styles = StyleSheet.create({
   },
   priceRow: { flexDirection: 'row', gap: 10 },
   priceField: { flex: 1 },
+  filterHeading: { fontSize: 14, fontWeight: '700', color: colors.ink, marginTop: 4 },
   clearFilters: { color: colors.primary, textDecorationLine: 'underline', paddingVertical: 6 },
   screen: { flex: 1, backgroundColor: colors.page },
   list: { flex: 1, backgroundColor: colors.page },
