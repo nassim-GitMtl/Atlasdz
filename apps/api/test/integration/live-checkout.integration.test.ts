@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import sharp from 'sharp';
-import { seedReferenceDeliveryDestinations } from '@atlas/commerce';
+import { seedReferenceDeliveryDestinations, type LiveCheckoutPolicy } from '@atlas/commerce';
 import { runMigrations } from '@atlas/database';
 import { createLogger, loadRuntimeConfig } from '@atlas/platform';
 import type { INestApplication } from '@nestjs/common';
@@ -54,6 +54,14 @@ const settle = async (check: () => boolean) => {
 const password = 'correct horse battery 42';
 
 describe('LIVE cash-on-delivery marketplace journey', () => {
+  // The journey checks the client's confirmation (switched on); one order below runs without it,
+  // as on the test copy since 2026-12-20 (ordering is the confirmation).
+  const livePolicy: LiveCheckoutPolicy = {
+    environment: 'live',
+    quoteLifetimeSeconds: 900,
+    acceptanceWindowSeconds: 48 * 3600,
+    clientConfirmation: true,
+  };
   const sourceUrl = process.env['DATABASE_URL'];
   if (sourceUrl === undefined)
     throw new Error('DATABASE_URL is required for API integration tests');
@@ -176,11 +184,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         sellerWebOrigin: 'https://seller.example.dz',
         customerWebOrigin: 'http://localhost:3001',
       },
-      liveCheckoutPolicy: {
-        environment: 'live',
-        quoteLifetimeSeconds: 900,
-        acceptanceWindowSeconds: 48 * 3600,
-      },
+      liveCheckoutPolicy: livePolicy,
       // This journey checks the seller legal identity tools (switched on); the pilot API below
       // runs with the default (off).
       sellerLegalRequired: true,
@@ -3729,7 +3733,31 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .set(bearer(phoneOnlyToken))
       .send({ phone: '+213555223344', code: phoneOnlyCode })
       .expect(200);
-    const phoneOnlyQuote = await http()
+    // This order goes through a live API without the client's confirmation (the default).
+    const withoutConfirmation = await createApiApplication({
+      config,
+      logger: createLogger({ service: config.serviceName, environment: 'test', level: 'silent' }),
+      passwordIdentity: identity,
+      mediaDirectory,
+      mailer,
+      sms,
+      links: {
+        sellerWebOrigin: 'https://seller.example.dz',
+        customerWebOrigin: 'http://localhost:3001',
+      },
+      liveCheckoutPolicy: { ...livePolicy, clientConfirmation: false },
+      rateLimiter: {
+        consume: async () => ({
+          allowed: true,
+          limit: 1000,
+          remaining: 999,
+          resetAfterSeconds: 60,
+        }),
+      },
+    });
+    await withoutConfirmation.init();
+    const direct = () => request(withoutConfirmation.getHttpServer());
+    const phoneOnlyQuote = await direct()
       .post('/api/v1/checkout/quotes')
       .set(bearer(phoneOnlyToken))
       .send({
@@ -3738,12 +3766,20 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         deliveryContact: { recipientName: 'Karim B.', phone: '+213555223344' },
       })
       .expect(201);
-    const phoneOnlyOrder = await http()
+    const phoneOnlyOrder = await direct()
       .post(`/api/v1/checkout/quotes/${phoneOnlyQuote.body.id}/place`)
       .set(bearer(phoneOnlyToken))
       .set('Idempotency-Key', phoneOnlyQuote.body.id)
       .send({})
       .expect(200);
+    await withoutConfirmation.close();
+    // Without the client's confirmation: nothing to confirm, the shop's usual window.
+    const placedWithout = phoneOnlyOrder.body.sellerOrders[0];
+    assert.equal(placedWithout.customerConfirmation, undefined);
+    assert.equal(
+      Date.parse(placedWithout.acceptanceDeadline) - Date.parse(placedWithout.createdAt),
+      48 * 3_600_000,
+    );
     const follow = await http()
       .get(`/api/v1/orders/${phoneOnlyOrder.body.id}/follow-link?lang=ar`)
       .set(bearer(phoneOnlyToken))
@@ -3769,6 +3805,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       !mailer.sent.slice(mailsBeforePhoneOnly).some((mail) => mail.to.endsWith('.invalid')),
       'mail sent to a reserved address',
     );
+    // No confirmation link texted, and « Accepter » open straight away.
+    assert.ok(!texts.some((text) => text.message.includes(followRef ?? '-')));
+    await http()
+      .post(`/api/v1/seller/orders/${placedWithout.id}/transition`)
+      .set(bearer(seller))
+      .send({ action: 'ACCEPT', expectedVersion: 1 })
+      .expect(200);
 
     // « Finaliser mon compte » (owner, 2026-12-18): only the guest's own session chooses a
     // password and a mobile to sign in with; that mobile then reaches the same account and its

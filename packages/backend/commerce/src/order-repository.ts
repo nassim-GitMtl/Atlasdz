@@ -818,10 +818,12 @@ export class PostgresOrderRepository {
         if (counted.rowCount !== 1) throw new OrderWriteError('COUPON_INVALID');
       }
       const id = randomUUID();
+      // Real orders waited for the client's confirmation before the shop accepts (2026-12-12);
+      // off since 2026-12-20 unless the policy switches it on: ordering is the confirmation.
+      const confirm = policy.environment === 'live' && policy.clientConfirmation === true;
       await client.query(
-        // Real orders wait for the client's confirmation before the shop accepts (2026-12-12).
         'INSERT INTO commerce.orders(id,customer_id,quote_id,payment_state,confirmation_required) VALUES($1,$2,$3,$4,$5)',
-        [id, customerId, quoteId, live ? 'CASH_ON_DELIVERY' : 'NOT_APPLICABLE_TEST', live],
+        [id, customerId, quoteId, live ? 'CASH_ON_DELIVERY' : 'NOT_APPLICABLE_TEST', confirm],
       );
       for (const seller of quote.sellers) {
         const sellerOrder = SellerOrderSchema.parse({
@@ -830,11 +832,11 @@ export class PostgresOrderRepository {
           status: 'AWAITING_SELLER',
           version: 1,
           createdAt: now.toISOString(),
-          // Live: up to 48 h for the client's confirmation, then the shop's usual window.
+          // With the client's confirmation: up to 48 h for it, then the shop's usual window.
           acceptanceDeadline: new Date(
             now.getTime() +
               quote.policy.acceptanceWindowSeconds * 1000 +
-              (live ? CUSTOMER_CONFIRMATION_HOURS * 3_600_000 : 0),
+              (confirm ? CUSTOMER_CONFIRMATION_HOURS * 3_600_000 : 0),
           ).toISOString(),
           snapshot: seller,
           deliveryContact: quote.deliveryContact,

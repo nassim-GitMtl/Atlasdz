@@ -34,6 +34,9 @@ import {
   resolveLocale,
 } from '@/lib/i18n';
 
+/** « Confirmez votre commande » on the order (2026-12-12); off since 2026-12-20 (owner). */
+const ASK_CLIENT_CONFIRMATION: boolean = false;
+
 /** The day a reported delivery is confirmed automatically (7 days after the shop's report). */
 function autoConfirmOn(
   history: readonly { status: string; occurredAt: string }[],
@@ -121,19 +124,21 @@ export default async function OrderDetail({
               </strong>
             </p>
             <p role="status">{t[orderProgress(result.order.sellerOrders)]}</p>
-            {result.order.sellerOrders.some(
-              (seller) =>
-                seller.status === 'AWAITING_SELLER' &&
-                seller.customerConfirmation &&
-                seller.customerConfirmation.confirmedAt === null &&
-                !seller.customerConfirmation.disowned,
-            ) && (
-              <OrderConfirmBox
-                orderId={orderId}
-                locale={locale}
-                total={formatMoney(result.order.quote.totalMinor, locale)}
-              />
-            )}
+            {/* Off since 2026-12-20 (owner): ordering is the confirmation. */}
+            {ASK_CLIENT_CONFIRMATION &&
+              result.order.sellerOrders.some(
+                (seller) =>
+                  seller.status === 'AWAITING_SELLER' &&
+                  seller.customerConfirmation &&
+                  seller.customerConfirmation.confirmedAt === null &&
+                  !seller.customerConfirmation.disowned,
+              ) && (
+                <OrderConfirmBox
+                  orderId={orderId}
+                  locale={locale}
+                  total={formatMoney(result.order.quote.totalMinor, locale)}
+                />
+              )}
             {query.placed === '1' && (
               <TrackEvent
                 event="Purchase"

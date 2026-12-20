@@ -13,6 +13,11 @@ export interface LiveCheckoutPolicy {
   readonly environment: 'live';
   readonly quoteLifetimeSeconds: number;
   readonly acceptanceWindowSeconds: number;
+  /**
+   * The client confirms the order (link or order page) before the shop accepts, within 48 h
+   * (owner, 2026-12-12). Off since 2026-12-20 (owner): placing the order is the confirmation.
+   */
+  readonly clientConfirmation?: boolean;
 }
 /**
  * PILOT (the online test copy): any registered customer may order from approved shops, as a

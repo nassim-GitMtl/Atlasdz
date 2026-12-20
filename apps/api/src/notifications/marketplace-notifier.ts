@@ -360,9 +360,11 @@ export class MarketplaceNotifier {
 
   public async customerOrderPlaced(order: CustomerOrder, customerId: string): Promise<void> {
     const contact = await this.identity.mailAddressForUser(customerId);
-    // Texted to the delivery phone once (when a gateway exists), and put in the email.
+    // Texted to the delivery phone once (when a gateway exists), and put in the email; only
+    // for orders that wait for the client's confirmation (off since 2026-12-20).
+    const waits = order.sellerOrders.some((sellerOrder) => sellerOrder.customerConfirmation);
     const confirmLink =
-      this.confirmations === null
+      this.confirmations === null || !waits
         ? null
         : await this.confirmations.prepare(
             order.id,

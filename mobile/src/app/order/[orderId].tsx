@@ -25,6 +25,9 @@ import { PreorderSteps } from '@/components/preorder-steps';
 import { simpleStep, withVariant } from '@/lib/collections';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 
+/** « Confirmez votre commande » on the order (2026-12-12); off since 2026-12-20 (owner). */
+const ASK_CLIENT_CONFIRMATION: boolean = false;
+
 type Action = { readonly sellerOrderId: string; readonly kind: 'cancel' | 'confirm-delivery' };
 
 /** The day a reported delivery is confirmed automatically (7 days after the shop's report). */
@@ -150,7 +153,9 @@ export default function OrderScreen() {
               />
             )}
           </Card>
-          {data.sellerOrders.some(
+          {/* Off since 2026-12-20 (owner): ordering is the confirmation. */}
+          {ASK_CLIENT_CONFIRMATION &&
+          data.sellerOrders.some(
             (sellerOrder) =>
               sellerOrder.status === 'AWAITING_SELLER' &&
               sellerOrder.customerConfirmation?.confirmedAt === null &&
