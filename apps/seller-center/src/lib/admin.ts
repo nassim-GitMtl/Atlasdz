@@ -19,6 +19,7 @@ import {
   SellerOrderSchema,
   type BillingSettings,
 } from '@atlas/contracts';
+import { AdminMicroImportProfileListSchema } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
 
@@ -404,6 +405,13 @@ export const approveProfileChange = (token: string, id: string) =>
   call(`/api/v1/admin/profile-changes/${path(id)}/approve`, Done, token, {});
 export const refuseProfileChange = (token: string, id: string, reason: string) =>
   call(`/api/v1/admin/profile-changes/${path(id)}/refuse`, Done, token, { reason });
+// Admin › Micro-importation (owner, 2026-12-20): shops' documents to verify.
+export const getMicroImportProfiles = (token: string) =>
+  call('/api/v1/admin/micro-import/profiles', AdminMicroImportProfileListSchema, token);
+export const verifyMicroImport = (token: string, sellerId: string) =>
+  call(`/api/v1/admin/micro-import/profiles/${path(sellerId)}/verify`, Done, token, {});
+export const refuseMicroImport = (token: string, sellerId: string, reason: string) =>
+  call(`/api/v1/admin/micro-import/profiles/${path(sellerId)}/refuse`, Done, token, { reason });
 // Admin › Livraison: Atlas DZ's courier accounts, fee and price grid.
 export const getPlatformCouriers = (token: string) =>
   call('/api/v1/admin/delivery/couriers', PlatformCouriersSchema, token);

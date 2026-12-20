@@ -19,3 +19,4 @@ export * from './shop-profile.js';
 export * from './onboarding.js';
 export * from './roles.js';
 export * from './staff-inbox.js';
+export * from './micro-import.js';

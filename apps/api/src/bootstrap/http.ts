@@ -97,6 +97,8 @@ export async function createApiApplication(
     '/api/v1/seller/products/:productId/gallery',
     '/api/v1/seller/product-submissions/:submissionId/photos',
     '/api/v1/seller/logo',
+    // Micro-importer's card photo, seen only by staff (owner, 2026-12-20).
+    '/api/v1/seller/micro-import/profile/photo',
     // Staff adding a product's photo from Admin (owner, 2026-12-11).
     '/api/v1/admin/products/:productId/image',
     '/api/v1/admin/products/:productId/gallery',

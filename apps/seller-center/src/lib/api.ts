@@ -53,6 +53,8 @@ import {
   type FreeShipping,
   SellerCarriersSchema,
   type CarrierChoice,
+  MicroImportProfileSchema,
+  type MicroImportDetails,
 } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
@@ -243,6 +245,11 @@ export const getShopProfile = (token: string) =>
   request('/api/v1/seller/profile', ShopProfileSchema, token);
 export const submitShopProfile = (token: string, input: SubmitShopProfileInput) =>
   request('/api/v1/seller/profile', ShopProfileSchema, token, input);
+// Micro-importation (owner, 2026-12-20): the shop's documents, checked by staff.
+export const getMicroImportProfile = (token: string) =>
+  request('/api/v1/seller/micro-import/profile', MicroImportProfileSchema, token);
+export const submitMicroImportProfile = (token: string, input: MicroImportDetails) =>
+  request('/api/v1/seller/micro-import/profile', MicroImportProfileSchema, token, input);
 export const cancelShopProfile = (token: string) =>
   request('/api/v1/seller/profile/cancel', z.object({}).passthrough(), token, {});
 /** Where the shop hands its parcels to couriers (Atlas DZ courier prices start there). */

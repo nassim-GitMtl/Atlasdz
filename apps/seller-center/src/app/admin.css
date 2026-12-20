@@ -1805,3 +1805,30 @@ a.chip {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Admin › Micro-importation (owner, 2026-12-20). */
+.micro-import-heading {
+  margin: 1.25rem 0 0.75rem;
+  font-size: 1.05rem;
+}
+.micro-import-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.micro-import-facts dt {
+  color: var(--muted);
+}
+.micro-import-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.micro-import-decided {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}

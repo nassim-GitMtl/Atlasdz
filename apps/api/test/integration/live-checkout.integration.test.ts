@@ -1615,6 +1615,79 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
           null,
         null,
       );
+      // Micro-importer profile (owner, 2026-12-20): details + card photo, checked by staff.
+      const mi = '/api/v1/seller/micro-import/profile';
+      assert.equal((await http().get(mi).set(bearer(seller)).expect(200)).body.status, 'NONE');
+      const details = {
+        cardNumber: 'AE-16-0042917',
+        taxId: '197816010012345',
+        authorisation: 'MCE-2026-118',
+        beaLast4: '4821',
+      };
+      // No photo yet: nothing is sent.
+      await http().post(mi).set(bearer(seller)).send(details).expect(422);
+      await http()
+        .post(mi)
+        .set(bearer(seller))
+        .send({ ...details, taxId: '12' })
+        .expect(422);
+      await http()
+        .post(`${mi}/photo`)
+        .set(bearer(customer))
+        .set('Content-Type', 'image/png')
+        .send(png)
+        .expect(403);
+      const drafted = await http()
+        .post(`${mi}/photo`)
+        .set(bearer(seller))
+        .set('Content-Type', 'image/png')
+        .send(png)
+        .expect(200);
+      assert.equal(drafted.body.status, 'DRAFT');
+      assert.equal(drafted.body.hasPhoto, true);
+      assert.equal(
+        (await http().post(mi).set(bearer(seller)).send(details).expect(200)).body.status,
+        'PENDING',
+      );
+      await http().get('/api/v1/admin/micro-import/profiles').set(bearer(seller)).expect(403);
+      const miQueue = (
+        await http().get('/api/v1/admin/micro-import/profiles').set(bearer(staff)).expect(200)
+      ).body.items as { sellerId: string; status: string; slug: string; taxId: string }[];
+      const mine = miQueue.find((item) => item.slug === sellerSlug);
+      assert.ok(mine);
+      assert.equal(mine.status, 'PENDING');
+      assert.equal(mine.taxId, details.taxId);
+      const cardPhoto = await http()
+        .get(`/api/v1/admin/micro-import/profiles/${mine.sellerId}/photo`)
+        .set(bearer(staff))
+        .expect(200);
+      assert.equal(cardPhoto.headers['content-type'], 'image/webp');
+      assert.equal(cardPhoto.headers['cache-control'], 'private, no-store');
+      await http()
+        .get(`/api/v1/admin/micro-import/profiles/${mine.sellerId}/photo`)
+        .set(bearer(seller))
+        .expect(403);
+      await http()
+        .post(`/api/v1/admin/micro-import/profiles/${mine.sellerId}/refuse`)
+        .set(bearer(staff))
+        .send({ reason: 'Photo illisible' })
+        .expect(200);
+      const refusedMi = (await http().get(mi).set(bearer(seller)).expect(200)).body;
+      assert.equal(refusedMi.status, 'REFUSED');
+      assert.equal(refusedMi.reason, 'Photo illisible');
+      // Already decided: cannot be decided again until the shop sends it back.
+      await http()
+        .post(`/api/v1/admin/micro-import/profiles/${mine.sellerId}/verify`)
+        .set(bearer(staff))
+        .send({})
+        .expect(404);
+      await http().post(mi).set(bearer(seller)).send(details).expect(200);
+      await http()
+        .post(`/api/v1/admin/micro-import/profiles/${mine.sellerId}/verify`)
+        .set(bearer(staff))
+        .send({})
+        .expect(200);
+      assert.equal((await http().get(mi).set(bearer(seller)).expect(200)).body.status, 'VERIFIED');
       // The rest of the journey uses the original name: it is put back the same way.
       await http()
         .post('/api/v1/seller/profile')
