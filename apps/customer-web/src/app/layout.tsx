@@ -8,6 +8,8 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { cookies, headers } from 'next/headers';
 import { AdsConsentBanner } from '@/components/ads-consent';
+import { AppBanner } from '@/components/app-banner';
+import { appLinksConfig } from '@/lib/app-links';
 import { ADS_COOKIE, adsConfigured, marketingConfig, pixelLoaders } from '@/lib/marketing';
 
 import { ServiceWorker } from '@/components/pwa';
@@ -22,6 +24,7 @@ import { DEFAULT_SHARE_IMAGE } from '@/lib/share-meta';
 export function generateMetadata(): Metadata {
   const origin = process.env['CUSTOMER_WEB_ORIGIN'];
   const live = process.env['ATLAS_LIVE_CHECKOUT'] === 'true';
+  const { appStoreId } = appLinksConfig(process.env);
   return {
     ...(origin ? { metadataBase: new URL(origin) } : {}),
     title: {
@@ -41,6 +44,8 @@ export function generateMetadata(): Metadata {
     // Installable app (see app/manifest.ts): home-screen icon and full-screen on iPhone too.
     applicationName: 'atlas dz',
     appleWebApp: { capable: true, title: 'atlas dz', statusBarStyle: 'default' },
+    // Safari's own « Ouvrir / Obtenir » banner once the app is on the App Store (2026-12-20).
+    ...(appStoreId ? { itunes: { appId: appStoreId } } : {}),
     icons: {
       icon: [
         { url: '/icons/icon-32.png', sizes: '32x32', type: 'image/png' },
@@ -65,12 +70,14 @@ export default async function RootLayout({ children }: { readonly children: Reac
   const marketing = marketingConfig(process.env);
   const nonce = requestHeaders.get('content-security-policy')?.match(/'nonce-([^']+)'/)?.[1];
   const adsChoice = (await cookies()).get(ADS_COOKIE)?.value;
+  const appLinks = appLinksConfig(process.env);
   // Report and block: what this customer chose not to see (nothing when signed out).
   const token = await customerToken();
   const hidden = token ? await getHiddenContent(token).catch(() => null) : null;
   return (
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} suppressHydrationWarning>
       <body>
+        {appLinks.playUrl && <AppBanner locale={locale} playUrl={appLinks.playUrl} />}
         {pilotCheckoutEnabled(process.env) && (
           <p className="pilot-banner" role="note">
             {locale === 'ar'

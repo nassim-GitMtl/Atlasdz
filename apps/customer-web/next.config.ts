@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Same headers as the VPS proxy (Caddy), so hosts without it (e.g. Vercel) send them too.
   // The page Content Security Policy, with its per-request nonce, comes from proxy.ts.
+  // Links that open the app (2026-12-20): the files Android and iPhone look for.
+  async rewrites() {
+    return [
+      { source: '/.well-known/assetlinks.json', destination: '/app-links/android' },
+      { source: '/.well-known/apple-app-site-association', destination: '/app-links/apple' },
+    ];
+  },
   async headers() {
     return [
       {

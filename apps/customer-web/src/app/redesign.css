@@ -5005,3 +5005,49 @@ a.auth-hint {
 .ads-consent__actions .button {
   min-width: 110px;
 }
+
+/* « Ouvrir dans l'app » on Android phones (owner, 2026-12-20), above the dark header. */
+.app-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.app-banner img {
+  border-radius: 8px;
+  flex: none;
+}
+.app-banner p {
+  display: grid;
+  flex: 1;
+  margin: 0;
+  line-height: 1.25;
+}
+.app-banner p span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.app-banner__close {
+  border: 0;
+  background: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--muted);
+  padding: 4px;
+  cursor: pointer;
+}
+.app-banner__open {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+@media (min-width: 900px) {
+  .app-banner {
+    display: none;
+  }
+}
