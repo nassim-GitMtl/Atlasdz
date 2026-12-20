@@ -96,12 +96,20 @@ test('pre-order terms are sent only when the box is ticked', () => {
     preorderMin: '20',
     preorderMax: '35',
     preorderOrigin: ' Turquie ',
+    preorderDeposit: '30',
   };
   const inStock = parseOfferValues(base);
   assert.ok(inStock.success);
   assert.equal(inStock.data.preorder, undefined);
   const preorder = parseOfferValues({ ...base, preorder: 'yes' });
   assert.ok(preorder.success);
-  assert.deepEqual(preorder.data.preorder, { minDays: 20, maxDays: 35, origin: 'Turquie' });
+  assert.deepEqual(preorder.data.preorder, {
+    minDays: 20,
+    maxDays: 35,
+    origin: 'Turquie',
+    depositPercent: 30,
+  });
+  // The deposit is required on a pre-order.
+  assert.equal(parseOfferValues({ ...base, preorder: 'yes', preorderDeposit: '' }).success, false);
   assert.equal(parseOfferValues({ ...base, preorder: 'yes', preorderMax: '10' }).success, false);
 });

@@ -4509,3 +4509,25 @@ label:has(> .label-hint) {
   align-items: flex-start;
   gap: 2px;
 }
+
+/* Précommandes (owner, 2026-12-20). */
+.preorder-items {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.1rem;
+}
+.preorder-stage {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+.preorder-stage h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.preorder-stage ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -610,6 +610,16 @@ export const chooseOrderOffice = (token: string, sellerOrderId: string, officeId
     token,
     { officeId },
   );
+// Pre-orders (owner, 2026-12-20): the list to accept and the import list.
+const PreorderListSchema = z.object({ items: z.array(SellerOrderSchema).max(500) }).strict();
+export const getSellerPreorders = (token: string) =>
+  request('/api/v1/seller/preorders', PreorderListSchema, token);
+export const setPreorderStage = (
+  token: string,
+  sellerOrderIds: readonly string[],
+  stage: 'BOUGHT' | 'ARRIVED',
+) =>
+  request('/api/v1/seller/preorders/stage', PreorderListSchema, token, { sellerOrderIds, stage });
 export const processSellerOrder = (token: string, id: string, command: ProcessSellerOrderInput) =>
   request(
     `/api/v1/seller/orders/${encodeURIComponent(id)}/transition`,

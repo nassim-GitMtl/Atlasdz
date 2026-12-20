@@ -8,6 +8,7 @@ export type OfferValues = Readonly<
         | 'preorderMin'
         | 'preorderMax'
         | 'preorderOrigin'
+        | 'preorderDeposit'
         | 'promo'
         | 'promoPrice'
         | 'promoStart'
@@ -27,6 +28,8 @@ export const emptyOfferValues: OfferValues = {
   preorderMin: '',
   preorderMax: '',
   preorderOrigin: '',
+  /** Deposit asked on a pre-order, in % of the price (owner, 2026-12-20). */
+  preorderDeposit: '',
   promo: '',
   promoPrice: '',
   promoStart: '',
@@ -56,6 +59,8 @@ function preorderOf(values: OfferValues) {
       minDays: integer(values.preorderMin ?? ''),
       maxDays: integer(values.preorderMax ?? ''),
       origin: origin === '' ? null : origin,
+      // Required here (0 is refused); older offers without one still load.
+      depositPercent: integer(values.preorderDeposit ?? '') ?? 0,
     },
   };
 }

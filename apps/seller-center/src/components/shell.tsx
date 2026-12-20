@@ -67,6 +67,7 @@ import type { OrderNotification, StaffInboxItem } from '@atlas/contracts';
 /** The permission each menu page needs (custom roles; pages not listed are for everyone). */
 const SHOP_ACCESS: Record<string, string> = {
   '/orders': 'order.read',
+  '/preorders': 'order.read',
   '/offers': 'offer.read',
   '/coupons': 'shop.coupons.view',
   '/products': 'shop.products.view',
@@ -316,6 +317,12 @@ export async function Shell({
       Icon: RocketLaunch,
     },
     { path: '/orders', label: orderCopy[locale].title, Icon: Receipt, prefix: true },
+    // Pre-orders with a deposit and an import list (owner, 2026-12-20).
+    {
+      path: '/preorders',
+      label: lang(locale, 'Précommandes', 'الطلبات المسبقة', 'Pre-orders'),
+      Icon: Package,
+    },
     // Order messages with customers (owner, 2026-12-10).
     {
       path: '/messages',

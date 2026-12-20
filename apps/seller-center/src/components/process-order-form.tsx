@@ -1,10 +1,15 @@
 'use client';
 import { useActionState, useState } from 'react';
 import type { CarrierChoice, SellerCarriers, SellerOrder } from '@atlas/contracts';
-import { customerConfirmedAction, processOrderAction } from '@/app/orders/actions';
+import {
+  customerConfirmedAction,
+  preorderStageAction,
+  processOrderAction,
+} from '@/app/orders/actions';
+import { askedDeposit, isPreorder } from '@/lib/preorders';
 import { addOrderNoteAction } from '@/app/actions';
 import { whatsappLink } from '@/lib/whatsapp';
-import { copy, href, intlLocale, lang, type Locale } from '@/lib/i18n';
+import { copy, href, intlLocale, lang, money, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
 import { fill } from '@/lib/dashboard-copy';
@@ -49,6 +54,12 @@ export function ProcessOrderForm({
     (!order.customerConfirmation.shopConfirmedAt || order.customerConfirmation.disowned);
   if (waiting && order.customerConfirmation)
     return <CustomerConfirmation order={order} locale={locale} site={site} />;
+  // A pre-order is prepared only once it arrived in Algeria (owner, 2026-12-20).
+  const stage = order.status === 'ACCEPTED' ? order.preorderImport?.stage : undefined;
+  if (stage === 'TO_BUY' || stage === 'BOUGHT')
+    return <PreorderStage order={order} stage={stage} locale={locale} />;
+  const preorder = next === 'ACCEPT' && isPreorder(order);
+  const asked = preorder ? askedDeposit(order) : null;
   return (
     <form action={action} className="order-reject-form">
       <input name="sellerOrderId" type="hidden" value={order.id} />
@@ -99,6 +110,32 @@ export function ProcessOrderForm({
         </>
       )}
       {next === 'ACCEPT' && <ShopConfirmed order={order} locale={locale} />}
+      {preorder && (
+        <>
+          <label htmlFor="deposit">
+            {lang(locale, 'Acompte reçu (DA)', 'العربون المستلم (دج)', 'Deposit received (DA)')}
+          </label>
+          <input
+            id="deposit"
+            name="deposit"
+            inputMode="decimal"
+            required
+            pattern="[0-9 ]+([.,][0-9]{1,2})?"
+            defaultValue={asked === null ? undefined : String(asked / 100)}
+          />
+          <small className="muted">
+            {asked === null
+              ? ''
+              : `${lang(locale, 'Demandé sur l’offre', 'المطلوب في العرض', 'Asked on the offer')} : ${money(asked, locale)}. `}
+            {lang(
+              locale,
+              'Vous l’encaissez vous-même (BaridiMob, CCP…) ; Atlas DZ ne reçoit pas d’argent.',
+              'تستلمه بنفسك (BaridiMob، CCP…)؛ لا تتلقى Atlas DZ أي مال.',
+              'You collect it yourself (BaridiMob, CCP…); Atlas DZ receives no money.',
+            )}
+          </small>
+        </>
+      )}
       {next === 'ACCEPT' && carriers && <CarrierPicker carriers={carriers} locale={locale} />}
       {next === 'CONFIRM_DELIVERY' && (
         <>
@@ -420,5 +457,64 @@ function CarrierPicker({
         )}
       </label>
     </fieldset>
+  );
+}
+
+/** An accepted pre-order still abroad: the next import step (owner, 2026-12-20). */
+function PreorderStage({
+  order,
+  stage,
+  locale,
+}: {
+  readonly order: SellerOrder;
+  readonly stage: 'TO_BUY' | 'BOUGHT';
+  readonly locale: Locale;
+}) {
+  const [state, action, pending] = useActionState(preorderStageAction, {});
+  const deposit = order.preorderImport?.depositMinor ?? 0;
+  return (
+    <form action={action} className="order-reject-form">
+      <input name="sellerOrderId" type="hidden" value={order.id} />
+      <p>
+        {stage === 'TO_BUY'
+          ? lang(
+              locale,
+              'Précommande acceptée, sur votre liste d’importation : à acheter.',
+              'طلب مسبق مقبول في قائمة الاستيراد: للشراء.',
+              'Pre-order accepted, on your import list: to buy.',
+            )
+          : lang(
+              locale,
+              'Achetée : en route vers l’Algérie.',
+              'تم الشراء: في الطريق إلى الجزائر.',
+              'Bought: on its way to Algeria.',
+            )}{' '}
+        {lang(locale, 'Acompte reçu', 'العربون المستلم', 'Deposit received')} :{' '}
+        {money(deposit, locale)} ·{' '}
+        {lang(locale, 'reste à encaisser', 'الباقي للتحصيل', 'left to collect')} :{' '}
+        {money(Math.max(0, order.snapshot.totalMinor - deposit), locale)}
+      </p>
+      <button
+        className="button"
+        name="stage"
+        value={stage === 'TO_BUY' ? 'BOUGHT' : 'ARRIVED'}
+        type="submit"
+        disabled={pending}
+      >
+        {stage === 'TO_BUY'
+          ? lang(locale, 'Marquer « Acheté »', 'تحديد «تم الشراء»', 'Mark « Bought »')
+          : lang(
+              locale,
+              'Marquer « Arrivé en Algérie »',
+              'تحديد «وصل إلى الجزائر»',
+              'Mark « Arrived in Algeria »',
+            )}
+      </button>
+      {state.error && (
+        <div className="notice error" role="alert">
+          <p>{copy[locale][state.error]}</p>
+        </div>
+      )}
+    </form>
   );
 }

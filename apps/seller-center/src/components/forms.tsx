@@ -75,6 +75,9 @@ export function OfferForm({
           preorderMin: offer.preorder ? String(offer.preorder.minDays) : '',
           preorderMax: offer.preorder ? String(offer.preorder.maxDays) : '',
           preorderOrigin: offer.preorder?.origin ?? '',
+          preorderDeposit: offer.preorder?.depositPercent
+            ? String(offer.preorder.depositPercent)
+            : '',
           promo: offer.promotion ? 'yes' : '',
           promoPrice: offer.promotion ? (offer.promotion.priceMinor / 100).toFixed(2) : '',
           promoStart: offer.promotion ? algiersDay(offer.promotion.startsAt) : '',
@@ -90,6 +93,7 @@ export function OfferForm({
   const preorderMin = values.preorderMin ?? '';
   const preorderMax = values.preorderMax ?? '';
   const preorderOrigin = values.preorderOrigin ?? '';
+  const preorderDeposit = values.preorderDeposit ?? '';
   return (
     <form action={action} className="offer-form offer-editor">
       {fromCatalog && <input type="hidden" name="fromCatalog" value="yes" />}
@@ -259,6 +263,19 @@ export function OfferForm({
                 defaultValue={preorderOrigin}
                 placeholder={t.preorderOriginExample}
               />
+              <label htmlFor="preorderDeposit">{t.preorderDeposit}</label>
+              <input
+                id="preorderDeposit"
+                name="preorderDeposit"
+                type="number"
+                min="5"
+                max="100"
+                step="1"
+                required
+                defaultValue={preorderDeposit}
+                placeholder="30"
+              />
+              <small>{t.preorderDepositHelp}</small>
             </>
           )}
         </fieldset>

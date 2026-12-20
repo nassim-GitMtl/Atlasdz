@@ -95,6 +95,9 @@ export const copy = {
     preorderMax: 'Délai estimé : au plus tard (jours)',
     preorderOrigin: 'Provenance (facultatif)',
     preorderOriginExample: 'Turquie, Chine, France…',
+    preorderDeposit: 'Acompte demandé (% du prix)',
+    preorderDepositHelp:
+      'Le client le voit avant de précommander. Vous l’encaissez vous-même (BaridiMob, CCP…) puis acceptez ; Atlas DZ ne reçoit pas d’argent. Le reste se paie à la livraison.',
     deliveryHelp:
       'Champ historique, ignoré au devis. Configurez les tarifs par destination dans Livraison et paiement à réception.',
     submit: 'Envoyer pour validation',
@@ -205,6 +208,9 @@ export const copy = {
     preorderMax: 'Estimated time: latest (days)',
     preorderOrigin: 'Ships from (optional)',
     preorderOriginExample: 'Turkey, China, France…',
+    preorderDeposit: 'Deposit asked (% of the price)',
+    preorderDepositHelp:
+      'The client sees it before pre-ordering. You collect it yourself (BaridiMob, CCP…) then accept; Atlas DZ receives no money. The rest is paid on delivery.',
     deliveryHelp:
       'Legacy field, ignored in quotes. Set rates per destination under Delivery and cash on delivery.',
     submit: 'Send for review',
@@ -311,6 +317,9 @@ export const copy = {
     preorderMax: 'المدة المتوقعة: على الأكثر (أيام)',
     preorderOrigin: 'المصدر (اختياري)',
     preorderOriginExample: 'تركيا، الصين، فرنسا…',
+    preorderDeposit: 'العربون المطلوب (٪ من السعر)',
+    preorderDepositHelp:
+      'يراه الزبون قبل الطلب المسبق. تستلمه بنفسك (BaridiMob، CCP…) ثم تقبل؛ لا تتلقى Atlas DZ أي مال. يُدفع الباقي عند الاستلام.',
     deliveryHelp:
       'حقل قديم لا يُستخدم في عرض السعر. اضبط التعريفة حسب الوجهة في التوصيل والدفع عند الاستلام.',
     submit: 'إرسال للمراجعة',

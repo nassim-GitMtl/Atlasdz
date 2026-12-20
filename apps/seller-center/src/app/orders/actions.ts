@@ -12,7 +12,9 @@ import {
   rejectSellerOrder,
   processSellerOrder,
   chooseOrderOffice,
+  setPreorderStage,
 } from '@/lib/api';
+import { parseDinars } from '@/lib/quick-edit';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
 import type { ActionState } from '@/app/actions';
@@ -71,6 +73,10 @@ export async function processOrderAction(
       : {}),
     // The shop confirms a reported delivery only after ticking that it checked it.
     ...(action === 'CONFIRM_DELIVERY' && form.get('verified') === 'yes' ? { verified: true } : {}),
+    // A pre-order is accepted with the deposit received, in DA (owner, 2026-12-20).
+    ...(action === 'ACCEPT' && form.get('deposit') !== null
+      ? { depositMinor: parseDinars(String(form.get('deposit'))) ?? 0 }
+      : {}),
     // The courier picked at acceptance (owner, 2026-12-12), kept as default when ticked.
     ...(action === 'ACCEPT' && form.get('carrier')
       ? {
@@ -149,4 +155,32 @@ function carrierFromForm(form: FormData): unknown {
   if (kind === 'ATLAS') return { kind, accountId: ref };
   if (kind === 'OTHER') return { kind, name: String(form.get('carrierName') ?? '').trim() };
   return { kind: 'SHOP' };
+}
+
+/** Import list (owner, 2026-12-20): ticked pre-orders bought, or arrived in Algeria. */
+export async function preorderStageAction(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const ids = form.getAll('sellerOrderId').map(String);
+  const stage = form.get('stage');
+  if (
+    ids.length === 0 ||
+    ids.length > 200 ||
+    !ids.every((id) => UuidSchema.safeParse(id).success) ||
+    (stage !== 'BOUGHT' && stage !== 'ARRIVED')
+  )
+    return { error: 'invalid' };
+  try {
+    await setPreorderStage(token, ids, stage);
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/preorders');
+  for (const id of ids) revalidatePath(`/orders/${id}`);
+  return {};
 }
