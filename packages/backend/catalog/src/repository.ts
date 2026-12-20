@@ -157,7 +157,8 @@ const publicProducts = (offerLimit = 50) => `
       'priceMinor', o.effective_price, 'currency', o.currency,
       'availableQuantity', o.available_quantity, 'handlingDays', o.handling_days,
       'deliveryFeeMinor', o.delivery_fee_minor,
-      'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days, 'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END,
+      'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days, 'maxDays', o.preorder_max_days, 'origin', o.preorder_origin)
+      || CASE WHEN o.preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', o.preorder_deposit_percent) END ELSE NULL END,
       'regularPriceMinor', CASE WHEN o.promo_active THEN o.price_minor END,
       'promotionEndsAt', CASE WHEN o.promo_active THEN ${utcIso('o.promo_ends_at')} END,
       'variantId', o.variant_id, 'variantLabel', o.variant_label,
@@ -215,7 +216,8 @@ const OFFER_COLUMNS = `id, seller_id AS "sellerId", product_id AS "productId",
   row_version AS "rowVersion", rejection_reason AS "rejectionReason",
   CASE WHEN promo_price_minor IS NULL THEN NULL ELSE jsonb_build_object('priceMinor', promo_price_minor,
     'startsAt', ${utcIso('promo_starts_at')}, 'endsAt', ${utcIso('promo_ends_at')}) END AS promotion,
-  CASE WHEN preorder THEN jsonb_build_object('minDays', preorder_min_days, 'maxDays', preorder_max_days, 'origin', preorder_origin) ELSE NULL END AS preorder`;
+  CASE WHEN preorder THEN jsonb_build_object('minDays', preorder_min_days, 'maxDays', preorder_max_days, 'origin', preorder_origin)
+      || CASE WHEN preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', preorder_deposit_percent) END ELSE NULL END AS preorder`;
 
 /** Column values for a promotion (all null without one); it must stay below the price. */
 const promotionColumns = (
@@ -1546,6 +1548,7 @@ export class PostgresCatalogRepository {
              ELSE approved_by END,
            rejection_reason=NULL,
            promo_price_minor=$10,promo_starts_at=$11,promo_ends_at=$12,
+           preorder_deposit_percent=$15,
            row_version=row_version+1 WHERE id=$1 AND seller_id=$2 RETURNING ${OFFER_COLUMNS}`,
         [
           offerId,
@@ -1557,6 +1560,7 @@ export class PostgresCatalogRepository {
           ...promotionColumns(data.priceMinor, promotion),
           automatic ? 'APPROVED' : 'PENDING_REVIEW',
           context.actorUserId,
+          data.preorder?.depositPercent ?? null,
         ],
       );
       const offer = SellerOfferSchema.parse(result.rows[0]);
@@ -1627,6 +1631,8 @@ export class PostgresCatalogRepository {
       data.deliveryFeeMinor,
       ...preorderColumns(data.preorder),
       ...promotionColumns(data.priceMinor, data.promotion),
+      // The deposit asked on a pre-order (owner, 2026-12-20).
+      data.preorder?.depositPercent ?? null,
     ];
     // Selling a deleted product again revives its offer (past orders keep pointing at it) and
     // brings the product back into the shop's lists.
@@ -1635,8 +1641,9 @@ export class PostgresCatalogRepository {
           `UPDATE offers.offers SET price_minor=$4, available_quantity=$5, handling_days=$6,
              delivery_fee_minor=$7, preorder=$8, preorder_min_days=$9, preorder_max_days=$10,
              preorder_origin=$11, promo_price_minor=$12, promo_starts_at=$13, promo_ends_at=$14,
+             preorder_deposit_percent=$15,
              status='PENDING_REVIEW', rejection_reason=NULL, row_version=row_version+1
-           WHERE id=$15 AND seller_id=$1 AND product_id=$2 AND variant_id=$3
+           WHERE id=$16 AND seller_id=$1 AND product_id=$2 AND variant_id=$3
            RETURNING ${OFFER_COLUMNS}`,
           [...values, deleted],
         )
@@ -1645,8 +1652,8 @@ export class PostgresCatalogRepository {
         INSERT INTO offers.offers (seller_id, product_id, variant_id, price_minor,
           available_quantity, handling_days, delivery_fee_minor,
           preorder, preorder_min_days, preorder_max_days, preorder_origin,
-          promo_price_minor, promo_starts_at, promo_ends_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${OFFER_COLUMNS}
+          promo_price_minor, promo_starts_at, promo_ends_at, preorder_deposit_percent)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ${OFFER_COLUMNS}
       `,
           values,
         );

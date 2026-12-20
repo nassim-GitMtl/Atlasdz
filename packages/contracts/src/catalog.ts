@@ -76,6 +76,8 @@ export const PreorderSchema = z
     minDays: z.number().int().min(1).max(180),
     maxDays: z.number().int().min(1).max(180),
     origin: z.string().trim().min(2).max(60).nullable(),
+    /** The deposit the shop asks before accepting, in % of the price (owner, 2026-12-20). */
+    depositPercent: z.number().int().min(5).max(100).nullish(),
   })
   .strict()
   .refine((value) => value.maxDays >= value.minDays, 'maxDays must not be below minDays');

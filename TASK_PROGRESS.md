@@ -338,3 +338,15 @@ without them).
       check in memory until the month changes (re-checked hourly)
 - [x] Q5 Mes produits: 24 cards at once + « Afficher plus » (HTML 627→259 KB, DOM 4912→1686,
       load on 3G 4.9→3.2 s, LCP ≈1.1 s like other pages); AutoApproveForm in its own module (−41 KB JS)
+
+## Pre-orders with deposit and import list (owner, 2026-12-20; mockups approved)
+
+Micro-importer profile removed (6640d16, migration 000113). Canvas FGyZbWrNWwg5LHECobsPVn.
+Rules: deposit % required on pre-order offers, shop types the amount received to accept; client
+may cancel until « Acheté »; stages TO_BUY → BOUGHT → ARRIVED, then the normal order flow.
+
+- [x] PO1 DB + API: deposit %, accept with deposit, import stages, guards, client cancel, notices
+- [ ] PO2 Seller Center: offer deposit field, Précommandes page (À accepter / Liste / Arrivés)
+- [ ] PO3 Shop website: product page deposit, order timeline
+- [ ] PO4 App: order timeline and deposit
+- [ ] PO5 Deploy test copy

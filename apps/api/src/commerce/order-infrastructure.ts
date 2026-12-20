@@ -26,6 +26,8 @@ export type OrderRepositoryPort = Pick<
   | 'hasOrderForQuote'
   | 'getCustomerOrder'
   | 'listSellerOrders'
+  | 'listSellerPreorders'
+  | 'setPreorderStage'
   | 'getSellerOrder'
   | 'closeSellerOrder'
   | 'expireDue'

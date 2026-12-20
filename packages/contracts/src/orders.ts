@@ -150,6 +150,8 @@ export const ProcessSellerOrderInputSchema = z.discriminatedUnion('action', [
     carrier: CarrierChoiceSchema.optional(),
     /** Keep this courier as the shop's default. */
     rememberDefault: z.boolean().optional(),
+    /** A pre-order: the deposit the shop received, in centimes (owner, 2026-12-20). */
+    depositMinor: z.number().int().min(1).max(2_000_000_000).optional(),
   }).strict(),
   CloseSellerOrderInputSchema.extend({ action: z.literal('PREPARE') }).strict(),
   CloseSellerOrderInputSchema.extend({
@@ -179,6 +181,39 @@ export const OrderItemSnapshotSchema = z
     preorder: PreorderSchema.nullish(),
     /** The option bought ("M", "Rouge"); absent for products without options. */
     variantLabel: z.string().min(1).max(40).nullish(),
+  })
+  .strict();
+/**
+ * Pre-orders (owner, 2026-12-20): accepted with the deposit the shop received (it collects it
+ * itself), then TO_BUY → BOUGHT → ARRIVED in Algeria before the usual order flow.
+ */
+export const PreorderStageSchema = z.enum(['TO_BUY', 'BOUGHT', 'ARRIVED']);
+export type PreorderStage = z.infer<typeof PreorderStageSchema>;
+export const PreorderImportSchema = z
+  .object({
+    depositMinor: z.number().int().min(1).max(2_000_000_000),
+    stage: PreorderStageSchema,
+    acceptedAt: IsoTimestampSchema,
+    boughtAt: IsoTimestampSchema.nullable(),
+    arrivedAt: IsoTimestampSchema.nullable(),
+  })
+  .strict();
+export type PreorderImport = z.infer<typeof PreorderImportSchema>;
+/** Moves some accepted pre-orders one stage forward on the import list. */
+export const PreorderStageInputSchema = z
+  .object({
+    sellerOrderIds: z.array(UuidSchema).min(1).max(200),
+    stage: z.enum(['BOUGHT', 'ARRIVED']),
+  })
+  .strict();
+export type PreorderStageInput = z.infer<typeof PreorderStageInputSchema>;
+export const PreorderImportStageV1PayloadSchema = z
+  .object({
+    orderId: UuidSchema,
+    sellerOrderId: UuidSchema,
+    sellerId: UuidSchema,
+    stage: z.enum(['BOUGHT', 'ARRIVED']),
+    dataClass: z.enum(['synthetic', 'live']),
   })
   .strict();
 export const SellerOrderSnapshotSchema = z
@@ -467,6 +502,8 @@ export const SellerOrderSchema = z
       ])
       .nullable(),
     history: SellerOrderHistorySchema.array().max(20),
+    /** An accepted pre-order: its deposit and where it is on the import list. */
+    preorderImport: PreorderImportSchema.optional(),
   })
   .strict();
 export const CustomerOrderSchema = z

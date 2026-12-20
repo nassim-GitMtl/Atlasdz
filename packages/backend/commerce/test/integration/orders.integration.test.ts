@@ -632,6 +632,140 @@ describe('transactional synthetic order routing', () => {
       ),
     );
   });
+  it('runs pre-orders: deposit at acceptance, import stages, cancel until bought (owner, 2026-12-20)', async () => {
+    await pool.query(
+      `UPDATE offers.offers SET preorder=true, preorder_min_days=10, preorder_max_days=20,
+         preorder_deposit_percent=30, row_version=row_version+1 WHERE id=$1`,
+      [another],
+    );
+    try {
+      const preorder = async () => {
+        const setup = await fixture();
+        await carts.setItem(setup.customerId, another, { quantity: 1, expectedVersion: 0 });
+        await assert.rejects(
+          setup.repo.createQuote(setup.customerId, 1, destination, contact),
+          failure('PREORDER_ACCEPTANCE_REQUIRED'),
+        );
+        const quote = await setup.repo.createQuote(setup.customerId, 1, destination, contact, true);
+        const order = await setup.repo.place(setup.customerId, quote.id, randomUUID());
+        const sellerOrder = order.sellerOrders[0];
+        assert.ok(sellerOrder);
+        assert.equal(sellerOrder.snapshot.items[0]?.preorder?.depositPercent, 30);
+        return { ...setup, sellerOrder };
+      };
+      const first = await preorder();
+      const sellerId = first.sellerOrder.snapshot.sellerId;
+      const total = first.sellerOrder.snapshot.totalMinor;
+      assert.ok(
+        (await first.repo.listSellerPreorders(sellerId)).some((o) => o.id === first.sellerOrder.id),
+      );
+      // Accepted only with the deposit received, at most the order total.
+      await assert.rejects(
+        processOrder(first.repo, first.sellerOrder, { action: 'ACCEPT', expectedVersion: 1 }),
+        failure('DEPOSIT_REQUIRED'),
+      );
+      await assert.rejects(
+        processOrder(first.repo, first.sellerOrder, {
+          action: 'ACCEPT',
+          expectedVersion: 1,
+          depositMinor: total + 1,
+        }),
+        failure('DEPOSIT_REQUIRED'),
+      );
+      let so = await processOrder(first.repo, first.sellerOrder, {
+        action: 'ACCEPT',
+        expectedVersion: 1,
+        depositMinor: 150000,
+      });
+      assert.equal(so.status, 'ACCEPTED');
+      assert.equal(so.preorderImport?.stage, 'TO_BUY');
+      assert.equal(so.preorderImport?.depositMinor, 150000);
+      // Not prepared before it arrived; stages go one at a time, only for its own shop.
+      await assert.rejects(
+        processOrder(first.repo, so, { action: 'PREPARE', expectedVersion: 2 }),
+        failure('PREORDER_NOT_ARRIVED'),
+      );
+      const stage = (stageName: 'BOUGHT' | 'ARRIVED', shop = sellerId) =>
+        first.repo.setPreorderStage({
+          sellerId: shop,
+          actorId: ids.adminUserId,
+          sellerOrderIds: [so.id],
+          stage: stageName,
+          correlationId: randomUUID(),
+        });
+      await assert.rejects(stage('ARRIVED'), failure('ORDER_STATE_CONFLICT'));
+      await assert.rejects(
+        stage('BOUGHT', ids.sellers.find((id) => id !== sellerId) as string),
+        failure('ORDER_STATE_CONFLICT'),
+      );
+      // A second client cancels an accepted pre-order still to buy: its stock comes back.
+      const before = await stock(another);
+      const second = await preorder();
+      await processOrder(second.repo, second.sellerOrder, {
+        action: 'ACCEPT',
+        expectedVersion: 1,
+        depositMinor: 100000,
+      });
+      const cancelled = await second.repo.closeSellerOrder({
+        sellerOrderId: second.sellerOrder.id,
+        actor: { type: 'customer', id: second.customerId },
+        expectedVersion: 2,
+        reason: 'CUSTOMER_CANCELLED',
+        correlationId: randomUUID(),
+      });
+      assert.equal(cancelled.status, 'CANCELLED');
+      assert.equal(await stock(another), before);
+      // Bought: the client is told, and can no longer cancel.
+      so = (await stage('BOUGHT'))[0] as SellerOrder;
+      assert.equal(so.preorderImport?.stage, 'BOUGHT');
+      assert.ok(so.preorderImport?.boughtAt);
+      const events = await pool.query<{ payload: { stage: string } }>(
+        `SELECT payload FROM platform.outbox_events
+          WHERE aggregate_id=$1 AND event_type='seller_order.import_stage'`,
+        [so.id],
+      );
+      assert.deepEqual(
+        events.rows.map((row) => row.payload.stage),
+        ['BOUGHT'],
+      );
+      await assert.rejects(
+        first.repo.closeSellerOrder({
+          sellerOrderId: so.id,
+          actor: { type: 'customer', id: first.customerId },
+          expectedVersion: 2,
+          reason: 'CUSTOMER_CANCELLED',
+          correlationId: randomUUID(),
+        }),
+        failure('ORDER_STATE_CONFLICT'),
+      );
+      await assert.rejects(
+        pool.query(
+          `UPDATE commerce.preorder_imports SET stage='TO_BUY', bought_at=NULL
+          WHERE seller_order_id=$1`,
+          [so.id],
+        ),
+      );
+      // Arrived: it follows the usual order flow and leaves the pre-order list.
+      so = (await stage('ARRIVED'))[0] as SellerOrder;
+      assert.equal(so.preorderImport?.stage, 'ARRIVED');
+      so = await processOrder(first.repo, so, { action: 'PREPARE', expectedVersion: 2 });
+      assert.equal(so.status, 'PREPARING');
+      assert.ok(!(await first.repo.listSellerPreorders(sellerId)).some((o) => o.id === so.id));
+    } finally {
+      await pool.query(
+        `UPDATE offers.offers SET preorder=false, preorder_min_days=NULL, preorder_max_days=NULL,
+           preorder_deposit_percent=NULL, row_version=row_version+1 WHERE id=$1`,
+        [another],
+      );
+    }
+  });
+  it('refuses a deposit on an ordinary order', async () => {
+    const { repo, sellerOrder } = await placed();
+    await assert.rejects(
+      processOrder(repo, sellerOrder, { action: 'ACCEPT', expectedVersion: 1, depositMinor: 100 }),
+      failure('ORDER_STATE_CONFLICT'),
+    );
+  });
   it('prevents foreign, suspended, stale and overdue seller acceptance', async () => {
     const { repo, customerId, sellerOrder } = await placed(1);
     await assert.rejects(

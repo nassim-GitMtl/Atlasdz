@@ -235,6 +235,15 @@ export class OutboxDispatcher {
       if (sellerOrder) await this.push?.newSellerOrder(sellerOrder);
       return;
     }
+    // A pre-order bought, then arrived in Algeria (owner, 2026-12-20).
+    if (claim.eventType === 'seller_order.import_stage') {
+      const { stage } = claim.data;
+      const preorder = await this.orders.getSellerOrder(sellerId, sellerOrderId);
+      if (!preorder || typeof stage !== 'string') return;
+      await this.notifier?.customerOrderStatus(preorder, stage);
+      await this.push?.customerOrderStatus(sellerOrderId, stage);
+      return;
+    }
     if (claim.eventType !== 'seller_order.progressed' && claim.eventType !== 'seller_order.closed')
       return;
     if (status === 'EXPIRED') {

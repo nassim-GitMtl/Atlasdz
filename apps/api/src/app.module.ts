@@ -78,6 +78,7 @@ import {
   CheckoutController,
   CustomerOrdersController,
   SellerOrdersController,
+  SellerPreordersController,
 } from './commerce/order.controller.js';
 import {
   LOCAL_CHECKOUT_POLICY,
@@ -394,6 +395,7 @@ export class AppModule {
         CheckoutController,
         CustomerOrdersController,
         SellerOrdersController,
+        SellerPreordersController,
         DeliveryDestinationsController,
         SellerDeliveryController,
         AdminDeliveryController,

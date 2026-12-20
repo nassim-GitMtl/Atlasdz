@@ -53,7 +53,9 @@ export class OrderWriteError extends Error {
       | 'QUOTE_EXPIRED'
       | 'ORDER_NOT_FOUND'
       | 'ORDER_STATE_CONFLICT'
-      | 'CUSTOMER_CONFIRMATION_REQUIRED',
+      | 'CUSTOMER_CONFIRMATION_REQUIRED'
+      | 'DEPOSIT_REQUIRED'
+      | 'PREORDER_NOT_ARRIVED',
     // Shipping coverage is evaluated before any order or reservation is written.
   ) {
     super(code);
@@ -181,6 +183,13 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
   -- The shop's own WhatsApp, for the customer to write to (owner, 2026-12-11).
   || COALESCE((SELECT jsonb_build_object('sellerWhatsapp',ws.whatsapp_phone) FROM sellers.sellers ws
     WHERE ws.id=so.seller_id AND ws.whatsapp_phone IS NOT NULL),'{}'::jsonb)
+  -- An accepted pre-order: deposit and import stage (owner, 2026-12-20).
+  || COALESCE((SELECT jsonb_build_object('preorderImport',jsonb_build_object(
+      'depositMinor',pi.deposit_minor,'stage',pi.stage,
+      'acceptedAt',to_char(pi.accepted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+      'boughtAt',to_char(pi.bought_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+      'arrivedAt',to_char(pi.arrived_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+    FROM commerce.preorder_imports pi WHERE pi.seller_order_id=so.id),'{}'::jsonb)
   -- The courier office the shop chose for a pickup order (owner, 2026-12-19).
   || COALESCE((SELECT jsonb_build_object('pickupOffice',jsonb_build_object('name',oo.name,
       'address',oo.address,'mapsUrl',oo.maps_url))
@@ -936,6 +945,127 @@ export class PostgresOrderRepository {
     return readSellerOrder(this.pool, UuidSchema.parse(sellerId), UuidSchema.parse(id));
   }
 
+  /**
+   * The shop's open pre-orders (owner, 2026-12-20): waiting for acceptance, then on the import
+   * list until they arrived and the shop starts preparing them. Oldest first, at most 500.
+   */
+  async listSellerPreorders(sellerId: string): Promise<SellerOrder[]> {
+    const result = await this.pool.query<{ order: unknown }>(
+      `SELECT ${SELLER_JSON} AS "order" FROM commerce.seller_orders so
+       WHERE so.seller_id=$1 AND so.status IN ('AWAITING_SELLER','ACCEPTED')
+         AND EXISTS (SELECT 1 FROM jsonb_array_elements(so.snapshot->'items') i
+           WHERE jsonb_typeof(i->'preorder')='object')
+       ORDER BY so.created_at,so.id LIMIT 500`,
+      [UuidSchema.parse(sellerId)],
+    );
+    return result.rows.map((row) => SellerOrderSchema.parse(row.order));
+  }
+
+  /**
+   * Moves accepted pre-orders one stage forward (TO_BUY → BOUGHT → ARRIVED); each client is told.
+   * All or nothing: every id must be this shop's accepted pre-order at the previous stage.
+   */
+  async setPreorderStage(input: {
+    sellerId: string;
+    actorId: string;
+    sellerOrderIds: readonly string[];
+    stage: 'BOUGHT' | 'ARRIVED';
+    correlationId: string;
+  }): Promise<SellerOrder[]> {
+    if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
+    const sellerId = UuidSchema.parse(input.sellerId);
+    UuidSchema.parse(input.actorId);
+    CorrelationIdSchema.parse(input.correlationId);
+    const ids = [...new Set(input.sellerOrderIds.map((id) => UuidSchema.parse(id)))];
+    if (ids.length === 0 || ids.length > 200) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+    const from = input.stage === 'BOUGHT' ? 'TO_BUY' : 'BOUGHT';
+    return transaction(this.pool, async (client) => {
+      const rows = await client.query<{
+        seller_order_id: string;
+        order_id: string;
+        customer_id: string;
+        payment_state: string;
+      }>(
+        `SELECT pi.seller_order_id, so.order_id, o.customer_id, o.payment_state
+           FROM commerce.preorder_imports pi
+           JOIN commerce.seller_orders so ON so.id=pi.seller_order_id
+           JOIN commerce.orders o ON o.id=so.order_id
+          WHERE pi.seller_order_id = ANY($1::uuid[]) AND pi.seller_id=$2 AND pi.stage=$3
+            AND so.status='ACCEPTED'
+          ORDER BY pi.seller_order_id FOR UPDATE OF pi`,
+        [ids, sellerId, from],
+      );
+      if (
+        rows.rowCount !== ids.length ||
+        rows.rows.some((row) => !this.owns(row.customer_id, row.payment_state))
+      )
+        throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      const now = await clock(client);
+      await client.query(
+        `UPDATE commerce.preorder_imports SET stage=$2,
+           bought_at=CASE WHEN $2='BOUGHT' THEN $3 ELSE bought_at END,
+           arrived_at=CASE WHEN $2='ARRIVED' THEN $3 ELSE arrived_at END
+         WHERE seller_order_id = ANY($1::uuid[])`,
+        [ids, input.stage, now],
+      );
+      const updated: SellerOrder[] = [];
+      for (const row of rows.rows) {
+        const order = await readSellerOrder(client, sellerId, row.seller_order_id);
+        if (!order) throw new Error('Pre-order missing');
+        const event = EventEnvelopeSchema.parse({
+          eventId: randomUUID(),
+          eventType: 'seller_order.import_stage',
+          eventVersion: 1,
+          occurredAt: now.toISOString(),
+          producer: 'atlas-api',
+          aggregateType: 'preorder_import',
+          aggregateId: order.id,
+          aggregateVersion: input.stage === 'BOUGHT' ? 1 : 2,
+          correlationId: input.correlationId,
+          causationId: null,
+          actor: { type: 'seller_user', id: input.actorId },
+          data: {
+            orderId: order.orderId,
+            sellerOrderId: order.id,
+            sellerId,
+            stage: input.stage,
+            dataClass: order.dataClass,
+          },
+        });
+        await client.query(
+          `INSERT INTO platform.audit_events(occurred_at,actor_type,actor_id,scope_snapshot,action,outcome,entity_type,entity_id,entity_version,correlation_id,after_data)
+           VALUES($1,'seller_user',$2,$3,$4,'SUCCEEDED','seller_order',$5,$6,$7,$8)`,
+          [
+            now,
+            input.actorId,
+            JSON.stringify({ type: 'SELLER', id: sellerId }),
+            event.eventType,
+            order.id,
+            order.version,
+            input.correlationId,
+            JSON.stringify(event.data),
+          ],
+        );
+        await client.query(
+          `INSERT INTO platform.outbox_events(event_id,event_type,event_version,producer,aggregate_type,aggregate_id,aggregate_version,payload,actor_type,actor_id,correlation_id,occurred_at)
+           VALUES($1,$2,1,'atlas-api','preorder_import',$3,$4,$5,'seller_user',$6,$7,$8)`,
+          [
+            event.eventId,
+            event.eventType,
+            order.id,
+            event.aggregateVersion,
+            JSON.stringify(event.data),
+            input.actorId,
+            input.correlationId,
+            now,
+          ],
+        );
+        updated.push(order);
+      }
+      return updated;
+    });
+  }
+
   async closeSellerOrder(input: {
     sellerOrderId: string;
     actor: Actor;
@@ -997,7 +1127,13 @@ export class PostgresOrderRepository {
           throw new OrderWriteError('ORDER_STATE_CONFLICT');
         return current;
       }
-      if (current.status !== 'AWAITING_SELLER' || current.version !== input.expectedVersion)
+      // The client may cancel an accepted pre-order until the shop marks it bought.
+      const cancellable =
+        current.status === 'AWAITING_SELLER' ||
+        (status === 'CANCELLED' &&
+          current.status === 'ACCEPTED' &&
+          current.preorderImport?.stage === 'TO_BUY');
+      if (!cancellable || current.version !== input.expectedVersion)
         throw new OrderWriteError('ORDER_STATE_CONFLICT');
       const now = await clock(client);
       if (status === 'EXPIRED' && new Date(current.acceptanceDeadline).getTime() > now.getTime())
@@ -1152,6 +1288,18 @@ export class PostgresOrderRepository {
         if (consumed.rowCount !== current.snapshot.items.length)
           throw new OrderWriteError('ORDER_STATE_CONFLICT');
       }
+      // A pre-order is accepted with the deposit the shop received (owner, 2026-12-20).
+      const preorder = current.snapshot.items.some((item) => item.preorder);
+      if (input.command.action === 'ACCEPT') {
+        const deposit = input.command.depositMinor;
+        if (preorder && (deposit === undefined || deposit > current.snapshot.totalMinor))
+          throw new OrderWriteError('DEPOSIT_REQUIRED');
+        if (!preorder && deposit !== undefined) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      }
+      // A pre-order is prepared only once it arrived in Algeria.
+      if (input.command.action === 'PREPARE' && current.preorderImport?.stage !== undefined)
+        if (current.preorderImport.stage !== 'ARRIVED')
+          throw new OrderWriteError('PREORDER_NOT_ARRIVED');
       // The courier for this order, chosen at acceptance (owner, 2026-12-12).
       if (input.command.action === 'ACCEPT') {
         const sellerRow = await client.query<{ default_carrier: CarrierChoice | null }>(
@@ -1179,6 +1327,12 @@ export class PostgresOrderRepository {
             JSON.stringify(choice),
           ]);
       }
+      if (input.command.action === 'ACCEPT' && input.command.depositMinor !== undefined)
+        await client.query(
+          `INSERT INTO commerce.preorder_imports (seller_order_id, seller_id, deposit_minor)
+           VALUES ($1,$2,$3)`,
+          [current.id, owner.seller_id, input.command.depositMinor],
+        );
       await client.query(
         'UPDATE commerce.seller_orders SET status=$2,row_version=row_version+1,shipment=$3,closed_at=$4 WHERE id=$1',
         [

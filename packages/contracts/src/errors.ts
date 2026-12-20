@@ -34,6 +34,8 @@ export const SafeErrorCodeSchema = z.enum([
   'ORDER_NOT_FOUND',
   'ORDER_STATE_CONFLICT',
   'CUSTOMER_CONFIRMATION_REQUIRED',
+  'DEPOSIT_REQUIRED',
+  'PREORDER_NOT_ARRIVED',
   'DELIVERY_UNAVAILABLE',
   'DELIVERY_CONFLICT',
   'METHOD_NOT_ALLOWED',
@@ -92,6 +94,14 @@ export const SAFE_ERROR_DEFINITIONS: Readonly<
   CUSTOMER_CONFIRMATION_REQUIRED: {
     status: 409,
     message: 'The client has not confirmed this order yet: it cannot be accepted before.',
+  },
+  DEPOSIT_REQUIRED: {
+    status: 422,
+    message: 'A pre-order is accepted with the deposit received (at most the order total).',
+  },
+  PREORDER_NOT_ARRIVED: {
+    status: 409,
+    message: 'This pre-order has not arrived in Algeria yet: it cannot be prepared.',
   },
   PREORDER_ACCEPTANCE_REQUIRED: {
     status: 422,

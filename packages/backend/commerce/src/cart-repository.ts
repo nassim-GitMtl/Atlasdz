@@ -52,7 +52,8 @@ export async function readCartSnapshot(
           'regularPriceMinor', CASE WHEN ${PROMO} THEN o.price_minor END,
           'handlingDays', o.handling_days, 'deliveryFeeMinor', o.delivery_fee_minor,
           'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days,
-            'maxDays', o.preorder_max_days, 'origin', o.preorder_origin) ELSE NULL END,
+            'maxDays', o.preorder_max_days, 'origin', o.preorder_origin)
+      || CASE WHEN o.preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', o.preorder_deposit_percent) END ELSE NULL END,
           'variantId', o.variant_id,
           'variantLabel', (SELECT v.label FROM catalog.product_variants v WHERE v.id = o.variant_id),
           -- The shop's best automatic discount, shown in the cart (owner, 2026-12-11).

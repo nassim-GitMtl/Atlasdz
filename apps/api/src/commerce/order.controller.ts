@@ -1,5 +1,6 @@
 import { DeliveryWriteError, OrderWriteError } from '@atlas/commerce';
 import {
+  PreorderStageInputSchema,
   AnswerOrderConfirmationInputSchema,
   CheckoutQuoteSchema,
   CloseSellerOrderInputSchema,
@@ -443,5 +444,44 @@ export class SellerOrdersController {
         }),
       ),
     ).then((order) => this.notify(order));
+  }
+}
+
+/**
+ * Pre-orders (owner, 2026-12-20): the shop's list to accept (with the deposit, through the usual
+ * transition), then its import list, moved forward a stage at a time.
+ */
+@Controller('api/v1/seller/preorders')
+export class SellerPreordersController {
+  constructor(@Inject(ORDER_REPOSITORY) private readonly orders: OrderRepositoryPort) {}
+  @Get()
+  @RequirePermission('order.read', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_preorders.read')
+  async list(@Req() req: OrderRequest) {
+    return {
+      items: SellerOrderSchema.array().parse(
+        await this.orders.listSellerPreorders(seller(req).sellerId),
+      ),
+    };
+  }
+  @Post('stage')
+  @HttpCode(200)
+  @RequirePermission('order.process', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_preorders.stage')
+  async stage(@Req() req: OrderRequest, @Body() body: unknown) {
+    const actor = seller(req);
+    const input = PreorderStageInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () => ({
+      items: SellerOrderSchema.array().parse(
+        await this.orders.setPreorderStage({
+          sellerId: actor.sellerId,
+          actorId: actor.userId,
+          sellerOrderIds: input.data.sellerOrderIds,
+          stage: input.data.stage,
+          correlationId: req.correlationId,
+        }),
+      ),
+    }));
   }
 }

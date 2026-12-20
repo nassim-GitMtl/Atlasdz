@@ -231,6 +231,9 @@ const statusText = {
     DELIVERY_FAILED: 'signale un échec de livraison',
     REJECTED: 'n’a pas pu accepter votre commande (aucun paiement n’est dû)',
     EXPIRED: 'n’a pas répondu à temps ; la commande est annulée (aucun paiement n’est dû)',
+    // Pre-order import stages (owner, 2026-12-20).
+    BOUGHT: 'a acheté votre précommande',
+    ARRIVED: 'a reçu votre précommande en Algérie ; elle sera bientôt expédiée',
   },
   en: {
     ACCEPTED: 'accepted your order',
@@ -240,6 +243,8 @@ const statusText = {
     DELIVERY_FAILED: 'reports a failed delivery',
     REJECTED: 'could not accept your order (nothing is owed)',
     EXPIRED: 'did not answer in time; the order is cancelled (nothing is owed)',
+    BOUGHT: 'bought your pre-order',
+    ARRIVED: 'received your pre-order in Algeria; it will ship soon',
   },
   ar: {
     ACCEPTED: 'قبل طلبك',
@@ -248,6 +253,8 @@ const statusText = {
     DELIVERY_FAILED: 'يبلّغ عن تعذر التوصيل',
     REJECTED: 'لم يتمكن من قبول طلبك (لا يُستحق أي دفع)',
     EXPIRED: 'لم يرد في الوقت المحدد؛ أُلغي الطلب (لا يُستحق أي دفع)',
+    BOUGHT: 'اشترى طلبك المسبق',
+    ARRIVED: 'استلم طلبك المسبق في الجزائر؛ سيُشحن قريبًا',
   },
 } as const;
 export type NotifiedStatus = keyof (typeof statusText)['fr'];

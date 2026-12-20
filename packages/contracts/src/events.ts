@@ -16,7 +16,7 @@ import {
   UuidSchema,
 } from './primitives.js';
 import { SessionRevokedV1PayloadSchema, SuspiciousLoginV1PayloadSchema } from './identity.js';
-import { OrderRoutingV1PayloadSchema } from './orders.js';
+import { OrderRoutingV1PayloadSchema, PreorderImportStageV1PayloadSchema } from './orders.js';
 import { DeliveryRateChangedV1PayloadSchema } from './delivery.js';
 import { SupportChangedV1PayloadSchema } from './support.js';
 
@@ -68,6 +68,7 @@ const registeredPayloads: ReadonlyMap<string, z.ZodType> = new Map<string, z.Zod
   ['seller_order.routed:1', OrderRoutingV1PayloadSchema],
   ['seller_order.closed:1', OrderRoutingV1PayloadSchema],
   ['seller_order.progressed:1', OrderRoutingV1PayloadSchema],
+  ['seller_order.import_stage:1', PreorderImportStageV1PayloadSchema],
   ['seller_delivery.changed:1', DeliveryRateChangedV1PayloadSchema],
   ['support.case_changed:1', SupportChangedV1PayloadSchema],
 ]);
