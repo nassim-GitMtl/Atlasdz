@@ -81,18 +81,20 @@ export default async function Preorders({
           </p>
         </div>
       </div>
-      <nav className="category-chips" aria-label={labels[tab]}>
-        {TABS.map((which) => (
-          <Link
-            key={which}
-            href={href(`/preorders?tab=${which}`, locale)}
-            className={which === tab ? 'is-selected' : ''}
-            aria-current={which === tab ? 'page' : undefined}
-          >
-            {labels[which]} <span className="chip-count">{inTab(which).length}</span>
-          </Link>
-        ))}
-      </nav>
+      <div className="order-filters">
+        <nav className="category-chips" aria-label={labels[tab]}>
+          {TABS.map((which) => (
+            <Link
+              key={which}
+              href={href(`/preorders?tab=${which}`, locale)}
+              className={which === tab ? 'is-selected' : ''}
+              aria-current={which === tab ? 'page' : undefined}
+            >
+              {labels[which]} <span className="chip-count">{inTab(which).length}</span>
+            </Link>
+          ))}
+        </nav>
+      </div>
       {!result.items ? (
         <ServiceState error={result.error} locale={locale} retryPath="/preorders" />
       ) : shown.length === 0 ? (

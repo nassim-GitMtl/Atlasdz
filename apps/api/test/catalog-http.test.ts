@@ -476,4 +476,39 @@ describe('seller-fulfilled catalog HTTP boundary', () => {
       .set('Authorization', 'Bearer synthetic-valid')
       .expect(403);
   });
+  it('switching automatic approval on leaves « Aidez-moi » and missing-language proposals for staff', async () => {
+    const reviewed: string[] = [];
+    const pending = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      sellerId: ids.seller,
+      rowVersion: 1,
+      ...extra,
+    });
+    const app = await create(identityFor('staff', 'offer.approve'));
+    const original = {
+      listPendingProducts: catalog.listPendingProducts,
+      reviewProduct: catalog.reviewProduct,
+    };
+    Object.assign(catalog, {
+      listPendingProducts: async () => [
+        pending('30000000-0000-4000-8000-000000000001', {}),
+        pending('30000000-0000-4000-8000-000000000002', { helpRequested: true }),
+        pending('30000000-0000-4000-8000-000000000003', { missingLanguage: 'ar' }),
+      ],
+      reviewProduct: async (id: string) => {
+        reviewed.push(id);
+        return {};
+      },
+    });
+    try {
+      await request(app.getHttpServer())
+        .post('/api/v1/admin/moderation-settings')
+        .set('Authorization', 'Bearer synthetic-valid')
+        .send({ autoApprove: true })
+        .expect(201);
+      assert.deepEqual(reviewed, ['30000000-0000-4000-8000-000000000001']);
+    } finally {
+      Object.assign(catalog, original);
+    }
+  });
 });

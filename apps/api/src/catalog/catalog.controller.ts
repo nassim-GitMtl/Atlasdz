@@ -428,6 +428,8 @@ export class ModerationSettingsController {
       }
       for (const proposal of await this.catalog.listPendingProducts()) {
         if (sellerId !== null && proposal.sellerId !== sellerId) continue;
+        // Texts still to write by the team (« Aidez-moi », a language left out): staff review it.
+        if (proposal.helpRequested || proposal.missingLanguage) continue;
         try {
           await this.catalog.reviewProduct(
             proposal.id,
