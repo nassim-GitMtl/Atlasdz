@@ -101,6 +101,13 @@ export function ProductForm({
     ? ['names', 'description', 'details', 'review']
     : ['photos', 'names', 'description', 'details', 'review'];
   const [step, setStep] = useState(0);
+  // Name and description in one language at a time (owner, 2026-12-20).
+  const [langTab, setLangTab] = useState<'Fr' | 'Ar' | 'En'>(locale === 'ar' ? 'Ar' : 'Fr');
+  /** A name or description field lives in its language's tab: show that tab first. */
+  const showTabOf = (id: string) => {
+    const match = /^(?:title|description)(Fr|Ar|En)$/.exec(id);
+    if (match) setLangTab(match[1] as 'Fr' | 'Ar' | 'En');
+  };
   const [fields, setFields] = useState<Fields>(() =>
     Object.fromEntries(TEXT_FIELDS.map((key) => [key, String(initial[key] ?? '')])),
   );
@@ -263,6 +270,7 @@ export function ProductForm({
   const goTo = (id: string) => {
     const target = document.getElementById(id);
     if (!target) return;
+    showTabOf(id);
     target.closest('details')?.setAttribute('open', '');
     const index = steps.findIndex((key) => sections.current[key]?.contains(target));
     if (!singlePage && index !== -1) setStep(index);
@@ -312,8 +320,9 @@ export function ProductForm({
   };
   const next = () => {
     const invalid = invalidIn(steps[step] ?? 'review');
-    if (invalid) invalid.reportValidity();
-    else go(step + 1);
+    if (!invalid) return go(step + 1);
+    showTabOf(invalid.id);
+    window.setTimeout(() => invalid.reportValidity(), 0);
   };
   const preview = (key: 'title' | 'description') => {
     const suffix = locale === 'ar' ? 'Ar' : locale === 'en' ? 'En' : 'Fr';
@@ -333,10 +342,53 @@ export function ProductForm({
       event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
     ) => set(key, event.target.value),
   });
-  // The seller writes in their screen's language (Arabic or French); the other is optional.
+  // The seller writes in their screen's language (Arabic or French); the others are optional.
   const main = locale === 'ar' ? 'Ar' : 'Fr';
-  const other = main === 'Ar' ? 'Fr' : 'Ar';
   const help = fields['helpRequested'] === 'yes';
+  const LANGS = [
+    ['Fr', 'Français', 'fr'],
+    ['Ar', 'العربية', 'ar'],
+    ['En', 'English', 'en'],
+  ] as const;
+  const langTabs = (
+    <div className="lang-tabs" role="tablist">
+      {LANGS.map(([code, name, tag]) => (
+        <button
+          key={code}
+          type="button"
+          role="tab"
+          lang={tag}
+          aria-selected={langTab === code}
+          className={langTab === code ? 'is-selected' : ''}
+          onClick={() => setLangTab(code)}
+        >
+          {name}
+          {(fields[`title${code}`] || fields[`description${code}`]) && (
+            <span
+              className="lang-tabs__dot"
+              aria-label={lang(locale, 'rempli', 'مملوء', 'filled')}
+            />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+  const oneLanguage = (
+    <p className="muted">
+      {lang(
+        locale,
+        'Une seule langue suffit : l’équipe Atlas DZ ajoute l’autre avant la validation.',
+        'لغة واحدة تكفي: يضيف فريق Atlas DZ الأخرى قبل الموافقة.',
+        'One language is enough: the Atlas DZ team adds the other before approval.',
+      )}
+    </p>
+  );
+  const inTabs = (kind: 'title' | 'description') =>
+    LANGS.map(([code]) => (
+      <div key={code} className="lang-panel" role="tabpanel" hidden={langTab !== code}>
+        {text(`${kind}${code}`)}
+      </div>
+    ));
   /** Each option's own price and stock (owner, 2026-12-11), the main ones by default. */
   const optionRows = (): Record<string, { price: string; quantity: string }> => {
     try {
@@ -585,7 +637,9 @@ export function ProductForm({
             <h2 id="step-names">
               {lang(locale, 'Nom et catégorie', 'الاسم والفئة', 'Name and category')}
             </h2>
-            {text(`title${main}`)}
+            {langTabs}
+            {inTabs('title')}
+            {oneLanguage}
             <div className="field">
               <label htmlFor="categoryId">{t.category}</label>
               <select {...field('categoryId')} required>
@@ -615,7 +669,8 @@ export function ProductForm({
                 `${PRODUCT_DESCRIPTION_MIN} characters are enough: what it is, its size or material, what is in the box.`,
               )}
             </p>
-            {text(`description${main}`)}
+            {langTabs}
+            {inTabs('description')}
             <label className="check-line help-line">
               <input
                 type="checkbox"
@@ -788,33 +843,16 @@ export function ProductForm({
             </details>
             <details
               className="editor-optional"
-              open={Boolean(
-                fields[`title${other}`] ||
-                fields[`description${other}`] ||
-                fields['titleEn'] ||
-                PRODUCT_SPEC_KEYS.some((key) => Boolean(fields[specField(key)])),
-              )}
+              open={PRODUCT_SPEC_KEYS.some((key) => Boolean(fields[specField(key)]))}
             >
               <summary>
                 {lang(
                   locale,
-                  'Plus de détails (facultatif) : autres langues, marque, modèle, caractéristiques',
-                  'تفاصيل أخرى (اختياري): لغات أخرى، العلامة، الطراز، الخصائص',
-                  'More details (optional): other languages, brand, model, characteristics',
+                  'Plus de détails (facultatif) : marque, modèle, caractéristiques',
+                  'تفاصيل أخرى (اختياري): العلامة، الطراز، الخصائص',
+                  'More details (optional): brand, model, characteristics',
                 )}
               </summary>
-              <p className="muted">
-                {lang(
-                  locale,
-                  'Une seule langue suffit : l’équipe Atlas DZ ajoute l’autre avant la validation.',
-                  'لغة واحدة تكفي: يضيف فريق Atlas DZ الأخرى قبل الموافقة.',
-                  'One language is enough: the Atlas DZ team adds the other before approval.',
-                )}
-              </p>
-              {text(`title${other}`)}
-              {text(`description${other}`)}
-              {text('titleEn')}
-              {text('descriptionEn')}
               <fieldset className="brand-model">
                 <legend>
                   {lang(locale, 'Marque et modèle', 'العلامة والطراز', 'Brand and model')}

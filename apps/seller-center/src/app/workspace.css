@@ -4531,3 +4531,40 @@ label:has(> .label-hint) {
   padding: 0;
   list-style: none;
 }
+
+/* Name and description: one language tab at a time (owner, 2026-12-20). */
+.lang-tabs,
+.lang-panel {
+  grid-column: 1 / -1;
+}
+.lang-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 4px 10px;
+}
+.lang-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border, #cfd6e3);
+  border-radius: 999px;
+  background: var(--surface-raised, #fff);
+  color: var(--ink, #101522);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-tabs button.is-selected {
+  border-color: var(--blue, #2457f5);
+  background: var(--soft, #edf2ff);
+  color: var(--blue, #2457f5);
+}
+.lang-tabs__dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--success, #0f7a2f);
+}
