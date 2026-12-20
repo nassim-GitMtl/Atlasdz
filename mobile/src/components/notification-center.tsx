@@ -28,7 +28,7 @@ import {
 import { notificationPath } from '@/lib/push-path';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
-import type { Locale, NotificationPage, OrderNotification } from '@/lib/types';
+import type { Locale, NotificationPage, OrderNotification, SellerOrder } from '@/lib/types';
 
 type Words = { readonly fr: string; readonly ar: string; readonly en?: string };
 export type InboxKind =
@@ -80,11 +80,16 @@ export function mergeEntries(
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
+/** Shop orders still to accept, prepare or ship: the count on the Commandes tab. */
+const WAITING_STATUSES = 'AWAITING_SELLER,ACCEPTED,PREPARING';
+
 interface CenterState {
   readonly unread: number;
+  /** Shops only: orders still to accept, prepare or ship. */
+  readonly ordersWaiting: number;
   readonly open: () => void;
 }
-const Center = createContext<CenterState>({ unread: 0, open: () => undefined });
+const Center = createContext<CenterState>({ unread: 0, ordersWaiting: 0, open: () => undefined });
 export const useNotificationCenter = () => useContext(Center);
 
 /**
@@ -96,24 +101,49 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
   const session = useSession();
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
-  const client = session.status === 'signedIn' && session.actor === 'customer';
+  const signedIn = session.status === 'signedIn';
+  // Shops get the same bell (owner, 2026-12-20): order news and unread client messages.
+  const seller = signedIn && session.actor === 'seller';
+  const client = signedIn && session.actor === 'customer';
+  const enabled = client || seller;
   const [visible, setVisible] = useState(false);
   const [orders, setOrders] = useState<NotificationPage | null>(null);
   const [inbox, setInbox] = useState<InboxPage | null>(null);
+  const [messages, setMessages] = useState(0);
+  const [ordersWaiting, setOrdersWaiting] = useState(0);
   const { request } = session;
 
   const refresh = useCallback(async () => {
-    if (!client) return;
-    const [orderPage, inboxPage] = await Promise.allSettled([
-      request<NotificationPage>('/api/v1/notifications?detail=1'),
-      request<InboxPage>('/api/v1/inbox'),
-    ]);
-    if (orderPage.status === 'fulfilled') setOrders(orderPage.value);
-    if (inboxPage.status === 'fulfilled') setInbox(inboxPage.value);
-  }, [client, request]);
+    if (client) {
+      const [orderPage, inboxPage] = await Promise.allSettled([
+        request<NotificationPage>('/api/v1/notifications?detail=1'),
+        request<InboxPage>('/api/v1/inbox'),
+      ]);
+      if (orderPage.status === 'fulfilled') setOrders(orderPage.value);
+      if (inboxPage.status === 'fulfilled') setInbox(inboxPage.value);
+    }
+    if (seller) {
+      // Order conversations and clients writing before an order, as the Seller Center counts.
+      const [orderPage, threads, chats, waiting] = await Promise.allSettled([
+        request<NotificationPage>('/api/v1/notifications?detail=1'),
+        request<{ unread: number }>('/api/v1/messages'),
+        request<{ unread: number }>('/api/v1/shop-chat'),
+        request<{ items: SellerOrder[] }>(
+          `/api/v1/seller/orders?status=${WAITING_STATUSES}&limit=500`,
+        ),
+      ]);
+      if (orderPage.status === 'fulfilled') setOrders(orderPage.value);
+      if (threads.status === 'fulfilled' || chats.status === 'fulfilled')
+        setMessages(
+          (threads.status === 'fulfilled' ? threads.value.unread : 0) +
+            (chats.status === 'fulfilled' ? chats.value.unread : 0),
+        );
+      if (waiting.status === 'fulfilled') setOrdersWaiting(waiting.value.items.length);
+    }
+  }, [client, seller, request]);
 
   useEffect(() => {
-    if (!client) return;
+    if (!enabled) return;
     // First check right after mounting (a timer, as the later ones).
     const first = setTimeout(() => void refresh(), 0);
     const timer = setInterval(() => void refresh(), REFRESH_MS);
@@ -125,15 +155,20 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
       clearInterval(timer);
       subscription.remove();
     };
-  }, [client, refresh]);
+  }, [enabled, refresh]);
 
-  const unread = client ? (orders?.unreadCount ?? 0) + (inbox?.unreadCount ?? 0) : 0;
+  const unread = client
+    ? (orders?.unreadCount ?? 0) + (inbox?.unreadCount ?? 0)
+    : seller
+      ? (orders?.unreadCount ?? 0) + messages
+      : 0;
   const open = useCallback(() => {
     setVisible(true);
     void refresh();
   }, [refresh]);
-  const value = useMemo(() => ({ unread, open }), [unread, open]);
-  const entries = mergeEntries(orders?.items ?? [], inbox?.items ?? []);
+  const waiting = seller ? ordersWaiting : 0;
+  const value = useMemo(() => ({ unread, ordersWaiting: waiting, open }), [unread, waiting, open]);
+  const entries = mergeEntries(orders?.items ?? [], client ? (inbox?.items ?? []) : []);
 
   async function choose(entry: Entry) {
     setVisible(false);
@@ -148,15 +183,25 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
       // Opening what it is about matters more than the read marker.
     }
     const path =
-      entry.type === 'order' ? `/order/${entry.item.orderId}` : notificationPath(entry.item);
+      entry.type === 'order'
+        ? seller
+          ? `/seller/order/${entry.item.sellerOrderId}`
+          : `/order/${entry.item.orderId}`
+        : notificationPath(entry.item);
     if (path !== null) router.push(path as never);
     void refresh();
   }
 
+  function openMessages() {
+    setVisible(false);
+    router.push('/messages' as never);
+  }
+
   async function markAll() {
+    // Messages are read by opening them, as in the Seller Center.
     await Promise.allSettled([
       request('/api/v1/notifications/read-all', { body: {} }),
-      request('/api/v1/inbox/read-all', { body: {} }),
+      ...(client ? [request('/api/v1/inbox/read-all', { body: {} })] : []),
     ]);
     await refresh();
   }
@@ -165,7 +210,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
     <Center.Provider value={value}>
       {children}
       <Modal
-        visible={visible && client}
+        visible={visible && enabled}
         transparent
         animationType="slide"
         onRequestClose={() => setVisible(false)}
@@ -181,7 +226,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
             <Text style={styles.heading} accessibilityRole="header">
               {say(locale, ['Notifications', 'الإشعارات', 'Notifications'])}
             </Text>
-            {unread > 0 ? (
+            {unread - (seller ? messages : 0) > 0 ? (
               <Pressable accessibilityRole="button" onPress={() => void markAll()} hitSlop={8}>
                 <Text style={styles.link}>
                   {say(locale, ['Tout marquer comme lu', 'تحديد الكل كمقروء', 'Mark all as read'])}
@@ -190,7 +235,44 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
             ) : null}
           </View>
           <ScrollView>
-            {entries.length === 0 ? (
+            {seller && messages > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={openMessages}
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.rowUnread,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View style={styles.icon}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+                </View>
+                <View style={styles.body}>
+                  <Text style={[styles.title, styles.titleUnread]}>
+                    {messages === 1
+                      ? say(locale, [
+                          '1 message non lu',
+                          'رسالة واحدة غير مقروءة',
+                          '1 unread message',
+                        ])
+                      : say(locale, [
+                          `${messages} messages non lus`,
+                          `${messages} رسائل غير مقروءة`,
+                          `${messages} unread messages`,
+                        ])}
+                  </Text>
+                  <Text style={styles.line}>
+                    {say(locale, [
+                      'Vos clients vous ont écrit.',
+                      'كتب إليك عملاؤك.',
+                      'Your clients wrote to you.',
+                    ])}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+            {entries.length === 0 && !(seller && messages > 0) ? (
               <View style={styles.empty}>
                 <Ionicons name="notifications-off-outline" size={32} color={colors.muted} />
                 <Text style={styles.muted}>
@@ -211,6 +293,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
                 }
                 entry={entry}
                 locale={locale}
+                seller={seller}
                 onPress={() => void choose(entry)}
               />
             ))}
@@ -224,10 +307,12 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
 function Row({
   entry,
   locale,
+  seller,
   onPress,
 }: {
   readonly entry: Entry;
   readonly locale: Locale;
+  readonly seller: boolean;
   readonly onPress: () => void;
 }) {
   const unread = entry.item.readAt === null;
@@ -236,8 +321,8 @@ function Row({
   let icon: keyof typeof Ionicons.glyphMap;
   let image: string | null | undefined = null;
   if (entry.type === 'order') {
-    title = notificationTitle(entry.item.status, false, locale);
-    lines = [summaryLine(entry.item, false, locale), firstItem(entry.item, locale) ?? ''];
+    title = notificationTitle(entry.item.status, seller, locale);
+    lines = [summaryLine(entry.item, seller, locale), firstItem(entry.item, locale) ?? ''];
     icon = ORDER_ICON[toneOf(entry.item.status)];
     image = entry.item.detail?.imageUrl;
   } else {
@@ -280,12 +365,13 @@ function Row({
   );
 }
 
-/** The bell for headers: the unread count, opening the popup. Nothing for shops or signed out. */
+/** The bell for headers: the unread count, opening the popup. Nothing when signed out. */
 export function NotificationBell({ color = '#fff' }: { readonly color?: string }) {
   const session = useSession();
   const { locale } = useI18n();
   const { unread, open } = useNotificationCenter();
-  if (session.status !== 'signedIn' || session.actor !== 'customer') return null;
+  if (session.status !== 'signedIn' || (session.actor !== 'customer' && session.actor !== 'seller'))
+    return null;
   const label = say(locale, ['Notifications', 'الإشعارات', 'Notifications']);
   return (
     <Pressable

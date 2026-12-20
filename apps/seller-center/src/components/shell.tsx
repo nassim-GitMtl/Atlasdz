@@ -56,7 +56,13 @@ import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
 import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
-import { getBillAlert, getMessages, listNotifications, listShopChats } from '@/lib/api';
+import {
+  getBillAlert,
+  getMessages,
+  listNotifications,
+  listSellerOrders,
+  listShopChats,
+} from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 import { AccountMenu, LanguageLinks } from './account-menu';
 import { MarkAllRead, NotificationBell } from './notification-bell';
@@ -455,24 +461,33 @@ export async function Shell({
   if (signedIn && kind !== 'staff') {
     const token = await accessToken();
     // Order conversations and clients writing before an order (owner, 2026-12-18).
-    const unread = token
-      ? (
-          await Promise.all([
-            getMessages(token)
-              .then((inbox) => inbox.unread)
-              .catch(() => 0),
-            listShopChats(token)
-              .then((inbox) => inbox.unread)
-              .catch(() => 0),
-          ])
-        ).reduce((sum, n) => sum + n, 0)
-      : 0;
-    if (unread > 0)
-      shop.splice(
-        0,
-        shop.length,
-        ...shop.map((item) => (item.path === '/messages' ? { ...item, count: unread } : item)),
-      );
+    // With the orders still to accept, prepare or ship, on Commandes (owner, 2026-12-20).
+    const [threads, chats, waiting] = token
+      ? await Promise.all([
+          getMessages(token)
+            .then((inbox) => inbox.unread)
+            .catch(() => 0),
+          listShopChats(token)
+            .then((inbox) => inbox.unread)
+            .catch(() => 0),
+          listSellerOrders(token, {
+            statuses: ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'],
+            limit: 500,
+          })
+            .then((page) => page.items.length)
+            .catch(() => 0),
+        ])
+      : [0, 0, 0];
+    const unread = threads + chats;
+    const counts: Record<string, number> = { '/messages': unread, '/orders': waiting };
+    shop.splice(
+      0,
+      shop.length,
+      ...shop.map((item) => {
+        const count = counts[item.path];
+        return count ? { ...item, count } : item;
+      }),
+    );
   }
   // What waits for staff, shown on the menu (left out if the counts cannot be read).
   if (kind === 'staff') {

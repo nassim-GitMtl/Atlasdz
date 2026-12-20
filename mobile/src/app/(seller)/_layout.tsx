@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NotificationBell, useNotificationCenter } from '@/components/notification-center';
 import { HeaderActions } from '@/components/space-pill';
 import { TabIcon } from '@/components/tab-icon';
 import { fontFor } from '@/lib/fonts';
@@ -13,6 +14,8 @@ export const unstable_settings = { anchor: 'dashboard' };
 export default function SellerTabs() {
   const { t, rtl } = useI18n();
   const insets = useSafeAreaInsets();
+  // The bell and the orders still to handle (owner, 2026-12-20).
+  const { ordersWaiting } = useNotificationCenter();
   return (
     <Tabs
       screenOptions={{
@@ -24,7 +27,9 @@ export default function SellerTabs() {
         headerStyle: { backgroundColor: colors.card },
         headerShadowVisible: false,
         // Back to the shop or the team from every screen (owner, 2026-12-19).
-        headerRight: () => <HeaderActions tone="light" />,
+        headerRight: () => (
+          <HeaderActions tone="light" bell={<NotificationBell color={colors.ink} />} />
+        ),
         tabBarLabelStyle: { fontFamily: fontFor(700, rtl), fontSize: 11, lineHeight: 15 },
       }}
     >
@@ -41,6 +46,8 @@ export default function SellerTabs() {
         name="seller-orders"
         options={{
           title: t.tabs.orders,
+          tabBarBadge: ordersWaiting > 0 ? (ordersWaiting > 99 ? '99+' : ordersWaiting) : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.olive, color: '#fff', fontSize: 11 },
           tabBarIcon: ({ color, size }) => (
             <TabIcon name="receipt-outline" color={color} size={size} />
           ),

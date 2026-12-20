@@ -54,10 +54,9 @@ function Navigator() {
                 headerBackTitle: t.common.back,
                 contentStyle: { backgroundColor: colors.cream },
                 // The notifications bell on every client screen (owner, 2026-12-18).
-                // The space pill everywhere (owner, 2026-12-19), with the bell for clients.
-                headerRight: () => (
-                  <HeaderActions bell={seller ? undefined : <NotificationBell />} />
-                ),
+                // The space pill everywhere (owner, 2026-12-19), with the bell for clients and
+                // shops (owner, 2026-12-20).
+                headerRight: () => <HeaderActions bell={<NotificationBell />} />,
               }}
             >
               <Stack.Protected guard={!seller}>
