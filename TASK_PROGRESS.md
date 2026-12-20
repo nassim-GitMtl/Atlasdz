@@ -350,3 +350,15 @@ may cancel until « Acheté »; stages TO_BUY → BOUGHT → ARRIVED, then the n
 - [x] PO3 Shop website: product page deposit, order timeline
 - [x] PO4 App: order timeline and deposit
 - [x] PO5 Deploy test copy
+
+## Shop filters (owner, 2026-12-20; mockup approved: artifact 3YzmHCzZ8Vg4zYSMrQ19KL)
+
+Filters: Marque (with counts), « Expédié en 3 jours max » (handling days only: no delivery
+promise), Livraison gratuite (from the item's price), Retrait en point relais, En promotion,
+Masquer les précommandes, Vendeur vérifié, 4 étoiles et plus. Active filters as chips +
+« Tout effacer »; phone: « Filtres (n) » sheet with « Voir N produits ». Shop site and app.
+
+- [x] F1 API: ListProductsInput brands/maxHandlingDays/freeShipping/stopDesk/promo/noPreorder/verified/minRating + brand counts
+- [ ] F2 Shop site: filters column, chips, phone sheet
+- [ ] F3 App: filter sheet
+- [ ] F4 Checks, deploy test copy, iPhone + APK

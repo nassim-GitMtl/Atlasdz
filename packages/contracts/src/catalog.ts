@@ -303,6 +303,11 @@ export const CatalogProductListSchema = z
     total: z.number().int().min(0).optional(),
     page: z.number().int().min(1).optional(),
     pageSize: z.number().int().min(1).max(100).optional(),
+    /** Brands among all matching products (other filters applied, not the brand one). */
+    brands: z
+      .array(z.object({ name: z.string().min(1).max(80), count: z.number().int().min(1) }).strict())
+      .max(30)
+      .optional(),
   })
   .strict();
 export const CatalogSortSchema = z.enum([
@@ -356,6 +361,22 @@ export const ListProductsInputSchema = z
      * delivers free to that wilaya from this item alone; LOCAL_SHOPS, the shop is in that wilaya.
      */
     near: z.enum(['FREE_SHIPPING', 'LOCAL_SHOPS']).optional(),
+    /** Shop filters (owner, 2026-12-20). Brands: the product's « marque », any case. */
+    brands: z.array(z.string().trim().min(1).max(80)).min(1).max(20).optional(),
+    /** An offer in stock, not a pre-order, prepared within this many days (no delivery promise). */
+    maxHandlingDays: z.number().int().min(1).max(30).optional(),
+    /** A shop delivering free from this item's price (to the commune's wilaya when given). */
+    freeShipping: z.boolean().optional(),
+    /** A shop offering pickup at the courier's office (in the commune's wilaya when given). */
+    stopDesk: z.boolean().optional(),
+    /** A running promotion on an offer in stock. */
+    promo: z.boolean().optional(),
+    /** At least one offer that is not a pre-order. */
+    readyOnly: z.boolean().optional(),
+    /** At least one offer from a verified shop. */
+    verified: z.boolean().optional(),
+    /** Published reviews averaging at least this many stars. */
+    minRating: z.number().int().min(1).max(5).optional(),
   })
   .strict()
   .refine((input) => !input.near || input.deliversTo, 'near needs deliversTo');

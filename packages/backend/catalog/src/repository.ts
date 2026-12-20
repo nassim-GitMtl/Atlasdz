@@ -88,6 +88,13 @@ const VERIFIED_AT = (seller: string) => `(SELECT ${utcIso('lv.verified_at')}
     AND lv.register_kind = ${seller}.register_kind AND lv.register_number = ${seller}.register_number
     AND lv.tax_id = ${seller}.tax_id)`;
 
+/** One of the product's live offers (as listed in the shop) meets a filter (owner, 2026-12-20). */
+const LIVE_OFFER = (condition: string) => `EXISTS (SELECT 1 FROM offers.offers fo
+  JOIN sellers.sellers fs ON fs.id = fo.seller_id
+  WHERE fo.product_id = p.id AND fo.status = 'APPROVED' AND fs.status = 'APPROVED'
+    AND (fs.holiday_until IS NULL OR fs.holiday_until <= now()) AND NOT fs.billing_paused
+    AND ($3::text IS NULL OR fs.slug = $3) AND ${condition})`;
+
 const PRODUCT_JSON = `jsonb_build_object(
   'id', p.id, 'slug', p.slug,
   'title', jsonb_strip_nulls(jsonb_build_object('fr', p.title_fr, 'ar', p.title_ar, 'en', p.title_en)),
@@ -1230,7 +1237,22 @@ export class PostgresCatalogRepository {
       AND ($5::bigint IS NULL OR public_offers.best_price <= $5)
       AND ($6::text[] IS NULL OR p.slug = ANY($6::text[]))
       AND ($7::uuid IS NULL OR EXISTS (${DELIVERS_TO('p.id', '$7')}))
-      AND ($8::text IS NULL OR EXISTS (${NEAR('p.id', '$7', '$8')}))`;
+      AND ($8::text IS NULL OR EXISTS (${NEAR('p.id', '$7', '$8')}))
+      AND ($9::int IS NULL OR ${LIVE_OFFER('fo.handling_days <= $9 AND NOT fo.preorder AND fo.available_quantity > 0')})
+      AND ($10::boolean IS NOT TRUE OR ${LIVE_OFFER(`${PROMO_ACTIVE('fo')} AND fo.available_quantity > 0`)})
+      AND ($11::boolean IS NOT TRUE OR ${LIVE_OFFER('NOT fo.preorder')})
+      AND ($12::boolean IS NOT TRUE OR ${LIVE_OFFER(`${VERIFIED_AT('fs')} IS NOT NULL`)})
+      AND ($13::boolean IS NOT TRUE OR ${LIVE_OFFER(`EXISTS (SELECT 1 FROM sellers.free_shipping fsh
+        WHERE fsh.seller_id = fo.seller_id AND fsh.enabled
+          AND fsh.min_subtotal_minor <= CASE WHEN ${PROMO_ACTIVE('fo')} THEN fo.promo_price_minor ELSE fo.price_minor END
+          AND (cardinality(fsh.wilaya_ids) = 0 OR (SELECT wilaya_id FROM locations.communes WHERE id = $7::uuid) = ANY(fsh.wilaya_ids)))`)})
+      AND ($14::boolean IS NOT TRUE OR ${LIVE_OFFER(`EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates sdr
+        WHERE sdr.seller_id = fo.seller_id AND sdr.enabled AND sdr.stop_desk_fee_minor IS NOT NULL
+          AND ($7::uuid IS NULL OR sdr.wilaya_id = (SELECT wilaya_id FROM locations.communes WHERE id = $7::uuid)))`)})
+      AND ($15::int IS NULL OR (SELECT avg(pr.rating) FROM commerce.product_reviews pr
+        WHERE pr.product_id = p.id AND pr.status = 'PUBLISHED') >= $15)`;
+    const byBrand = `AND ($16::text[] IS NULL OR EXISTS (SELECT 1 FROM jsonb_array_elements(p.specs) bsp
+        WHERE bsp->>'key' = 'brand' AND lower(btrim(bsp->>'value')) = ANY($16::text[])))`;
     const values = [
       // NFKC turns Arabic presentation forms, full-width letters and ligatures into plain text.
       parsed.query ? `%${escapeCatalogSearch(parsed.query.normalize('NFKC'))}%` : null,
@@ -1241,27 +1263,45 @@ export class PostgresCatalogRepository {
       parsed.slugs ?? null,
       parsed.deliversTo ?? null,
       parsed.near ?? null,
+      parsed.maxHandlingDays ?? null,
+      parsed.promo ?? null,
+      parsed.readyOnly ?? null,
+      parsed.verified ?? null,
+      parsed.freeShipping ?? null,
+      parsed.stopDesk ?? null,
+      parsed.minRating ?? null,
+      parsed.brands?.map((brand) => brand.toLowerCase()) ?? null,
     ];
     const result = await this.pool.query<{ product: unknown; total: string }>(
       `
-      SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${publicProducts()} ${filter}
-      ORDER BY ${order}, p.id LIMIT $9 OFFSET $10
+      SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${publicProducts()} ${filter} ${byBrand}
+      ORDER BY ${order}, p.id LIMIT $17 OFFSET $18
     `,
       [...values, pageSize, (page - 1) * pageSize],
     );
     let total = Number(result.rows[0]?.total ?? 0);
     if (result.rows.length === 0 && page > 1) {
       const counted = await this.pool.query<{ total: string }>(
-        `SELECT count(*) AS total ${publicProducts()} ${filter}`,
+        `SELECT count(*) AS total ${publicProducts()} ${filter} ${byBrand}`,
         values,
       );
       total = Number(counted.rows[0]?.total ?? 0);
     }
+    // The « Marque » filter's choices: brands of every match, the brand filter itself left out.
+    const brands = await this.pool.query<{ name: string; count: string }>(
+      `SELECT min(b.name) AS name, count(*) AS count
+       FROM (SELECT p.specs ${publicProducts()} ${filter} AND ($16::text[] IS NULL OR true)) x
+       CROSS JOIN LATERAL (SELECT DISTINCT btrim(bsp->>'value') AS name FROM jsonb_array_elements(x.specs) bsp
+         WHERE bsp->>'key' = 'brand' AND btrim(bsp->>'value') <> '') b
+       GROUP BY lower(b.name) ORDER BY count(*) DESC, lower(b.name) LIMIT 30`,
+      values,
+    );
     return CatalogProductListSchema.parse({
       items: result.rows.map((row) => row.product),
       total,
       page,
       pageSize,
+      brands: brands.rows.map((row) => ({ name: row.name.slice(0, 80), count: Number(row.count) })),
     });
   }
 

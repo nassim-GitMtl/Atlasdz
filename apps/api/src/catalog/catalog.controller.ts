@@ -98,6 +98,17 @@ export class CatalogController {
         : {}),
       ...(query['available'] === undefined ? {} : { available: query['available'] === 'true' }),
       ...(query['flash'] === undefined ? {} : { flash: query['flash'] === 'true' }),
+      // Shop filters (owner, 2026-12-20).
+      ...number('maxHandlingDays'),
+      ...number('minRating'),
+      ...(typeof query['brands'] === 'string'
+        ? { brands: query['brands'].split(',').filter(Boolean) }
+        : {}),
+      ...Object.fromEntries(
+        (['freeShipping', 'stopDesk', 'promo', 'readyOnly', 'verified'] as const)
+          .filter((key) => query[key] !== undefined)
+          .map((key) => [key, query[key] === 'true']),
+      ),
     });
     if (!parsed.success) throw new SafeApplicationError('VALIDATION_FAILED');
     const list = CatalogProductListSchema.parse(await this.catalog.listProducts(parsed.data));

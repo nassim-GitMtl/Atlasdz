@@ -234,6 +234,64 @@ describe('PostgreSQL seller catalog', () => {
     assert.equal(await repository.getSeller('missing-seller'), null);
   });
 
+  it('filters by brand, preparation days, promotion, pre-order, verified shop, delivery and stars', async () => {
+    const all = await repository.listProducts({ limit: 100 });
+    // A brand on two products (any case), a promotion on one offer of a third (synthetic rows).
+    await pool.query(
+      `UPDATE catalog.products SET specs = jsonb_build_array(jsonb_build_object('key','brand','value',
+         CASE slug WHEN 'air-fryer-5l' THEN 'Philips' ELSE 'PHILIPS ' END))
+       WHERE slug IN ('air-fryer-5l', 'coffee-maker-compact')`,
+    );
+    const promoted = all.items.find((item) => item.slug === 'earbuds-wireless')?.offers[0];
+    assert.ok(promoted);
+    await pool.query(
+      `UPDATE offers.offers SET promo_price_minor = price_minor - 100,
+         promo_starts_at = now() - interval '1 day', promo_ends_at = now() + interval '5 days' WHERE id = $1`,
+      [promoted.id],
+    );
+    try {
+      const slugs = async (input: Parameters<typeof repository.listProducts>[0]) =>
+        (await repository.listProducts({ limit: 100, ...input })).items
+          .map((item) => item.slug)
+          .sort();
+      assert.deepEqual(await slugs({ brands: ['philips'] }), [
+        'air-fryer-5l',
+        'coffee-maker-compact',
+      ]);
+      const counted = await repository.listProducts({ brands: ['philips'] });
+      // Both spellings count as one brand.
+      assert.deepEqual(
+        counted.brands?.map((brand) => [brand.name.toLowerCase(), brand.count]),
+        [['philips', 2]],
+      );
+      assert.deepEqual(await slugs({ promo: true }), ['earbuds-wireless']);
+      assert.deepEqual(await slugs({ readyOnly: true }), await slugs({}));
+      const fastest = Math.min(
+        ...all.items.flatMap((item) => item.offers.map((o) => o.handlingDays)),
+      );
+      const quick = await repository.listProducts({ limit: 100, maxHandlingDays: fastest });
+      assert.ok(
+        quick.items.length > 0 &&
+          quick.items.every((item) => item.offers.some((o) => o.handlingDays <= fastest)),
+      );
+      // No published reviews, no verified shop in this data: nothing, and no error.
+      assert.equal((await repository.listProducts({ minRating: 4 })).total, 0);
+      assert.equal((await repository.listProducts({ verified: true })).total, 0);
+      for (const input of [{ freeShipping: true }, { stopDesk: true }]) {
+        const found = await repository.listProducts({ limit: 100, ...input });
+        assert.ok((found.total ?? 0) <= (all.total ?? 0));
+      }
+    } finally {
+      await pool.query(
+        `UPDATE catalog.products SET specs = '[]'::jsonb WHERE slug IN ('air-fryer-5l', 'coffee-maker-compact')`,
+      );
+      await pool.query(
+        `UPDATE offers.offers SET promo_price_minor = NULL, promo_starts_at = NULL, promo_ends_at = NULL WHERE id = $1`,
+        [promoted.id],
+      );
+    }
+  });
+
   it('excludes suspended sellers, restricted or unapproved categories, unapproved products and hidden offers', async () => {
     const cases = [
       {
