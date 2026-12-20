@@ -406,6 +406,8 @@ export default function SellerOrderScreen() {
               ) : null}
             </Card>
           ) : null}
+          {/* Call notes right after « Appeler le client », before confirming (owner, 2026-12-20). */}
+          <OrderNotes sellerOrderId={data.id} />
           {signal.data ? (
             <Card>
               <Text style={text.heading}>{t.seller.signal}</Text>
@@ -739,7 +741,6 @@ export default function SellerOrderScreen() {
               ) : null}
             </>
           )}
-          <OrderNotes sellerOrderId={data.id} />
         </>
       ) : null}
     </Screen>
