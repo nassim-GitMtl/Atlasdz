@@ -77,9 +77,9 @@ export function AnnouncementForm({ locale }: { readonly locale: Locale }) {
           <option value="DEALS">
             {lang(
               locale,
-              'Bons plans — seulement les clients inscrits (notification + e-mail)',
-              'العروض — الزبائن المشتركون فقط (إشعار + بريد)',
-              'Deals — only clients on the list (notification + e-mail)',
+              'Bons plans — clients qui ne les ont pas désactivés (notification + e-mail)',
+              'العروض — الزبائن الذين لم يوقفوها (إشعار + بريد)',
+              'Deals — clients who have not turned them off (notification + e-mail)',
             )}
           </option>
         </select>

@@ -21,8 +21,8 @@ const choice = (body: unknown): { enabled: boolean; source: 'ACCOUNT' | 'ORDER' 
 };
 
 /**
- * Deals list (owner, 2026-12-20): off unless the client opts in, from the account or the
- * order-confirmed screen. Admin announcements for the DEALS audience reach only these clients.
+ * Deals list (owner, 2026-12-20): on unless the client turns it off in the account. Admin
+ * announcements for the DEALS audience reach every client who has not turned it off.
  */
 @Controller('api/v1/account/deals')
 @RequirePermission('order.create')
@@ -39,10 +39,10 @@ export class DealsOptInController {
   @RateLimited('authenticated', 'account.deals.read')
   public async get(@Req() req: AuthenticatedRequest) {
     const row = await this.database.pool.query(
-      'SELECT 1 FROM commerce.deals_optins WHERE user_id = $1',
+      'SELECT 1 FROM commerce.deals_optouts WHERE user_id = $1',
       [this.customer(req)],
     );
-    return { enabled: row.rowCount === 1 };
+    return { enabled: row.rowCount === 0 };
   }
 
   @Post()
@@ -54,10 +54,10 @@ export class DealsOptInController {
     const userId = this.customer(req);
     await this.database.pool.query(
       input.enabled
-        ? `INSERT INTO commerce.deals_optins (user_id, source) VALUES ($1, $2)
-           ON CONFLICT (user_id) DO NOTHING`
-        : 'DELETE FROM commerce.deals_optins WHERE user_id = $1',
-      input.enabled ? [userId, input.source] : [userId],
+        ? 'DELETE FROM commerce.deals_optouts WHERE user_id = $1'
+        : `INSERT INTO commerce.deals_optouts (user_id) VALUES ($1)
+           ON CONFLICT (user_id) DO NOTHING`,
+      [userId],
     );
     return { enabled: input.enabled };
   }

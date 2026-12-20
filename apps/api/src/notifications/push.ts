@@ -302,12 +302,12 @@ export class PushNotifier {
     audience: 'ALL' | 'DEALS' = 'ALL',
   ): Promise<void> {
     await this.safely(async () => {
-      // DEALS: only clients who opted in to « Bons plans » (owner, 2026-12-20).
+      // DEALS: every client who has not turned « Bons plans » off (owner, 2026-12-20).
       const devices = await this.pool.query<{ token: string; locale: string }>(
         `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
          WHERE f.actor_type = 'customer'
            AND ($1::text = 'ALL'
-             OR EXISTS (SELECT 1 FROM commerce.deals_optins o WHERE o.user_id = d.user_id))`,
+             OR NOT EXISTS (SELECT 1 FROM commerce.deals_optouts o WHERE o.user_id = d.user_id))`,
         [audience],
       );
       return devices.rows.map((device) => {

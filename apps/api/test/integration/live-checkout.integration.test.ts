@@ -2629,10 +2629,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // Later checks read the buyer’s next order notification first.
     pushes.splice(pushesBeforeCart);
 
-    // Deals list (owner, 2026-12-20): off by default; a DEALS announcement reaches only the
-    // opted-in clients (inbox + e-mail with how to leave); ALL still reaches everyone.
+    // Deals list (owner, 2026-12-20): on by default; a DEALS announcement reaches every client
+    // who has not turned it off (inbox + e-mail with how to stop); ALL still reaches everyone.
     const deals = () => http().get('/api/v1/account/deals').set(bearer(customer)).expect(200);
-    assert.deepEqual((await deals()).body, { enabled: false });
+    assert.deepEqual((await deals()).body, { enabled: true });
     await http()
       .post('/api/v1/account/deals')
       .set(bearer(customer))
@@ -2659,15 +2659,6 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         (item: { title: { fr: string } }) => item.title.fr,
       );
     const mailsBeforeDeals = mailer.sent.length;
-    await announce('DEALS').expect(201);
-    assert.ok(!(await inboxTitles()).includes('Bon plan DEALS'));
-    assert.ok(!mailer.sent.slice(mailsBeforeDeals).some((mail) => mail.to === 'client@example.dz'));
-    await http()
-      .post('/api/v1/account/deals')
-      .set(bearer(customer))
-      .send({ enabled: true, source: 'ORDER' })
-      .expect(200);
-    assert.deepEqual((await deals()).body, { enabled: true });
     const dealsSent = (await announce('DEALS').expect(201)).body;
     assert.ok(dealsSent.recipients >= 1);
     assert.ok((await inboxTitles()).includes('Bon plan DEALS'));
@@ -2681,6 +2672,17 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .send({ enabled: false })
       .expect(200);
     assert.deepEqual((await deals()).body, { enabled: false });
+    await pool.query("DELETE FROM commerce.customer_inbox WHERE kind = 'ANNOUNCEMENT'");
+    const mailsAfterOptOut = mailer.sent.length;
+    await announce('DEALS').expect(201);
+    assert.ok(!(await inboxTitles()).includes('Bon plan DEALS'));
+    assert.ok(!mailer.sent.slice(mailsAfterOptOut).some((mail) => mail.to === 'client@example.dz'));
+    await http()
+      .post('/api/v1/account/deals')
+      .set(bearer(customer))
+      .send({ enabled: true, source: 'ACCOUNT' })
+      .expect(200);
+    assert.deepEqual((await deals()).body, { enabled: true });
     await announce('ALL').expect(201);
     assert.ok((await inboxTitles()).includes('Bon plan ALL'));
     await announce('SOME' as 'ALL').expect(422);

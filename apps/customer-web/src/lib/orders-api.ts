@@ -256,7 +256,7 @@ export const getDeliveryHistory = (token: string) =>
     }),
     token,
   );
-/** Deals list (owner, 2026-12-20): off unless the client opts in. */
+/** Deals list (owner, 2026-12-20): on unless the client turns it off. */
 export const getDeals = (token: string) =>
   request('/api/v1/account/deals', z.object({ enabled: z.boolean() }), token);
 export const setDeals = (token: string, enabled: boolean, source: 'ACCOUNT' | 'ORDER') =>

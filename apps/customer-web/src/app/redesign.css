@@ -4945,37 +4945,7 @@ a.auth-hint {
   }
 }
 
-/* « Bons plans » box under a fresh order (owner, 2026-12-20): unchecked by default. */
-.deals-optin {
-  margin: 12px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card, #fff);
-}
-.deals-optin label {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-.deals-optin input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  flex: none;
-}
-.deals-optin span {
-  display: grid;
-  gap: 2px;
-  font-weight: 600;
-}
-.deals-optin small {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-/* Ad measurement consent (owner, 2026-12-20): bottom bar, both answers equally easy. */
+/* Ad measurement notice (owner, 2026-12-20): bottom bar, on by default, « Refuser » one tap. */
 .ads-consent {
   position: fixed;
   inset-inline: 12px;

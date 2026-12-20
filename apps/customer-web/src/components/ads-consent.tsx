@@ -14,17 +14,17 @@ const remember = (choice: 'yes' | 'no' | null) => {
 };
 
 /**
- * Ad measurement consent (owner, 2026-12-20): one bottom banner on the first visit, « Refuser »
- * as easy as « Accepter ». Meta and TikTok load only after « Accepter ».
+ * Ad measurement notice (owner, 2026-12-20): Meta and TikTok are on by default; one bottom
+ * banner on the first visit says so, with « Refuser » (stops them, fresh page) and « OK ».
  */
 export function AdsConsentBanner({ locale }: { readonly locale: Locale }) {
-  const router = useRouter();
   const [open, setOpen] = useState(true);
   if (!open) return null;
   const choose = (choice: 'yes' | 'no') => {
     remember(choice);
     setOpen(false);
-    if (choice === 'yes') router.refresh();
+    // Tools already loaded stop with a fresh page.
+    if (choice === 'no') location.reload();
   };
   return (
     <section
@@ -48,7 +48,7 @@ export function AdsConsentBanner({ locale }: { readonly locale: Locale }) {
           {lang(locale, 'Refuser', 'رفض', 'Refuse')}
         </button>
         <button type="button" className="button button--secondary" onClick={() => choose('yes')}>
-          {lang(locale, 'Accepter', 'قبول', 'Accept')}
+          {lang(locale, 'OK', 'حسنًا', 'OK')}
         </button>
       </div>
     </section>
@@ -70,15 +70,15 @@ export function AdsChoice({
         {choice === 'yes'
           ? lang(
               locale,
-              'Mesure des publicités (Meta, TikTok) : acceptée.',
-              'قياس الإعلانات (Meta، TikTok): مقبول.',
-              'Ad measurement (Meta, TikTok): accepted.',
+              'Mesure des publicités (Meta, TikTok) : activée.',
+              'قياس الإعلانات (Meta، TikTok): مفعّل.',
+              'Ad measurement (Meta, TikTok): on.',
             )
           : lang(
               locale,
-              'Mesure des publicités (Meta, TikTok) : refusée.',
-              'قياس الإعلانات (Meta، TikTok): مرفوض.',
-              'Ad measurement (Meta, TikTok): refused.',
+              'Mesure des publicités (Meta, TikTok) : désactivée.',
+              'قياس الإعلانات (Meta، TikTok): غير مفعّل.',
+              'Ad measurement (Meta, TikTok): off.',
             )}
       </p>
       <button
@@ -93,7 +93,7 @@ export function AdsChoice({
       >
         {choice === 'yes'
           ? lang(locale, 'Refuser', 'رفض', 'Refuse')
-          : lang(locale, 'Accepter', 'قبول', 'Accept')}
+          : lang(locale, 'Activer', 'تفعيل', 'Turn on')}
       </button>
     </div>
   );

@@ -361,7 +361,7 @@ export function backInStockMail(
       };
 }
 
-/** « Bons plans » (owner, 2026-12-20): only to clients who opted in, with how to leave. */
+/** « Bons plans » (owner, 2026-12-20): to clients who did not turn them off, with how to stop. */
 export function dealsMail(
   to: string,
   locale: Locale,
@@ -374,18 +374,18 @@ export function dealsMail(
     return {
       to,
       subject: `Atlas DZ — ${title}`,
-      text: `Hello,\n\n${body}\n${link}\n\nYou receive this because you asked for deals and news. To stop: ${accountLink}\n\nAtlas DZ`,
+      text: `Hello,\n\n${body}\n${link}\n\nYou receive deals and news as an Atlas DZ client. To stop: ${accountLink}\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
         subject: `أطلس دي زد — ${title}`,
-        text: `مرحبًا،\n\n${body}\n${link}\n\nتصلك هذه الرسالة لأنك طلبت العروض والجديد. للإيقاف: ${accountLink}\n\nأطلس دي زد`,
+        text: `مرحبًا،\n\n${body}\n${link}\n\nتصلك العروض والجديد بصفتك عميلًا في أطلس دي زد. للإيقاف: ${accountLink}\n\nأطلس دي زد`,
       }
     : {
         to,
         subject: `Atlas DZ — ${title}`,
-        text: `Bonjour,\n\n${body}\n${link}\n\nVous recevez ce message car vous avez demandé les bons plans et nouveautés. Pour ne plus les recevoir : ${accountLink}\n\nAtlas DZ`,
+        text: `Bonjour,\n\n${body}\n${link}\n\nVous recevez les bons plans et nouveautés en tant que client Atlas DZ. Pour ne plus les recevoir : ${accountLink}\n\nAtlas DZ`,
       };
 }
 

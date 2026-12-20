@@ -61,14 +61,14 @@ export default function AccountScreen() {
       cancelledOrders: number;
     }>('/api/v1/account/phone/delivery-history'),
   );
-  // Deals list (owner, 2026-12-20): off unless the customer opts in.
+  // Deals list (owner, 2026-12-20): on unless the customer turns it off.
   const deals = useRequest(signedIn ? 'deals' : null, () =>
     session.request<{ enabled: boolean }>('/api/v1/account/deals'),
   );
   const toggleDeals = async () => {
     try {
       await session.request('/api/v1/account/deals', {
-        body: { enabled: !(deals.data?.enabled ?? false), source: 'ACCOUNT' },
+        body: { enabled: !(deals.data?.enabled ?? true), source: 'ACCOUNT' },
       });
     } finally {
       await deals.reload();

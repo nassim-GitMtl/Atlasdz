@@ -21,7 +21,6 @@ import { colors } from '@/lib/theme';
 import type { CustomerOrder, SellerOrder, SupportCase } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
-import { DealsOptIn } from '@/components/deals-optin';
 import { simpleStep, withVariant } from '@/lib/collections';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 
@@ -39,7 +38,7 @@ function autoConfirmOn(
 }
 
 export default function OrderScreen() {
-  const { orderId, placed } = useLocalSearchParams<{ orderId: string; placed?: string }>();
+  const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const { t, locale } = useI18n();
   const session = useSession();
   const cart = useCart();
@@ -150,7 +149,6 @@ export default function OrderScreen() {
               />
             )}
           </Card>
-          {placed === '1' ? <DealsOptIn /> : null}
           {data.sellerOrders.some(
             (sellerOrder) =>
               sellerOrder.status === 'AWAITING_SELLER' &&

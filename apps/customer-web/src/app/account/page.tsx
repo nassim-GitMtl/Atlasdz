@@ -282,7 +282,7 @@ export default async function Account({
               <h2>
                 {lang(locale, 'Bons plans et nouveautés', 'العروض والجديد', 'Deals and news')}
               </h2>
-              <DealsForm locale={locale} enabled={deals} place="account" />
+              <DealsForm locale={locale} enabled={deals} />
             </div>
           )}
           <div className="cart-empty" id="privacy">
@@ -292,7 +292,7 @@ export default async function Account({
               {t.download}
             </a>
             {adsConfigured(marketingConfig(process.env)) && (
-              <AdsChoice locale={locale} choice={adsChoice === 'yes' ? 'yes' : 'no'} />
+              <AdsChoice locale={locale} choice={adsChoice === 'no' ? 'no' : 'yes'} />
             )}
             <h3>{t.deleteTitle}</h3>
             <p>{t.deleteBody}</p>

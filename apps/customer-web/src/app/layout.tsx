@@ -66,7 +66,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
   const requestHeaders = await headers();
   const locale = resolveLocale(requestHeaders.get('x-atlas-locale'));
-  // Marketing tools (owner, 2026-12-20): ads only after consent; statistics are cookieless.
+  // Marketing tools (owner, 2026-12-20): ads on unless refused; statistics are cookieless.
   const marketing = marketingConfig(process.env);
   const nonce = requestHeaders.get('content-security-policy')?.match(/'nonce-([^']+)'/)?.[1];
   const adsChoice = (await cookies()).get(ADS_COOKIE)?.value;
@@ -90,7 +90,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
         <HiddenProvider data={hidden} signedIn={Boolean(token)}>
           {children}
         </HiddenProvider>
-        {adsConfigured(marketing) && adsChoice === 'yes' && (
+        {adsConfigured(marketing) && adsChoice !== 'no' && (
           <script nonce={nonce} dangerouslySetInnerHTML={{ __html: pixelLoaders(marketing) }} />
         )}
         {marketing.umamiScript && (

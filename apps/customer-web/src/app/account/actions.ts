@@ -139,7 +139,7 @@ export async function cartReminderAction(
   return { saved: true };
 }
 
-/** Deals list on or off (owner, 2026-12-20), from the account or the order-confirmed page. */
+/** Deals list on or off (owner, 2026-12-20), from the account. */
 export async function dealsAction(
   _state: { error?: boolean; saved?: boolean },
   form: FormData,
@@ -149,11 +149,7 @@ export async function dealsAction(
   const token = await customerToken();
   if (!token) return { error: true };
   try {
-    await setDeals(
-      token,
-      form.get('enabled') === 'yes',
-      form.get('source') === 'ORDER' ? 'ORDER' : 'ACCOUNT',
-    );
+    await setDeals(token, form.get('enabled') === 'yes', 'ACCOUNT');
   } catch {
     return { error: true };
   }

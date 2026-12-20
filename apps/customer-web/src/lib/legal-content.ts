@@ -169,10 +169,16 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           ],
         },
         {
+          heading: 'Bons plans et rappels',
+          paragraphs: [
+            'Avec un compte, vous recevez par notification et e-mail les bons plans et nouveautés d’Atlas DZ, et un rappel quand votre panier attend depuis 24 heures. Chacun s’arrête en un geste dans Compte, et chaque e-mail de bons plans contient le lien pour ne plus les recevoir.',
+          ],
+        },
+        {
           heading: 'Cookies',
           paragraphs: [
             'Un cookie technique de session, nécessaire à la connexion. Les statistiques de visite ne déposent aucun cookie et ne gardent aucune donnée personnelle.',
-            'Les outils de mesure publicitaire de Meta et TikTok ne sont chargés que si vous les acceptez dans le bandeau. Votre choix est gardé dans un cookie (atlas_ads) pendant un an et se change à tout moment dans Compte › Confidentialité.',
+            'Les outils de mesure publicitaire de Meta et TikTok sont actifs par défaut ; un bandeau l’indique à la première visite. « Refuser » dans ce bandeau ou dans Compte › Confidentialité les arrête. Votre choix est gardé dans un cookie (atlas_ads) pendant un an et se change à tout moment.',
           ],
         },
       ],
@@ -299,10 +305,16 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           ],
         },
         {
+          heading: 'العروض والتذكيرات',
+          paragraphs: [
+            'مع الحساب تصلك بالإشعار والبريد عروض أطلس دي زد وجديده، وتذكير عندما تنتظر سلتك 24 ساعة. يمكن إيقاف كل منها بلمسة من الحساب، وكل بريد عروض يحمل رابط الإيقاف.',
+          ],
+        },
+        {
           heading: 'ملفات تعريف الارتباط',
           paragraphs: [
             'ملف تقني للجلسة، ضروري لتسجيل الدخول. إحصاءات الزيارات لا تضع أي ملف ولا تحفظ أي بيانات شخصية.',
-            'أدوات قياس الإعلانات من Meta وTikTok لا تُحمَّل إلا إذا قبلتها في الشريط. يُحفظ اختيارك في ملف (atlas_ads) لمدة سنة ويمكن تغييره في أي وقت من الحساب › الخصوصية.',
+            'أدوات قياس الإعلانات من Meta وTikTok مفعّلة افتراضيًا، ويُشار إلى ذلك في شريط عند الزيارة الأولى. يوقفها زر «رفض» في الشريط أو في الحساب › الخصوصية. يُحفظ اختيارك في ملف (atlas_ads) لمدة سنة ويمكن تغييره في أي وقت.',
           ],
         },
       ],

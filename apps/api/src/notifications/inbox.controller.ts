@@ -216,7 +216,7 @@ export class AnnouncementController {
            JOIN identity.roles r ON r.id = a.role_id
            WHERE a.user_id = u.id AND r.code = 'CUSTOMER' AND a.revoked_at IS NULL)
            AND ($4::text = 'ALL'
-             OR EXISTS (SELECT 1 FROM commerce.deals_optins o WHERE o.user_id = u.id))
+             OR NOT EXISTS (SELECT 1 FROM commerce.deals_optouts o WHERE o.user_id = u.id))
          RETURNING customer_id`,
         [title, message, path, audience],
       );
