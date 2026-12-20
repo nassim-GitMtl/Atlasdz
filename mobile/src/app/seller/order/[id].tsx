@@ -29,7 +29,7 @@ import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
 import { SHOP_URL } from '@/lib/config';
-import { whatsappLink } from '@/lib/whatsapp';
+import { stepMessage, whatsappLink, whatsappNumber } from '@/lib/whatsapp';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 import { statusTone } from '@/lib/order-status';
 import { deliverySlip } from '@/lib/seller-tools';
@@ -374,9 +374,11 @@ export default function SellerOrderScreen() {
               {data
                 ? (['fr', 'ar'] as const).map((language) => {
                     // The seller's own WhatsApp, with the step's message they edit and send.
+                    // Greyed out when the number is not a mobile WhatsApp accepts (2026-12-20).
+                    if (stepMessage(data, language, SHOP_URL) === null) return null;
                     const link = whatsappLink(data, language, SHOP_URL);
                     const confirm = data.status === 'AWAITING_SELLER';
-                    return link ? (
+                    return (
                       <Button
                         key={language}
                         label={
@@ -389,11 +391,19 @@ export default function SellerOrderScreen() {
                               : t.seller.tellAr
                         }
                         variant="secondary"
-                        onPress={() => void Linking.openURL(link)}
+                        disabled={!link}
+                        onPress={() => {
+                          if (link) void Linking.openURL(link);
+                        }}
                       />
-                    ) : null;
+                    );
                   })
                 : null}
+              {data &&
+              stepMessage(data, 'fr', SHOP_URL) !== null &&
+              whatsappNumber(contact.phone) === null ? (
+                <Text style={styles.badPhone}>{t.seller.whatsappBadPhone}</Text>
+              ) : null}
             </Card>
           ) : null}
           {signal.data ? (
@@ -740,5 +750,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1 },
   warn: { color: colors.danger, fontWeight: '700' },
+  badPhone: { color: colors.warning, fontWeight: '700' },
   muted: { color: colors.muted },
 });

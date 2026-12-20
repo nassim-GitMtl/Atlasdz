@@ -35,7 +35,7 @@ export const orderCopy = {
     contactHint:
       'Utilisez uniquement des coordonnées fictives. Elles seront enregistrées avec la commande et visibles par ses vendeurs, sans envoi ni appel réel.',
     phoneHint:
-      '7 à 15 chiffres, avec un + initial facultatif, sans espaces. Exemple fictif : +00000000000.',
+      'Mobile algérien : 05, 06 ou 07 puis 8 chiffres, sans espaces. Exemple fictif : 0555000000.',
     contactReview:
       'Vérifiez ces coordonnées avant confirmation. Pour les corriger, revenez au panier et créez un nouveau devis. La ville saisie ne valide pas la couverture de livraison.',
     contactMissing: 'Aucune coordonnée enregistrée pour cette ancienne commande de test.',
@@ -171,7 +171,8 @@ export const orderCopy = {
     limited: 'Too many attempts. Try again in a few minutes.',
     contactHint:
       'Use fictitious details only. They are saved with the order and visible to its sellers, with no real delivery or call.',
-    phoneHint: '7 to 15 digits, optional leading +, no spaces. Fictitious example: +00000000000.',
+    phoneHint:
+      'Algerian mobile: 05, 06 or 07 then 8 digits, no spaces. Fictitious example: 0555000000.',
     contactReview:
       'Check these details before confirming. To correct them, go back to the cart and create a new quote. The town you type does not confirm delivery coverage.',
     contactMissing: 'No details saved for this old test order.',
@@ -302,8 +303,7 @@ export const orderCopy = {
     limited: 'محاولات كثيرة. أعد المحاولة بعد دقائق.',
     contactHint:
       'استخدم بيانات وهمية فقط. ستُحفظ مع الطلب وتظهر للبائعين المعنيين، دون شحن أو اتصال فعلي.',
-    phoneHint:
-      'من 7 إلى 15 رقمًا، مع علامة + اختيارية في البداية، دون مسافات. مثال وهمي: +00000000000.',
+    phoneHint: 'هاتف جوال جزائري: 05 أو 06 أو 07 ثم 8 أرقام، دون مسافات. مثال وهمي: 0555000000.',
     contactReview:
       'راجع البيانات قبل التأكيد. لتصحيحها، عُد إلى السلة وأنشئ عرض سعر جديدًا. إدخال المدينة لا يؤكد تغطية التوصيل.',
     contactMissing: 'لم تُسجّل بيانات توصيل لهذا الطلب التجريبي القديم.',
@@ -411,7 +411,8 @@ const liveOverrides = {
   fr: {
     contactHint:
       'Juste votre nom et un numéro joignable : le vendeur ou le livreur vous appelle pour convenir du lieu exact. Ces coordonnées ne vont qu’aux vendeurs de cette commande.',
-    phoneHint: 'Numéro joignable pour la livraison, par exemple +213555123456 ou 0555123456.',
+    phoneHint:
+      'Mobile algérien joignable pour la livraison (05, 06 ou 07), par exemple 0555123456 ou +213555123456.',
     contactMissing: 'Aucune coordonnée enregistrée pour cette commande.',
     destinationHint:
       'Choisissez la wilaya et la commune de livraison. Chaque vendeur indique s’il livre cette destination.',
@@ -438,7 +439,8 @@ const liveOverrides = {
   en: {
     contactHint:
       'Just your name and a reachable number: the seller or courier calls you to agree on the exact place. Only this order’s sellers see them.',
-    phoneHint: 'A number reachable for delivery, for example +213555123456 or 0555123456.',
+    phoneHint:
+      'An Algerian mobile reachable for delivery (05, 06 or 07), for example 0555123456 or +213555123456.',
     contactMissing: 'No details saved for this order.',
     destinationHint:
       'Choose the delivery wilaya and commune. Each seller states whether it delivers there.',
@@ -465,7 +467,8 @@ const liveOverrides = {
   ar: {
     contactHint:
       'اسمك ورقم يمكن الاتصال به فقط: يتصل بك البائع أو عامل التوصيل للاتفاق على المكان بالضبط. لا يراها إلا بائعو هذا الطلب.',
-    phoneHint: 'رقم يمكن الاتصال به للتوصيل، مثل +213555123456 أو 0555123456.',
+    phoneHint:
+      'رقم جوال جزائري يمكن الاتصال به للتوصيل (05 أو 06 أو 07)، مثل 0555123456 أو +213555123456.',
     contactMissing: 'لا توجد بيانات توصيل مسجلة لهذا الطلب.',
     destinationHint: 'اختر ولاية وبلدية التوصيل. يحدد كل بائع ما إذا كان يوصل إليها.',
     destinationPolicy:

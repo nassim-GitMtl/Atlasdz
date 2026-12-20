@@ -105,6 +105,11 @@ describe('delivery contact', () => {
     assert.ok(contactErrors({ ...good, city: 'x' }).has('city'));
     assert.equal(contactErrors({ ...good, addressLine: '', city: '' }).size, 0);
     assert.ok(contactErrors({ ...good, phone: '12-34' }).has('phone'));
+    // An Algerian mobile only (owner, 2026-12-20), for WhatsApp.
+    assert.ok(contactErrors({ ...good, phone: '321321323' }).has('phone'));
+    assert.ok(contactErrors({ ...good, phone: '0412345678' }).has('phone'));
+    assert.ok(!contactErrors({ ...good, phone: '+213 655 12 34 56' }).has('phone'));
+    assert.ok(!contactErrors({ ...good, phone: '0770123456' }).has('phone'));
     // The courier note is optional, short and on one line.
     assert.equal(contactErrors({ ...good, note: '' }).size, 0);
     assert.equal(contactErrors({ ...good, note: 'Près de la mosquée, 2e étage' }).size, 0);

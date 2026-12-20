@@ -24,7 +24,7 @@ import {
 import { chooseOfficeAction } from '@/app/orders/actions';
 import { OrderParcel } from '@/components/courier-forms';
 import { carrierName } from '@/lib/courier-copy';
-import { whatsappLink } from '@/lib/whatsapp';
+import { stepMessage, whatsappLink, whatsappNumber } from '@/lib/whatsapp';
 import {
   href,
   localeFrom,
@@ -418,8 +418,8 @@ export default async function OrderDetail({
                           `إعلام الزبون عبر واتساب (${language === 'fr' ? 'بالفرنسية' : 'بالعربية'})`,
                           `Tell the customer on WhatsApp (in ${language === 'fr' ? 'French' : 'Arabic'})`,
                         ];
-                    return (
-                      link && (
+                    if (link)
+                      return (
                         <a
                           key={language}
                           className="button secondary small"
@@ -431,9 +431,31 @@ export default async function OrderDetail({
                         >
                           {lang(locale, ...words)}
                         </a>
-                      )
-                    );
+                      );
+                    // Greyed out when the number is not a mobile WhatsApp accepts (2026-12-20).
+                    return result.order && stepMessage(result.order, language) !== null ? (
+                      <span
+                        key={language}
+                        className="button secondary small"
+                        aria-disabled="true"
+                        style={{ opacity: 0.5, cursor: 'not-allowed' }}
+                      >
+                        {lang(locale, ...words)}
+                      </span>
+                    ) : null;
                   })}
+                  {result.order &&
+                    stepMessage(result.order, 'fr') !== null &&
+                    whatsappNumber(result.order.deliveryContact.phone) === null && (
+                      <span className="field-error">
+                        {lang(
+                          locale,
+                          'Numéro non valide pour WhatsApp : appelez le client.',
+                          'الرقم غير صالح لواتساب: اتصل بالزبون.',
+                          'This number can’t be used on WhatsApp: call the customer.',
+                        )}
+                      </span>
+                    )}
                 </p>
               )}
           </section>

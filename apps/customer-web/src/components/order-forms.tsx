@@ -464,7 +464,9 @@ export function OrderForm({
                   required
                   minLength={min}
                   maxLength={max}
-                  pattern={field === 'phone' ? '[+]?[0-9]{7,15}' : undefined}
+                  // An Algerian mobile, so the shop can reach the client on WhatsApp (owner,
+                  // 2026-12-20): 05, 06 or 07 then 8 digits, or +213 / 213 then 9 digits.
+                  pattern={field === 'phone' ? '(\\+?213|0)[5-7][0-9]{8}' : undefined}
                   aria-describedby={field === 'phone' ? 'contact-phone-hint' : undefined}
                   value={contact[field] ?? ''}
                   onChange={(event) => setContact({ ...contact, [field]: event.target.value })}
