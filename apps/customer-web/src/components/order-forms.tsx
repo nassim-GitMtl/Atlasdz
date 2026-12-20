@@ -14,6 +14,7 @@ import { lang, localizedHref, type Locale, contentLocale } from '@/lib/i18n';
 import { preorderCopy } from '@/lib/preorder';
 import { formatMoney } from '@/lib/catalog-view';
 import { deliveryDaysLabel, deliveryDaysNote, type DeliveryDays } from '@/lib/delivery-days';
+import { joinName, splitName } from '@/lib/contact-name';
 
 const feeCopy = {
   fr: {
@@ -130,6 +131,8 @@ export function OrderForm({
   const [contact, setContact] = useState<DeliveryContact>(
     initial?.contact ?? { recipientName: '', phone: '' },
   );
+  // First and last name, both required (owner, 2026-12-20), sent as one delivery name.
+  const [names, setNames] = useState(() => splitName(initial?.contact.recipientName ?? ''));
   const [state, action, pending] = useActionState(
     kind === 'quote'
       ? quoteAction
@@ -427,12 +430,28 @@ export function OrderForm({
           >
             <legend>{t.deliveryContact}</legend>
             <p id="contact-hint">{t.contactHint}</p>
-            {(
-              [
-                ['recipientName', 2, 120],
-                ['phone', 7, 16],
-              ] as const
-            ).map(([field, min, max]) => (
+            <div className="name-pair">
+              {(['first', 'last'] as const).map((part) => (
+                <label key={part} htmlFor={`checkout-${part}-name`}>
+                  {part === 'first'
+                    ? lang(locale, 'Prénom', 'الاسم', 'First name')
+                    : lang(locale, 'Nom', 'اللقب', 'Last name')}
+                  <input
+                    id={`checkout-${part}-name`}
+                    name={`${part}Name`}
+                    dir="auto"
+                    autoComplete={part === 'first' ? 'given-name' : 'family-name'}
+                    required
+                    minLength={2}
+                    maxLength={59}
+                    value={names[part]}
+                    onChange={(event) => setNames({ ...names, [part]: event.target.value })}
+                  />
+                </label>
+              ))}
+            </div>
+            <input type="hidden" name="recipientName" value={joinName(names.first, names.last)} />
+            {([['phone', 7, 16]] as const).map(([field, min, max]) => (
               <label key={field} htmlFor={`checkout-${field}`}>
                 {t[field]}
                 <input

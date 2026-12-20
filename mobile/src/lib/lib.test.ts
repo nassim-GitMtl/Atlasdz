@@ -4,7 +4,7 @@ import { isLowStock, stockWords } from './stock';
 
 import { api, ApiError } from './api';
 import { API_URL, imageUri, shareLink, SHOP_URL, webPage } from './config';
-import { contactErrors, emptyContact } from './contact';
+import { contactErrors, emptyContact, joinName, nameOk, splitName } from './contact';
 import { fill, formatMoney, formatTime, normalizePhone } from './format';
 import { canCancel, canConfirmReceipt, statusTone } from './order-status';
 import { notificationPath } from './push-path';
@@ -201,4 +201,12 @@ it('clients never see the exact stock, only « Plus que N » from 5 left', () =>
   assert.equal(stockWords(5)[0], 'Plus que 5 en stock');
   assert.equal(isLowStock(0), false);
   assert.equal(isLowStock(1), true);
+});
+
+it('first and last name make one delivery name, and saved names split back', () => {
+  assert.equal(joinName(' Leila ', ' Mansouri '), 'Leila Mansouri');
+  assert.deepEqual(splitName('Leila Ben Ali'), { first: 'Leila', last: 'Ben Ali' });
+  assert.deepEqual(splitName('Amine'), { first: 'Amine', last: '' });
+  assert.equal(nameOk('A'), false);
+  assert.equal(nameOk('Al'), true);
 });

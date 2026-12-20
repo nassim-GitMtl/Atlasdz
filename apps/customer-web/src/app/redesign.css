@@ -5081,3 +5081,10 @@ a.auth-hint {
   font-weight: 700;
   color: #171c24;
 }
+
+/* Checkout: first and last name side by side (owner, 2026-12-20). */
+.name-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}

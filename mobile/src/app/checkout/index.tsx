@@ -8,7 +8,7 @@ import { Button, Card, Checkbox, Field, LoadState, Notice, Screen, text } from '
 import { api, errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import type { SavedAddress } from '@/lib/collections';
-import { contactErrors, emptyContact } from '@/lib/contact';
+import { contactErrors, emptyContact, joinName, nameOk, splitName } from '@/lib/contact';
 import { fill, formatDeliveryDays, formatMoney, localized, normalizePhone } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
@@ -64,6 +64,13 @@ export default function CheckoutScreen() {
   const [selectedWilaya, setWilaya] = useState<Place | null>();
   const [selectedCommune, setCommune] = useState<Place | null>();
   const [contact, setContact] = useState<DeliveryContact>(emptyContact);
+  // First and last name, both required (owner, 2026-12-20), sent as one delivery name.
+  const [names, setNames] = useState({ first: '', last: '' });
+  const setName = (part: 'first' | 'last') => (value: string) => {
+    const next = { ...names, [part]: value };
+    setNames(next);
+    setContact((current) => ({ ...current, recipientName: joinName(next.first, next.last) }));
+  };
   const [coupon, setCoupon] = useState('');
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -219,6 +226,7 @@ export default function CheckoutScreen() {
   );
   function applyAddress(address: SavedAddress) {
     setContact(address.contact);
+    setNames(splitName(address.contact.recipientName));
     setWilaya(wilayas.find((w) => w.id === address.wilayaId) ?? null);
     setCommune({ id: address.destinationId, label: address.destinationLabel });
     if (address.deliveryMode) setMode(address.deliveryMode);
@@ -248,6 +256,7 @@ export default function CheckoutScreen() {
   }, [communeId, wilayaKey, mode, rememberDelivery]);
 
   const errors = contactErrors(contact);
+  if (!nameOk(names.first) || !nameOk(names.last)) errors.add('recipientName');
   const set = (key: keyof DeliveryContact) => (value: string) =>
     setContact((current) => ({ ...current, [key]: value }));
 
@@ -453,13 +462,28 @@ export default function CheckoutScreen() {
               error={showErrors && !emailValid}
             />
           ) : null}
-          <Field
-            label={t.checkout.name}
-            value={contact.recipientName}
-            onChangeText={set('recipientName')}
-            autoComplete="name"
-            error={showErrors && errors.has('recipientName')}
-          />
+          <View style={styles.nameRow}>
+            <View style={styles.namePart}>
+              <Field
+                label={say(locale, ['Prénom', 'الاسم', 'First name'])}
+                value={names.first}
+                onChangeText={setName('first')}
+                autoComplete="given-name"
+                textContentType="givenName"
+                error={showErrors && !nameOk(names.first)}
+              />
+            </View>
+            <View style={styles.namePart}>
+              <Field
+                label={say(locale, ['Nom', 'اللقب', 'Last name'])}
+                value={names.last}
+                onChangeText={setName('last')}
+                autoComplete="family-name"
+                textContentType="familyName"
+                error={showErrors && !nameOk(names.last)}
+              />
+            </View>
+          </View>
           <Field
             label={t.checkout.phone}
             hint={t.checkout.phoneHint}
@@ -561,6 +585,8 @@ export default function CheckoutScreen() {
 }
 
 const styles = StyleSheet.create({
+  nameRow: { flexDirection: 'row', gap: 10 },
+  namePart: { flex: 1 },
   feeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
