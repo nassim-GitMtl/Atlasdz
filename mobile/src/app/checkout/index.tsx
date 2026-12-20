@@ -11,6 +11,7 @@ import type { SavedAddress } from '@/lib/collections';
 import { contactErrors, emptyContact } from '@/lib/contact';
 import { fill, formatDeliveryDays, formatMoney, localized, normalizePhone } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { useLibrary } from '@/lib/library';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
@@ -48,6 +49,12 @@ export default function CheckoutScreen() {
   const [acceptPreorder, setAcceptPreorder] = useState(false);
   // Signed out: the email comes with the delivery details and creates the account.
   const guest = session.status !== 'signedIn';
+  // 2 refused parcels in 90 days (owner, 2026-12-20): the shop will call before sending.
+  const history = useRequest(guest ? null : 'delivery-history', () =>
+    session.request<{ confirmByPhone: boolean; codBlocked: boolean }>(
+      '/api/v1/account/phone/delivery-history',
+    ),
+  );
   const [email, setEmail] = useState('');
   // Optional (owner, 2026-12-18): without one the order is followed in the app and by its link.
   const emailValid = email.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
@@ -318,6 +325,15 @@ export default function CheckoutScreen() {
       {destinations.data ? (
         <>
           {items.length === 0 ? <Notice>{t.checkout.noPlaces}</Notice> : null}
+          {history.data?.confirmByPhone && !history.data.codBlocked ? (
+            <Notice>
+              {say(locale, [
+                'La boutique vous appellera pour confirmer cette commande avant de l’envoyer.',
+                'سيتصل بك المتجر لتأكيد هذا الطلب قبل إرساله.',
+                'The shop will call you to confirm this order before sending it.',
+              ])}
+            </Notice>
+          ) : null}
           {saved.length > 0 ? (
             <>
               <Text style={text.heading}>{t.checkout.saved}</Text>

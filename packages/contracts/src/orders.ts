@@ -88,6 +88,8 @@ export const SellerRejectionReasonSchema = z.enum([
   'OUT_OF_STOCK',
   'DELIVERY_UNAVAILABLE',
   'UNABLE_TO_FULFILL',
+  // Free cancel (owner, 2026-12-20): 2+ failed deliveries in 90 days; not held against the shop.
+  'RISKY_CUSTOMER',
 ]);
 export const RejectSellerOrderInputSchema = CloseSellerOrderInputSchema.extend({
   reasonCode: SellerRejectionReasonSchema,
@@ -456,7 +458,13 @@ export const SellerOrderSchema = z
     /** The courier office to collect from, when the parcel goes to a stop desk. */
     courierPickup: OrderCourierPickupSchema.optional(),
     rejectionReason: z
-      .enum(['OUT_OF_STOCK', 'DELIVERY_UNAVAILABLE', 'UNABLE_TO_FULFILL', 'LEGACY_TEST_REJECTION'])
+      .enum([
+        'OUT_OF_STOCK',
+        'DELIVERY_UNAVAILABLE',
+        'UNABLE_TO_FULFILL',
+        'RISKY_CUSTOMER',
+        'LEGACY_TEST_REJECTION',
+      ])
       .nullable(),
     history: SellerOrderHistorySchema.array().max(20),
   })

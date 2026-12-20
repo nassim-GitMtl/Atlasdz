@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { WhatsAppForm } from '@/components/whatsapp-form';
 import { CartReminderForm } from '@/components/cart-reminder-form';
 import { CompleteAccountForm } from '@/components/complete-account-form';
-import { getCartReminders, getDeals, getWhatsApp } from '@/lib/orders-api';
+import { getCartReminders, getDeals, getDeliveryHistory, getWhatsApp } from '@/lib/orders-api';
 import { DealsForm } from '@/components/deals-form';
 import { AdsChoice } from '@/components/ads-consent';
 import { ADS_COOKIE, adsConfigured, marketingConfig } from '@/lib/marketing';
@@ -41,6 +41,7 @@ export default async function Account({
     .then((choice) => choice.enabled)
     .catch(() => null);
   const adsChoice = (await cookies()).get(ADS_COOKIE)?.value;
+  const history = await getDeliveryHistory(token).catch(() => null);
   const deals = await getDeals(token)
     .then((choice) => choice.enabled)
     .catch(() => null);
@@ -246,6 +247,34 @@ export default async function Account({
             <div className="cart-empty">
               <h2>{lang(locale, 'Rappels de panier', 'تذكيرات السلة', 'Cart reminders')}</h2>
               <CartReminderForm locale={locale} enabled={cartReminders} />
+            </div>
+          )}
+          {history !== null && (
+            <div className="cart-empty" id="delivery-history">
+              <h2>
+                {lang(
+                  locale,
+                  'Mon historique de livraison',
+                  'سجل التوصيل الخاص بي',
+                  'My delivery history',
+                )}
+              </h2>
+              <p>
+                {lang(
+                  locale,
+                  `✓ ${history.deliveredOrders} livrée(s) · ✕ ${history.recentFailedDeliveries} refusée(s) ou non livrée(s) ces 90 jours · ${history.cancelledOrders} annulée(s)`,
+                  `✓ ${history.deliveredOrders} مُسلَّم · ✕ ${history.recentFailedDeliveries} مرفوض أو غير مُسلَّم خلال 90 يومًا · ${history.cancelledOrders} ملغى`,
+                  `✓ ${history.deliveredOrders} delivered · ✕ ${history.recentFailedDeliveries} refused or not delivered in 90 days · ${history.cancelledOrders} cancelled`,
+                )}
+              </p>
+              <p className="muted">
+                {lang(
+                  locale,
+                  'Les boutiques voient ces nombres (jamais les noms des autres boutiques). À partir de 2 colis refusés en 90 jours, la boutique vous appelle avant d’envoyer ; à partir de 3, le paiement à la livraison est suspendu.',
+                  'ترى المتاجر هذه الأعداد (دون أسماء المتاجر الأخرى). ابتداءً من طردين مرفوضين خلال 90 يومًا يتصل بك المتجر قبل الإرسال؛ وابتداءً من 3 يُعلَّق الدفع عند الاستلام.',
+                  'Shops see these numbers (never other shops’ names). From 2 refused parcels in 90 days, the shop calls you before sending; from 3, cash on delivery is suspended.',
+                )}
+              </p>
             </div>
           )}
           {deals !== null && (

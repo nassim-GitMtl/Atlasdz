@@ -345,6 +345,8 @@ const CustomerSignalSchema = z.object({
   deliveryPhoneVerified: z.boolean(),
   deliveredOrders: z.number().int(),
   failedDeliveries: z.number().int(),
+  /** Last 90 days, account or delivery phone (2026-12-20). */
+  recentFailedDeliveries: z.number().int().default(0),
   cancelledOrders: z.number().int(),
   accountAgeDays: z.number().int(),
   /** Live orders: the buyer's answer to the confirmation link (email, SMS when available). */

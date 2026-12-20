@@ -195,6 +195,7 @@ export default async function OrderDetail({
                   version={result.order.version}
                   locale={locale}
                   live={result.order.dataClass === 'live'}
+                  risky={(signal?.recentFailedDeliveries ?? 0) >= 2}
                 />
               </details>
             )}

@@ -243,6 +243,19 @@ export const setCartReminders = (token: string, enabled: boolean) =>
   request('/api/v1/account/cart-reminders', z.object({ enabled: z.boolean() }), token, {
     enabled,
   });
+/** The client's own delivery history (owner, 2026-12-20): account and phones delivered to. */
+export const getDeliveryHistory = (token: string) =>
+  request(
+    '/api/v1/account/phone/delivery-history',
+    z.object({
+      deliveredOrders: z.number().int(),
+      recentFailedDeliveries: z.number().int(),
+      cancelledOrders: z.number().int(),
+      confirmByPhone: z.boolean(),
+      codBlocked: z.boolean(),
+    }),
+    token,
+  );
 /** Deals list (owner, 2026-12-20): off unless the client opts in. */
 export const getDeals = (token: string) =>
   request('/api/v1/account/deals', z.object({ enabled: z.boolean() }), token);

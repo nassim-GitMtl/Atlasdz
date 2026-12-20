@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useNotificationCenter } from '@/components/notification-center';
 import { Text } from '@/components/text';
 
@@ -53,6 +53,14 @@ export default function AccountScreen() {
       await cartReminders.reload();
     }
   };
+  // The customer's own delivery history (owner, 2026-12-20): what shops see.
+  const history = useRequest(signedIn ? 'delivery-history' : null, () =>
+    session.request<{
+      deliveredOrders: number;
+      recentFailedDeliveries: number;
+      cancelledOrders: number;
+    }>('/api/v1/account/phone/delivery-history'),
+  );
   // Deals list (owner, 2026-12-20): off unless the customer opts in.
   const deals = useRequest(signedIn ? 'deals' : null, () =>
     session.request<{ enabled: boolean }>('/api/v1/account/deals'),
@@ -233,6 +241,31 @@ export default function AccountScreen() {
                       : 'Désactivé'
               }
               onPress={() => void toggleCartReminders()}
+            />
+          ) : null}
+          {history.data ? (
+            <ListRow
+              icon="cube-outline"
+              label={say(locale, [
+                'Mon historique de livraison',
+                'سجل التوصيل الخاص بي',
+                'My delivery history',
+              ])}
+              detail={say(locale, [
+                `✓ ${history.data.deliveredOrders} livrée(s) · ✕ ${history.data.recentFailedDeliveries} refusée(s) (90 j)`,
+                `✓ ${history.data.deliveredOrders} مُسلَّم · ✕ ${history.data.recentFailedDeliveries} مرفوض (90 يومًا)`,
+                `✓ ${history.data.deliveredOrders} delivered · ✕ ${history.data.recentFailedDeliveries} refused (90 d)`,
+              ])}
+              onPress={() =>
+                Alert.alert(
+                  say(locale, ['Historique de livraison', 'سجل التوصيل', 'Delivery history']),
+                  say(locale, [
+                    'Les boutiques voient ces nombres (jamais les noms des autres boutiques). À partir de 2 colis refusés en 90 jours, la boutique vous appelle avant d’envoyer ; à partir de 3, le paiement à la livraison est suspendu.',
+                    'ترى المتاجر هذه الأعداد (دون أسماء المتاجر الأخرى). ابتداءً من طردين مرفوضين خلال 90 يومًا يتصل بك المتجر قبل الإرسال؛ وابتداءً من 3 يُعلَّق الدفع عند الاستلام.',
+                    'Shops see these numbers (never other shops’ names). From 2 refused parcels in 90 days, the shop calls you before sending; from 3, cash on delivery is suspended.',
+                  ]),
+                )
+              }
             />
           ) : null}
           {deals.data ? (

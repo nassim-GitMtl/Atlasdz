@@ -9,8 +9,8 @@ import { getCoverage, getDestinations } from '@/lib/catalog-api';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
-import { localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
-import { listAddresses, listOrders } from '@/lib/orders-api';
+import { lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+import { getDeliveryHistory, listAddresses, listOrders } from '@/lib/orders-api';
 import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
 import { preorderSpan } from '@/lib/preorder';
 
@@ -91,12 +91,24 @@ export default async function CheckoutPage({
     }))
     .catch((error: unknown) => ({ items: undefined, error }));
   const previous = token ? await lastDelivery(token).catch(() => null) : null;
+  // 2 refused parcels in 90 days (2026-12-20): the shop will call before sending.
+  const history = token ? await getDeliveryHistory(token).catch(() => null) : null;
   const saved = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
   const chosen = destinations.items?.find((item) => item.id === saved?.id);
   return (
     <SiteChrome locale={locale} pathname="/checkout" searchParams={params}>
       <section className="page-container checkout-page">
         <h1>{t.checkoutTitle}</h1>
+        {history?.confirmByPhone && !history.codBlocked && (
+          <p className="cart-notice" role="note">
+            {lang(
+              locale,
+              'ℹ La boutique vous appellera pour confirmer cette commande avant de l’envoyer.',
+              'ℹ سيتصل بك المتجر لتأكيد هذا الطلب قبل إرساله.',
+              'ℹ The shop will call you to confirm this order before sending it.',
+            )}
+          </p>
+        )}
         {destinations.items ? (
           <OrderForm
             live={liveCheckoutEnabled()}

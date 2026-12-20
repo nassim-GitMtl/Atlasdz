@@ -8,11 +8,14 @@ export function RejectOrderForm({
   version,
   locale,
   live = false,
+  risky = false,
 }: {
   readonly id: string;
   readonly version: number;
   readonly locale: Locale;
   readonly live?: boolean;
+  /** 2+ failed deliveries in 90 days: the free « Client à risque » refusal (2026-12-20). */
+  readonly risky?: boolean;
 }) {
   const [state, action, pending] = useActionState(rejectOrderAction, {});
   const t = orderText(locale, live);
@@ -25,7 +28,14 @@ export function RejectOrderForm({
         <option value="" disabled>
           {t.chooseReason}
         </option>
-        {(['OUT_OF_STOCK', 'DELIVERY_UNAVAILABLE', 'UNABLE_TO_FULFILL'] as const).map((reason) => (
+        {(
+          [
+            ...(risky ? (['RISKY_CUSTOMER'] as const) : []),
+            'OUT_OF_STOCK',
+            'DELIVERY_UNAVAILABLE',
+            'UNABLE_TO_FULFILL',
+          ] as const
+        ).map((reason) => (
           <option key={reason} value={reason}>
             {t[reason]}
           </option>

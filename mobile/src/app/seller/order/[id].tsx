@@ -27,6 +27,7 @@ import {
 } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { SHOP_URL } from '@/lib/config';
 import { whatsappLink } from '@/lib/whatsapp';
 import { courierLine, pickupLine } from '@/lib/courier-status';
@@ -47,7 +48,7 @@ import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
 import { DiscountRow } from '@/components/discount-row';
 
-type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL';
+type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL' | 'RISKY_CUSTOMER';
 type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT';
 const TRACKING = /^[A-Za-z0-9_-]{3,80}$/;
 
@@ -84,6 +85,8 @@ export default function SellerOrderScreen() {
   const [carrier, setCarrier] = useState('');
   const [tracking, setTracking] = useState('');
   const [reason, setReason] = useState<Reason>('OUT_OF_STOCK');
+  // 2+ failed deliveries in 90 days (account or phone): warning and free cancel (2026-12-20).
+  const risky = (signal.data?.recentFailedDeliveries ?? 0) >= 2;
   // Confirming a reported delivery: the shop ticks that it checked it (owner, 2026-12-11).
   const [verified, setVerified] = useState(false);
   // The client confirmed by phone / WhatsApp, ticked by the shop (owner, 2026-12-12).
@@ -421,6 +424,34 @@ export default function SellerOrderScreen() {
                   }
                 />
               ) : null}
+              {signal.data.deliveredOrders +
+                signal.data.failedDeliveries +
+                signal.data.cancelledOrders ===
+              0 ? (
+                <Text style={text.body}>
+                  {say(locale, [
+                    'Nouveau client sur Atlas DZ',
+                    'زبون جديد في أطلس دي زد',
+                    'New customer on Atlas DZ',
+                  ])}
+                </Text>
+              ) : null}
+              {risky ? (
+                <Notice tone="error">
+                  {say(locale, [
+                    `⚠ ${signal.data.recentFailedDeliveries} colis refusés ou non livrés ces 90 derniers jours. Confirmez bien par téléphone avant d’accepter, ou refusez « Client à risque » (non compté contre vous).`,
+                    `⚠ ${signal.data.recentFailedDeliveries} طرود مرفوضة أو غير مُسلَّمة خلال 90 يومًا. تأكّد بالهاتف قبل القبول، أو ارفض « زبون غير موثوق » (لا يُحتسب ضدك).`,
+                    `⚠ ${signal.data.recentFailedDeliveries} parcels refused or not delivered in 90 days. Confirm by phone before accepting, or refuse « Risky customer » (not counted against you).`,
+                  ])}
+                </Notice>
+              ) : null}
+              <Text style={text.muted}>
+                {say(locale, [
+                  'Historique Atlas DZ (compte ou téléphone) :',
+                  'السجل في أطلس دي زد (الحساب أو الهاتف):',
+                  'Atlas DZ history (account or phone):',
+                ])}
+              </Text>
               <Text style={text.body}>
                 {fill(t.seller.signalDelivered, { n: signal.data.deliveredOrders })}
               </Text>
@@ -506,15 +537,33 @@ export default function SellerOrderScreen() {
               {pending === 'REJECT' ? (
                 <>
                   <Text style={text.heading}>{t.seller.rejectReason}</Text>
-                  <Segmented<Reason>
-                    options={[
-                      ['OUT_OF_STOCK', t.seller.OUT_OF_STOCK],
-                      ['DELIVERY_UNAVAILABLE', t.seller.DELIVERY_UNAVAILABLE],
-                      ['UNABLE_TO_FULFILL', t.seller.UNABLE_TO_FULFILL],
-                    ]}
-                    value={reason}
-                    onChange={setReason}
-                  />
+                  {risky ? (
+                    // Free cancel (owner, 2026-12-20): not counted against the shop.
+                    <Checkbox
+                      checked={reason === 'RISKY_CUSTOMER'}
+                      label={say(locale, [
+                        'Client à risque (colis refusés) — non compté contre vous',
+                        'زبون غير موثوق (طرود مرفوضة) — لا يُحتسب ضدك',
+                        'Risky customer (refused parcels) — not counted against you',
+                      ])}
+                      onToggle={() =>
+                        setReason((now) =>
+                          now === 'RISKY_CUSTOMER' ? 'OUT_OF_STOCK' : 'RISKY_CUSTOMER',
+                        )
+                      }
+                    />
+                  ) : null}
+                  {reason === 'RISKY_CUSTOMER' ? null : (
+                    <Segmented<Reason>
+                      options={[
+                        ['OUT_OF_STOCK', t.seller.OUT_OF_STOCK],
+                        ['DELIVERY_UNAVAILABLE', t.seller.DELIVERY_UNAVAILABLE],
+                        ['UNABLE_TO_FULFILL', t.seller.UNABLE_TO_FULFILL],
+                      ]}
+                      value={reason}
+                      onChange={setReason}
+                    />
+                  )}
                 </>
               ) : null}
               {pending === 'ACCEPT' && carriers.data ? (

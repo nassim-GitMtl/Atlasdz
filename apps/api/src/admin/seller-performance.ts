@@ -99,6 +99,8 @@ export async function sellerPerformance(
        SELECT so.id, so.seller_id, so.created_at, so.status FROM commerce.seller_orders so
        JOIN commerce.orders o ON o.id = so.order_id AND o.payment_state = 'CASH_ON_DELIVERY'
        WHERE so.created_at > clock_timestamp() - make_interval(days => $1)
+         -- « Client à risque » refusals are not held against the shop (2026-12-20).
+         AND so.rejection_reason IS DISTINCT FROM 'RISKY_CUSTOMER'
      ),
      reached AS (
        SELECT l.seller_id, l.id, l.created_at,

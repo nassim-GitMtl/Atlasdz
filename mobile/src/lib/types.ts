@@ -114,6 +114,8 @@ export interface CustomerSignal {
   readonly deliveryPhoneVerified: boolean;
   readonly deliveredOrders: number;
   readonly failedDeliveries: number;
+  /** Last 90 days, account or delivery phone (2026-12-20); absent on an older API. */
+  readonly recentFailedDeliveries?: number;
   readonly cancelledOrders: number;
   readonly accountAgeDays: number;
   /** Live orders: the buyer's answer to the confirmation link (null answer: none yet). */

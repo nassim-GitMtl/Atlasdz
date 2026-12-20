@@ -44,7 +44,7 @@ import {
 } from './order-infrastructure.js';
 import type { CheckoutPolicy } from '@atlas/commerce';
 import { ORDER_CONFIRMATION, type OrderConfirmationService } from './order-confirmation.js';
-import { COD_RISK, type CodRiskService } from './cod-risk.js';
+import { COD_RISK, RISKY_FAILED_DELIVERIES, type CodRiskService } from './cod-risk.js';
 type OrderRequest = AuthenticatedRequest & CorrelatedRequest;
 const id = (value: string) => {
   const parsed = UuidSchema.safeParse(value);
@@ -421,6 +421,15 @@ export class SellerOrdersController {
     const actor = seller(req);
     const input = RejectSellerOrderInputSchema.safeParse(body);
     if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    // « Client à risque » only for a client with 2+ failed deliveries in 90 days (2026-12-20).
+    if (input.data.reasonCode === 'RISKY_CUSTOMER') {
+      const signal = await this.risk?.customerSignal(actor.sellerId, id(sellerOrderId));
+      if (!signal) throw new SafeApplicationError('ORDER_NOT_FOUND');
+      if (signal.recentFailedDeliveries < RISKY_FAILED_DELIVERIES)
+        throw new SafeApplicationError('VALIDATION_FAILED', {
+          fields: [{ path: 'reasonCode', reason: 'NOT_RISKY' }],
+        });
+    }
     return mapped(async () =>
       SellerOrderSchema.parse(
         await this.orders.closeSellerOrder({

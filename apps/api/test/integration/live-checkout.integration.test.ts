@@ -2844,6 +2844,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       deliveryPhoneVerified: true,
       deliveredOrders: 0,
       failedDeliveries: 0,
+      recentFailedDeliveries: 0,
       cancelledOrders: 1, // the second order, cancelled by the client above
       accountAgeDays: 0,
       // The dispatcher already sent the order email and texted the confirmation link.
@@ -4558,12 +4559,69 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .post(`/api/v1/admin/customers/${found.body.items[0].userId}/close`)
       .set(bearer(staff))
       .expect(409);
-    // Once the seller refuses it, both accounts close; logins stop working.
+    // Delivery history (owner, 2026-12-20): counted by account OR delivery phone. Test-only:
+    // the first client's two closed orders become failed deliveries to the guest's phone.
+    const guestSellerOrder = guestOrder.body.sellerOrders[0].id as string;
+    const closed = (
+      await pool.query<{ id: string; quote_id: string; status: string; shipment: unknown }>(
+        `SELECT so.id, o.quote_id, so.status, so.shipment FROM commerce.seller_orders so
+         JOIN commerce.orders o ON o.id = so.order_id
+         WHERE o.customer_id = (SELECT customer_id FROM commerce.orders WHERE id = $1)
+           AND so.status IN ('DELIVERED', 'CANCELLED') ORDER BY so.created_at LIMIT 2`,
+        [sellerOrder.orderId],
+      )
+    ).rows;
+    const [firstClosed, secondClosed] = closed;
+    assert.ok(firstClosed && secondClosed);
+    const fail = async (row: { id: string; quote_id: string }) => {
+      await pool.query('ALTER TABLE commerce.seller_orders DISABLE TRIGGER USER');
+      await pool.query('ALTER TABLE commerce.checkout_quotes DISABLE TRIGGER USER');
+      await pool.query(
+        `UPDATE commerce.seller_orders SET status = 'DELIVERY_FAILED', closed_at = clock_timestamp(),
+           shipment = COALESCE(shipment, '{"method":"SELLER_ARRANGED","carrier":"Test","trackingReference":"T1"}')
+         WHERE id = $1`,
+        [row.id],
+      );
+      await pool.query(
+        `UPDATE commerce.checkout_quotes
+           SET snapshot = jsonb_set(snapshot, '{deliveryContact,phone}', '"0555 12 34 56"')
+         WHERE id = $1`,
+        [row.quote_id],
+      );
+      await pool.query('ALTER TABLE commerce.checkout_quotes ENABLE TRIGGER USER');
+      await pool.query('ALTER TABLE commerce.seller_orders ENABLE TRIGGER USER');
+    };
+    const guestSignalNow = async () =>
+      (
+        await http()
+          .get(`/api/v1/seller/orders/${guestSellerOrder}/customer-signal`)
+          .set(bearer(seller))
+          .expect(200)
+      ).body;
+    const risky = () =>
+      http().post(`/api/v1/seller/orders/${guestSellerOrder}/reject`).set(bearer(seller)).send({
+        reasonCode: 'RISKY_CUSTOMER',
+        expectedVersion: guestOrder.body.sellerOrders[0].version,
+      });
+    await fail(firstClosed);
+    assert.equal((await guestSignalNow()).recentFailedDeliveries, 1, 'matched by phone');
+    await risky().expect(422);
+    await fail(secondClosed);
+    const twoFailed = await guestSignalNow();
+    assert.equal(twoFailed.recentFailedDeliveries, 2);
+    assert.equal(twoFailed.failedDeliveries, 2);
+    const ownHistory = (
+      await http().get('/api/v1/account/phone/delivery-history').set(bearer(customer)).expect(200)
+    ).body;
+    assert.equal(ownHistory.recentFailedDeliveries, 2);
+    assert.equal(ownHistory.confirmByPhone, true);
+    assert.equal(ownHistory.codBlocked, false, 'blocked only from 3');
+    // Once the seller refuses it (« Client à risque », free), both accounts close.
     await http()
-      .post(`/api/v1/seller/orders/${guestOrder.body.sellerOrders[0].id}/reject`)
+      .post(`/api/v1/seller/orders/${guestSellerOrder}/reject`)
       .set(bearer(seller))
       .send({
-        reasonCode: 'OUT_OF_STOCK',
+        reasonCode: 'RISKY_CUSTOMER',
         expectedVersion: guestOrder.body.sellerOrders[0].version,
       })
       .expect((response) => assert.ok([200, 201].includes(response.status)));

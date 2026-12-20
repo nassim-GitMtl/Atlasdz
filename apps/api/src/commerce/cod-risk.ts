@@ -3,13 +3,30 @@ import type { Pool } from 'pg';
 
 export const COD_RISK = Symbol('atlas.cod-risk');
 
-// SQL twin of toE164 for numbers stored in quote snapshots (0XXXXXXXXX, 00…, +…).
+// SQL twin of toE164 for numbers stored in quote snapshots (0XXXXXXXXX, 00…, +…), spaces,
+// dots and dashes removed first like toE164 does.
 const NORMALIZED_PHONE = `(SELECT CASE
     WHEN p ~ '^0[5-7][0-9]{8}$' THEN '+213' || substr(p, 2)
     WHEN p ~ '^00' THEN '+' || substr(p, 3)
     ELSE p END
-  FROM (SELECT q.snapshot->'deliveryContact'->>'phone' AS p) phone)`;
+  FROM (SELECT regexp_replace(q.snapshot->'deliveryContact'->>'phone', '[[:space:].-]', '', 'g') AS p) phone)`;
 const OPEN = `('AWAITING_SELLER','ACCEPTED','PREPARING','SHIPPED','DELIVERY_REPORTED')`;
+
+/**
+ * Delivery history (owner, 2026-12-20): a client's orders on every shop, matched by account OR
+ * by delivery phone, so a new account with the same phone does not start clean. `$who` is the
+ * account id, `$phone` the E.164 phone (either may be NULL). Counts only, never other shops.
+ */
+const HISTORY = (who: string, phone: string, status: string, recent = false) =>
+  `(SELECT count(*) FROM commerce.seller_orders h
+     JOIN commerce.orders ho ON ho.id = h.order_id
+     JOIN commerce.checkout_quotes q ON q.id = ho.quote_id
+    WHERE h.status = '${status}'
+      AND (ho.customer_id = ${who} OR (${phone}::text IS NOT NULL AND ${NORMALIZED_PHONE} = ${phone}))
+      ${recent ? "AND h.closed_at > clock_timestamp() - interval '90 days'" : ''})`;
+
+/** From this many failed deliveries in 90 days, shops are warned and may cancel for free. */
+export const RISKY_FAILED_DELIVERIES = 2;
 
 export interface CodLimits {
   /** Open live seller orders allowed for an account younger than `newAccountDays`. */
@@ -17,17 +34,17 @@ export interface CodLimits {
   readonly newAccountDays: number;
   readonly openOrders: number;
   readonly openOrdersPerPhone: number;
-  /** Failed deliveries within 90 days that block cash on delivery. */
+  /** Failed deliveries within 90 days (account or phone) that block cash on delivery. */
   readonly failedDeliveriesBlock: number;
 }
 // Clients may have as many orders in progress as they like (owner, 2026-12-17); only repeated
-// failed deliveries still block cash on delivery.
+// failed deliveries still block cash on delivery: warned from 2, blocked from 3 (2026-12-20).
 export const DEFAULT_COD_LIMITS: CodLimits = {
   newAccountOpenOrders: Number.POSITIVE_INFINITY,
   newAccountDays: 7,
   openOrders: Number.POSITIVE_INFINITY,
   openOrdersPerPhone: Number.POSITIVE_INFINITY,
-  failedDeliveriesBlock: 2,
+  failedDeliveriesBlock: 3,
 };
 
 export type CodDecision = 'ALLOWED' | 'LIMIT_REACHED' | 'BLOCKED' | 'PHONE_NOT_VERIFIED';
@@ -98,9 +115,7 @@ export class CodRiskService {
          (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
           WHERE o.customer_id = $1 AND o.payment_state = 'CASH_ON_DELIVERY'
             AND so.status IN ${OPEN}) AS open_orders,
-         (SELECT count(*) FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
-          WHERE o.customer_id = $1 AND so.status = 'DELIVERY_FAILED'
-            AND so.closed_at > clock_timestamp() - interval '90 days') AS failed,
+         ${HISTORY('$1', '$2', 'DELIVERY_FAILED', true)} AS failed,
          (SELECT extract(day FROM clock_timestamp() - u.created_at)::int
           FROM identity.users u WHERE u.id = $1) AS age_days,
          COALESCE((SELECT phone_verified_at IS NOT NULL FROM identity.password_credentials
@@ -128,6 +143,48 @@ export class CodRiskService {
     return 'ALLOWED';
   }
 
+  /**
+   * The client's own delivery history (Compte, and the checkout notice from 2 recent failed
+   * deliveries), over the account and the phones it delivered to.
+   */
+  public async ownHistory(customerId: string) {
+    const result = await this.pool.query<{
+      delivered: string;
+      failed_recent: string;
+      cancelled: string;
+    }>(
+      `WITH phones AS (
+         SELECT DISTINCT ${NORMALIZED_PHONE} AS e164 FROM commerce.orders o
+         JOIN commerce.checkout_quotes q ON q.id = o.quote_id WHERE o.customer_id = $1
+       )
+       SELECT
+         (SELECT count(DISTINCT h.id) FROM commerce.seller_orders h
+            JOIN commerce.orders ho ON ho.id = h.order_id
+            JOIN commerce.checkout_quotes q ON q.id = ho.quote_id
+           WHERE h.status = 'DELIVERED'
+             AND (ho.customer_id = $1 OR ${NORMALIZED_PHONE} IN (SELECT e164 FROM phones))) AS delivered,
+         (SELECT count(DISTINCT h.id) FROM commerce.seller_orders h
+            JOIN commerce.orders ho ON ho.id = h.order_id
+            JOIN commerce.checkout_quotes q ON q.id = ho.quote_id
+           WHERE h.status = 'DELIVERY_FAILED'
+             AND h.closed_at > clock_timestamp() - interval '90 days'
+             AND (ho.customer_id = $1 OR ${NORMALIZED_PHONE} IN (SELECT e164 FROM phones))) AS failed_recent,
+         (SELECT count(DISTINCT h.id) FROM commerce.seller_orders h
+            JOIN commerce.orders ho ON ho.id = h.order_id
+           WHERE h.status = 'CANCELLED' AND ho.customer_id = $1) AS cancelled`,
+      [customerId],
+    );
+    const row = result.rows[0];
+    const recentFailedDeliveries = Number(row?.failed_recent ?? 0);
+    return {
+      deliveredOrders: Number(row?.delivered ?? 0),
+      recentFailedDeliveries,
+      cancelledOrders: Number(row?.cancelled ?? 0),
+      confirmByPhone: recentFailedDeliveries >= RISKY_FAILED_DELIVERIES,
+      codBlocked: recentFailedDeliveries >= this.limits.failedDeliveriesBlock,
+    };
+  }
+
   /** Seller-facing signal shown on an order so the seller can decide to call first. */
   public async customerSignal(sellerId: string, sellerOrderId: string) {
     const result = await this.pool.query<{
@@ -137,6 +194,7 @@ export class CodRiskService {
       delivery_phone: string | null;
       delivered: string;
       failed: string;
+      failed_recent: string;
       cancelled: string;
       age_days: number;
       live: boolean;
@@ -146,20 +204,19 @@ export class CodRiskService {
     }>(
       `SELECT c.phone_verified_at IS NOT NULL AS phone_verified,
          COALESCE(c.email_verified_at IS NOT NULL, false) AS email_verified,
-         c.phone_e164, q.snapshot->'deliveryContact'->>'phone' AS delivery_phone,
-         (SELECT count(*) FROM commerce.seller_orders s2 JOIN commerce.orders o2 ON o2.id = s2.order_id
-          WHERE o2.customer_id = o.customer_id AND s2.status = 'DELIVERED') AS delivered,
-         (SELECT count(*) FROM commerce.seller_orders s2 JOIN commerce.orders o2 ON o2.id = s2.order_id
-          WHERE o2.customer_id = o.customer_id AND s2.status = 'DELIVERY_FAILED') AS failed,
-         (SELECT count(*) FROM commerce.seller_orders s2 JOIN commerce.orders o2 ON o2.id = s2.order_id
-          WHERE o2.customer_id = o.customer_id AND s2.status = 'CANCELLED') AS cancelled,
+         c.phone_e164, oq.snapshot->'deliveryContact'->>'phone' AS delivery_phone,
+         ${HISTORY('o.customer_id', 'op.e164', 'DELIVERED')} AS delivered,
+         ${HISTORY('o.customer_id', 'op.e164', 'DELIVERY_FAILED')} AS failed,
+         ${HISTORY('o.customer_id', 'op.e164', 'DELIVERY_FAILED', true)} AS failed_recent,
+         ${HISTORY('o.customer_id', 'op.e164', 'CANCELLED')} AS cancelled,
          extract(day FROM clock_timestamp() - u.created_at)::int AS age_days,
          o.payment_state = 'CASH_ON_DELIVERY' AS live, oc.answer, oc.answered_at,
          oc.sms_sent_at IS NOT NULL AS sms_sent
        FROM commerce.seller_orders so
        JOIN commerce.orders o ON o.id = so.order_id
        LEFT JOIN commerce.order_confirmations oc ON oc.order_id = o.id
-       JOIN commerce.checkout_quotes q ON q.id = o.quote_id
+       JOIN commerce.checkout_quotes oq ON oq.id = o.quote_id
+       CROSS JOIN LATERAL (SELECT ${NORMALIZED_PHONE.replaceAll('q.snapshot', 'oq.snapshot')} AS e164) op
        JOIN identity.users u ON u.id = o.customer_id
        LEFT JOIN identity.password_credentials c ON c.user_id = o.customer_id
        WHERE so.id = $1 AND so.seller_id = $2`,
@@ -176,6 +233,8 @@ export class CodRiskService {
         toE164(row.delivery_phone) === row.phone_e164,
       deliveredOrders: Number(row.delivered),
       failedDeliveries: Number(row.failed),
+      // Last 90 days: from 2, shops are warned and may cancel for free (2026-12-20).
+      recentFailedDeliveries: Number(row.failed_recent),
       cancelledOrders: Number(row.cancelled),
       accountAgeDays: Number(row.age_days),
       // Live orders get a confirmation link (email, SMS when available): the buyer's answer.

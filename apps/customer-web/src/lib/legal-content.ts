@@ -163,6 +163,12 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           ],
         },
         {
+          heading: 'Historique de livraison',
+          paragraphs: [
+            'Pour limiter les colis refusés, une boutique qui reçoit votre commande voit le nombre de vos commandes Atlas DZ livrées, refusées ou non livrées, et annulées, retrouvées par votre compte ou votre numéro de livraison. Elle ne voit ni les autres boutiques ni les produits. Vous voyez les mêmes nombres dans Compte.',
+          ],
+        },
+        {
           heading: 'Cookies',
           paragraphs: [
             'Un cookie technique de session, nécessaire à la connexion. Les statistiques de visite ne déposent aucun cookie et ne gardent aucune donnée personnelle.',
@@ -284,6 +290,12 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           heading: 'المتعاقدون من الباطن والاستضافة',
           paragraphs: [
             `الاستضافة: ${f.host}. إرسال البريد الإلكتروني والرسائل القصيرة عبر مزودين تقنيين.`,
+          ],
+        },
+        {
+          heading: 'سجل التوصيل',
+          paragraphs: [
+            'للحد من الطرود المرفوضة، يرى المتجر الذي يستلم طلبك عدد طلباتك في أطلس دي زد المُسلَّمة والمرفوضة أو غير المُسلَّمة والملغاة، حسب حسابك أو رقم التوصيل. لا يرى المتاجر الأخرى ولا المنتجات. ترى الأعداد نفسها في حسابك.',
           ],
         },
         {

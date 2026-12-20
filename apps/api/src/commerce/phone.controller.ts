@@ -40,6 +40,14 @@ export class PhoneVerificationController {
     return this.risk.phoneStatus(customerId(request));
   }
 
+  /** The client's own delivery history (owner, 2026-12-20): Compte and the checkout notice. */
+  @Get('delivery-history')
+  @AuthenticatedOnly()
+  @RateLimited('authenticated', 'identity.phone.read')
+  public async history(@Req() request: AuthenticatedRequest) {
+    return this.risk.ownHistory(customerId(request));
+  }
+
   @Post('start')
   @HttpCode(202)
   @AuthenticatedOnly()
