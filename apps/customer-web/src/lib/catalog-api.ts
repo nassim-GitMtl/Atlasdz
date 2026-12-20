@@ -172,6 +172,8 @@ export interface ProductPage {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
+  /** Brands of every match (the brand filter left out), most common first. */
+  readonly brands: readonly { readonly name: string; readonly count: number }[];
 }
 
 /** One page of results, sorted and filtered by the API across the whole catalogue. */
@@ -190,6 +192,15 @@ export async function getProductPage(
     readonly flash?: boolean;
     /** « Près de chez vous » with deliversTo: free shipping there, or a shop in that wilaya. */
     readonly near?: 'FREE_SHIPPING' | 'LOCAL_SHOPS';
+    /** Shop filters (owner, 2026-12-20). */
+    readonly brands?: readonly string[];
+    readonly maxHandlingDays?: number;
+    readonly freeShipping?: boolean;
+    readonly stopDesk?: boolean;
+    readonly promo?: boolean;
+    readonly readyOnly?: boolean;
+    readonly verified?: boolean;
+    readonly minRating?: number;
     readonly page?: number;
     readonly limit?: number;
   } = {},
@@ -206,6 +217,11 @@ export async function getProductPage(
   if (filters.deliversTo) query.set('deliversTo', filters.deliversTo);
   if (filters.flash) query.set('flash', 'true');
   if (filters.near && filters.deliversTo) query.set('near', filters.near);
+  if (filters.brands?.length) query.set('brands', filters.brands.join(','));
+  if (filters.maxHandlingDays) query.set('maxHandlingDays', String(filters.maxHandlingDays));
+  if (filters.minRating) query.set('minRating', String(filters.minRating));
+  for (const key of ['freeShipping', 'stopDesk', 'promo', 'readyOnly', 'verified'] as const)
+    if (filters[key]) query.set(key, 'true');
   if (filters.page && filters.page > 1) query.set('page', String(filters.page));
   query.set('limit', String(filters.limit ?? 24));
   const result = await requestJson(
@@ -218,6 +234,7 @@ export async function getProductPage(
     total: result.total ?? result.items.length,
     page: result.page ?? 1,
     pageSize: result.pageSize ?? result.items.length,
+    brands: result.brands ?? [],
   };
 }
 

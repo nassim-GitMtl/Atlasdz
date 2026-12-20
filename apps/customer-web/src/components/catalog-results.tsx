@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { CatalogCategoryList } from '@atlas/contracts';
 
 import type { ProductPage } from '@/lib/catalog-api';
-import { parseSort } from '@/lib/catalog-view';
+import { FAST_HANDLING_DAYS, parseSort, refineParams, type Refine } from '@/lib/catalog-view';
 import { copy, localizedHref, text, type Locale } from '@/lib/i18n';
 
 import { AutoSubmitSelect } from './auto-submit-select';
@@ -24,6 +24,8 @@ interface CatalogResultsProps {
   readonly priceSwapped?: boolean;
   /** Only products a seller delivers to this commune. */
   readonly commune?: string | undefined;
+  /** Brand, delivery, offer and stars filters (owner, 2026-12-20). */
+  readonly refine: Refine;
   readonly category?: string | undefined;
   readonly locale: Locale;
   readonly query?: string | undefined;
@@ -39,6 +41,7 @@ export function CatalogResults({
   maxPrice,
   priceSwapped = false,
   commune,
+  refine,
   category,
   locale,
   query,
@@ -48,18 +51,6 @@ export function CatalogResults({
   const t = copy[locale];
   const path = category ? `/category/${category}` : '/search';
   const pages = Math.max(1, Math.ceil(results.total / Math.max(1, results.pageSize)));
-  // Links keep the search, filter and sort; only the page changes.
-  const pageHref = (page: number) =>
-    localizedHref(path, locale, {
-      ...(query ? { query } : {}),
-      ...(sort ? { sort } : {}),
-      ...(availableOnly ? { available: '1' } : {}),
-      ...(minPrice !== undefined ? { min: String(minPrice) } : {}),
-      ...(maxPrice !== undefined ? { max: String(maxPrice) } : {}),
-      ...(commune ? { commune } : {}),
-      ...(page > 1 ? { page: String(page) } : {}),
-    });
-
   // Every filter is a link that keeps the others (redesign R4: applied at once, no button).
   const current = {
     ...(query ? { query } : {}),
@@ -68,7 +59,11 @@ export function CatalogResults({
     ...(minPrice !== undefined ? { min: String(minPrice) } : {}),
     ...(maxPrice !== undefined ? { max: String(maxPrice) } : {}),
     ...(commune ? { commune } : {}),
+    ...refineParams(refine),
   } as Record<string, string>;
+  // Links keep the search, filter and sort; only the page changes.
+  const pageHref = (page: number) =>
+    localizedHref(path, locale, { ...current, ...(page > 1 ? { page: String(page) } : {}) });
   const withParams = (changes: Record<string, string | null>, base = path) => {
     const next = Object.fromEntries(
       [...Object.entries(current), ...Object.entries(changes)].filter(
@@ -89,6 +84,89 @@ export function CatalogResults({
     { label: say('Plus de 6 000 DA', 'أكثر من 6000 دج', 'Over 6,000 DA'), min: 6000 },
   ];
   const categoryName = categories.find((item) => item.slug === category);
+  // On/off filters: each is a checkbox link that keeps the others.
+  const toggles: { key: keyof Refine; param: string; value: string; label: string }[] = [
+    {
+      key: 'fast',
+      param: 'fast',
+      value: '1',
+      label: say(
+        `Expédié en ${FAST_HANDLING_DAYS} jours max`,
+        `يُشحن خلال ${FAST_HANDLING_DAYS} أيام كحد أقصى`,
+        `Ships within ${FAST_HANDLING_DAYS} days`,
+      ),
+    },
+    {
+      key: 'free',
+      param: 'free',
+      value: '1',
+      label: say('Livraison gratuite', 'توصيل مجاني', 'Free delivery'),
+    },
+    {
+      key: 'pickup',
+      param: 'pickup',
+      value: '1',
+      label: say('Retrait en point relais', 'الاستلام من نقطة التسليم', 'Pickup point'),
+    },
+    {
+      key: 'promo',
+      param: 'promo',
+      value: '1',
+      label: say('En promotion', 'في تخفيض', 'On sale'),
+    },
+    {
+      key: 'ready',
+      param: 'ready',
+      value: '1',
+      label: say('Masquer les précommandes', 'إخفاء الطلبات المسبقة', 'Hide pre-orders'),
+    },
+    {
+      key: 'verified',
+      param: 'verified',
+      value: '1',
+      label: say('Vendeur vérifié', 'بائع موثَّق', 'Verified seller'),
+    },
+    {
+      key: 'stars',
+      param: 'stars',
+      value: '4',
+      label: say('4 étoiles et plus', '4 نجوم فأكثر', '4 stars and up'),
+    },
+  ];
+  const toggle = (item: (typeof toggles)[number]) => {
+    const on = Boolean(refine[item.key]);
+    return (
+      <Link
+        key={item.param}
+        role="checkbox"
+        aria-checked={on}
+        href={withParams({ [item.param]: on ? null : item.value, page: null })}
+      >
+        <span className="filter-box" aria-hidden="true">
+          {on ? '✓' : ''}
+        </span>
+        {item.label}
+      </Link>
+    );
+  };
+  const byKey = (...keys: (keyof Refine)[]) => toggles.filter((item) => keys.includes(item.key));
+  const brandOn = (name: string) =>
+    refine.brands.some((brand) => brand.toLowerCase() === name.toLowerCase());
+  const brandHref = (name: string) => {
+    const next = brandOn(name)
+      ? refine.brands.filter((brand) => brand.toLowerCase() !== name.toLowerCase())
+      : [...refine.brands, name];
+    return withParams({ brand: next.length ? next.join(',') : null, page: null });
+  };
+  // Chosen brands stay listed even when nothing matches them any more.
+  const brandChoices = [
+    ...results.brands,
+    ...refine.brands
+      .filter(
+        (brand) => !results.brands.some((item) => item.name.toLowerCase() === brand.toLowerCase()),
+      )
+      .map((name) => ({ name, count: 0 })),
+  ];
   const chips: { label: string; href: string }[] = [
     ...(categoryName
       ? [{ label: text(categoryName.title, locale), href: withParams({}, '/search') }]
@@ -110,6 +188,13 @@ export function CatalogResults({
           },
         ]
       : []),
+    ...refine.brands.map((brand) => ({
+      label: brand,
+      href: brandHref(brand),
+    })),
+    ...toggles
+      .filter((item) => refine[item.key])
+      .map((item) => ({ label: item.label, href: withParams({ [item.param]: null }) })),
   ];
 
   return (
@@ -139,6 +224,7 @@ export function CatalogResults({
           {/* Phones: products first, the filters are one tap away (R4). */}
           <a className="browse-filters-jump" href="#filters-title">
             {say('Filtres', 'التصفية', 'Filters')}
+            {chips.length > 0 ? ` (${chips.length})` : ''}
           </a>
           <noscript>
             <button className="button button--secondary" type="submit">
@@ -183,6 +269,34 @@ export function CatalogResults({
               </span>
               {t.availableOnly}
             </Link>
+            {byKey('fast', 'free', 'pickup').map(toggle)}
+          </div>
+          {brandChoices.length > 0 && (
+            <div className="browse-filters__group">
+              <h3>{say('Marque', 'العلامة', 'Brand')}</h3>
+              {brandChoices.map((brand) => (
+                <Link
+                  key={brand.name}
+                  role="checkbox"
+                  aria-checked={brandOn(brand.name)}
+                  href={brandHref(brand.name)}
+                >
+                  <span className="filter-box" aria-hidden="true">
+                    {brandOn(brand.name) ? '✓' : ''}
+                  </span>
+                  <bdi>{brand.name}</bdi>
+                  {brand.count > 0 && <span className="chip-count">{brand.count}</span>}
+                </Link>
+              ))}
+            </div>
+          )}
+          <div className="browse-filters__group">
+            <h3>{say('Offres', 'العروض', 'Offers')}</h3>
+            {byKey('promo', 'ready', 'verified').map(toggle)}
+          </div>
+          <div className="browse-filters__group">
+            <h3>{say('Avis clients', 'آراء الزبائن', 'Customer reviews')}</h3>
+            {byKey('stars').map(toggle)}
           </div>
           <div className="browse-filters__group">
             <h3>{say('Prix', 'السعر', 'Price')}</h3>
@@ -211,7 +325,11 @@ export function CatalogResults({
             <input name="lang" type="hidden" value={locale} />
             {query ? <input name="query" type="hidden" value={query} /> : null}
             {sort ? <input name="sort" type="hidden" value={sort} /> : null}
-            {availableOnly ? <input name="available" type="hidden" value="1" /> : null}
+            {Object.entries(current)
+              .filter(([key]) => !['query', 'sort', 'min', 'max', 'commune'].includes(key))
+              .map(([key, value]) => (
+                <input key={key} name={key} type="hidden" value={value} />
+              ))}
             <label className="price-bound">
               <span>{t.priceFrom}</span>
               <input
@@ -239,8 +357,16 @@ export function CatalogResults({
               {t.apply}
             </button>
           </form>
+          {/* Phones: back to the products once the filters are chosen. */}
+          <a className="button button--primary browse-filters-done" href="#results">
+            {say(
+              `Voir ${results.total} produit${results.total === 1 ? '' : 's'}`,
+              `عرض ${results.total} منتج`,
+              `See ${results.total} product${results.total === 1 ? '' : 's'}`,
+            )}
+          </a>
         </aside>
-        <section className="browse-main" aria-label={title}>
+        <section id="results" className="browse-main" aria-label={title}>
           {priceSwapped && (
             <p className="cart-notice" role="status">
               {say(

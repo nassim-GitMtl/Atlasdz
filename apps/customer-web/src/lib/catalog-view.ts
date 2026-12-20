@@ -112,3 +112,64 @@ export function parsePriceBound(value: string | undefined): number | undefined {
   // The API accepts prices up to 2 000 000 000 centimes (20 000 000 DA).
   return dinars <= 20_000_000 ? dinars : undefined;
 }
+
+/** Shop filters in the address (owner, 2026-12-20): brand=a,b fast free pickup promo ready verified stars=4. */
+export interface Refine {
+  readonly brands: readonly string[];
+  readonly fast: boolean;
+  readonly free: boolean;
+  readonly pickup: boolean;
+  readonly promo: boolean;
+  readonly ready: boolean;
+  readonly verified: boolean;
+  readonly stars: boolean;
+}
+/** Days a « Expédié en 3 jours max » offer is prepared in (not a delivery promise). */
+export const FAST_HANDLING_DAYS = 3;
+
+export function parseRefine(read: (key: string) => string | undefined): Refine {
+  const on = (key: string) => read(key) === '1';
+  const brands = (read('brand') ?? '')
+    .split(',')
+    .map((brand) => brand.trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 20);
+  return {
+    brands: [...new Set(brands)],
+    fast: on('fast'),
+    free: on('free'),
+    pickup: on('pickup'),
+    promo: on('promo'),
+    ready: on('ready'),
+    verified: on('verified'),
+    stars: read('stars') === '4',
+  };
+}
+
+/** The address parameters of these filters (only the ones switched on). */
+export function refineParams(refine: Refine): Record<string, string> {
+  return {
+    ...(refine.brands.length ? { brand: refine.brands.join(',') } : {}),
+    ...(refine.fast ? { fast: '1' } : {}),
+    ...(refine.free ? { free: '1' } : {}),
+    ...(refine.pickup ? { pickup: '1' } : {}),
+    ...(refine.promo ? { promo: '1' } : {}),
+    ...(refine.ready ? { ready: '1' } : {}),
+    ...(refine.verified ? { verified: '1' } : {}),
+    ...(refine.stars ? { stars: '4' } : {}),
+  };
+}
+
+/** The API's product filters for these choices. */
+export function refineFilters(refine: Refine) {
+  return {
+    ...(refine.brands.length ? { brands: refine.brands } : {}),
+    ...(refine.fast ? { maxHandlingDays: FAST_HANDLING_DAYS } : {}),
+    ...(refine.free ? { freeShipping: true } : {}),
+    ...(refine.pickup ? { stopDesk: true } : {}),
+    ...(refine.promo ? { promo: true } : {}),
+    ...(refine.ready ? { readyOnly: true } : {}),
+    ...(refine.verified ? { verified: true } : {}),
+    ...(refine.stars ? { minRating: 4 } : {}),
+  };
+}

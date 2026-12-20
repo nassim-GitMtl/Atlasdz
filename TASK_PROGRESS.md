@@ -359,6 +359,6 @@ Masquer les précommandes, Vendeur vérifié, 4 étoiles et plus. Active filters
 « Tout effacer »; phone: « Filtres (n) » sheet with « Voir N produits ». Shop site and app.
 
 - [x] F1 API: ListProductsInput brands/maxHandlingDays/freeShipping/stopDesk/promo/noPreorder/verified/minRating + brand counts
-- [ ] F2 Shop site: filters column, chips, phone sheet
+- [x] F2 Shop site: filters column, chips, phone sheet
 - [ ] F3 App: filter sheet
 - [ ] F4 Checks, deploy test copy, iPhone + APK

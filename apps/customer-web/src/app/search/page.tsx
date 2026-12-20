@@ -6,7 +6,13 @@ import { CatalogResults } from '@/components/catalog-results';
 import { SiteChrome } from '@/components/site-chrome';
 import { getCategories, getProductPage, getSponsoredProducts } from '@/lib/catalog-api';
 import { SponsoredProducts } from '@/components/sponsored';
-import { parseCommune, parsePriceRange, parseSort } from '@/lib/catalog-view';
+import {
+  parseCommune,
+  parsePriceRange,
+  parseRefine,
+  parseSort,
+  refineFilters,
+} from '@/lib/catalog-view';
 import { copy, firstParam, resolveLocale, type SearchParams } from '@/lib/i18n';
 
 /** Result pages are for shoppers, not search engines (categories are the indexable lists). */
@@ -40,6 +46,7 @@ export default async function SearchPage({
     swapped: priceSwapped,
   } = parsePriceRange(firstParam(params.min), firstParam(params.max));
   const commune = parseCommune(firstParam(params.commune));
+  const refine = parseRefine((key) => firstParam(params[key]));
   const pageNumber = Math.min(1000, Math.max(1, Number(firstParam(params.page)) || 1));
   const [results, categories, sponsored] = await Promise.all([
     getProductPage({
@@ -51,6 +58,7 @@ export default async function SearchPage({
       ...(minPrice !== undefined ? { minPrice: minPrice * 100 } : {}),
       ...(maxPrice !== undefined ? { maxPrice: maxPrice * 100 } : {}),
       ...(commune ? { deliversTo: commune } : {}),
+      ...refineFilters(refine),
       page: pageNumber,
     }),
     getCategories().catch(() => []),
@@ -73,6 +81,7 @@ export default async function SearchPage({
           maxPrice={maxPrice}
           priceSwapped={priceSwapped}
           commune={commune}
+          refine={refine}
           category={category}
           locale={locale}
           query={query}

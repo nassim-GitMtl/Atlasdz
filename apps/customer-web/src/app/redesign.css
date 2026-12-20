@@ -4109,10 +4109,21 @@ a[aria-checked='true'] .filter-box {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.browse-filters-jump {
+.browse-filters-jump,
+.browse-filters-done {
   display: none;
 }
 @media (max-width: 760px) {
+  /* Phones (owner, 2026-12-20): after choosing filters, one button back to the products. */
+  .browse-filters-done {
+    position: sticky;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+    box-shadow: 0 6px 18px rgb(16 24 40 / 18%);
+  }
   .browse-main {
     order: -1;
   }

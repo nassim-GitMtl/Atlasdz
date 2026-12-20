@@ -9,6 +9,9 @@ import {
   sortProducts,
   parsePriceBound,
   parsePriceRange,
+  parseRefine,
+  refineFilters,
+  refineParams,
 } from './catalog-view.ts';
 
 const product = {
@@ -88,4 +91,30 @@ test('a minimum above the maximum is swapped and reported', () => {
   });
   assert.deepEqual(parsePriceRange('3000', undefined), { minPrice: 3000, swapped: false });
   assert.deepEqual(parsePriceRange(undefined, undefined), { swapped: false });
+});
+
+test('shop filters read from the address and sent to the API (owner, 2026-12-20)', () => {
+  const params: Record<string, string> = {
+    brand: 'Samsung, Xiaomi,,Samsung',
+    fast: '1',
+    promo: '1',
+    stars: '4',
+    free: '0',
+  };
+  const refine = parseRefine((key) => params[key]);
+  assert.deepEqual(refine.brands, ['Samsung', 'Xiaomi']);
+  assert.deepEqual(refineParams(refine), {
+    brand: 'Samsung,Xiaomi',
+    fast: '1',
+    promo: '1',
+    stars: '4',
+  });
+  assert.deepEqual(refineFilters(refine), {
+    brands: ['Samsung', 'Xiaomi'],
+    maxHandlingDays: 3,
+    promo: true,
+    minRating: 4,
+  });
+  assert.deepEqual(refineFilters(parseRefine(() => undefined)), {});
+  assert.equal(parseRefine((key) => (key === 'stars' ? '5' : undefined)).stars, false);
 });

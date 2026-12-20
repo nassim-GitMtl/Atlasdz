@@ -8,7 +8,13 @@ import {
   getCategoryBanner,
 } from '@/lib/catalog-api';
 import { SponsoredProducts, CategoryBanner } from '@/components/sponsored';
-import { parseCommune, parsePriceRange, parseSort } from '@/lib/catalog-view';
+import {
+  parseCommune,
+  parsePriceRange,
+  parseRefine,
+  parseSort,
+  refineFilters,
+} from '@/lib/catalog-view';
 import { firstParam, lang, resolveLocale, text, type SearchParams } from '@/lib/i18n';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -69,6 +75,7 @@ export default async function CategoryPage({
     swapped: priceSwapped,
   } = parsePriceRange(firstParam(queryParams.min), firstParam(queryParams.max));
   const commune = parseCommune(firstParam(queryParams.commune));
+  const refine = parseRefine((key) => firstParam(queryParams[key]));
   const pageNumber = Math.min(1000, Math.max(1, Number(firstParam(queryParams.page)) || 1));
   const [results, categories, sponsored, banner] = await Promise.all([
     getProductPage({
@@ -79,6 +86,7 @@ export default async function CategoryPage({
       ...(minPrice !== undefined ? { minPrice: minPrice * 100 } : {}),
       ...(maxPrice !== undefined ? { maxPrice: maxPrice * 100 } : {}),
       ...(commune ? { deliversTo: commune } : {}),
+      ...refineFilters(refine),
       page: pageNumber,
     }),
     getCategories().catch(() => []),
@@ -109,6 +117,7 @@ export default async function CategoryPage({
           maxPrice={maxPrice}
           priceSwapped={priceSwapped}
           commune={commune}
+          refine={refine}
           category={slug}
           locale={locale}
           query={query}
