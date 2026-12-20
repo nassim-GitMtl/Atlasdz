@@ -119,6 +119,13 @@ export default function ProductScreen() {
   const barOffer = [...shown]
     .filter((offer) => offer.availableQuantity >= quantity || offer.preorder)
     .sort((a, b) => a.priceMinor - b.priceMinor)[0];
+  // The shop shown on the page and in the bar: the one picked in « Autres vendeurs », else the
+  // cheapest that can be bought now.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const [fullText, setFullText] = useState(false);
+  const offer = shown.find((o) => o.id === chosen) ?? barOffer ?? shown[0];
+  const sellable = !!offer && (offer.availableQuantity >= quantity || !!offer.preorder);
   const buyLabel = locale === 'ar' ? 'اشترِ الآن' : locale === 'en' ? 'Buy now' : 'Acheter';
 
   return (
@@ -158,16 +165,15 @@ export default function ProductScreen() {
         />
         {item ? (
           <>
-            {/* Canvas 2b: shop and title first, then the photos, the price and the stock. */}
+            {/* Simplified page (owner, 2026-12-20): title, photos, description, then one card
+                for the chosen shop; the price sits in the fixed bar with the two buttons. */}
             <View style={styles.gap}>
-              {barOffer ? (
+              {offer ? (
                 <Pressable
                   accessibilityRole="link"
-                  onPress={() => router.push(`/store/${barOffer.seller.slug}`)}
+                  onPress={() => router.push(`/store/${offer.seller.slug}`)}
                 >
-                  <Text style={styles.shopLine}>
-                    {fill(t.product.soldBy, { seller: barOffer.seller.name })}
-                  </Text>
+                  <Text style={styles.shopLine}>{offer.seller.name}</Text>
                 </Pressable>
               ) : null}
               <Text style={styles.headTitle}>{title}</Text>
@@ -178,31 +184,23 @@ export default function ProductScreen() {
               label={title}
               thumbLabel={t.product.photos}
             />
-            {barOffer ? (
-              <View style={styles.gap}>
-                <Text style={styles.bigPrice}>{formatMoney(barOffer.priceMinor, locale)}</Text>
-                {barOffer.availableQuantity > 0 ? (
-                  <Text style={styles.inStock}>
-                    {locale === 'ar' ? 'متوفر' : locale === 'en' ? 'In stock' : 'En stock'}
-                  </Text>
-                ) : null}
-                <Text style={text.muted}>{t.product.deliveryNote}</Text>
-              </View>
-            ) : null}
-            {buying ? (
-              <View style={styles.quantity}>
-                <Text style={[text.body, styles.grow]}>{t.product.quantity}</Text>
-                <Stepper
-                  value={quantity}
-                  min={1}
-                  max={maxQuantity}
-                  decreaseLabel={t.cart.decrease}
-                  increaseLabel={t.cart.increase}
-                  onChange={setQuantity}
-                />
-              </View>
-            ) : null}
-            {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+            <Card>
+              <Text style={text.heading}>{t.product.description}</Text>
+              <Text style={text.body} numberOfLines={fullText ? undefined : 6}>
+                {localized(item.description, locale)}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setFullText((open) => !open)}
+                style={styles.sellerLink}
+              >
+                <Text style={text.link}>
+                  {fullText
+                    ? say(locale, ['Voir moins', 'عرض أقل', 'Show less'])
+                    : say(locale, ['Voir plus', 'عرض المزيد', 'Show more'])}
+                </Text>
+              </Pressable>
+            </Card>
             {item.variants?.length && item.variantKind ? (
               <View style={styles.gap}>
                 <Text style={text.heading}>
@@ -228,11 +226,21 @@ export default function ProductScreen() {
                 />
               </View>
             ) : null}
-            <Text style={text.heading}>{t.product.offers}</Text>
             {shown.length === 0 ? <Notice tone="info">{t.variants.noOffer}</Notice> : null}
-            {shown.map((offer) => (
-              <Card key={offer.id}>
-                <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
+            {offer ? (
+              <Card>
+                <Text style={offer.availableQuantity > 0 ? styles.inStock : text.muted}>
+                  {offer.availableQuantity > 0
+                    ? fill(t.product.stock, { n: offer.availableQuantity })
+                    : t.product.outOfStock}
+                  {offer.preorder ? null : (
+                    <Text style={text.muted}>
+                      {` · ${fill(t.product.handling, { n: offer.handlingDays })}`}
+                    </Text>
+                  )}
+                </Text>
+                {offer.preorder ? <PreorderNote preorder={offer.preorder} /> : null}
+                <Text style={text.muted}>{t.product.deliveryNote}</Text>
                 {offer.regularPriceMinor && offer.regularPriceMinor > offer.priceMinor ? (
                   <Text style={styles.promo}>
                     {fill(isFlashSale(offer.promotionEndsAt) ? t.promo.flash : t.promo.tag, {
@@ -307,16 +315,42 @@ export default function ProductScreen() {
                     })()}
                   </Notice>
                 ) : null}
+                {buying ? (
+                  <View style={styles.quantity}>
+                    <Text style={[text.body, styles.grow]}>{t.product.quantity}</Text>
+                    <Stepper
+                      value={quantity}
+                      min={1}
+                      max={maxQuantity}
+                      decreaseLabel={t.cart.decrease}
+                      increaseLabel={t.cart.increase}
+                      onChange={setQuantity}
+                    />
+                  </View>
+                ) : null}
+                {added === offer.id ? (
+                  <Button
+                    label={t.product.viewCart}
+                    variant="secondary"
+                    onPress={() => router.navigate('/cart')}
+                  />
+                ) : null}
+              </Card>
+            ) : null}
+            {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+            {offer ? (
+              <View style={styles.chips}>
                 <Pressable
                   accessibilityRole="link"
                   onPress={() => router.push(`/store/${offer.seller.slug}`)}
-                  style={styles.sellerLink}
+                  style={styles.chip}
                 >
-                  <Text style={text.link}>
+                  <Ionicons name="storefront-outline" size={16} color={colors.ink} />
+                  <Text style={styles.chipText}>
                     {fill(t.product.soldBy, { seller: offer.seller.name })}
                   </Text>
+                  <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
                 </Pressable>
-                <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
                 {buying ? (
                   // Ask the shop before ordering (owner, 2026-12-18).
                   <Pressable
@@ -329,9 +363,10 @@ export default function ProductScreen() {
                           })
                         : router.push('/login')
                     }
-                    style={styles.sellerLink}
+                    style={styles.chip}
                   >
-                    <Text style={text.link}>
+                    <Ionicons name="chatbubble-outline" size={16} color={colors.ink} />
+                    <Text style={styles.chipText}>
                       {say(locale, ['Poser une question', 'اطرح سؤالًا', 'Ask a question'])}
                     </Text>
                   </Pressable>
@@ -340,71 +375,70 @@ export default function ProductScreen() {
                   <Pressable
                     accessibilityRole="link"
                     onPress={() => router.push({ pathname: '/lists', params: { add: slug } })}
-                    style={styles.sellerLink}
+                    style={styles.chip}
                   >
-                    <Text style={text.link}>
+                    <Ionicons name="add" size={16} color={colors.ink} />
+                    <Text style={styles.chipText}>
                       {say(locale, ['Ajouter à une liste', 'أضف إلى قائمة', 'Add to a list'])}
                     </Text>
                   </Pressable>
                 ) : null}
-                <ShopWhatsapp
-                  number={offer.seller.whatsapp}
-                  message={
-                    locale === 'ar'
-                      ? `السلام عليكم، أكتب لكم من أطلس دي زد بخصوص «${title}».`
-                      : locale === 'en'
-                        ? `Hello, I’m writing from Atlas DZ about “${title}”.`
-                        : `Bonjour, je vous écris d’Atlas DZ à propos de « ${title} ».`
-                  }
-                />
-                <Text style={text.muted}>
-                  {offer.availableQuantity > 0
-                    ? fill(t.product.stock, { n: offer.availableQuantity })
-                    : t.product.outOfStock}
-                  {offer.preorder
-                    ? null
-                    : ` · ${fill(t.product.handling, { n: offer.handlingDays })}`}
-                </Text>
-                {offer.preorder ? <PreorderNote preorder={offer.preorder} /> : null}
-                <Text style={text.muted}>{t.product.deliveryNote}</Text>
-                {!buying ? null : added === offer.id ? (
-                  <>
-                    <Notice tone="success">{t.product.added}</Notice>
-                    <Button
-                      label={t.product.viewCart}
-                      variant="secondary"
-                      onPress={() => router.navigate('/cart')}
-                    />
-                  </>
-                ) : (
-                  <View style={styles.buyRow}>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={offer.availableQuantity < quantity || adding !== null}
-                      onPress={() => void addToCart(offer.id)}
-                      style={[styles.pill, styles.pillAdd]}
-                    >
-                      <Text style={styles.pillText}>
-                        {offer.preorder ? t.preorder.add : t.product.add}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={offer.availableQuantity < quantity || adding !== null}
-                      onPress={() => void buyNow(offer.id)}
-                      style={[styles.pill, styles.pillBuy]}
-                    >
-                      <Text style={styles.pillText}>{buyLabel}</Text>
-                    </Pressable>
-                  </View>
-                )}
+              </View>
+            ) : null}
+            {offer ? (
+              <ShopWhatsapp
+                number={offer.seller.whatsapp}
+                message={
+                  locale === 'ar'
+                    ? `السلام عليكم، أكتب لكم من أطلس دي زد بخصوص «${title}».`
+                    : locale === 'en'
+                      ? `Hello, I’m writing from Atlas DZ about “${title}”.`
+                      : `Bonjour, je vous écris d’Atlas DZ à propos de « ${title} ».`
+                }
+              />
+            ) : null}
+            {/* Other shops selling it (owner, 2026-12-20): a small line that opens their prices. */}
+            {offer && shown.length > 1 ? (
+              <Card>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setOthersOpen((open) => !open)}
+                  style={[styles.sellerLink, styles.othersHead]}
+                >
+                  <Text style={[text.body, styles.grow]}>
+                    {say(locale, ['Autres vendeurs', 'بائعون آخرون', 'Other sellers'])} (
+                    {shown.length - 1})
+                  </Text>
+                  <Ionicons
+                    name={othersOpen ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.muted}
+                  />
+                </Pressable>
+                {othersOpen
+                  ? shown
+                      .filter((other) => other.id !== offer.id)
+                      .map((other) => (
+                        <Pressable
+                          key={other.id}
+                          accessibilityRole="button"
+                          onPress={() => {
+                            setChosen(other.id);
+                            setOthersOpen(false);
+                            setAdded(null);
+                          }}
+                          style={[styles.sellerLink, styles.othersHead]}
+                        >
+                          <Text style={[text.body, styles.grow]}>{other.seller.name}</Text>
+                          <Text style={text.price}>{formatMoney(other.priceMinor, locale)}</Text>
+                        </Pressable>
+                      ))
+                  : null}
               </Card>
-            ))}
-            {buying && item.offers.every((offer) => offer.availableQuantity === 0) ? (
+            ) : null}
+            {buying && item.offers.every((o) => o.availableQuantity === 0) ? (
               <StockAlertCard slug={slug} />
             ) : null}
-            <Text style={text.heading}>{t.product.description}</Text>
-            <Text style={text.body}>{localized(item.description, locale)}</Text>
             {item.specs?.length ? (
               <>
                 <Text style={text.heading}>{t.specs.title}</Text>
@@ -456,29 +490,39 @@ export default function ProductScreen() {
           </>
         ) : null}
       </Screen>
-      {item && buying && barOffer ? (
+      {item && buying && offer ? (
         <View style={styles.bar}>
+          <View style={styles.barPrice}>
+            <Text style={styles.barAmount} numberOfLines={1}>
+              {formatMoney(offer.priceMinor, locale)}
+            </Text>
+            <Text style={sellable ? styles.barStock : text.muted} numberOfLines={1}>
+              {offer.preorder
+                ? t.preorder.badge
+                : sellable
+                  ? say(locale, ['En stock', 'متوفر', 'In stock'])
+                  : t.product.outOfStock}
+            </Text>
+          </View>
           <Pressable
             accessibilityRole="button"
-            disabled={adding !== null}
-            onPress={() => void addToCart(barOffer.id)}
-            style={[styles.pill, styles.pillAdd, styles.barPill]}
+            disabled={adding !== null || !sellable}
+            onPress={() => void addToCart(offer.id)}
+            style={[styles.pill, styles.pillAdd, styles.barPill, !sellable && styles.off]}
           >
-            <Text style={styles.pillText}>
-              {added === barOffer.id
-                ? locale === 'ar'
-                  ? 'أُضيف ✓'
-                  : locale === 'en'
-                    ? 'Added ✓'
-                    : 'Ajouté ✓'
-                : t.product.add}
+            <Text style={styles.pillText} numberOfLines={2}>
+              {added === offer.id
+                ? say(locale, ['Ajouté ✓', 'أُضيف ✓', 'Added ✓'])
+                : offer.preorder
+                  ? t.preorder.add
+                  : t.product.add}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            disabled={adding !== null}
-            onPress={() => void buyNow(barOffer.id)}
-            style={[styles.pill, styles.pillBuy, styles.barPill]}
+            disabled={adding !== null || !sellable}
+            onPress={() => void buyNow(offer.id)}
+            style={[styles.pill, styles.pillBuy, styles.barPill, !sellable && styles.off]}
           >
             <Text style={styles.pillText}>{buyLabel}</Text>
           </Pressable>
@@ -492,9 +536,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   shopLine: { fontSize: 14, fontWeight: '700', color: colors.primary, minHeight: 24 },
   headTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, lineHeight: 27 },
-  bigPrice: { fontSize: 28, fontWeight: '800', color: colors.ink },
   inStock: { fontSize: 15, fontWeight: '800', color: colors.success },
-  buyRow: { flexDirection: 'row', gap: 8 },
   pill: {
     flex: 1,
     minHeight: 46,
@@ -516,6 +558,24 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
   },
   barPill: { minHeight: 46 },
+  barPrice: { minWidth: 84, maxWidth: 120 },
+  barAmount: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  barStock: { fontSize: 12, fontWeight: '700', color: colors.success },
+  off: { opacity: 0.45 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  othersHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   promo: { fontSize: 13, fontWeight: '700', color: colors.danger },
   regular: { color: colors.muted, textDecorationLine: 'line-through', fontWeight: '400' },
   gap: { gap: 4 },
