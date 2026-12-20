@@ -29,8 +29,6 @@ function Navigator() {
   const onTabs = segment === '(tabs)';
   // Sellers get the seller workspace; everyone else (signed in or not) the shop.
   const seller = session.status === 'signedIn' && session.actor === 'seller';
-  // The Atlas DZ team gets the admin screens (owner, 2026-12-18).
-  const admin = session.status === 'signedIn' && session.actor === 'admin';
   // Links (and a restart in seller mode) are resolved once the saved session is known.
   // A font that fails to load falls back to the system font rather than blocking the app.
   const [fontsLoaded, fontError] = useFonts(fontFiles);
@@ -58,14 +56,11 @@ function Navigator() {
                 // The notifications bell on every client screen (owner, 2026-12-18).
                 // The space pill everywhere (owner, 2026-12-19), with the bell for clients.
                 headerRight: () => (
-                  <HeaderActions bell={seller || admin ? undefined : <NotificationBell />} />
+                  <HeaderActions bell={seller ? undefined : <NotificationBell />} />
                 ),
               }}
             >
-              <Stack.Protected guard={admin}>
-                <Stack.Screen name="(admin)" options={{ headerShown: false }} />
-              </Stack.Protected>
-              <Stack.Protected guard={!seller && !admin}>
+              <Stack.Protected guard={!seller}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="checkout/index" options={{ title: t.checkout.title }} />
                 <Stack.Screen name="checkout/[quoteId]" options={{ title: t.review.title }} />
@@ -178,7 +173,7 @@ function Navigator() {
             </Stack>
           </View>
           {/* The shop tabs stay under every client screen (owner, 2026-12-17). */}
-          {!seller && !admin && !onTabs ? <ShopTabBar /> : null}
+          {!seller && !onTabs ? <ShopTabBar /> : null}
         </NotificationCenter>
         <StatusBar style={segment === '(seller)' ? 'dark' : 'light'} />
       </LocaleProvider>

@@ -171,7 +171,7 @@ it('a notification opens only an order screen', () => {
   const id = '0b7e4a52-6a43-4c1e-9d55-1f3a2b4c5d6e';
   assert.equal(notificationPath({ path: `/order/${id}` }), `/order/${id}`);
   assert.equal(notificationPath({ path: `/seller/order/${id}` }), `/seller/order/${id}`);
-  assert.equal(notificationPath({ path: '/admin-home' }), '/admin-home');
+  assert.equal(notificationPath({ path: '/admin-home' }), null);
   assert.equal(notificationPath({ path: '/cart' }), '/cart');
   assert.equal(notificationPath({ path: '/product/robe-kabyle-2' }), '/product/robe-kabyle-2');
   assert.equal(notificationPath({ path: '/product/../admin' }), null);

@@ -20,16 +20,11 @@ export default function SpaceScreen() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ReturnType<typeof errorCode> | null>(null);
-  const current: AppSpace =
-    session.actor === 'seller' ? 'seller_user' : session.actor === 'admin' ? 'staff' : 'customer';
+  const current: AppSpace = session.actor === 'seller' ? 'seller_user' : 'customer';
   const label = (space: AppSpace) =>
-    space === 'seller_user'
-      ? t.login.spaceSeller
-      : space === 'staff'
-        ? t.login.spaceAdmin
-        : t.login.spaceShop;
+    space === 'seller_user' ? t.login.spaceSeller : t.login.spaceShop;
   // Older sign-ins do not know the account's spaces: offer all, the API refuses the others.
-  const spaces = (session.spaces ?? ['customer', 'seller_user', 'staff']).filter(
+  const spaces = (session.spaces ?? ['customer', 'seller_user']).filter(
     (space) => space !== current,
   );
   const options: AppSpace[] = spaces.includes('customer') ? spaces : ['customer', ...spaces];
@@ -44,7 +39,7 @@ export default function SpaceScreen() {
         setNeedsCode(true);
         return;
       }
-      afterSignIn(space === 'seller_user' ? 'seller' : space === 'staff' ? 'admin' : 'customer');
+      afterSignIn(space === 'seller_user' ? 'seller' : 'customer');
     } catch (error) {
       setFailure(errorCode(error));
     } finally {

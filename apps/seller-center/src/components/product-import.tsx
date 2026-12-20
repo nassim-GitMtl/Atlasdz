@@ -45,6 +45,7 @@ export function ProductImport({
     tooMany: boolean;
   } | null>(null);
   const [wrongFile, setWrongFile] = useState(false);
+  const [fileName, setFileName] = useState('');
   const [photos, setPhotos] = useState<Record<number, { file: File; url: string }>>({});
   const [badPhoto, setBadPhoto] = useState<number | null>(null);
   const [sent, setSent] = useState<Record<number, Sent>>({});
@@ -62,6 +63,7 @@ export function ProductImport({
     setWrongFile(false);
     setPhotos({});
     setSent({});
+    setFileName(chosen?.name ?? '');
     if (!chosen) return setFile(null);
     const ids = new Map<number, string>();
     const result = readProductImport(await chosen.text(), categories, (line) => {
@@ -126,16 +128,22 @@ export function ProductImport({
       <section className="panel panel--pad">
         <h2>{say(['2. Votre fichier', '2. ملفك', '2. Your file'])}</h2>
         <label className="product-import__drop">
+          {/* Our own button: the browser's one is in English and spills out of the box. */}
           <input
+            className="product-import__input"
             type="file"
             accept=".csv,text/csv"
             onChange={(event) => void read(event.target.files?.[0])}
           />
+          <span className="button secondary" aria-hidden="true">
+            {say(['Choisir le fichier', 'اختيار الملف', 'Choose the file'])}
+          </span>
+          {fileName && <strong className="product-import__name">{fileName}</strong>}
           <span>
             {say([
-              'Choisissez le fichier .csv (Excel : Enregistrer sous › CSV UTF-8)',
-              'اختر ملف .csv (Excel: حفظ باسم › CSV UTF-8)',
-              'Choose the .csv file (Excel: Save as › CSV UTF-8)',
+              'Fichier .csv (Excel : Enregistrer sous › CSV UTF-8)',
+              'ملف .csv (Excel: حفظ باسم › CSV UTF-8)',
+              '.csv file (Excel: Save as › CSV UTF-8)',
             ])}
           </span>
         </label>
@@ -257,32 +265,34 @@ export function ProductImport({
               );
             })}
           </ul>
-          <button
-            type="button"
-            className="button"
-            disabled={busy || sendable.length === 0}
-            onClick={() => void sendAll()}
-          >
-            {busy
-              ? lang(
-                  locale,
-                  `Envoi… ${done.length}/${ready.length}`,
-                  `جارٍ الإرسال… ${done.length}/${ready.length}`,
-                  `Sending… ${done.length}/${ready.length}`,
-                )
-              : lang(
-                  locale,
-                  `Envoyer ${sendable.length} produit(s) en validation`,
-                  `إرسال ${sendable.length} منتج للمراجعة`,
-                  `Send ${sendable.length} product(s) for approval`,
-                )}
-          </button>
-          {ready.length > 0 && done.length === ready.length && (
+          {(busy || done.length < ready.length) && (
+            <button
+              type="button"
+              className="button"
+              disabled={busy || sendable.length === 0}
+              onClick={() => void sendAll()}
+            >
+              {busy
+                ? lang(
+                    locale,
+                    `Envoi… ${done.length}/${ready.length}`,
+                    `جارٍ الإرسال… ${done.length}/${ready.length}`,
+                    `Sending… ${done.length}/${ready.length}`,
+                  )
+                : lang(
+                    locale,
+                    `Envoyer ${sendable.length} produit(s) en validation`,
+                    `إرسال ${sendable.length} منتج للمراجعة`,
+                    `Send ${sendable.length} product(s) for approval`,
+                  )}
+            </button>
+          )}
+          {!busy && done.length === ready.length && (
             <p className="notice success" role="status">
               {say([
-                'Tous les produits sont envoyés.',
-                'أُرسلت كل المنتجات.',
-                'All products are sent.',
+                '✓ Tous les produits sont envoyés.',
+                '✓ أُرسلت كل المنتجات.',
+                '✓ All products are sent.',
               ])}{' '}
               <a href={href('/products', locale)}>
                 {say(['Voir mes produits', 'عرض منتجاتي', 'See my products'])}

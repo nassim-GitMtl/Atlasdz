@@ -114,9 +114,13 @@ export function readProductImport(
       [specField('model')]: at(cells, 'modele'),
     };
     const parsed = parseProductValues(values);
-    const proposal = parsed.success ? productProposalIssue(parsed.data) : null;
+    // Checked on the raw cells too, so a short description shows with the line's other errors.
+    const proposal = productProposalIssue({
+      title: { fr: values.titleFr, ar: values.titleAr },
+      description: { fr: description },
+      helpRequested: description === '',
+    });
     if (proposal) issues.push(proposal);
-    else if (!at(cells, 'nom') && !at(cells, 'nom_arabe')) issues.push('TITLE_REQUIRED');
     if (!parsed.success && issues.length === 0) issues.push('INVALID');
     return {
       line,

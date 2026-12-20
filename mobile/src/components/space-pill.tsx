@@ -18,12 +18,11 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const ICON: Record<AppSpace, IconName> = {
   customer: 'bag-handle-outline',
   seller_user: 'storefront-outline',
-  staff: 'shield-checkmark-outline',
 };
 
 /**
  * The current space as a pill in every screen's top bar (owner, 2026-12-19): tap it, pick
- * Boutique, Ma boutique or Administration. Hidden for accounts with only one space.
+ * Boutique or Ma boutique. Hidden for accounts with only one space.
  */
 export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' }) {
   const { t, locale } = useI18n();
@@ -34,17 +33,12 @@ export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' 
   const [failure, setFailure] = useState<ReturnType<typeof errorCode> | null>(null);
   if (session.status !== 'signedIn') return null;
   if (session.spaces !== null && session.spaces.length < 2) return null;
-  const current: AppSpace =
-    session.actor === 'seller' ? 'seller_user' : session.actor === 'admin' ? 'staff' : 'customer';
+  const current: AppSpace = session.actor === 'seller' ? 'seller_user' : 'customer';
   const label = (space: AppSpace) =>
-    space === 'seller_user'
-      ? t.login.spaceSeller
-      : space === 'staff'
-        ? t.login.spaceAdmin
-        : t.login.spaceShop;
+    space === 'seller_user' ? t.login.spaceSeller : t.login.spaceShop;
   // Older sign-ins do not know the account's spaces: offer all, the API refuses the others.
-  const known = session.spaces ?? ['customer', 'seller_user', 'staff'];
-  const spaces = (['customer', 'seller_user', 'staff'] as const).filter(
+  const known = session.spaces ?? ['customer', 'seller_user'];
+  const spaces = (['customer', 'seller_user'] as const).filter(
     (space) => space === 'customer' || known.includes(space),
   );
   const ink = tone === 'dark' ? '#fff' : colors.ink;
@@ -52,9 +46,7 @@ export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' 
   const short = (space: AppSpace) =>
     space === 'seller_user'
       ? say(locale, ['Vendeur', 'البائع', 'Seller'])
-      : space === 'staff'
-        ? say(locale, ['Admin', 'الإدارة', 'Admin'])
-        : say(locale, ['Boutique', 'المتجر', 'Shop']);
+      : say(locale, ['Boutique', 'المتجر', 'Shop']);
 
   async function go(space: AppSpace) {
     if (space === current) return setOpen(false);
@@ -63,9 +55,9 @@ export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' 
     try {
       const result = await session.switchSpace(space);
       setOpen(false);
-      // The shop and the team may ask for the 6-digit code: the « Changer d'espace » screen.
+      // The shop may ask for the 6-digit code: the « Changer d'espace » screen.
       if (result === 'code') return router.push('/space');
-      afterSignIn(space === 'seller_user' ? 'seller' : space === 'staff' ? 'admin' : 'customer');
+      afterSignIn(space === 'seller_user' ? 'seller' : 'customer');
     } catch (error) {
       setFailure(errorCode(error));
     } finally {

@@ -10,13 +10,13 @@ const INBOX_PATHS = [
 
 /**
  * The only screens a notification may open: an order (buyer), a seller order, a product, the
- * cart, the admin home, a conversation, a shop, the flash sales.
+ * cart, a conversation, a shop, the flash sales.
  */
 export function notificationPath(data: unknown): string | null {
   const path =
     typeof data === 'object' && data !== null ? (data as { path?: unknown }).path : undefined;
   // The cart, for a cart reminder (owner, 2026-12-18).
-  if (path === '/admin-home' || path === '/cart') return path;
+  if (path === '/cart') return path;
   if (typeof path === 'string' && INBOX_PATHS.some((pattern) => pattern.test(path))) return path;
   // A product: back in stock, or new at a followed shop (owner, 2026-12-18).
   if (typeof path === 'string' && /^\/product\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path)) return path;

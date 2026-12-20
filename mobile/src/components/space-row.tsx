@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 
 /**
- * « Changer d'espace » at the top of Compte (client and shop) and Plus (admin), for accounts
+ * « Changer d'espace » at the top of Compte (client and shop), for accounts
  * with more than one space (or when an older sign-in does not know them).
  */
 export function SpaceRow() {
@@ -13,12 +13,7 @@ export function SpaceRow() {
   const session = useSession();
   if (session.status !== 'signedIn') return null;
   if (session.spaces !== null && session.spaces.length < 2) return null;
-  const current =
-    session.actor === 'seller'
-      ? t.login.spaceSeller
-      : session.actor === 'admin'
-        ? t.login.spaceAdmin
-        : t.login.spaceShop;
+  const current = session.actor === 'seller' ? t.login.spaceSeller : t.login.spaceShop;
   return (
     <Card>
       <ListRow

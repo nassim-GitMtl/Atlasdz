@@ -1780,6 +1780,22 @@ button[data-sending]::after {
   border: 2px dashed var(--line, #d0d7e2);
   border-radius: 12px;
   cursor: pointer;
+  position: relative;
+  justify-items: center;
+  text-align: center;
+}
+.product-import__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+.product-import__drop:has(:focus-visible) {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+.product-import__name {
+  overflow-wrap: anywhere;
 }
 .product-import__issues {
   margin: 8px 0 0;

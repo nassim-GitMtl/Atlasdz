@@ -35,6 +35,7 @@ test('each line says what is wrong, with its spreadsheet line number', () => {
     'Savon;;Beauté et soins;;;900;-1;', // bad stock
     'Savon;;Beauté et soins;;;900;3;Trop court', // short description
     'Savon;;BEAUTE ET SOINS;;;1 500,50;;', // empty description: team writes it
+    'Savon;;Beauté et soins;;;gratuit;3;Trop court', // every error of the line at once
   ].join('\n');
   const result = readProductImport(text, categories, id);
   assert.ok(result);
@@ -47,6 +48,7 @@ test('each line says what is wrong, with its spreadsheet line number', () => {
       [5, ['STOCK_INVALID']],
       [6, ['DESCRIPTION_TOO_SHORT']],
       [7, []],
+      [8, ['PRICE_INVALID', 'DESCRIPTION_TOO_SHORT']],
     ],
   );
   const last = result.products[5]?.input;

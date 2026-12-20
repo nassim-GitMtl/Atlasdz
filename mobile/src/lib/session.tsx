@@ -20,7 +20,7 @@ import type { Account, Locale, LoginResult, SellerAccount } from './types';
 const TOKEN_KEY = 'atlas.session';
 const SESSION_ENDED = new Set(['AUTHENTICATION_REQUIRED', 'SESSION_REVOKED', 'SESSION_NOT_FOUND']);
 
-export type Actor = 'customer' | 'seller' | 'admin';
+export type Actor = 'customer' | 'seller';
 /** After the password: done, or the seller's authenticator step (code, or first-time setup). */
 export type SignInStep =
   | { readonly step: 'done'; readonly actor: Actor }
@@ -29,8 +29,8 @@ export type SignInStep =
   /** The account has several spaces: sign in again naming one. */
   | { readonly step: 'space'; readonly spaces: readonly AppSpace[] };
 
-/** The app's spaces; staff get the admin screens (owner, 2026-12-18). */
-export type AppSpace = 'customer' | 'seller_user' | 'staff';
+/** The app's spaces; the Atlas DZ team uses the Seller Center website (owner, 2026-12-20). */
+export type AppSpace = 'customer' | 'seller_user';
 
 export interface SellerRegistration {
   readonly email: string;
@@ -76,17 +76,9 @@ async function renewed(saved: Stored): Promise<Stored> {
 }
 
 const actorOf = (actorType: string | undefined): Actor | null =>
-  actorType === 'seller_user'
-    ? 'seller'
-    : actorType === 'staff'
-      ? 'admin'
-      : actorType === 'customer'
-        ? 'customer'
-        : null;
+  actorType === 'seller_user' ? 'seller' : actorType === 'customer' ? 'customer' : null;
 const appSpaces = (spaces: readonly string[] | undefined): readonly AppSpace[] | undefined =>
-  spaces?.filter(
-    (item): item is AppSpace => item === 'customer' || item === 'seller_user' || item === 'staff',
-  );
+  spaces?.filter((item): item is AppSpace => item === 'customer' || item === 'seller_user');
 
 interface Session {
   readonly status: 'loading' | 'signedOut' | 'signedIn';
@@ -128,7 +120,7 @@ const parseStored = (raw: string | null): Stored | null => {
   try {
     const value = JSON.parse(raw) as Stored;
     return typeof value.token === 'string' &&
-      (value.actor === 'customer' || value.actor === 'seller' || value.actor === 'admin')
+      (value.actor === 'customer' || value.actor === 'seller')
       ? value
       : null;
   } catch {
@@ -177,8 +169,6 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
   const loadProfile = useCallback(
     async (current: Stored) => {
       try {
-        // The admin screens load their own data (owner, 2026-12-18).
-        if (current.actor === 'admin') return;
         if (current.actor === 'seller') {
           setSeller(await api<SellerAccount>('/api/v1/seller/account', { token: current.token }));
         } else {
@@ -274,8 +264,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       let result = await ask(space);
       if (result.status === 'SPACE_REQUIRED') {
         const spaces = result.spaces.filter(
-          (item): item is AppSpace =>
-            item === 'customer' || item === 'seller_user' || item === 'staff',
+          (item): item is AppSpace => item === 'customer' || item === 'seller_user',
         );
         if (spaces.length === 0) throw new ApiError('SPACE_UNAVAILABLE', 403);
         if (spaces.length > 1) return { step: 'space', spaces };

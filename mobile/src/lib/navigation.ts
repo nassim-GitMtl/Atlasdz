@@ -7,9 +7,6 @@ export function afterSignIn(actor: Actor) {
   if (actor === 'seller') {
     if (router.canDismiss()) router.dismissAll();
     router.replace('/dashboard');
-  } else if (actor === 'admin') {
-    if (router.canDismiss()) router.dismissAll();
-    router.replace('/admin-home');
   } else if (router.canGoBack()) router.back();
   else router.replace('/');
 }

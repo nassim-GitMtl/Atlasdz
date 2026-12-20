@@ -109,16 +109,6 @@ export default function LoginScreen() {
             onPress={() => void submit(undefined, 'seller_user')}
           />
         ) : null}
-        {/* Admin screens in the app (owner, 2026-12-18): the two-step code is asked next. */}
-        {step.spaces.includes('staff') ? (
-          <Button
-            label={t.login.spaceAdmin}
-            variant="secondary"
-            busy={busy && space === 'staff'}
-            disabled={busy}
-            onPress={() => void submit(undefined, 'staff')}
-          />
-        ) : null}
       </Screen>
     );
   }
