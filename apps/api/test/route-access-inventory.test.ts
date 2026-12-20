@@ -145,6 +145,8 @@ describe('route access inventory', () => {
       'CustomerReviewsController.forOrder:permission-protected',
       'CustomerReviewsController.remove:permission-protected',
       'CustomerReviewsController.write:permission-protected',
+      'DealsOptInController.get:permission-protected',
+      'DealsOptInController.set:permission-protected',
       'DeliveryDestinationsController.coverage:public',
       'DeliveryDestinationsController.fees:public',
       'DeliveryDestinationsController.list:public',

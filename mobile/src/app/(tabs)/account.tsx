@@ -10,6 +10,7 @@ import { SpaceRow } from '@/components/space-row';
 import { errorCode } from '@/lib/api';
 import { webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { phoneOfAccountEmail } from '@/lib/account-phone';
@@ -50,6 +51,19 @@ export default function AccountScreen() {
       });
     } finally {
       await cartReminders.reload();
+    }
+  };
+  // Deals list (owner, 2026-12-20): off unless the customer opts in.
+  const deals = useRequest(signedIn ? 'deals' : null, () =>
+    session.request<{ enabled: boolean }>('/api/v1/account/deals'),
+  );
+  const toggleDeals = async () => {
+    try {
+      await session.request('/api/v1/account/deals', {
+        body: { enabled: !(deals.data?.enabled ?? false), source: 'ACCOUNT' },
+      });
+    } finally {
+      await deals.reload();
     }
   };
   const { refreshAccount } = session;
@@ -219,6 +233,18 @@ export default function AccountScreen() {
                       : 'Désactivé'
               }
               onPress={() => void toggleCartReminders()}
+            />
+          ) : null}
+          {deals.data ? (
+            <ListRow
+              icon="pricetags-outline"
+              label={say(locale, ['Bons plans et nouveautés', 'العروض والجديد', 'Deals and news'])}
+              detail={
+                deals.data.enabled
+                  ? say(locale, ['Activé', 'مفعّل', 'On'])
+                  : say(locale, ['Désactivé', 'غير مفعّل', 'Off'])
+              }
+              onPress={() => void toggleDeals()}
             />
           ) : null}
           <ListRow

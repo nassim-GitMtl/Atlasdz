@@ -295,11 +295,20 @@ export class PushNotifier {
   }
 
   /** An Atlas DZ announcement (owner, 2026-12-18): every client phone. */
-  public async announcement(title: Text3, body: Text3, path: string | null): Promise<void> {
+  public async announcement(
+    title: Text3,
+    body: Text3,
+    path: string | null,
+    audience: 'ALL' | 'DEALS' = 'ALL',
+  ): Promise<void> {
     await this.safely(async () => {
+      // DEALS: only clients who opted in to « Bons plans » (owner, 2026-12-20).
       const devices = await this.pool.query<{ token: string; locale: string }>(
         `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
-         WHERE f.actor_type = 'customer'`,
+         WHERE f.actor_type = 'customer'
+           AND ($1::text = 'ALL'
+             OR EXISTS (SELECT 1 FROM commerce.deals_optins o WHERE o.user_id = d.user_id))`,
+        [audience],
       );
       return devices.rows.map((device) => {
         const locale = asLocale(device.locale);

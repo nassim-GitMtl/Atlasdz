@@ -850,6 +850,7 @@ export async function sendAnnouncementAction(_s: AdminState, form: FormData) {
       title: { fr: str(form, 'titleFr'), ar: str(form, 'titleAr'), en: str(form, 'titleEn') },
       body: { fr: str(form, 'bodyFr'), ar: str(form, 'bodyAr'), en: str(form, 'bodyEn') },
       path: str(form, 'path') || null,
+      audience: str(form, 'audience') === 'DEALS' ? 'DEALS' : 'ALL',
     }),
   );
 }

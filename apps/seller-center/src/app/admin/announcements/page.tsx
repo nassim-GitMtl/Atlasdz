@@ -84,7 +84,15 @@ export default async function AdminAnnouncements({
                         {words(item.body)}
                         {item.path ? <span className="muted"> · {item.path}</span> : null}
                       </td>
-                      <td>{item.recipients}</td>
+                      <td>
+                        {item.recipients}
+                        {item.audience === 'DEALS' ? (
+                          <span className="muted">
+                            {' '}
+                            · {lang(locale, 'Bons plans', 'العروض', 'Deals')}
+                          </span>
+                        ) : null}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

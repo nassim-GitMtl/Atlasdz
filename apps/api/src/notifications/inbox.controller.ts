@@ -1,5 +1,15 @@
 import { SafeApplicationError } from '@atlas/contracts';
-import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Optional,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import type { Logger } from 'pino';
 import {
   getRequestPrincipal,
@@ -9,6 +19,7 @@ import {
 import { RateLimited } from '../rate-limit/index.js';
 import { SharedDatabasePool } from '../shared-database-pool.js';
 import { STRUCTURED_LOGGER } from '../tokens.js';
+import { MARKETPLACE_NOTIFIER, type MarketplaceNotifier } from './marketplace-notifier.js';
 import { announcementPath, type Text3 } from './inbox.js';
 import { pushNotifierFromEnv, type PushNotifier } from './push.js';
 
@@ -149,6 +160,7 @@ export class AnnouncementController {
   public constructor(
     @Inject(SharedDatabasePool) private readonly database: SharedDatabasePool,
     @Inject(STRUCTURED_LOGGER) logger: Logger,
+    @Optional() @Inject(MARKETPLACE_NOTIFIER) private readonly notifier?: MarketplaceNotifier,
   ) {
     this.push = pushNotifierFromEnv(database.pool, logger);
   }
@@ -164,7 +176,7 @@ export class AnnouncementController {
   public async list(@Req() req: AuthenticatedRequest) {
     this.staff(req);
     const rows = await this.database.pool.query(
-      `SELECT id, title, body, path, recipients, ${time('created_at')} AS "createdAt"
+      `SELECT id, title, body, path, recipients, audience, ${time('created_at')} AS "createdAt"
        FROM commerce.announcements ORDER BY created_at DESC LIMIT 20`,
     );
     return { items: rows.rows };
@@ -182,16 +194,19 @@ export class AnnouncementController {
     const title = text3(input['title'], 80);
     const message = text3(input['body'], 300);
     const path = announcementPath(input['path']);
-    if (!title || !message || path === undefined)
+    // ALL = service information to every client; DEALS = only the opted-in list (2026-12-20).
+    const audience = input['audience'] ?? 'ALL';
+    if (!title || !message || path === undefined || (audience !== 'ALL' && audience !== 'DEALS'))
       throw new SafeApplicationError('VALIDATION_FAILED');
     const client = await this.database.pool.connect();
     let sent: { id: string; recipients: number };
+    let recipientIds: string[];
     try {
       await client.query('BEGIN');
       const created = await client.query<{ id: string }>(
-        `INSERT INTO commerce.announcements (title, body, path, sent_by)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-        [title, message, path, staffId],
+        `INSERT INTO commerce.announcements (title, body, path, sent_by, audience)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [title, message, path, staffId, audience],
       );
       const recipients = await client.query(
         `INSERT INTO commerce.customer_inbox (customer_id, kind, title, body, path)
@@ -199,9 +214,13 @@ export class AnnouncementController {
          FROM identity.users u
          WHERE u.status = 'ACTIVE' AND EXISTS (SELECT 1 FROM identity.user_role_assignments a
            JOIN identity.roles r ON r.id = a.role_id
-           WHERE a.user_id = u.id AND r.code = 'CUSTOMER' AND a.revoked_at IS NULL)`,
-        [title, message, path],
+           WHERE a.user_id = u.id AND r.code = 'CUSTOMER' AND a.revoked_at IS NULL)
+           AND ($4::text = 'ALL'
+             OR EXISTS (SELECT 1 FROM commerce.deals_optins o WHERE o.user_id = u.id))
+         RETURNING customer_id`,
+        [title, message, path, audience],
       );
+      recipientIds = recipients.rows.map((row: { customer_id: string }) => row.customer_id);
       const id = created.rows[0]?.id ?? '';
       await client.query('UPDATE commerce.announcements SET recipients = $2 WHERE id = $1', [
         id,
@@ -215,7 +234,10 @@ export class AnnouncementController {
     } finally {
       client.release();
     }
-    await this.push?.announcement(title, message, path);
+    await this.push?.announcement(title, message, path, audience);
+    // Deals also go by e-mail to the list, each with how to leave it.
+    if (audience === 'DEALS' && this.notifier)
+      await this.notifier.dealsAnnouncement(recipientIds, title, message, path);
     return sent;
   }
 }

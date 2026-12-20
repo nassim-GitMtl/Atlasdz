@@ -2629,6 +2629,64 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     // Later checks read the buyer’s next order notification first.
     pushes.splice(pushesBeforeCart);
 
+    // Deals list (owner, 2026-12-20): off by default; a DEALS announcement reaches only the
+    // opted-in clients (inbox + e-mail with how to leave); ALL still reaches everyone.
+    const deals = () => http().get('/api/v1/account/deals').set(bearer(customer)).expect(200);
+    assert.deepEqual((await deals()).body, { enabled: false });
+    await http()
+      .post('/api/v1/account/deals')
+      .set(bearer(customer))
+      .send({ enabled: true, source: 'EMAIL' })
+      .expect(422);
+    await http()
+      .post('/api/v1/account/deals')
+      .set(bearer(customer))
+      .send({ enabled: true, extra: 1 })
+      .expect(422);
+    const words = (fr: string) => ({ fr, ar: fr, en: fr });
+    const announce = (audience: 'ALL' | 'DEALS') =>
+      http()
+        .post('/api/v1/admin/announcements')
+        .set(bearer(staff))
+        .send({
+          title: words(`Bon plan ${audience}`),
+          body: words('Promo'),
+          path: '/flash',
+          audience,
+        });
+    const inboxTitles = async () =>
+      (await http().get('/api/v1/inbox').set(bearer(customer)).expect(200)).body.items.map(
+        (item: { title: { fr: string } }) => item.title.fr,
+      );
+    const mailsBeforeDeals = mailer.sent.length;
+    await announce('DEALS').expect(201);
+    assert.ok(!(await inboxTitles()).includes('Bon plan DEALS'));
+    assert.ok(!mailer.sent.slice(mailsBeforeDeals).some((mail) => mail.to === 'client@example.dz'));
+    await http()
+      .post('/api/v1/account/deals')
+      .set(bearer(customer))
+      .send({ enabled: true, source: 'ORDER' })
+      .expect(200);
+    assert.deepEqual((await deals()).body, { enabled: true });
+    const dealsSent = (await announce('DEALS').expect(201)).body;
+    assert.ok(dealsSent.recipients >= 1);
+    assert.ok((await inboxTitles()).includes('Bon plan DEALS'));
+    const dealsMail = mailer.sent
+      .slice(mailsBeforeDeals)
+      .find((mail) => mail.to === 'client@example.dz');
+    assert.ok(dealsMail?.text.includes('/flash') && dealsMail.text.includes('/account'));
+    await http()
+      .post('/api/v1/account/deals')
+      .set(bearer(customer))
+      .send({ enabled: false })
+      .expect(200);
+    assert.deepEqual((await deals()).body, { enabled: false });
+    await announce('ALL').expect(201);
+    assert.ok((await inboxTitles()).includes('Bon plan ALL'));
+    await announce('SOME' as 'ALL').expect(422);
+    // The inbox checks below expect the cart reminder next to the new product.
+    await pool.query("DELETE FROM commerce.customer_inbox WHERE kind = 'ANNOUNCEMENT'");
+
     // Followed shops on the phone (owner, 2026-12-18): a new product reaches each follower's
     // phone, opening it, at most once a day per shop.
     await http().put(`/api/v1/follows/${sellerSlug}`).set(bearer(customer)).expect(200);

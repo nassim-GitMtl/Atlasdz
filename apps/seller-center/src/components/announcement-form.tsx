@@ -63,6 +63,27 @@ export function AnnouncementForm({ locale }: { readonly locale: Locale }) {
           maxLength={200}
         />
       </div>
+      <div className="field">
+        <label htmlFor="audience">{lang(locale, 'Destinataires', 'المستلمون', 'Recipients')}</label>
+        <select id="audience" name="audience" defaultValue="ALL">
+          <option value="ALL">
+            {lang(
+              locale,
+              'Tous les clients — information de service',
+              'كل الزبائن — معلومة خدمة',
+              'Every client — service information',
+            )}
+          </option>
+          <option value="DEALS">
+            {lang(
+              locale,
+              'Bons plans — seulement les clients inscrits (notification + e-mail)',
+              'العروض — الزبائن المشتركون فقط (إشعار + بريد)',
+              'Deals — only clients on the list (notification + e-mail)',
+            )}
+          </option>
+        </select>
+      </div>
       {state.done ? (
         <p role="status" className="notice success">
           {lang(locale, 'Annonce envoyée.', 'أُرسل الإعلان.', 'Announcement sent.')}
@@ -73,7 +94,7 @@ export function AnnouncementForm({ locale }: { readonly locale: Locale }) {
         </p>
       ) : null}
       <button className="button" type="submit" disabled={pending}>
-        {lang(locale, 'Envoyer à tous les clients', 'إرسال إلى كل الزبائن', 'Send to every client')}
+        {lang(locale, 'Envoyer', 'إرسال', 'Send')}
       </button>
     </form>
   );

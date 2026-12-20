@@ -22,6 +22,7 @@ import {
   type BillNotice,
   backInStockMail,
   cartReminderMail,
+  dealsMail,
   lowStockMail,
   sellerInvitationMail,
 } from './mail-templates.js';
@@ -312,6 +313,34 @@ export class MarketplaceNotifier {
         link,
       ),
     );
+  }
+
+  /**
+   * « Bons plans » sent by Atlas DZ (owner, 2026-12-20): one e-mail to each client on the
+   * deals list, in their language, with the link and how to leave the list.
+   */
+  public async dealsAnnouncement(
+    customerIds: readonly string[],
+    title: { fr: string; ar: string; en: string },
+    body: { fr: string; ar: string; en: string },
+    path: string | null,
+  ): Promise<void> {
+    for (const customerId of customerIds) {
+      const contact = await this.identity.mailAddressForUser(customerId);
+      if (contact === null) continue;
+      await this.mailer
+        .send(
+          dealsMail(
+            contact.email,
+            contact.locale,
+            title[contact.locale],
+            body[contact.locale],
+            this.shopLink(path ?? '/', contact.locale),
+            this.shopLink('/account', contact.locale),
+          ),
+        )
+        .catch(() => this.logger.warn({ code: 'DEALS_MAIL_FAILED' }, 'deals e-mail failed'));
+    }
   }
 
   /** A cart that waited 24 hours (owner, 2026-12-18): one e-mail, with how to stop them. */

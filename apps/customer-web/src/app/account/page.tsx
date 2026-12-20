@@ -1,7 +1,8 @@
 import { WhatsAppForm } from '@/components/whatsapp-form';
 import { CartReminderForm } from '@/components/cart-reminder-form';
 import { CompleteAccountForm } from '@/components/complete-account-form';
-import { getCartReminders, getWhatsApp } from '@/lib/orders-api';
+import { getCartReminders, getDeals, getWhatsApp } from '@/lib/orders-api';
+import { DealsForm } from '@/components/deals-form';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -34,6 +35,9 @@ export default async function Account({
     .then((choice) => choice.optedIn)
     .catch(() => false);
   const cartReminders = await getCartReminders(token)
+    .then((choice) => choice.enabled)
+    .catch(() => null);
+  const deals = await getDeals(token)
     .then((choice) => choice.enabled)
     .catch(() => null);
   const noEmail = isPlaceholderEmail(account.email);
@@ -238,6 +242,14 @@ export default async function Account({
             <div className="cart-empty">
               <h2>{lang(locale, 'Rappels de panier', 'تذكيرات السلة', 'Cart reminders')}</h2>
               <CartReminderForm locale={locale} enabled={cartReminders} />
+            </div>
+          )}
+          {deals !== null && (
+            <div className="cart-empty" id="deals">
+              <h2>
+                {lang(locale, 'Bons plans et nouveautés', 'العروض والجديد', 'Deals and news')}
+              </h2>
+              <DealsForm locale={locale} enabled={deals} place="account" />
             </div>
           )}
           <div className="cart-empty" id="privacy">

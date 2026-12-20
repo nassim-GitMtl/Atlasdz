@@ -1,5 +1,6 @@
 import { ShopFollowersController, ShopFollowsController } from './commerce/shop-follows.js';
 import { CartReminderController } from './commerce/cart-reminders.js';
+import { DealsOptInController } from './commerce/deals-optin.js';
 import {
   AnnouncementController,
   CustomerInboxController,
@@ -419,6 +420,7 @@ export class AppModule {
         SharedWishlistController,
         ShopFollowsController,
         CartReminderController,
+        DealsOptInController,
         CustomerInboxController,
         AnnouncementController,
         LowStockController,

@@ -47,7 +47,7 @@ export default function ReviewScreen() {
       // The order saved its address on the account: list it at once.
       library.refreshAddresses();
       router.dismissAll();
-      router.push(`/order/${order.id}`);
+      router.push(`/order/${order.id}?placed=1`);
     } catch (error) {
       setFailure(errorCode(error));
     } finally {

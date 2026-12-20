@@ -361,6 +361,34 @@ export function backInStockMail(
       };
 }
 
+/** « Bons plans » (owner, 2026-12-20): only to clients who opted in, with how to leave. */
+export function dealsMail(
+  to: string,
+  locale: Locale,
+  title: string,
+  body: string,
+  link: string,
+  accountLink: string,
+): MailMessage {
+  if (locale === 'en')
+    return {
+      to,
+      subject: `Atlas DZ — ${title}`,
+      text: `Hello,\n\n${body}\n${link}\n\nYou receive this because you asked for deals and news. To stop: ${accountLink}\n\nAtlas DZ`,
+    };
+  return locale === 'ar'
+    ? {
+        to,
+        subject: `أطلس دي زد — ${title}`,
+        text: `مرحبًا،\n\n${body}\n${link}\n\nتصلك هذه الرسالة لأنك طلبت العروض والجديد. للإيقاف: ${accountLink}\n\nأطلس دي زد`,
+      }
+    : {
+        to,
+        subject: `Atlas DZ — ${title}`,
+        text: `Bonjour,\n\n${body}\n${link}\n\nVous recevez ce message car vous avez demandé les bons plans et nouveautés. Pour ne plus les recevoir : ${accountLink}\n\nAtlas DZ`,
+      };
+}
+
 /** Cart reminder (owner, 2026-12-18): sent once for a cart that waited 24 hours. */
 export function cartReminderMail(
   to: string,

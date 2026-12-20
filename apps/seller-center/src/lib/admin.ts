@@ -796,6 +796,7 @@ export const getAnnouncements = (token: string) =>
           body: Words3,
           path: z.string().nullable(),
           recipients: z.number(),
+          audience: z.enum(['ALL', 'DEALS']).default('ALL'),
           createdAt: z.string(),
         }),
       ),
@@ -804,7 +805,12 @@ export const getAnnouncements = (token: string) =>
   );
 export const sendAnnouncement = (
   token: string,
-  input: { title: z.infer<typeof Words3>; body: z.infer<typeof Words3>; path: string | null },
+  input: {
+    title: z.infer<typeof Words3>;
+    body: z.infer<typeof Words3>;
+    path: string | null;
+    audience: 'ALL' | 'DEALS';
+  },
 ) =>
   call(
     '/api/v1/admin/announcements',

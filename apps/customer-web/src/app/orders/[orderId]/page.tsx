@@ -16,7 +16,8 @@ import { ReviewForm, ShopRatingForm } from '@/components/review-form';
 import { reviewCopy } from '@/lib/review-copy';
 import { SellerSummary, OrderError, DeliveryContactSummary } from '@/components/order-summary';
 import { customerToken } from '@/lib/cart-api';
-import { getFollowLink, getOrder, OrderApiError } from '@/lib/orders-api';
+import { getDeals, getFollowLink, getOrder, OrderApiError } from '@/lib/orders-api';
+import { DealsForm } from '@/components/deals-form';
 import { getAccount } from '@/lib/account-api';
 import { FollowLink } from '@/components/follow-link';
 import { getOrderReviews, getShopRatingState } from '@/lib/reviews-api';
@@ -99,6 +100,13 @@ export default async function OrderDetail({
           .then((link) => link?.url ?? null)
           .catch(() => null)
       : null;
+  // Just ordered (owner, 2026-12-20): one unchecked « bons plans » box, unless already on the list.
+  const offerDeals =
+    token && result.order && query.placed === '1'
+      ? await getDeals(token)
+          .then((choice) => !choice.enabled)
+          .catch(() => false)
+      : false;
   const rate = reviewCopy[locale];
   return (
     <SiteChrome locale={locale} pathname={path} searchParams={query}>
@@ -132,6 +140,7 @@ export default async function OrderDetail({
                 total={formatMoney(result.order.quote.totalMinor, locale)}
               />
             )}
+            {offerDeals && <DealsForm locale={locale} enabled={false} place="order" />}
             <ReorderForm orderId={orderId} locale={locale} />
             <div className="order-groups">
               <DeliveryContactSummary
