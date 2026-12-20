@@ -1,5 +1,5 @@
 'use server';
-import { productProposalIssue, UuidSchema } from '@atlas/contracts';
+import { productProposalIssue, SubmitProductInputSchema, UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -99,4 +99,45 @@ export async function reviewProductAction(
   redirect(
     `${href(`/moderation/products/${id.data}`, localeFrom(String(form.get('lang'))))}&reviewed=1`,
   );
+}
+
+/**
+ * « Importer un fichier » (owner, 2026-12-20): one product of the spreadsheet with its 1 or 2
+ * photos, checked again here, sent for approval like « Nouveau produit ».
+ */
+export async function importProductAction(
+  form: FormData,
+): Promise<
+  { readonly ok: true; readonly approved: boolean } | { readonly ok: false; readonly error: string }
+> {
+  if (!(await originAllowed())) return { ok: false, error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { ok: false, error: 'unauthorized' };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get('product') ?? ''));
+  } catch {
+    return { ok: false, error: 'invalid' };
+  }
+  const parsed = SubmitProductInputSchema.safeParse(raw);
+  if (!parsed.success || parsed.data.revisionOfSubmissionId || productProposalIssue(parsed.data))
+    return { ok: false, error: 'invalid' };
+  const photos = ['photo1', 'photo2']
+    .map((key) => form.get(key))
+    .filter((file): file is File => file instanceof File && file.size > 0);
+  if (photos.length === 0) return { ok: false, error: 'photoRequired' };
+  if (photos.some((file) => file.size > 5 * 1024 * 1024 || !PHOTO_TYPES.includes(file.type)))
+    return { ok: false, error: 'photoInvalid' };
+  let submissionId: string;
+  try {
+    submissionId = (await submitProduct(token, parsed.data)).id;
+  } catch (error) {
+    return { ok: false, error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  for (const file of photos)
+    await uploadProductPhoto(token, submissionId, await file.arrayBuffer(), file.type, 'proposal');
+  const approval = await autoApproveProduct(token, submissionId).catch(() => null);
+  revalidatePath('/products');
+  revalidatePath('/moderation/products');
+  return { ok: true, approved: approval?.status === 'APPROVED' };
 }

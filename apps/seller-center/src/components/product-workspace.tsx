@@ -588,6 +588,9 @@ function SellerProducts({
           </p>
         </div>
         <div className="heading-actions">
+          <Link className="button secondary" href={href('/products/import', locale)}>
+            {lang(locale, 'Importer un fichier', 'استيراد ملف', 'Import a file')}
+          </Link>
           <Link className="button" href={href('/products/new', locale)}>
             + {lang(locale, 'Ajouter un produit', 'إضافة منتج', 'Add product')}
           </Link>

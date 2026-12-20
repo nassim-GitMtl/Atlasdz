@@ -9,6 +9,12 @@
 On "continue": do the first unchecked non-owner step, tick it, commit, push.
 **[owner]** items wait for the owner: never fake them.
 
+## Market push (owner, 2026-12-20)
+
+- [x] Smaller app: test APK ARM only (101 → 52 MB); Play bundle sends ~34 MB to an arm64 phone (estimate)
+- [x] Delivery history by account OR phone, warning from 2 failures/90 d, free « Client à risque » refusal, COD blocked from 3 (319afa2, migration 000110 on test copy, API + Seller Center deployed)
+- [x] Bulk import (Seller Center › Produits › Importer un fichier): CSV template, per-line errors, 1 photo per product, send all; max 100 lines; not checked in a browser yet
+
 ## Marketing (owner, 2026-12-20)
 
 Choices: Umami on own server (cookieless, no banner); Meta + TikTok only after consent (bottom
