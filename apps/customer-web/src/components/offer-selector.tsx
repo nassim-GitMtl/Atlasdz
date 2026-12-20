@@ -264,7 +264,7 @@ export function OfferSelector({
   );
 }
 
-/** « En stock », or « Plus que N en stock » when 5 or fewer are left (owner, 2026-12-20). */
+/** « En stock », or « Stock faible » when 5 or fewer are left, never a number (owner, 2026-12-20). */
 function StockText({ quantity, locale }: { readonly quantity: number; readonly locale: Locale }) {
   const { text, low } = stockLabel(quantity, locale);
   return <span className={low ? 'stock-low' : undefined}>{text}</span>;

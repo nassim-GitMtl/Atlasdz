@@ -201,9 +201,9 @@ it('a notification opens only an order screen', () => {
     assert.equal(notificationPath(data), null);
 });
 
-it('clients never see the exact stock, only « Plus que N » from 5 left', () => {
+it('clients never see the exact stock, only « Stock faible » from 5 left', () => {
   assert.deepEqual(stockWords(9), ['En stock', 'متوفر', 'In stock']);
-  assert.equal(stockWords(5)[0], 'Plus que 5 en stock');
+  assert.deepEqual(stockWords(5), ['Stock faible', 'مخزون منخفض', 'Low stock']);
   assert.equal(isLowStock(0), false);
   assert.equal(isLowStock(1), true);
 });
