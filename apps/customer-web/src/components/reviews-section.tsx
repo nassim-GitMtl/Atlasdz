@@ -37,6 +37,34 @@ const stars = (value: number) => {
   return '★'.repeat(full) + '☆'.repeat(5 - full);
 };
 
+/** Stars, average and count at the top right of a product, linking to its reviews (2026-12-20). */
+export function RatingBadge({
+  summary,
+  locale,
+}: {
+  readonly summary: ReviewPage['summary'];
+  readonly locale: Locale;
+}) {
+  if (summary.count === 0 || summary.average === null) return null;
+  const t = copy[locale];
+  const value = new Intl.NumberFormat(locale === 'ar' ? 'ar-DZ' : 'fr-DZ', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(summary.average);
+  return (
+    <a
+      href="#reviews"
+      className="product-stars"
+      aria-label={`${t.outOf(value)} · ${t.count(summary.count)}`}
+    >
+      <span className="rating-stars" aria-hidden="true">
+        {stars(summary.average)}
+      </span>{' '}
+      <strong>{value}</strong> <span aria-hidden="true">({summary.count})</span>
+    </a>
+  );
+}
+
 /** Published reviews: average, then the latest ten (reviewers are never named). */
 export function ReviewsSection({
   page,
@@ -56,7 +84,7 @@ export function ReviewsSection({
   const day = new Intl.DateTimeFormat(region, { dateStyle: 'medium' });
   const { summary } = page;
   return (
-    <section className="product-information reviews" aria-labelledby="reviews-title">
+    <section id="reviews" className="product-information reviews" aria-labelledby="reviews-title">
       <h2 id="reviews-title">{t.title}</h2>
       {summary.count === 0 || summary.average === null ? (
         <p>{t.none}</p>

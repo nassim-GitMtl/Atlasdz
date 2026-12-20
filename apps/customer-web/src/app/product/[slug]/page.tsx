@@ -18,7 +18,7 @@ import type { Metadata } from 'next';
 import { getShopRating } from '@/lib/reviews-api';
 import { listWishlists } from '@/lib/wishlists-api';
 import { AddToList } from '@/components/wishlist-forms';
-import { ReviewsSection } from '@/components/reviews-section';
+import { RatingBadge, ReviewsSection } from '@/components/reviews-section';
 import { Money, Truck } from '@phosphor-icons/react/dist/ssr';
 import { ProductGrid } from '@/components/product-card';
 import { SponsoredProducts } from '@/components/sponsored';
@@ -210,34 +210,40 @@ export default async function ProductPage({
             nextLabel={lang(locale, 'Photo suivante', 'الصورة التالية', 'Next photo')}
           />
           <div className="product-detail__content product-detail__head">
-            <p className="product-byline">
-              {brand && (
-                <>
-                  {lang(locale, 'Marque', 'العلامة', 'Brand')} : <bdi>{brand}</bdi>
-                  {shop ? ' · ' : ''}
-                </>
-              )}
-              {shop && (
-                <Link href={localizedHref(`/store/${shop.slug}`, locale)}>
-                  {lang(locale, 'Visiter la boutique', 'زيارة المتجر', 'Visit the shop')}{' '}
-                  {shop.name}
-                </Link>
-              )}
-              {shop && (
-                <>
-                  {' · '}
-                  <Link href={localizedHref(`/messages/shop/${shop.slug}?product=${slug}`, locale)}>
-                    {lang(locale, 'Poser une question', 'اطرح سؤالًا', 'Ask a question')}
+            {/* Shop line on the left, the product's stars on the right (owner, 2026-12-20). */}
+            <div className="product-head-row">
+              <p className="product-byline">
+                {brand && (
+                  <>
+                    {lang(locale, 'Marque', 'العلامة', 'Brand')} : <bdi>{brand}</bdi>
+                    {shop ? ' · ' : ''}
+                  </>
+                )}
+                {shop && (
+                  <Link href={localizedHref(`/store/${shop.slug}`, locale)}>
+                    {lang(locale, 'Visiter la boutique', 'زيارة المتجر', 'Visit the shop')}{' '}
+                    {shop.name}
                   </Link>
-                </>
-              )}
-              {shop && shopRating && shopRating.average !== null && (
-                <span className="product-byline__rating">
-                  {' '}
-                  · {shopRating.average.toFixed(1)} ★ ({shopRating.count})
-                </span>
-              )}
-            </p>
+                )}
+                {shop && (
+                  <>
+                    {' · '}
+                    <Link
+                      href={localizedHref(`/messages/shop/${shop.slug}?product=${slug}`, locale)}
+                    >
+                      {lang(locale, 'Poser une question', 'اطرح سؤالًا', 'Ask a question')}
+                    </Link>
+                  </>
+                )}
+                {shop && shopRating && shopRating.average !== null && (
+                  <span className="product-byline__rating">
+                    {' '}
+                    · {shopRating.average.toFixed(1)} ★ ({shopRating.count})
+                  </span>
+                )}
+              </p>
+              {reviews && <RatingBadge summary={reviews.summary} locale={locale} />}
+            </div>
             <h1>{title}</h1>
             {model && (
               <p className="product-model">

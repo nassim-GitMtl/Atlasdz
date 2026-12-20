@@ -168,16 +168,31 @@ export default function ProductScreen() {
             {/* Simplified page (owner, 2026-12-20): title, photos, description, then one card
                 for the chosen shop; the price sits in the fixed bar with the two buttons. */}
             <View style={styles.gap}>
-              {offer ? (
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => router.push(`/store/${offer.seller.slug}`)}
-                >
-                  <Text style={styles.shopLine}>{offer.seller.name}</Text>
-                </Pressable>
-              ) : null}
+              {/* Shop on the left, stars on the right (owner, 2026-12-20, as on Amazon). */}
+              <View style={styles.headRow}>
+                {offer ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    style={styles.headShop}
+                    onPress={() => router.push(`/store/${offer.seller.slug}`)}
+                  >
+                    <Text style={styles.shopLine} numberOfLines={1}>
+                      {offer.seller.name}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {reviews.data && reviews.data.summary.count > 0 ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityHint={t.reviews.title}
+                    style={styles.headStars}
+                    onPress={() => router.push(`/reviews/${slug}`)}
+                  >
+                    <RatingLine summary={reviews.data.summary} />
+                  </Pressable>
+                ) : null}
+              </View>
               <Text style={styles.headTitle}>{title}</Text>
-              {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
             </View>
             <PhotoGallery
               urls={[item.imageUrl, ...(item.gallery ?? [])]}
@@ -534,6 +549,15 @@ export default function ProductScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 24,
+  },
+  headShop: { flexShrink: 1 },
+  headStars: { marginStart: 'auto' },
   shopLine: { fontSize: 14, fontWeight: '700', color: colors.primary, minHeight: 24 },
   headTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, lineHeight: 27 },
   inStock: { fontSize: 15, fontWeight: '800', color: colors.success },
