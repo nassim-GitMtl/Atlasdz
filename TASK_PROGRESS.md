@@ -12,6 +12,7 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 ## Security check (owner, 2026-12-20): full, website + API + app
 
 Rules: active attacks only on local staging/tests; test copy read-only probe (real orders).
+
 - [x] S1 Scans: gitleaks clean (1 test-password false positive ignored); audits: dev tools only (eslint/expo cli); Supabase: no public data access, 20 trigger fns without search_path (not definer, low)
 - [~] S2 Sweep test added (131 id routes × 41 victim ids, role escalation on all seller/admin routes): 0 leaks. Found: public sponsored click + vitals have no rate limit; auth limiter is in-memory (weak on Vercel, ok on VPS; DB lockout 5/15 min holds)
 - [ ] S3 App: APK/IPA unpacked (secrets, manifest, ATS, token storage, deep links, logs)

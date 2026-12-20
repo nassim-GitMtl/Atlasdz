@@ -40,6 +40,7 @@ import {
 } from '../auth/index.js';
 import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
+import { InMemoryRateLimiter } from '../rate-limit/in-memory-rate-limiter.js';
 import { BILLING, BillingError, BillingService } from './billing.js';
 
 type Request = AuthenticatedRequest & CorrelatedRequest;
@@ -466,6 +467,9 @@ export class AdminBillingController {
 /** Shop: sponsored products shown first (always labeled), featured shops, click counting. */
 @Controller('api/v1/catalog')
 export class PromotionsController {
+  // Public clicks are capped per address (security check 2026-12-20).
+  private readonly clicks = new InMemoryRateLimiter({ click: { limit: 300, windowSeconds: 60 } });
+
   constructor(@Inject(BILLING) private readonly billing: BillingService) {}
 
   @Get('sponsored')
@@ -510,7 +514,12 @@ export class PromotionsController {
   @Post('sponsored/:id/click')
   @HttpCode(200)
   @Public()
-  async click(@Param('id') promotionId: string) {
+  async click(@Req() req: Request, @Param('id') promotionId: string) {
+    const decision = this.clicks.hit('click', req.ip ?? 'unknown');
+    if (!decision.allowed)
+      throw new SafeApplicationError('RATE_LIMITED', {
+        retryAfterSeconds: decision.resetAfterSeconds,
+      });
     return SponsoredClickSchema.parse({ clickId: await this.billing.click(id(promotionId)) });
   }
 

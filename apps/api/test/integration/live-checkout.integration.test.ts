@@ -4730,6 +4730,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .filter((route): route is { path: string; methods: Record<string, boolean> } =>
           Boolean(route && /:(?!slug\b|token\b|file\b|ref\b)\w+/.test(route.path)),
         );
+      const call = (method: string, path: string) => {
+        const agent = http() as unknown as Record<string, (url: string) => request.Test>;
+        const send = agent[method];
+        assert.ok(send);
+        return send.call(agent, path);
+      };
       const hits: string[] = [];
       for (const route of routes) {
         if (route.path.startsWith('/api/v1/admin') || route.path.startsWith('/api/v1/local'))
@@ -4747,9 +4753,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
               ['slug', 'token', 'file', 'ref'].includes(name) ? 'x' : victimId,
             );
             for (const [who, token] of attackers) {
-              const response = await (
-                http() as unknown as Record<string, (url: string) => request.Test>
-              )[method]!(path)
+              const response = await call(method, path)
                 .set(bearer(token as string))
                 .send({});
               // A read leaks when the answer carries the other account's id.
@@ -4776,9 +4780,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
           if (method === '_all' || method === 'head' || method === 'options') continue;
           const path = route.path.replace(/:(\w+)/g, () => sellerId);
           for (const [who, token] of attackers) {
-            const response = await (
-              http() as unknown as Record<string, (url: string) => request.Test>
-            )[method]!(path)
+            const response = await call(method, path)
               .set(bearer(token as string))
               .send({});
             if (response.status < 300 || response.status === 422)
