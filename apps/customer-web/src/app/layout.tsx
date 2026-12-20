@@ -7,7 +7,6 @@ import './redesign.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { cookies, headers } from 'next/headers';
-import { AdsConsentBanner } from '@/components/ads-consent';
 import { AppBanner } from '@/components/app-banner';
 import { appLinksConfig } from '@/lib/app-links';
 import { ADS_COOKIE, adsConfigured, marketingConfig, pixelLoaders } from '@/lib/marketing';
@@ -66,7 +65,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
   const requestHeaders = await headers();
   const locale = resolveLocale(requestHeaders.get('x-atlas-locale'));
-  // Marketing tools (owner, 2026-12-20): ads on unless refused; statistics are cookieless.
+  // Marketing tools (owner, 2026-12-20): ads on for everyone, no banner (only Compte › Confidentialité turns them off); statistics are cookieless.
   const marketing = marketingConfig(process.env);
   const nonce = requestHeaders.get('content-security-policy')?.match(/'nonce-([^']+)'/)?.[1];
   const adsChoice = (await cookies()).get(ADS_COOKIE)?.value;
@@ -100,9 +99,6 @@ export default async function RootLayout({ children }: { readonly children: Reac
             src={marketing.umamiScript}
             data-website-id={marketing.umamiSite ?? undefined}
           />
-        )}
-        {adsConfigured(marketing) && adsChoice !== 'yes' && adsChoice !== 'no' && (
-          <AdsConsentBanner locale={locale} />
         )}
         <ServiceWorker />
         <SpeedReporter app="SHOP" />

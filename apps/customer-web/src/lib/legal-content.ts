@@ -178,7 +178,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           heading: 'Cookies',
           paragraphs: [
             'Un cookie technique de session, nécessaire à la connexion. Les statistiques de visite ne déposent aucun cookie et ne gardent aucune donnée personnelle.',
-            'Les outils de mesure publicitaire de Meta et TikTok sont actifs par défaut ; un bandeau l’indique à la première visite. « Refuser » dans ce bandeau ou dans Compte › Confidentialité les arrête. Votre choix est gardé dans un cookie (atlas_ads) pendant un an et se change à tout moment.',
+            'Les outils de mesure publicitaire de Meta et TikTok sont actifs par défaut. « Refuser » dans Compte › Confidentialité les arrête ; ce choix est gardé dans un cookie (atlas_ads) pendant un an et se change à tout moment.',
           ],
         },
       ],
@@ -314,7 +314,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
           heading: 'ملفات تعريف الارتباط',
           paragraphs: [
             'ملف تقني للجلسة، ضروري لتسجيل الدخول. إحصاءات الزيارات لا تضع أي ملف ولا تحفظ أي بيانات شخصية.',
-            'أدوات قياس الإعلانات من Meta وTikTok مفعّلة افتراضيًا، ويُشار إلى ذلك في شريط عند الزيارة الأولى. يوقفها زر «رفض» في الشريط أو في الحساب › الخصوصية. يُحفظ اختيارك في ملف (atlas_ads) لمدة سنة ويمكن تغييره في أي وقت.',
+            'أدوات قياس الإعلانات من Meta وTikTok مفعّلة افتراضيًا. يوقفها زر «رفض» في الحساب › الخصوصية، ويُحفظ هذا الاختيار في ملف (atlas_ads) لمدة سنة ويمكن تغييره في أي وقت.',
           ],
         },
       ],

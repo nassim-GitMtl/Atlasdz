@@ -1,7 +1,7 @@
 /**
  * Marketing tools (owner, 2026-12-20). Each one stays off until its id is set on the server:
- * - Meta and TikTok pixels load only after the visitor accepts them (cookie `atlas_ads`);
- * - Umami statistics are cookieless and keep no personal data, so they need no banner.
+ * - Meta and TikTok pixels load for every visitor unless refused in the account (cookie `atlas_ads`);
+ * - Umami statistics are cookieless and keep no personal data.
  */
 export interface MarketingConfig {
   readonly metaPixel: string | null;
