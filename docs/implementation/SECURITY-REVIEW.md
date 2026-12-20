@@ -1,3 +1,34 @@
+# Security review — 20 December 2026 (update)
+
+Scope: everything added since 29 November (187 commits): seller and admin spaces in the app, app
+links, release builds, marketing, deals, delivery history, bulk import, shipping offices, the
+Vercel + Supabase test copy. Evidence labels as below; **TEST COPY** = attacked from outside the
+Vercel test copy (read-only, one synthetic guest account).
+
+| Area                                           | What was checked                                                                                                                                            | Result                                                                                                                                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secrets                                        | gitleaks on the whole git history; source and native folders; the Android JS bundle                                                                         | Clean. One made-up test password ignored (`.gitleaksignore`). `google-services.json` is not in git (its Firebase key ships in the app by design)                                                              |
+| Dependencies                                   | `pnpm audit`, `npm audit` (mobile)                                                                                                                          | Only build tools (ESLint, Expo CLI, Terser): cross-spawn (Windows only), minimatch, semver. Nothing in the running apps                                                                                       |
+| Database                                       | Supabase security advisor, grants                                                                                                                           | No table reachable through Supabase's public API (no grants to anon/authenticated, nothing in `public`). 20 trigger functions without a fixed `search_path` (not SECURITY DEFINER; low)                       |
+| One account reading or changing another's data | **TEST** new sweep in `live-checkout`: a second client and a second shop call all 131 routes that take an id with 41 ids owned by the first client and shop | 0 leaks, 0 rows changed. Bodies are empty, so writes stop at validation; field-level writes stay covered by the 145 existing refusal checks                                                                   |
+| Role escalation                                | **TEST** a client on every shop and staff route, a shop on every staff route                                                                                | All refused (no 2xx, no 422)                                                                                                                                                                                  |
+| Outside attack                                 | **TEST COPY** `probe.mjs` (HTTPS, headers, CSP nonces, XSS, CORS, CSRF, debug, staff API, validation, SQL, reset links, sign-in throttling, exposed files)  | 23/23                                                                                                                                                                                                         |
+| Web code                                       | open redirects (`next` allow-list), JSON-LD escaping, uploads (magic bytes, re-encode, pixel cap, 5 MB), maps links (Google Maps only), pixel ids validated | No issue                                                                                                                                                                                                      |
+| Android app                                    | APK manifest, bundle, storage                                                                                                                               | Not debuggable, no cleartext traffic, token in Keystore (excluded from backups), only drafts in plain storage, deep links map to fixed screens, admin and shop screens guarded by account type and by the API |
+| iPhone app                                     | Info.plist                                                                                                                                                  | `NSAllowsArbitraryLoads` false, token in Keychain                                                                                                                                                             |
+
+Fixed: public sponsored-ad clicks (300/min) and page-speed reports (600/min) are capped per
+address; they had no limit.
+
+Remaining (accepted or owner):
+
+- Sign-in throttling lives in memory: one server (the Algerian VPS) is fine; on Vercel each
+  instance counts alone. The database lockout (5 wrong passwords → 15 min) holds everywhere.
+- Marketing on by default without consent (owner decision, 2026-12-20; law 18-07 risk accepted).
+- Restrict the Firebase key in Google Cloud to the Android app (package + signing SHA-1).
+- Vercel's own bot protection briefly challenged this machine after the probe (about 5 min).
+- An independent penetration test before scaling up is still recommended.
+
 # Security review — 29 November 2026
 
 Scope: the whole Atlas DZ platform (API, shop, Seller Center incl. staff pages, mobile app,
