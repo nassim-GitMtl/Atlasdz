@@ -39,7 +39,7 @@ reminders by push + e-mail (no WhatsApp template yet); shop coupons also in fixe
 - [x] F12 Cart reminders (push + e-mail, once per cart, opt-out) (migration 000101; dispatcher `cartReminders`, every minute and in the Vercel tick)
 - [x] F14 Low-stock alert to shops (threshold); check back-in-stock alerts are sent (migration 000102; threshold 5 by default, 0 = never, on Seller Center › Offres › Stock faible; back-in-stock e-mails confirmed: sent when an offer goes live or is updated, not when a cancelled order puts stock back)
 - [x] Extras (owner, 2026-12-18): app checkout e-mail optional; guest accounts finished from their own device, e-mail and/or mobile sign-in (000103); back-in-stock push and followed-shop « Nouveauté » push, once a day per shop (000104)
-- [ ] [owner] Deploy test copy: migrations 000095–000108 (owner password in ~/atlas-vercel), then API, then Seller Center; shop already auto-deployed; then EAS app build
+- [x] [owner] Deploy test copy (all migrations to 000109 applied 2026-12-20): migrations 000095–000108 (owner password in ~/atlas-vercel), then API, then Seller Center; shop already auto-deployed; then EAS app build
 
 ## Shipping + customer redesign (owner, 2026-12-12)
 
@@ -147,8 +147,8 @@ Owner chose all of 1-8; sold-out promotions pause their days. Prices stay owner-
 - Browser: 14 Seller and 15 Admin route checks at 1440px; 9 Seller and 7 Admin phone checks at 390px, no viewport overflow. Local staff fixture lacks some administrator-only permissions; those content states remain unverified.
 - Lint/typecheck, 42 unit tests and production build passed. Deployed Seller/Admin production `dpl_3HEoderqry7gKV1vo5hAFrPfVui4` (READY). Existing Customer Web checkout changes belong to another task and were preserved.
 
-- [ ] Before App Review: report a review/question, block a user (guideline 1.2)
-- [ ] **[owner]** Expo account (test APK, TestFlight, push projectId)
+- [x] Before App Review: report a review/question, block a user (guideline 1.2) — built (report on product, « Bloqués » screen)
+- [x] **[owner]** Expo account (test APK, TestFlight, push projectId) — nams-dza, Firebase key in EAS
 - [ ] **[owner]** Apple Developer Program + App Store Connect API key
 - [ ] **[owner]** Play Console account; .dz domain + server in Algeria
 - [ ] **[owner]** Courier account (real keys; EcoTrack stop desk); SMS/WhatsApp provider
