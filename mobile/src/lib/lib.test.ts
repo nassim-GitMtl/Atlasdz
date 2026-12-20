@@ -116,6 +116,8 @@ describe('order status', () => {
   it('offers cancel before acceptance and receipt confirmation after reported delivery', () => {
     assert.ok(canCancel('AWAITING_SELLER'));
     assert.ok(!canCancel('ACCEPTED'));
+    assert.ok(canCancel('ACCEPTED', 'TO_BUY'));
+    assert.ok(!canCancel('ACCEPTED', 'BOUGHT'));
     assert.ok(canConfirmReceipt('DELIVERY_REPORTED'));
     assert.ok(!canConfirmReceipt('SHIPPED'));
     assert.equal(statusTone('DELIVERED'), 'good');

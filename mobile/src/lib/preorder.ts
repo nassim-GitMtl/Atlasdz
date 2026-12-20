@@ -5,7 +5,13 @@ import type { Locale, Preorder } from './types';
 /** "Livraison estimée sous 20 à 35 jours · Provenance : Turquie". */
 export function preorderText(preorder: Preorder, t: Strings['preorder']): string {
   const window = fill(t.window, { min: preorder.minDays, max: preorder.maxDays });
-  return preorder.origin ? `${window} · ${fill(t.origin, { origin: preorder.origin })}` : window;
+  return [
+    window,
+    preorder.origin ? fill(t.origin, { origin: preorder.origin }) : null,
+    preorder.depositPercent ? fill(t.deposit, { n: preorder.depositPercent }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** The widest window among pre-order items: what the buyer accepts at checkout. */
@@ -38,6 +44,8 @@ export function parsePreorder(
   min: string,
   max: string,
   origin: string,
+  /** Deposit asked in % (owner, 2026-12-20): required, 5 to 100. */
+  deposit: string,
 ): Preorder | null | 'invalid' {
   if (!enabled) return null;
   const days = (value: string) => (/^\d{1,3}$/.test(value.trim()) ? Number(value.trim()) : NaN);
@@ -46,5 +54,7 @@ export function parsePreorder(
   const from = origin.trim();
   if (!(minDays >= 1 && maxDays <= 180 && maxDays >= minDays)) return 'invalid';
   if (from.length === 1 || from.length > 60) return 'invalid';
-  return { minDays, maxDays, origin: from === '' ? null : from };
+  const depositPercent = days(deposit);
+  if (!(depositPercent >= 5 && depositPercent <= 100)) return 'invalid';
+  return { minDays, maxDays, origin: from === '' ? null : from, depositPercent };
 }

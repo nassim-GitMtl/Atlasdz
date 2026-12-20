@@ -1,3 +1,4 @@
+import { PreorderSteps } from '@/components/preorder-steps';
 import { OrderSteps } from '@/components/order-steps';
 import { shopPhoneLocal } from '@atlas/contracts';
 import { OrderConfirmBox } from '@/components/order-confirm-box';
@@ -219,7 +220,14 @@ export default async function OrderDetail({
                       {orderDate(seller.acceptanceDeadline, locale)}
                     </time>
                   </p>
-                  {seller.status === 'AWAITING_SELLER' && (
+                  {seller.snapshot.items.some((item) => item.preorder) &&
+                    !['REJECTED', 'CANCELLED', 'EXPIRED'].includes(seller.status) && (
+                      <PreorderSteps order={seller} locale={locale} />
+                    )}
+                  {/* An accepted pre-order can be cancelled until the shop bought it. */}
+                  {(seller.status === 'AWAITING_SELLER' ||
+                    (seller.status === 'ACCEPTED' &&
+                      seller.preorderImport?.stage === 'TO_BUY')) && (
                     <OrderForm
                       live={liveCheckoutEnabled()}
                       kind="cancel"

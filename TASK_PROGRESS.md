@@ -347,6 +347,6 @@ may cancel until « Acheté »; stages TO_BUY → BOUGHT → ARRIVED, then the n
 
 - [x] PO1 DB + API: deposit %, accept with deposit, import stages, guards, client cancel, notices
 - [x] PO2 Seller Center: offer deposit field, Précommandes page (À accepter / Liste / Arrivés)
-- [ ] PO3 Shop website: product page deposit, order timeline
-- [ ] PO4 App: order timeline and deposit
+- [x] PO3 Shop website: product page deposit, order timeline
+- [x] PO4 App: order timeline and deposit
 - [ ] PO5 Deploy test copy

@@ -4990,3 +4990,45 @@ a.auth-hint {
     display: none;
   }
 }
+
+/* Pre-order steps on the order page (owner, 2026-12-20). */
+.preorder-steps ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.preorder-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  padding-inline-start: 1.5rem;
+  position: relative;
+  color: var(--muted, #5b6472);
+}
+.preorder-steps li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.2rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid #c9ced6;
+  box-sizing: border-box;
+}
+.preorder-steps li.is-done {
+  color: inherit;
+  font-weight: 600;
+}
+.preorder-steps li.is-done::before {
+  background: #16803c;
+  border-color: #16803c;
+}
+.preorder-steps time {
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--muted, #5b6472);
+}

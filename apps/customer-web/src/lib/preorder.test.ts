@@ -13,6 +13,11 @@ test('pre-order terms read as one line, with the origin when given', () => {
     preorderText({ ...terms, origin: null }, 'fr'),
     'Livraison estimée sous 20 à 35 jours',
   );
+  // The deposit the shop asks (owner, 2026-12-20).
+  assert.equal(
+    preorderText({ ...terms, origin: null, depositPercent: 30 }, 'fr'),
+    'Livraison estimée sous 20 à 35 jours · Acompte de 30 % à verser à la boutique avant qu’elle accepte, le reste à la livraison',
+  );
 });
 
 test('the buyer accepts the widest window of the cart', () => {

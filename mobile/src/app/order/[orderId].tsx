@@ -21,6 +21,7 @@ import { colors } from '@/lib/theme';
 import type { CustomerOrder, SellerOrder, SupportCase } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
+import { PreorderSteps } from '@/components/preorder-steps';
 import { simpleStep, withVariant } from '@/lib/collections';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 
@@ -222,6 +223,10 @@ export default function OrderScreen() {
                     ) : null}
                   </Fragment>
                 ))}
+                {sellerOrder.snapshot.items.some((item) => item.preorder) &&
+                !['REJECTED', 'CANCELLED', 'EXPIRED'].includes(sellerOrder.status) ? (
+                  <PreorderSteps order={sellerOrder} />
+                ) : null}
                 <View style={styles.row}>
                   <Text style={[text.muted, styles.grow]}>{t.order.shipping}</Text>
                   <Text style={text.muted}>
@@ -332,7 +337,7 @@ export default function OrderScreen() {
                         }
                       />
                     ) : null}
-                    {canCancel(sellerOrder.status) ? (
+                    {canCancel(sellerOrder.status, sellerOrder.preorderImport?.stage) ? (
                       <Button
                         label={t.order.cancel}
                         variant="secondary"

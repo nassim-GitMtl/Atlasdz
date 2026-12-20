@@ -127,6 +127,9 @@ function OfferForm({
   const [preMin, setPreMin] = useState(offer?.preorder ? String(offer.preorder.minDays) : '');
   const [preMax, setPreMax] = useState(offer?.preorder ? String(offer.preorder.maxDays) : '');
   const [preOrigin, setPreOrigin] = useState(offer?.preorder?.origin ?? '');
+  const [preDeposit, setPreDeposit] = useState(
+    offer?.preorder?.depositPercent ? String(offer.preorder.depositPercent) : '',
+  );
   // Promotion: a lower price for a dated window; shoppers see both prices.
   const [isPromo, setIsPromo] = useState(Boolean(offer?.promotion));
   const [promoPrice, setPromoPrice] = useState(
@@ -152,7 +155,7 @@ function OfferForm({
     /^\d{1,2}$/.test(handling.trim()) && Number(handling.trim()) <= 30
       ? Number(handling.trim())
       : null;
-  const preorder = parsePreorder(isPreorder, preMin, preMax, preOrigin);
+  const preorder = parsePreorder(isPreorder, preMin, preMax, preOrigin, preDeposit);
   const promotion = parsePromotion(isPromo, promoPrice, promoStart, promoEnd, priceMinor);
   const valid =
     promotion !== 'invalid' &&
@@ -269,6 +272,13 @@ function OfferForm({
             error={showErrors && preorder === 'invalid'}
           />
           <Field label={t.preorder.originField} value={preOrigin} onChangeText={setPreOrigin} />
+          <Field
+            label={t.preorder.depositField}
+            value={preDeposit}
+            onChangeText={setPreDeposit}
+            keyboardType="number-pad"
+            error={showErrors && preorder === 'invalid'}
+          />
           {showErrors && preorder === 'invalid' ? (
             <Notice tone="error">{t.preorder.invalid}</Notice>
           ) : null}

@@ -32,14 +32,18 @@ describe('pre-orders', () => {
     );
   });
   it('validates the seller form', () => {
-    assert.equal(parsePreorder(false, '', '', ''), null);
-    assert.deepEqual(parsePreorder(true, '20', '35', ' Chine '), {
+    assert.equal(parsePreorder(false, '', '', '', ''), null);
+    assert.deepEqual(parsePreorder(true, '20', '35', ' Chine ', '30'), {
       minDays: 20,
       maxDays: 35,
       origin: 'Chine',
+      depositPercent: 30,
     });
-    assert.equal(parsePreorder(true, '20', '10', ''), 'invalid');
-    assert.equal(parsePreorder(true, '0', '10', ''), 'invalid');
-    assert.equal(parsePreorder(true, '10', '200', ''), 'invalid');
+    assert.equal(parsePreorder(true, '20', '10', '', '30'), 'invalid');
+    assert.equal(parsePreorder(true, '0', '10', '', '30'), 'invalid');
+    assert.equal(parsePreorder(true, '10', '200', '', '30'), 'invalid');
+    // The deposit is required (owner, 2026-12-20).
+    assert.equal(parsePreorder(true, '20', '35', '', ''), 'invalid');
+    assert.equal(parsePreorder(true, '20', '35', '', '2'), 'invalid');
   });
 });
