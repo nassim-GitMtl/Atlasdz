@@ -1,5 +1,4 @@
 import {
-  AirplaneTilt,
   Bell,
   ChatCircleText,
   ClockCounterClockwise,
@@ -72,7 +71,6 @@ const SHOP_ACCESS: Record<string, string> = {
   '/coupons': 'shop.coupons.view',
   '/products': 'shop.products.view',
   '/shop': 'shop.profile.view',
-  '/micro-import': 'shop.profile.view',
   '/start': 'shop.profile.view',
   '/delivery': 'delivery.read',
   '/promote': 'shop.billing.view',
@@ -86,7 +84,6 @@ const SHOP_ACCESS: Record<string, string> = {
 const STAFF_ACCESS: Record<string, string> = {
   '/moderation/sellers': 'admin.sellers.view',
   '/admin/profiles': 'admin.sellers.view',
-  '/admin/micro-import': 'admin.sellers.view',
   '/admin/sellers': 'admin.sellers.view',
   '/moderation/products': 'admin.products.view',
   '/moderation': 'admin.offers.view',
@@ -336,12 +333,6 @@ export async function Shell({
       prefix: true,
     },
     { path: '/shop', label: lang(locale, 'Ma boutique', 'متجري', 'My shop'), Icon: Storefront },
-    // Micro-importation (owner, 2026-12-20).
-    {
-      path: '/micro-import',
-      label: lang(locale, 'Micro-importation', 'الاستيراد المصغّر', 'Micro-importation'),
-      Icon: AirplaneTilt,
-    },
     { path: '/delivery', label: deliveryCopy[locale].title, Icon: Truck },
     // Revenue (approved canvas EDjqPJg5qiN7FN6SWesqmN).
     {
@@ -375,11 +366,6 @@ export async function Shell({
           path: '/admin/profiles',
           label: lang(locale, 'Profils', 'الملفات', 'Profiles'),
           Icon: IdentificationCard,
-        },
-        {
-          path: '/admin/micro-import',
-          label: lang(locale, 'Micro-importation', 'الاستيراد المصغّر', 'Micro-importation'),
-          Icon: AirplaneTilt,
         },
       ],
     },

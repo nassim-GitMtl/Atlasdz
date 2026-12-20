@@ -266,32 +266,6 @@ export const resetPassword = (token: string, password: string, clientIp?: string
   call('/api/v1/auth/password/reset', Accepted, { body: { token, password }, clientIp });
 
 /** Uploads the cover photo, or an extra photo with `target: 'gallery'`. */
-/** The micro-importer's card photo (raw image), seen only by staff (owner, 2026-12-20). */
-export async function uploadMicroImportPhoto(
-  token: string,
-  upload: { bytes: ArrayBuffer; contentType: string },
-): Promise<'ok' | 'invalid' | 'forbidden' | 'unavailable'> {
-  try {
-    const response = await fetch(
-      new URL('/api/v1/seller/micro-import/profile/photo', apiOrigin(process.env)),
-      {
-        method: 'POST',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(20000),
-        headers: { authorization: `Bearer ${token}`, 'content-type': upload.contentType },
-        body: upload.bytes,
-      },
-    );
-    if (response.ok) return 'ok';
-    if ([413, 415, 422].includes(response.status)) return 'invalid';
-    if ([401, 403].includes(response.status)) return 'forbidden';
-    return 'unavailable';
-  } catch {
-    return 'unavailable';
-  }
-}
-
 /** Uploads (raw image) or removes the store logo. */
 export async function changeSellerLogo(
   token: string,

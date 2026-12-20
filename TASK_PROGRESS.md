@@ -9,19 +9,6 @@
 On "continue": do the first unchecked non-owner step, tick it, commit, push.
 **[owner]** items wait for the owner: never fake them.
 
-## Micro-importation (owner, 2026-12-20: "do it")
-
-Decree 25-170 (JO 40, 2025): 1.8 M DA per trip, 2 trips/month (check JO). Defaults chosen:
-optional deposit collected by the shop (marked only), pre-orders stop at the cap.
-
-- [x] Mockups approved 2026-12-20 (canvas FGyZbWrNWwg5LHECobsPVn, « Approve, build all »)
-- [x] MI1 Micro-importer profile + staff verification (migration 000112; card photo kept in DB, staff-only)
-- [ ] MI2 Import trips (status history, 2/month, cap from purchase cost)
-- [ ] MI3 Pre-order offers on a trip (dates from the trip)
-- [ ] MI4 Trip updates to clients; free cancel when late/cancelled
-- [ ] MI5 Optional deposit marked by the shop
-- [ ] MI6 Admin page (profiles, trips, late)
-
 ## Security check (owner, 2026-12-20): full, website + API + app
 
 Rules: active attacks only on local staging/tests; test copy read-only probe (real orders).

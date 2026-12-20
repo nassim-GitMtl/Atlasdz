@@ -40,8 +40,6 @@ import {
   removeStaff,
   connectPlatformCourier,
   approveProfileChange,
-  verifyMicroImport,
-  refuseMicroImport,
   refuseProfileChange,
   updatePlatformCourier,
   refreshPlatformCourier,
@@ -570,20 +568,6 @@ export async function refuseProfileAction(_s: AdminState, form: FormData) {
   if (!UUID.test(id) || reason.length < 3 || reason.length > 500)
     return { error: 'invalid' as const };
   return run((token) => refuseProfileChange(token, id, reason));
-}
-
-// Micro-importation: verify or refuse a shop's documents (owner, 2026-12-20).
-export async function verifyMicroImportAction(_s: AdminState, form: FormData) {
-  const sellerId = str(form, 'sellerId');
-  if (!UUID.test(sellerId)) return { error: 'invalid' as const };
-  return run((token) => verifyMicroImport(token, sellerId));
-}
-export async function refuseMicroImportAction(_s: AdminState, form: FormData) {
-  const sellerId = str(form, 'sellerId');
-  const reason = str(form, 'reason');
-  if (!UUID.test(sellerId) || reason.length < 3 || reason.length > 500)
-    return { error: 'invalid' as const };
-  return run((token) => refuseMicroImport(token, sellerId, reason));
 }
 
 // ---- A shop's terms, offered days, subscription requests (billing restructure, 2026-12-10) ----

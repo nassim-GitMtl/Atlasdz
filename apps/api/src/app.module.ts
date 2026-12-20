@@ -2,10 +2,6 @@ import { ShopFollowersController, ShopFollowsController } from './commerce/shop-
 import { CartReminderController } from './commerce/cart-reminders.js';
 import { DealsOptInController } from './commerce/deals-optin.js';
 import {
-  AdminMicroImportProfilesController,
-  SellerMicroImportProfileController,
-} from './micro-import/profile.controller.js';
-import {
   AnnouncementController,
   CustomerInboxController,
 } from './notifications/inbox.controller.js';
@@ -425,9 +421,6 @@ export class AppModule {
         ShopFollowsController,
         CartReminderController,
         DealsOptInController,
-        // Micro-importation (owner, 2026-12-20).
-        SellerMicroImportProfileController,
-        AdminMicroImportProfilesController,
         CustomerInboxController,
         AnnouncementController,
         LowStockController,
