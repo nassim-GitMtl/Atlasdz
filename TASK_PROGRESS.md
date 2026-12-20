@@ -17,14 +17,14 @@ On "continue": do the first unchecked non-owner step, tick it, commit, push.
 
 ## Marketing (owner, 2026-12-20)
 
-Choices: Umami on own server (cookieless, no banner); Meta + TikTok only after consent (bottom
-banner, Refuser = Accepter); links open the app + slim top banner on phones; deals opt-in in
-Compte + unchecked box under a fresh order. Cart/price-drop/back-in-stock alerts already existed.
+Choices: Umami on own server (cookieless). Owner decision 2026-12-20 (risk accepted): Meta +
+TikTok on for everyone, no banner (off only in Compte › Confidentialité); « Bons plans » on by
+default (000111, off in Compte); cart reminders on; WhatsApp stays opt-in (Meta rules).
 
 - [x] M1 Deals list (6b9c108, migration 000109 on test copy; API + Seller Center deployed)
 - [x] M2+M3 Site: consent banner + Meta/TikTok pixels, Umami (d4961d4); env META_PIXEL_ID, TIKTOK_PIXEL_ID, UMAMI_SCRIPT_URL, UMAMI_WEBSITE_ID
 - [x] M4 Shop links open the app (Android filters in app.config.ts, +native-intent); site serves assetlinks/AASA from ANDROID_CERT_SHA256 / APPLE_APP_ID; banner from PLAY_STORE_URL / APP_STORE_ID; iOS links need APPLE_LINKS=1 + paid account
-- [ ] App: consent + Meta/TikTok SDKs need Meta App ID / TikTok app id (native); app statistics not sent yet
+- [ ] App: Meta/TikTok SDKs need Meta App ID / TikTok app id (native); app statistics not sent yet
 - [ ] [owner] Pixel IDs, Umami server, Apple/Google accounts; app rebuild after M2–M4
 
 ## Engagement features (owner: "do all", 2026-12-18)
