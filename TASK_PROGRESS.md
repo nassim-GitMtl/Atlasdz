@@ -9,6 +9,16 @@
 On "continue": do the first unchecked non-owner step, tick it, commit, push.
 **[owner]** items wait for the owner: never fake them.
 
+## Security check (owner, 2026-12-20): full, website + API + app
+
+Rules: active attacks only on local staging/tests; test copy read-only probe (real orders).
+- [x] S1 Scans: gitleaks clean (1 test-password false positive ignored); audits: dev tools only (eslint/expo cli); Supabase: no public data access, 20 trigger fns without search_path (not definer, low)
+- [~] S2 Sweep test added (131 id routes × 41 victim ids, role escalation on all seller/admin routes): 0 leaks. Found: public sponsored click + vitals have no rate limit; auth limiter is in-memory (weak on Vercel, ok on VPS; DB lockout 5/15 min holds)
+- [ ] S3 App: APK/IPA unpacked (secrets, manifest, ATS, token storage, deep links, logs)
+- [ ] S4 Live probe of test copy (headers, exposed files, CORS, rate limits, auth)
+- [ ] S5 Attack tests on local (IDOR, role escalation, uploads, injection) + fixes
+- [ ] S6 Report docs/implementation/SECURITY-REVIEW.md
+
 ## Market push (owner, 2026-12-20)
 
 - [x] Smaller app: test APK ARM only (101 → 52 MB); Play bundle sends ~34 MB to an arm64 phone (estimate)

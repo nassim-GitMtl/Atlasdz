@@ -30,6 +30,7 @@ import {
   totpCode,
 } from '../../src/identity/password/credential-crypto.js';
 import { PasswordIdentityRepository } from '../../src/identity/password/password-identity.js';
+import { AuthController } from '../../src/identity/password/auth.controller.js';
 import { LogMailer } from '../../src/notifications/mailer.js';
 import {
   MARKETPLACE_NOTIFIER,
@@ -4646,6 +4647,153 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .post('/api/v1/auth/login')
         .send({ email: 'boutique@example.dz', password })
         .expect(401);
+    }
+    // Security sweep (owner, 2026-12-20): a second client and a second shop call every route
+    // that takes an id with the first client's and the first shop's ids. None may succeed.
+    {
+      // Created directly: sign-ups through the API are limited per hour.
+      await identity.registerSeller(
+        {
+          email: 'rival@example.dz',
+          password,
+          locale: 'fr',
+          storeName: 'Boutique Rivale',
+          descriptionFr: '',
+          descriptionAr: '',
+          legal: null,
+          phone: '213555654321',
+        },
+        { correlationId: randomUUID() },
+      );
+      // The journey above used up this address's sign-in allowance; the sweep starts afresh.
+      (
+        app.get(AuthController) as unknown as { limiter: { windows: Map<string, unknown> } }
+      ).limiter.windows.clear();
+      const rival = await mfaLogin('rival@example.dz');
+      const victimCustomer = (await identity.userIdForEmail('client@example.dz')) as string;
+      const owned = await pool.query<{ tbl: string; col: string }>(
+        `SELECT c.table_schema || '.' || c.table_name AS tbl, c.column_name AS col
+         FROM information_schema.columns c
+         JOIN information_schema.columns k ON k.table_schema = c.table_schema
+           AND k.table_name = c.table_name AND k.column_name = 'id' AND k.data_type = 'uuid'
+         JOIN information_schema.tables t ON t.table_schema = c.table_schema
+           AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+         WHERE c.table_schema IN ('commerce', 'catalog', 'sellers', 'billing', 'identity')
+           AND c.column_name IN ('customer_id', 'user_id', 'seller_id', 'buyer_id')`,
+      );
+      const victimIds = new Map<string, string>();
+      for (const row of owned.rows) {
+        const found = await pool.query<{ id: string }>(
+          `SELECT id::text FROM ${row.tbl} WHERE ${row.col} = ANY($1::uuid[]) LIMIT 2`,
+          [[victimCustomer, sellerId]],
+        );
+        for (const r of found.rows) victimIds.set(r.id, row.tbl);
+      }
+      // Seller orders belong to the shop through their parent order.
+      for (const r of (
+        await pool.query<{ id: string; order_id: string }>(
+          'SELECT id::text, order_id::text FROM commerce.seller_orders WHERE seller_id = $1 LIMIT 3',
+          [sellerId],
+        )
+      ).rows) {
+        victimIds.set(r.id, 'commerce.seller_orders');
+        victimIds.set(r.order_id, 'commerce.orders');
+      }
+      victimIds.set(victimCustomer, 'identity.users');
+      victimIds.set(sellerId, 'sellers.sellers');
+      const owners = [victimCustomer, sellerId];
+      const snapshot = async () => {
+        const parts: string[] = [];
+        for (const row of owned.rows)
+          parts.push(
+            (
+              await pool.query<{ h: string | null }>(
+                `SELECT md5(string_agg(t::text, ',' ORDER BY t::text)) AS h FROM ${row.tbl} t
+                 WHERE ${row.col} = ANY($1::uuid[])`,
+                [owners],
+              )
+            ).rows[0]?.h ?? '-',
+          );
+        return parts;
+      };
+      // Both attackers are real, working accounts (their own pages answer).
+      await http().get('/api/v1/seller/orders').set(bearer(rival)).expect(200);
+      await http().get('/api/v1/wishlists').set(bearer(second)).expect(200);
+      const before = await snapshot();
+      const router = (
+        app.getHttpAdapter().getInstance() as {
+          router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] };
+        }
+      ).router;
+      const routes = router.stack
+        .map((layer) => layer.route)
+        .filter((route): route is { path: string; methods: Record<string, boolean> } =>
+          Boolean(route && /:(?!slug\b|token\b|file\b|ref\b)\w+/.test(route.path)),
+        );
+      const hits: string[] = [];
+      for (const route of routes) {
+        if (route.path.startsWith('/api/v1/admin') || route.path.startsWith('/api/v1/local'))
+          continue;
+        const attackers = route.path.startsWith('/api/v1/seller')
+          ? [['rival shop', rival]]
+          : [
+              ['second client', second],
+              ['rival shop', rival],
+            ];
+        for (const method of Object.keys(route.methods)) {
+          if (method === '_all' || method === 'head' || method === 'options') continue;
+          for (const [victimId, table] of victimIds) {
+            const path = route.path.replace(/:(\w+)/g, (whole, name: string) =>
+              ['slug', 'token', 'file', 'ref'].includes(name) ? 'x' : victimId,
+            );
+            for (const [who, token] of attackers) {
+              const response = await (
+                http() as unknown as Record<string, (url: string) => request.Test>
+              )[method]!(path)
+                .set(bearer(token as string))
+                .send({});
+              // A read leaks when the answer carries the other account's id.
+              if (response.status < 300 && response.text.includes(victimId))
+                hits.push(`${method.toUpperCase()} ${route.path} as ${who} with ${table}`);
+            }
+          }
+        }
+      }
+      // Role escalation: a client on every shop and staff route, a shop on every staff route.
+      const allRoutes = router.stack
+        .map((layer) => layer.route)
+        .filter((route): route is { path: string; methods: Record<string, boolean> } =>
+          Boolean(route?.path.match(/^\/api\/v1\/(seller|admin)\//)),
+        );
+      for (const route of allRoutes) {
+        const attackers = route.path.startsWith('/api/v1/admin')
+          ? [
+              ['second client', second],
+              ['rival shop', rival],
+            ]
+          : [['second client', second]];
+        for (const method of Object.keys(route.methods)) {
+          if (method === '_all' || method === 'head' || method === 'options') continue;
+          const path = route.path.replace(/:(\w+)/g, () => sellerId);
+          for (const [who, token] of attackers) {
+            const response = await (
+              http() as unknown as Record<string, (url: string) => request.Test>
+            )[method]!(path)
+              .set(bearer(token as string))
+              .send({});
+            if (response.status < 300 || response.status === 422)
+              hits.push(`${response.status} ${method.toUpperCase()} ${route.path} as ${who}`);
+          }
+        }
+      }
+      assert.ok(allRoutes.length > 100);
+      const after = await snapshot();
+      const changed = owned.rows
+        .filter((_, i) => before[i] !== after[i])
+        .map((row) => `${row.tbl}.${row.col}`);
+      assert.ok(routes.length > 100 && victimIds.size > 20);
+      assert.deepEqual(hits, []);
+      assert.deepEqual(changed, []);
     }
   });
 });
