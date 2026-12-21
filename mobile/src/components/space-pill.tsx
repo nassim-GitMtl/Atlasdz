@@ -24,7 +24,14 @@ const ICON: Record<AppSpace, IconName> = {
  * The current space as a pill in every screen's top bar (owner, 2026-12-19): tap it, pick
  * Boutique or Ma boutique. Hidden for accounts with only one space.
  */
-export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' }) {
+export function SpacePill({
+  tone = 'dark',
+  compact = false,
+}: {
+  readonly tone?: 'dark' | 'light';
+  /** Inner screens (owner, 2026-12-21): icon and ▾ only, so the title is not cut. */
+  readonly compact?: boolean;
+}) {
   const { t, locale } = useI18n();
   const session = useSession();
   const insets = useSafeAreaInsets();
@@ -80,9 +87,11 @@ export function SpacePill({ tone = 'dark' }: { readonly tone?: 'dark' | 'light' 
         ]}
       >
         <Ionicons name={ICON[current]} size={16} color={ink} />
-        <Text style={[styles.pillText, { color: ink }]} numberOfLines={1}>
-          {short(current)}
-        </Text>
+        {compact ? null : (
+          <Text style={[styles.pillText, { color: ink }]} numberOfLines={1}>
+            {short(current)}
+          </Text>
+        )}
         <Ionicons name="chevron-down" size={14} color={ink} />
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -173,13 +182,15 @@ const styles = StyleSheet.create({
 export function HeaderActions({
   tone = 'dark',
   bell,
+  compact = false,
 }: {
   readonly tone?: 'dark' | 'light';
   readonly bell?: React.ReactNode;
+  readonly compact?: boolean;
 }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginEnd: 8 }}>
-      <SpacePill tone={tone} />
+      <SpacePill tone={tone} compact={compact} />
       {bell}
     </View>
   );

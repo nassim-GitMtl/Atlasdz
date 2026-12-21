@@ -50,13 +50,14 @@ function Navigator() {
                 headerStyle: { backgroundColor: colors.navy },
                 headerShadowVisible: false,
                 headerTintColor: '#fff',
-                headerTitleStyle: { fontFamily: fontFor(700, rtl), color: '#fff' },
+                headerTitleStyle: { fontFamily: fontFor(700, rtl), color: '#fff', fontSize: 17 },
                 headerBackTitle: t.common.back,
                 contentStyle: { backgroundColor: colors.cream },
                 // The notifications bell on every client screen (owner, 2026-12-18).
                 // The space pill everywhere (owner, 2026-12-19), with the bell for clients and
                 // shops (owner, 2026-12-20).
-                headerRight: () => <HeaderActions bell={<NotificationBell />} />,
+                // Inner screens: the pill shows only its icon, so titles fit (owner, 2026-12-21).
+                headerRight: () => <HeaderActions compact bell={<NotificationBell />} />,
               }}
             >
               <Stack.Protected guard={!seller}>
