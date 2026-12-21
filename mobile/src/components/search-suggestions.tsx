@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
 import type { CatalogProductList } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { packLabel, purchasableOffers, startingChoice } from '@/lib/packs';
 
 /** Products matching the text being typed (shown until the search is submitted). */
 export function SearchSuggestions({
@@ -34,21 +35,33 @@ export function SearchSuggestions({
   if (items.length === 0) return null;
   return (
     <View style={styles.list} accessibilityLabel={t.home.suggestions}>
-      {items.map((item) => (
-        <Pressable
-          key={item.slug}
-          accessibilityRole="link"
-          onPress={() => router.push(`/product/${item.slug}`)}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <Text style={styles.title} numberOfLines={1}>
-            {localized(item.title, locale)}
-          </Text>
-          <Text style={styles.price}>
-            {formatMoney(Math.min(...item.offers.map((offer) => offer.priceMinor)), locale)}
-          </Text>
-        </Pressable>
-      ))}
+      {items.map((item) => {
+        const [choice] = purchasableOffers(item.offers)
+          .map(startingChoice)
+          .sort((a, b) => a.priceMinor - b.priceMinor);
+        if (!choice) return null;
+        return (
+          <Pressable
+            key={item.slug}
+            accessibilityRole="link"
+            onPress={() => router.push(`/product/${item.slug}`)}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <Text style={styles.title} numberOfLines={1}>
+              {localized(item.title, locale)}
+            </Text>
+            <Text style={styles.price}>
+              {formatMoney(choice.priceMinor, locale)}
+              {choice.size > 1 ? (
+                <Text style={styles.pack}>
+                  {'\n'}
+                  {packLabel(choice.size, locale)}
+                </Text>
+              ) : null}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -73,4 +86,5 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.soft },
   title: { flex: 1, fontSize: 15, color: colors.ink },
   price: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  pack: { fontSize: 12, fontWeight: '400', color: colors.muted },
 });

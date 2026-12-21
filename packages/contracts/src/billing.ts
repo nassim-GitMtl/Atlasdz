@@ -59,6 +59,14 @@ export const BillingSettingsSchema = z
   .strict();
 export type BillingSettings = z.infer<typeof BillingSettingsSchema>;
 
+/** Public plan prices only. Payment instructions and operational settings stay private. */
+export const PublicSellerPlansSchema = BillingSettingsSchema.pick({
+  commissionBps: true,
+  proCommissionBps: true,
+  proPriceMinor: true,
+  freeOfferLimit: true,
+});
+
 /** One month's bill: closed (stored, with a reference) or the month in progress (estimate). */
 /** One line of a bill (billing by days, 2026-12-10). Dates: end exclusive. */
 export const StatementLineSchema = z

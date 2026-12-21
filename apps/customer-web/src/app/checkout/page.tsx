@@ -9,7 +9,15 @@ import { getCoverage, getDestinations } from '@/lib/catalog-api';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
-import { lang, localizedHref, resolveLocale, text, type SearchParams } from '@/lib/i18n';
+import {
+  lang,
+  localizedHref,
+  resolveLocale,
+  text,
+  withPack,
+  withVariant,
+  type SearchParams,
+} from '@/lib/i18n';
 import { getDeliveryHistory, listAddresses, listOrders } from '@/lib/orders-api';
 import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
 import { preorderSpan } from '@/lib/preorder';
@@ -129,7 +137,13 @@ export default async function CheckoutPage({
             summary={{
               lines: lines.map((line) => ({
                 key: line.offerId,
-                name: line.product ? text(line.product.title, locale) : '',
+                name: line.product
+                  ? withPack(
+                      withVariant(text(line.product.title, locale), line.offer?.variantLabel),
+                      line.packSize,
+                      locale,
+                    )
+                  : '',
                 sellerName: line.offer?.seller.name ?? '',
                 quantity: line.quantity,
                 lineMinor: line.lineSubtotalMinor ?? 0,

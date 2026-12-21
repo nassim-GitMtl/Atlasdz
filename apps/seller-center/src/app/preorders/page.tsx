@@ -15,6 +15,7 @@ import {
   localeFrom,
   localized,
   money,
+  withPack,
   withVariant,
   type SearchParams,
 } from '@/lib/i18n';
@@ -135,7 +136,12 @@ export default async function Preorders({
             <ul className="preorder-items">
               {order.snapshot.items.map((item) => (
                 <li key={item.offerId}>
-                  {withVariant(localized(item.title, locale), item.variantLabel)} × {item.quantity}
+                  {withPack(
+                    withVariant(localized(item.title, locale), item.variantLabel),
+                    item.packSize,
+                    locale,
+                  )}{' '}
+                  × {item.quantity}
                 </li>
               ))}
             </ul>

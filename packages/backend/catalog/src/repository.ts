@@ -74,7 +74,15 @@ export interface CatalogWriteContext {
 
 /** A promotion counts from its start until (excluding) its end, in database time. */
 export const PROMO_ACTIVE = (alias: string) =>
-  `(${alias}.promo_price_minor IS NOT NULL AND now() >= ${alias}.promo_starts_at AND now() < ${alias}.promo_ends_at)`;
+  `(${alias}.sells_unit AND ${alias}.promo_price_minor IS NOT NULL AND now() >= ${alias}.promo_starts_at AND now() < ${alias}.promo_ends_at)`;
+const STARTING_PRICE = (alias: string) => {
+  const minimum = (available: boolean) => `LEAST(
+    CASE WHEN ${alias}.sells_unit ${available ? `AND ${alias}.available_quantity > 0` : ''}
+      THEN CASE WHEN ${PROMO_ACTIVE(alias)} THEN ${alias}.promo_price_minor ELSE ${alias}.price_minor END END,
+    (SELECT min((pk->>'priceMinor')::bigint) FROM jsonb_array_elements(${alias}.packs) pk
+      ${available ? `WHERE (pk->>'size')::int <= ${alias}.available_quantity` : ''}))`;
+  return `COALESCE(${minimum(true)}, ${minimum(false)})`;
+};
 const utcIso = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -145,16 +153,13 @@ const NEAR = (product: string, commune: string, near: string) => `
       WHEN 'FREE_SHIPPING' THEN EXISTS (SELECT 1 FROM sellers.free_shipping fs
         WHERE fs.seller_id = nro.seller_id AND fs.enabled
           AND (cardinality(fs.wilaya_ids) = 0 OR home.wilaya_id = ANY(fs.wilaya_ids))
-          AND fs.min_subtotal_minor <= CASE WHEN nro.promo_price_minor IS NOT NULL
-              AND (nro.promo_starts_at IS NULL OR nro.promo_starts_at <= now())
-              AND (nro.promo_ends_at IS NULL OR nro.promo_ends_at > now())
-            THEN nro.promo_price_minor ELSE nro.price_minor END)
+          AND fs.min_subtotal_minor <= ${STARTING_PRICE('nro')})
       WHEN 'LOCAL_SHOPS' THEN EXISTS (SELECT 1 FROM locations.communes pc
         WHERE pc.id = nrs.pickup_commune_id AND pc.wilaya_id = home.wilaya_id)
       ELSE false END`;
 
 /** Public products with their offers: lists carry the best 50, the product page all of them. */
-const publicProducts = (offerLimit = 50) => `
+const publicProducts = (offerLimit = 50, similarParameter?: string) => `
   FROM catalog.products p
   JOIN catalog.categories c ON c.id = p.category_id
   JOIN LATERAL (
@@ -169,6 +174,10 @@ const publicProducts = (offerLimit = 50) => `
       'regularPriceMinor', CASE WHEN o.promo_active THEN o.price_minor END,
       'promotionEndsAt', CASE WHEN o.promo_active THEN ${utcIso('o.promo_ends_at')} END,
       'variantId', o.variant_id, 'variantLabel', o.variant_label,
+      -- Packs (owner, 2026-12-21), smallest first.
+      'packs', CASE WHEN jsonb_array_length(o.packs) > 0 THEN (SELECT jsonb_agg(pk ORDER BY (pk->>'size')::int)
+        FROM jsonb_array_elements(o.packs) pk) END,
+      'sellsUnit', CASE WHEN NOT o.sells_unit THEN false END,
       -- The shop's best automatic discount, shown on its products (owner, 2026-12-11).
       'autoDiscount', (SELECT jsonb_build_object('percentOff', ac.percent_off,
           'minSubtotalMinor', ac.min_subtotal_minor,
@@ -182,10 +191,11 @@ const publicProducts = (offerLimit = 50) => `
       'freeShipping', (SELECT jsonb_build_object('minSubtotalMinor', fs.min_subtotal_minor, 'modes', fs.modes,
           'someWilayas', cardinality(fs.wilaya_ids) > 0)
         FROM sellers.free_shipping fs WHERE fs.seller_id = o.seller_id AND fs.enabled)
-    ) ORDER BY o.effective_price, o.id) AS items,
-      min(o.effective_price) AS best_price,
+    ) ORDER BY o.starting_price, o.id) AS items,
+      COALESCE(min(o.starting_price) FILTER (WHERE o.available_quantity >= o.minimum_size),
+        min(o.starting_price)) AS best_price,
       min(o.handling_days) AS fastest_days,
-      bool_or(o.available_quantity > 0) AS in_stock,
+      bool_or(o.available_quantity >= o.minimum_size) AS in_stock,
       -- A flash sale (owner, 2026-12-18): a running promotion in stock ending within 48 hours.
       min(o.promo_ends_at) FILTER (WHERE o.promo_active AND o.available_quantity > 0
         AND o.promo_ends_at <= now() + interval '48 hours') AS flash_ends
@@ -195,7 +205,10 @@ const publicProducts = (offerLimit = 50) => `
         ${VERIFIED_AT('s')} AS seller_verified_at,
         ${PROMO_ACTIVE('offer')} AS promo_active,
         CASE WHEN ${PROMO_ACTIVE('offer')} THEN offer.promo_price_minor ELSE offer.price_minor END
-          AS effective_price
+          AS effective_price,
+        ${STARTING_PRICE('offer')} AS starting_price,
+        CASE WHEN offer.sells_unit THEN 1 ELSE
+          (SELECT min((pk->>'size')::int) FROM jsonb_array_elements(offer.packs) pk) END AS minimum_size
       FROM offers.offers offer
       JOIN sellers.sellers s ON s.id = offer.seller_id
       JOIN catalog.product_variants pv ON pv.id = offer.variant_id
@@ -203,7 +216,7 @@ const publicProducts = (offerLimit = 50) => `
         -- A seller on holiday (migration 000039) is hidden until it ends.
         AND (s.holiday_until IS NULL OR s.holiday_until <= now()) AND NOT s.billing_paused
         AND ($3::text IS NULL OR s.slug = $3)
-      ORDER BY effective_price, offer.id LIMIT ${offerLimit}
+      ORDER BY starting_price, offer.id LIMIT ${offerLimit}
     ) o
   ) public_offers ON public_offers.items IS NOT NULL
   WHERE p.status = 'ACTIVE' AND p.moderation_status = 'APPROVED'
@@ -211,7 +224,15 @@ const publicProducts = (offerLimit = 50) => `
     AND ($1::text IS NULL OR p.slug ILIKE $1
       OR ${MATCHES('p.title_fr')} OR ${MATCHES('p.title_ar')} OR ${MATCHES('p.title_en')}
       OR ${MATCHES('p.description_fr')} OR ${MATCHES('p.description_ar')} OR ${MATCHES('p.description_en')}
-      OR ${MATCHES('c.title_fr')} OR ${MATCHES('c.title_ar')} OR ${MATCHES('c.title_en')})
+      OR ${MATCHES('c.title_fr')} OR ${MATCHES('c.title_ar')} OR ${MATCHES('c.title_en')}
+      ${
+        similarParameter
+          ? `OR EXISTS (SELECT 1 FROM unnest(${similarParameter}::text[]) pattern
+        WHERE catalog.search_text(p.title_fr) LIKE catalog.search_text(pattern)
+           OR catalog.search_text(p.title_ar) LIKE catalog.search_text(pattern)
+           OR catalog.search_text(p.title_en) LIKE catalog.search_text(pattern))`
+          : ''
+      })
     AND ($2::text IS NULL OR c.slug = $2)
 `;
 
@@ -224,7 +245,9 @@ const OFFER_COLUMNS = `id, seller_id AS "sellerId", product_id AS "productId",
   CASE WHEN promo_price_minor IS NULL THEN NULL ELSE jsonb_build_object('priceMinor', promo_price_minor,
     'startsAt', ${utcIso('promo_starts_at')}, 'endsAt', ${utcIso('promo_ends_at')}) END AS promotion,
   CASE WHEN preorder THEN jsonb_build_object('minDays', preorder_min_days, 'maxDays', preorder_max_days, 'origin', preorder_origin)
-      || CASE WHEN preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', preorder_deposit_percent) END ELSE NULL END AS preorder`;
+      || CASE WHEN preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', preorder_deposit_percent) END ELSE NULL END AS preorder,
+  (SELECT COALESCE(jsonb_agg(pk ORDER BY (pk->>'size')::int), '[]'::jsonb)
+    FROM jsonb_array_elements(packs) pk) AS packs, sells_unit AS "sellsUnit"`;
 
 /** Column values for a promotion (all null without one); it must stay below the price. */
 const promotionColumns = (
@@ -243,6 +266,16 @@ const preorderColumns = (
   preorder
     ? [true, preorder.minDays, preorder.maxDays, preorder.origin]
     : [false, null, null, null];
+
+/** An offer's packs (sorted) and whether it sells single pieces; it must sell something. */
+const packColumns = (
+  packs: readonly { size: number; priceMinor: number }[],
+  sellsUnit: boolean,
+): [string, boolean] => {
+  if (!sellsUnit && packs.length === 0) throw new CatalogWriteError('OFFER_INVALID');
+  const sorted = [...packs].sort((a, b) => a.size - b.size);
+  return [JSON.stringify(sorted.map(({ size, priceMinor }) => ({ size, priceMinor }))), sellsUnit];
+};
 
 /** Public URL of a stored photo row (aliased `pm`). */
 const MEDIA_URL = `'/media/' || pm.id || '.' || CASE pm.content_type
@@ -380,6 +413,22 @@ async function recordSubmission(
 
 export function escapeCatalogSearch(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/** Bounded, single-term typo fallback. Never interprets user-provided SQL wildcards. */
+export function similarTitlePatterns(query: string | undefined): string[] {
+  const word = query?.normalize('NFKC').replace(/\p{M}/gu, '').toLowerCase() ?? '';
+  if (!/^[\p{L}][\p{L}\p{N}]{3,23}$/u.test(word)) return [];
+  const patterns = new Set<string>();
+  for (let i = 0; i < word.length; i += 1) {
+    patterns.add(`%${word.slice(0, i)}${word.slice(i + 1)}%`); // Extra letter.
+    patterns.add(`%${word.slice(0, i)}_${word.slice(i + 1)}%`); // Wrong letter.
+    patterns.add(`%${word.slice(0, i)}_${word.slice(i)}%`); // Missing letter.
+    if (i + 1 < word.length)
+      patterns.add(`%${word.slice(0, i)}${word[i + 1]}${word[i]}${word.slice(i + 2)}%`);
+  }
+  patterns.add(`%${word}_%`);
+  return [...patterns];
 }
 
 async function transaction<T>(
@@ -1215,7 +1264,10 @@ export class PostgresCatalogRepository {
    * One page of the public catalogue, sorted and filtered in the database (so sorting covers
    * every product, not just the first page), with the total number of matches.
    */
-  public async listProducts(input: ListProductsInput = {}): Promise<CatalogProductList> {
+  public async listProducts(
+    input: ListProductsInput = {},
+    similar = false,
+  ): Promise<CatalogProductList> {
     const parsed = ListProductsInputSchema.parse(input);
     const pageSize = parsed.limit ?? 24;
     const page = parsed.page ?? 1;
@@ -1245,7 +1297,7 @@ export class PostgresCatalogRepository {
       AND ($12::boolean IS NOT TRUE OR ${LIVE_OFFER(`${VERIFIED_AT('fs')} IS NOT NULL`)})
       AND ($13::boolean IS NOT TRUE OR ${LIVE_OFFER(`EXISTS (SELECT 1 FROM sellers.free_shipping fsh
         WHERE fsh.seller_id = fo.seller_id AND fsh.enabled
-          AND fsh.min_subtotal_minor <= CASE WHEN ${PROMO_ACTIVE('fo')} THEN fo.promo_price_minor ELSE fo.price_minor END
+          AND fsh.min_subtotal_minor <= ${STARTING_PRICE('fo')}
           AND (cardinality(fsh.wilaya_ids) = 0 OR (SELECT wilaya_id FROM locations.communes WHERE id = $7::uuid) = ANY(fsh.wilaya_ids)))`)})
       AND ($14::boolean IS NOT TRUE OR ${LIVE_OFFER(`EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates sdr
         WHERE sdr.seller_id = fo.seller_id AND sdr.enabled AND sdr.stop_desk_fee_minor IS NOT NULL
@@ -1272,26 +1324,30 @@ export class PostgresCatalogRepository {
       parsed.stopDesk ?? null,
       parsed.minRating ?? null,
       parsed.brands?.map((brand) => brand.toLowerCase()) ?? null,
+      ...(similar ? [similarTitlePatterns(parsed.query)] : []),
     ];
+    const from = publicProducts(50, similar ? '$17' : undefined);
     const result = await this.pool.query<{ product: unknown; total: string }>(
       `
-      SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${publicProducts()} ${filter} ${byBrand}
-      ORDER BY ${order}, p.id LIMIT $17 OFFSET $18
+      SELECT ${PRODUCT_JSON}, count(*) OVER () AS total ${from} ${filter} ${byBrand}
+      ORDER BY ${order}, p.id LIMIT $${similar ? 18 : 17} OFFSET $${similar ? 19 : 18}
     `,
       [...values, pageSize, (page - 1) * pageSize],
     );
     let total = Number(result.rows[0]?.total ?? 0);
     if (result.rows.length === 0 && page > 1) {
       const counted = await this.pool.query<{ total: string }>(
-        `SELECT count(*) AS total ${publicProducts()} ${filter} ${byBrand}`,
+        `SELECT count(*) AS total ${from} ${filter} ${byBrand}`,
         values,
       );
       total = Number(counted.rows[0]?.total ?? 0);
     }
+    if (total === 0 && !similar && similarTitlePatterns(parsed.query).length > 0)
+      return this.listProducts(input, true);
     // The « Marque » filter's choices: brands of every match, the brand filter itself left out.
     const brands = await this.pool.query<{ name: string; count: string }>(
       `SELECT min(b.name) AS name, count(*) AS count
-       FROM (SELECT p.specs ${publicProducts()} ${filter} AND ($16::text[] IS NULL OR true)) x
+       FROM (SELECT p.specs ${from} ${filter} AND ($16::text[] IS NULL OR true)) x
        CROSS JOIN LATERAL (SELECT DISTINCT btrim(bsp->>'value') AS name FROM jsonb_array_elements(x.specs) bsp
          WHERE bsp->>'key' = 'brand' AND btrim(bsp->>'value') <> '') b
        GROUP BY lower(b.name) ORDER BY count(*) DESC, lower(b.name) LIMIT 30`,
@@ -1302,6 +1358,7 @@ export class PostgresCatalogRepository {
       total,
       page,
       pageSize,
+      ...(similar && total > 0 ? { similar: true } : {}),
       brands: brands.rows.map((row) => ({ name: row.name.slice(0, 80), count: Number(row.count) })),
     });
   }
@@ -1311,20 +1368,28 @@ export class PostgresCatalogRepository {
    * The shop's departments: every open real category (even before its first product, so the
    * menu stays complete), and demo categories only while they have products on sale.
    */
-  public async listCategories(): Promise<CatalogCategoryList> {
+  public async listCategories(query?: string, similar = false): Promise<CatalogCategoryList> {
+    const parsed = ListProductsInputSchema.parse({ query });
     const result = await this.pool.query<{ category: unknown }>(
       `SELECT jsonb_build_object('slug', k.slug,
          'title', jsonb_strip_nulls(jsonb_build_object('fr', k.title_fr, 'ar', k.title_ar, 'en', k.title_en)),
          'productCount', COALESCE(counted.products, 0)) AS category
        FROM catalog.categories k
-       LEFT JOIN (SELECT c.id, count(*) AS products ${publicProducts()} GROUP BY c.id) counted
+       LEFT JOIN (SELECT c.id, count(*) AS products ${publicProducts(50, similar ? '$4' : undefined)} GROUP BY c.id) counted
          ON counted.id = k.id
        WHERE counted.products > 0
-         OR (k.status = 'ACTIVE' AND k.moderation_status = 'APPROVED'
+         OR ($1::text IS NULL AND k.status = 'ACTIVE' AND k.moderation_status = 'APPROVED'
            AND k.restriction_class = 'STANDARD' AND NOT k.is_synthetic)
        ORDER BY k.slug`,
-      [null, null, null],
+      [
+        parsed.query ? `%${escapeCatalogSearch(parsed.query.normalize('NFKC'))}%` : null,
+        null,
+        null,
+        ...(similar ? [similarTitlePatterns(parsed.query)] : []),
+      ],
     );
+    if (result.rows.length === 0 && !similar && similarTitlePatterns(parsed.query).length > 0)
+      return this.listCategories(query, true);
     return CatalogCategoryListSchema.parse({ items: result.rows.map((row) => row.category) });
   }
 
@@ -1561,13 +1626,17 @@ export class PostgresCatalogRepository {
       // A refused offer is resubmitted by saving it, even unchanged.
       const resubmit = prior.status === 'REJECTED';
       const promotion = data.promotion === undefined ? (prior.promotion ?? null) : data.promotion;
+      const packs = data.packs ?? prior.packs ?? [];
+      const sellsUnit = data.sellsUnit ?? prior.sellsUnit ?? true;
       if (
         !resubmit &&
         JSON.stringify(prior.promotion ?? null) === JSON.stringify(promotion) &&
         prior.priceMinor === data.priceMinor &&
         prior.availableQuantity === data.availableQuantity &&
         prior.handlingDays === data.handlingDays &&
-        JSON.stringify(prior.preorder ?? null) === JSON.stringify(data.preorder ?? null)
+        JSON.stringify(prior.preorder ?? null) === JSON.stringify(data.preorder ?? null) &&
+        JSON.stringify(prior.packs ?? []) === packColumns(packs, sellsUnit)[0] &&
+        (prior.sellsUnit ?? true) === sellsUnit
       )
         return prior;
       // Leave room for every outstanding reservation to be released without exceeding the cap.
@@ -1589,7 +1658,7 @@ export class PostgresCatalogRepository {
              ELSE approved_by END,
            rejection_reason=NULL,
            promo_price_minor=$10,promo_starts_at=$11,promo_ends_at=$12,
-           preorder_deposit_percent=$15,
+           preorder_deposit_percent=$15, packs=$16::jsonb, sells_unit=$17,
            row_version=row_version+1 WHERE id=$1 AND seller_id=$2 RETURNING ${OFFER_COLUMNS}`,
         [
           offerId,
@@ -1602,6 +1671,7 @@ export class PostgresCatalogRepository {
           automatic ? 'APPROVED' : 'PENDING_REVIEW',
           context.actorUserId,
           data.preorder?.depositPercent ?? null,
+          ...packColumns(packs, sellsUnit),
         ],
       );
       const offer = SellerOfferSchema.parse(result.rows[0]);
@@ -1674,6 +1744,8 @@ export class PostgresCatalogRepository {
       ...promotionColumns(data.priceMinor, data.promotion),
       // The deposit asked on a pre-order (owner, 2026-12-20).
       data.preorder?.depositPercent ?? null,
+      // Packs (owner, 2026-12-21).
+      ...packColumns(data.packs ?? [], data.sellsUnit ?? true),
     ];
     // Selling a deleted product again revives its offer (past orders keep pointing at it) and
     // brings the product back into the shop's lists.
@@ -1682,9 +1754,9 @@ export class PostgresCatalogRepository {
           `UPDATE offers.offers SET price_minor=$4, available_quantity=$5, handling_days=$6,
              delivery_fee_minor=$7, preorder=$8, preorder_min_days=$9, preorder_max_days=$10,
              preorder_origin=$11, promo_price_minor=$12, promo_starts_at=$13, promo_ends_at=$14,
-             preorder_deposit_percent=$15,
+             preorder_deposit_percent=$15, packs=$16::jsonb, sells_unit=$17,
              status='PENDING_REVIEW', rejection_reason=NULL, row_version=row_version+1
-           WHERE id=$16 AND seller_id=$1 AND product_id=$2 AND variant_id=$3
+           WHERE id=$18 AND seller_id=$1 AND product_id=$2 AND variant_id=$3
            RETURNING ${OFFER_COLUMNS}`,
           [...values, deleted],
         )
@@ -1693,8 +1765,9 @@ export class PostgresCatalogRepository {
         INSERT INTO offers.offers (seller_id, product_id, variant_id, price_minor,
           available_quantity, handling_days, delivery_fee_minor,
           preorder, preorder_min_days, preorder_max_days, preorder_origin,
-          promo_price_minor, promo_starts_at, promo_ends_at, preorder_deposit_percent)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ${OFFER_COLUMNS}
+          promo_price_minor, promo_starts_at, promo_ends_at, preorder_deposit_percent,
+          packs, sells_unit)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17) RETURNING ${OFFER_COLUMNS}
       `,
           values,
         );

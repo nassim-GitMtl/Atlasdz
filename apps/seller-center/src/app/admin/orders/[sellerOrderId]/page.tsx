@@ -4,7 +4,15 @@ import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { AdminApiError, getAdminOrder } from '@/lib/admin';
 import { adminOrdersCopy, statusTone } from '@/lib/admin-orders-copy';
-import { href, localeFrom, localized, money, type SearchParams, withVariant } from '@/lib/i18n';
+import {
+  href,
+  localeFrom,
+  localized,
+  money,
+  type SearchParams,
+  withPack,
+  withVariant,
+} from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 import { accessToken } from '@/lib/session';
 
@@ -73,8 +81,12 @@ export default async function AdminOrder({
                     {order.snapshot.items.map((item, index) => (
                       <li key={`${item.offerId}-${index}`}>
                         <span>
-                          {withVariant(localized(item.title, locale), item.variantLabel)} ×{' '}
-                          {item.quantity}
+                          {withPack(
+                            withVariant(localized(item.title, locale), item.variantLabel),
+                            item.packSize,
+                            locale,
+                          )}{' '}
+                          × {item.quantity}
                         </span>
                         <bdi>{money(item.unitPriceMinor * item.quantity, locale)}</bdi>
                       </li>

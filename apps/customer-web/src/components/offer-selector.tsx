@@ -11,11 +11,20 @@ import { ShopWhatsapp } from './shop-whatsapp';
 
 import { VARIANT_KIND_LABELS, type CatalogProduct } from '@atlas/contracts';
 
-import { compareOffers, formatMoney, offerTotal } from '@/lib/catalog-view';
+import { compareOffers, formatMoney } from '@/lib/catalog-view';
 import { copy, lang, localizedHref, type Locale } from '@/lib/i18n';
 import { AddCartForm } from './cart-forms';
 import { preorderCopy, preorderText } from '@/lib/preorder';
 import { stockLabel } from '@/lib/stock';
+import {
+  offerAvailable,
+  packChoices,
+  packLabel,
+  perPieceMinor,
+  perPieceSuffix,
+  pieceLabel,
+  startingChoice,
+} from '@/lib/packs';
 
 type Offer = CatalogProduct['offers'][number];
 
@@ -51,17 +60,24 @@ export function OfferSelector({
   const firstVariant =
     variants.find((variant) => variant.id === initialVariantId) ??
     variants.find((variant) =>
-      all.some((offer) => offer.variantId === variant.id && offer.availableQuantity > 0),
+      all.some((offer) => offer.variantId === variant.id && offerAvailable(offer)),
     ) ??
     variants[0];
   const [variantId, setVariantId] = useState(firstVariant?.id ?? '');
   const ordered = hasOptions ? all.filter((offer) => offer.variantId === variantId) : all;
-  const initial = ordered.find((offer) => offer.availableQuantity > 0) ?? ordered[0];
+  const initial = ordered.find(offerAvailable) ?? ordered[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? '');
   const selected = ordered.find((offer) => offer.id === selectedId) ?? initial;
+  // Single piece or a pack (owner, 2026-12-21): kept per offer, single pieces first.
+  const [packs, setPacks] = useState<Record<string, number>>({});
+  const choices = selected ? packChoices(selected) : [];
+  const choice =
+    choices.find((option) => option.size === (selected && packs[selected.id])) ?? choices[0];
+  const packSize = choice?.size ?? 1;
+  const itemPrice = choice?.priceMinor ?? selected?.priceMinor ?? 0;
   const t = copy[locale];
   const inStock = (id: string) =>
-    all.some((offer) => offer.variantId === id && offer.availableQuantity > 0);
+    all.some((offer) => offer.variantId === id && offerAvailable(offer));
 
   const picker = hasOptions ? (
     <fieldset className="variant-picker">
@@ -90,7 +106,7 @@ export function OfferSelector({
               onChange={() => {
                 setVariantId(variant.id);
                 const best = all.find(
-                  (offer) => offer.variantId === variant.id && offer.availableQuantity > 0,
+                  (offer) => offer.variantId === variant.id && offerAvailable(offer),
                 );
                 setSelectedId(best?.id ?? '');
               }}
@@ -138,7 +154,8 @@ export function OfferSelector({
       <div className="offer-list">
         {ordered.map((offer) => {
           const active = offer.id === selected.id;
-          const available = offer.availableQuantity > 0;
+          const available = offerAvailable(offer);
+          const starting = active && choice ? choice : startingChoice(offer);
           return (
             <label
               className={`offer-row ${active ? 'is-selected' : ''} ${available ? '' : 'is-disabled'}`}
@@ -188,20 +205,58 @@ export function OfferSelector({
               </span>
               <span className="offer-price-block">
                 <strong className="offer-price" dir="ltr">
-                  {formatMoney(offer.priceMinor, locale)}
+                  {formatMoney(starting.priceMinor, locale)}
                 </strong>
-                <PromoPrice
-                  priceMinor={offer.priceMinor}
-                  regularPriceMinor={offer.regularPriceMinor}
-                  endsAt={offer.promotionEndsAt}
-                  locale={locale}
-                />
+                {starting.size > 1 && <small>{packLabel(starting.size, locale)}</small>}
+                {starting.size === 1 && (
+                  <PromoPrice
+                    priceMinor={offer.priceMinor}
+                    regularPriceMinor={offer.regularPriceMinor}
+                    endsAt={offer.promotionEndsAt}
+                    locale={locale}
+                  />
+                )}
               </span>
               <span className="sr-only">{active ? t.selectedOffer : t.chooseOffer}</span>
             </label>
           );
         })}
       </div>
+      {choices.length > 1 || packSize > 1 ? (
+        <fieldset className="pack-picker">
+          <legend>
+            {lang(locale, 'À l’unité ou en pack', 'بالقطعة أو بالحزمة', 'Single or pack')}
+          </legend>
+          {choices.map((option) => (
+            <label
+              key={option.size}
+              className={`pack-option ${option.size === packSize ? 'is-selected' : ''}`}
+            >
+              <input
+                type="radio"
+                name="pack"
+                value={option.size}
+                checked={option.size === packSize}
+                disabled={option.size > selected.availableQuantity}
+                onChange={() => setPacks((all) => ({ ...all, [selected.id]: option.size }))}
+              />
+              <span>
+                <strong>
+                  {option.size === 1 ? pieceLabel(locale) : packLabel(option.size, locale)}
+                </strong>
+                {option.size > 1 ? (
+                  <small dir="ltr">
+                    {option.priceMinor % option.size !== 0 ? '≈ ' : ''}
+                    {formatMoney(perPieceMinor(option.priceMinor, option.size), locale)}{' '}
+                    {perPieceSuffix(locale)}
+                  </small>
+                ) : null}
+              </span>
+              <b dir="ltr">{formatMoney(option.priceMinor, locale)}</b>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <aside className="selected-offer" aria-live="polite">
         <div>
           <span>{t.selectedOffer}</span>
@@ -209,12 +264,12 @@ export function OfferSelector({
         </div>
         <div>
           <span>{t.offerTotal}</span>
-          <strong dir="ltr">{formatMoney(offerTotal(selected), locale)}</strong>
+          <strong dir="ltr">{formatMoney(itemPrice, locale)}</strong>
         </div>
         {selected.autoDiscount && (
           <AutoDiscountNote
             discount={selected.autoDiscount}
-            priceMinor={selected.priceMinor}
+            priceMinor={itemPrice}
             sellerName={selected.seller.name}
             locale={locale}
           />
@@ -228,17 +283,21 @@ export function OfferSelector({
         )}
         {/* The main action sits with the price; the shop is a secondary link. */}
         <AddCartForm
-          key={selected.id}
+          key={`${selected.id}:${packSize}`}
           offerId={selected.id}
           productSlug={productSlug}
           preorder={Boolean(selected.preorder)}
           locale={locale}
-          disabled={selected.availableQuantity === 0}
-          maxQuantity={selected.preorder ? 99 : Math.min(99, selected.availableQuantity)}
+          disabled={selected.availableQuantity < packSize}
+          maxQuantity={
+            selected.preorder ? 99 : Math.min(99, Math.floor(selected.availableQuantity / packSize))
+          }
+          packSize={packSize}
+          phoneBar
           item={{
-            name: productName,
+            name: packSize > 1 ? `${productName} — ${packLabel(packSize, locale)}` : productName,
             imageUrl,
-            priceMinor: selected.priceMinor,
+            priceMinor: itemPrice,
             sellerName: selected.seller.name,
           }}
         />

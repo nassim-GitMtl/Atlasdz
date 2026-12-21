@@ -5,7 +5,6 @@ import { StockAlert } from '@/components/stock-alert';
 import { RememberViewed } from '@/components/recently-viewed';
 import { ShareButton } from '@/components/share-button';
 import { customerToken } from '@/lib/cart-api';
-import { PhoneBuyBar } from '@/components/cart-forms';
 import { stockAlertWaiting } from '@/lib/stock-alerts-api';
 import { notFound } from 'next/navigation';
 import { PRODUCT_SPEC_LABELS, type CatalogProduct } from '@atlas/contracts';
@@ -35,6 +34,7 @@ import { ReportProduct } from '@/components/report-product';
 import { localizedHref, resolveLocale, text, type SearchParams, lang } from '@/lib/i18n';
 import { productShareLine, shareImage, shareLocale, sharePath } from '@/lib/share-meta';
 import { formatMoney } from '@/lib/catalog-view';
+import { offerAvailable, purchasableOffers, startingChoice } from '@/lib/packs';
 
 export async function generateMetadata({
   params,
@@ -54,11 +54,11 @@ export async function generateMetadata({
   const title = text(product.title, locale);
   const description = text(product.description, locale).slice(0, 180);
   // The preview states the lowest current price, who sells it and cash on delivery.
-  const lowest = product.offers.reduce((best, offer) =>
-    offer.priceMinor < best.priceMinor ? offer : best,
+  const lowest = Math.min(
+    ...purchasableOffers(product.offers).map((offer) => startingChoice(offer).priceMinor),
   );
   const sellers = [...new Set(product.offers.map((offer) => offer.seller.name))];
-  const line = productShareLine(locale, formatMoney(lowest.priceMinor, locale), sellers);
+  const line = productShareLine(locale, formatMoney(lowest, locale), sellers);
   const image = shareImage(product.imageUrl);
   const url = sharePath(`/product/${slug}`, locale);
   return {
@@ -83,7 +83,7 @@ export async function generateMetadata({
     },
     twitter: { card: 'summary_large_image', title, description: line, images: [image.url] },
     other: {
-      'product:price:amount': (lowest.priceMinor / 100).toFixed(2),
+      'product:price:amount': (lowest / 100).toFixed(2),
       'product:price:currency': 'DZD',
     },
   };
@@ -147,7 +147,7 @@ export default async function ProductPage({
   // Signed-in clients add the product to one of their lists (owner, 2026-12-18).
   const lists = viewerToken ? await listWishlists(viewerToken).catch(() => null) : null;
   // Sold out at every seller: offer the back-in-stock alert instead of a dead end.
-  const soldOut = product.offers.every((offer) => offer.availableQuantity === 0);
+  const soldOut = !product.offers.some(offerAvailable);
   const token = soldOut ? ((await customerToken()) ?? null) : null;
   const waiting = token ? ((await stockAlertWaiting(token, slug)) ?? false) : false;
   const facts = factCopy[locale];
@@ -157,7 +157,9 @@ export default async function ProductPage({
   const model = product.specs?.find((spec) => spec.key === 'model')?.value;
   const shop = product.offers[0]?.seller;
   // The bar on phones buys the cheapest offer (canvas 2b).
-  const cheapest = [...product.offers].sort((x, y) => x.priceMinor - y.priceMinor)[0];
+  const cheapest = [...purchasableOffers(product.offers)].sort(
+    (x, y) => startingChoice(x).priceMinor - startingChoice(y).priceMinor,
+  )[0];
   const structured = productJsonLd(
     product,
     reviews?.summary ?? null,
@@ -167,7 +169,11 @@ export default async function ProductPage({
   return (
     <SiteChrome locale={locale} pathname={`/product/${slug}`} searchParams={query}>
       {cheapest && (
-        <TrackEvent event="ViewContent" id={product.id} valueMinor={cheapest.priceMinor} />
+        <TrackEvent
+          event="ViewContent"
+          id={product.id}
+          valueMinor={startingChoice(cheapest).priceMinor}
+        />
       )}
       <script
         type="application/ld+json"
@@ -325,7 +331,11 @@ export default async function ProductPage({
                   product.offers.map((o) => [
                     o.seller.id,
                     // The price lets the free shipping « dès X DA » show for one item.
-                    { id: o.seller.id, name: o.seller.name, priceMinor: o.priceMinor },
+                    {
+                      id: o.seller.id,
+                      name: o.seller.name,
+                      priceMinor: startingChoice(o).priceMinor,
+                    },
                   ]),
                 ).values(),
               ]}
@@ -364,19 +374,6 @@ export default async function ProductPage({
             </p>
           </div>
         </section>
-        {/* Phones (canvas 2b): « Ajouter au panier » and « Acheter » stay at hand. */}
-        {cheapest && !soldOut && (
-          <PhoneBuyBar
-            offerId={cheapest.id}
-            productSlug={product.slug}
-            price={formatMoney(
-              Math.min(...product.offers.map((offer) => offer.priceMinor)),
-              locale,
-            )}
-            locale={locale}
-            pickOption={(product.variants ?? []).length > 0}
-          />
-        )}
         <div className="product-lower product-lower--r3">
           {reviews && <ReviewsSection page={reviews} locale={locale} />}
           {questions && (

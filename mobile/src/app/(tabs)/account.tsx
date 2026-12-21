@@ -336,6 +336,13 @@ export default function AccountScreen() {
       </Card>
       <Card>
         <Text style={text.heading}>{t.account.legal}</Text>
+        {!signedIn && (
+          <ListRow
+            icon="help-circle-outline"
+            label={t.account.help}
+            onPress={() => open('/support')}
+          />
+        )}
         <ListRow
           icon="document-text-outline"
           label={t.account.notice}

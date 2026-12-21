@@ -8,6 +8,7 @@ import type { Logger } from 'pino';
 import { CustomerInbox } from './inbox.js';
 import type { MarketplaceNotifier } from './marketplace-notifier.js';
 import type { PushNotifier } from './push.js';
+import { deliverNotificationChannels, type NotificationChannels } from './delivery-channels.js';
 
 /** What the dispatcher reads to build order emails (the order repository). */
 export interface DispatcherOrders {
@@ -16,7 +17,7 @@ export interface DispatcherOrders {
 }
 
 /** Sellers get one reminder when an order still waits after this long. */
-export const REMINDER_AFTER_HOURS = 6;
+export const REMINDER_AFTER_HOURS = 2;
 /** Clients are reminded of a cart that waited this long (owner, 2026-12-18). */
 export const CART_REMINDER_AFTER_HOURS = 24;
 
@@ -25,8 +26,8 @@ export const CART_REMINDER_AFTER_HOURS = 24;
  * Live order events become emails: new order (seller, and the buyer's confirmation), status
  * changes (buyer), buyer cancellation (seller), expiry (buyer); staff offer decisions (seller). A failed send is retried with
  * backoff, then parked as FAILED (counted on the staff dashboard and by the VPS monitor).
- * Phone notifications (new order for the seller, status changes for the buyer) follow the emails
- * when push is configured; they come last and never fail the event, so a retry never repeats them.
+ * Channels run independently. Durable progress prevents a successful channel being repeated
+ * just because another provider failed. Push retains its best-effort provider handling.
  */
 export class OutboxDispatcher {
   private readonly queue: PostgresOutboxQueue;
@@ -47,9 +48,26 @@ export class OutboxDispatcher {
     this.inbox = new CustomerInbox(pool, logger);
     this.queue = new PostgresOutboxQueue(pool, 'atlas-api-dispatcher', {
       maxAttempts: 8,
-      leaseMs: 30_000,
+      leaseMs: 120_000,
       baseDelayMs: 5_000,
       maxDelayMs: 600_000,
+    });
+  }
+
+  private async deliver(claim: OutboxClaim, channels: NotificationChannels): Promise<void> {
+    const found = await this.pool.query<{ progress: Record<string, boolean> }>(
+      `SELECT notification_progress AS progress FROM platform.outbox_events WHERE event_id = $1`,
+      [claim.eventId],
+    );
+    await deliverNotificationChannels(channels, found.rows[0]?.progress ?? {}, async (channel) => {
+      const saved = await this.pool.query(
+        `UPDATE platform.outbox_events
+         SET notification_progress = notification_progress || jsonb_build_object($3::text, true)
+         WHERE event_id = $1 AND locked_by = $2 AND delivery_state = 'PENDING'
+           AND locked_until > clock_timestamp()`,
+        [claim.eventId, claim.leaseToken, channel],
+      );
+      if (saved.rowCount !== 1) throw new Error('NOTIFICATION_LEASE_LOST');
     });
   }
 
@@ -204,97 +222,113 @@ export class OutboxDispatcher {
       return;
     }
     if (claim.eventType === 'offer.updated') return;
-    // WhatsApp updates (customers who agreed): each simple step and each shop message.
-    await this.whatsappNotice(claim);
-    // A message in an order conversation: the other side's phones (owner, 2026-12-21).
+    // Order conversations do not carry the order data class; recipients enforce consent.
     if (claim.eventType === 'support.case_changed') {
-      const { caseId } = claim.data;
-      if (typeof caseId === 'string' && claim.actorType)
-        await this.push?.orderMessage(caseId, Number(claim.aggregateVersion), claim.actorType);
+      await this.deliver(claim, {
+        whatsapp: () => this.whatsappMessage(claim),
+        push: async () => {
+          const { caseId } = claim.data;
+          if (typeof caseId === 'string' && claim.actorType)
+            await this.push?.orderMessage(caseId, Number(claim.aggregateVersion), claim.actorType);
+        },
+      });
       return;
     }
     const { sellerOrderId, sellerId, orderId, status, dataClass } = claim.data;
-    if (
-      (this.notifier === null && this.push === null) ||
-      dataClass !== 'live' ||
-      typeof sellerOrderId !== 'string' ||
-      typeof sellerId !== 'string'
-    )
+    if (dataClass !== 'live' || typeof sellerOrderId !== 'string' || typeof sellerId !== 'string')
       return;
     if (claim.eventType === 'seller_order.routed') {
       const sellerOrder = await this.orders.getSellerOrder(sellerId, sellerOrderId);
-      if (sellerOrder) await this.notifier?.newSellerOrder(sellerOrder);
-      // The buyer's confirmation lists every seller: sent once, with the order's first part.
-      const first = await this.pool.query<{ customer_id: string; first: boolean }>(
-        `SELECT o.customer_id,
-           (SELECT min(s2.id::text) FROM commerce.seller_orders s2 WHERE s2.order_id = so.order_id)
-             = so.id::text AS first
-         FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
-         WHERE so.id = $1`,
-        [sellerOrderId],
-      );
-      const row = first.rows[0];
-      if (row?.first && typeof orderId === 'string') {
-        const order = await this.orders.getCustomerOrder(row.customer_id, orderId);
-        if (order) await this.notifier?.customerOrderPlaced(order, row.customer_id);
-      }
-      // Last, once every email of this event went out: a retry never repeats the push.
-      if (sellerOrder) await this.push?.newSellerOrder(sellerOrder);
+      if (!sellerOrder) return;
+      // Buyer confirmation remains useful after acceptance; sellers no longer need a new-order alert.
+      const awaitingSeller = sellerOrder.status === 'AWAITING_SELLER';
+      await this.deliver(claim, {
+        sellerEmail: async () => {
+          if (awaitingSeller) await this.notifier?.newSellerOrder(sellerOrder);
+        },
+        customerEmail: async () => {
+          // The buyer's confirmation lists every seller, once with the order's first part.
+          const first = await this.pool.query<{ customer_id: string; first: boolean }>(
+            `SELECT o.customer_id,
+               (SELECT min(s2.id::text) FROM commerce.seller_orders s2 WHERE s2.order_id = so.order_id)
+                 = so.id::text AS first
+             FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
+             WHERE so.id = $1`,
+            [sellerOrderId],
+          );
+          const row = first.rows[0];
+          if (row?.first && typeof orderId === 'string') {
+            const order = await this.orders.getCustomerOrder(row.customer_id, orderId);
+            if (order) await this.notifier?.customerOrderPlaced(order, row.customer_id);
+          }
+        },
+        sellerPush: async () => {
+          if (awaitingSeller) await this.push?.newSellerOrder(sellerOrder);
+        },
+        sellerWhatsApp: async () => {
+          await this.whatsapp?.newShopOrder(sellerOrderId);
+        },
+        customerWhatsApp: async () => {
+          if (awaitingSeller) await this.whatsapp?.orderStep(sellerOrderId, 'AWAITING_SELLER');
+        },
+      });
       return;
     }
-    // A pre-order bought, then arrived in Algeria (owner, 2026-12-20).
     if (claim.eventType === 'seller_order.import_stage') {
       const { stage } = claim.data;
       const preorder = await this.orders.getSellerOrder(sellerId, sellerOrderId);
       if (!preorder || typeof stage !== 'string') return;
-      await this.notifier?.customerOrderStatus(preorder, stage);
-      await this.push?.customerOrderStatus(sellerOrderId, stage);
+      await this.deliver(claim, {
+        customerEmail: async () => {
+          await this.notifier?.customerOrderStatus(preorder, stage);
+        },
+        customerPush: async () => {
+          await this.push?.customerOrderStatus(sellerOrderId, stage);
+        },
+      });
       return;
     }
     if (claim.eventType !== 'seller_order.progressed' && claim.eventType !== 'seller_order.closed')
       return;
-    if (status === 'EXPIRED') {
-      await this.notifier?.sellerOrderExpired(sellerOrderId);
-      await this.push?.customerOrderStatus(sellerOrderId, 'EXPIRED');
-      return;
-    }
+    if (typeof status !== 'string') return;
     const sellerOrder = await this.orders.getSellerOrder(sellerId, sellerOrderId);
     if (!sellerOrder) return;
-    if (status === 'CANCELLED') await this.notifier?.sellerOrderCancelled(sellerOrder);
-    else if (typeof status === 'string') {
-      await this.notifier?.customerOrderStatus(sellerOrder, status);
-      await this.push?.customerOrderStatus(sellerOrderId, status);
-    }
+    await this.deliver(claim, {
+      email: async () => {
+        if (status === 'EXPIRED') await this.notifier?.sellerOrderExpired(sellerOrderId);
+        else if (status === 'CANCELLED') await this.notifier?.sellerOrderCancelled(sellerOrder);
+        else await this.notifier?.customerOrderStatus(sellerOrder, status);
+      },
+      push: async () => {
+        if (status !== 'CANCELLED') await this.push?.customerOrderStatus(sellerOrderId, status);
+      },
+      whatsapp: async () => {
+        await this.whatsapp?.orderStep(sellerOrderId, status);
+      },
+    });
   }
 
-  private async whatsappNotice(claim: OutboxClaim): Promise<void> {
-    if (!this.whatsapp) return;
-    const { sellerOrderId, status } = claim.data;
-    if (typeof sellerOrderId !== 'string') return;
-    if (claim.eventType === 'seller_order.routed') {
-      await this.whatsapp.newShopOrder(sellerOrderId);
-      await this.whatsapp.orderStep(sellerOrderId, 'AWAITING_SELLER');
-    } else if (
-      (claim.eventType === 'seller_order.progressed' ||
-        claim.eventType === 'seller_order.closed') &&
-      typeof status === 'string'
-    )
-      await this.whatsapp.orderStep(sellerOrderId, status);
-    else if (claim.eventType === 'support.case_changed' && claim.actorType === 'seller_user') {
-      // The message this event is about (by its version), not the thread's latest one.
-      const message = await this.pool.query<{ version: number; body: string }>(
-        `SELECT version, body FROM commerce.support_messages
-         WHERE case_id = $1 AND version = $2 AND actor_type = 'seller_user'`,
-        [claim.data['caseId'], Number(claim.aggregateVersion)],
-      );
-      const row = message.rows[0];
-      if (row) await this.whatsapp.shopMessage(sellerOrderId, row.version, row.body);
-    }
+  private async whatsappMessage(claim: OutboxClaim): Promise<void> {
+    const { sellerOrderId, caseId } = claim.data;
+    if (!this.whatsapp || typeof sellerOrderId !== 'string' || claim.actorType !== 'seller_user')
+      return;
+    // The event's message version, not the thread's latest message.
+    const message = await this.pool.query<{ version: number; body: string }>(
+      `SELECT version, body FROM commerce.support_messages
+       WHERE case_id = $1 AND version = $2 AND actor_type = 'seller_user'`,
+      [caseId, Number(claim.aggregateVersion)],
+    );
+    const row = message.rows[0];
+    if (row) await this.whatsapp.shopMessage(sellerOrderId, row.version, row.body);
   }
 
   public async drain(): Promise<number> {
-    const claims = await this.queue.claim(20);
-    for (const claim of claims) {
+    let processed = 0;
+    // Lease only work being processed: slow providers must not expire a batch's later leases.
+    while (processed < 20) {
+      const [claim] = await this.queue.claim(1);
+      if (!claim) break;
+      processed += 1;
       try {
         await this.handle(claim);
         await this.queue.acknowledge(claim);
@@ -306,7 +340,7 @@ export class OutboxDispatcher {
         await this.queue.fail(claim, 'BROKER_UNAVAILABLE', true);
       }
     }
-    return claims.length;
+    return processed;
   }
 
   /** New items waiting for the Atlas DZ team, pushed to its phones (when push is set up). */

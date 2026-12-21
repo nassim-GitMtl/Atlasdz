@@ -22,7 +22,7 @@ import type { CustomerOrder, SellerOrder, SupportCase } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { PreorderSteps } from '@/components/preorder-steps';
-import { simpleStep, withVariant } from '@/lib/collections';
+import { simpleStep, withPack, withVariant } from '@/lib/collections';
 import { courierLine, pickupLine } from '@/lib/courier-status';
 
 /** « Confirmez votre commande » on the order (2026-12-12); off since 2026-12-20 (owner). */
@@ -96,7 +96,7 @@ export default function OrderScreen() {
     for (const item of data.sellerOrders.flatMap((sellerOrder) => sellerOrder.snapshot.items)) {
       try {
         // Signed in here: the account's cart, so the product slug is not needed.
-        await cart.add(item.offerId, item.quantity, '');
+        await cart.add(item.offerId, item.quantity, '', false, item.packSize ?? 1);
         added += 1;
       } catch (error) {
         // Offers that are no longer sold are skipped; the rest still goes to the cart.
@@ -216,8 +216,12 @@ export default function OrderScreen() {
                   <Fragment key={item.offerId}>
                     <View style={styles.row}>
                       <Text style={[text.body, styles.grow]}>
-                        {withVariant(localized(item.title, locale), item.variantLabel)} ×{' '}
-                        {item.quantity}
+                        {withPack(
+                          withVariant(localized(item.title, locale), item.variantLabel),
+                          item.packSize,
+                          locale,
+                        )}{' '}
+                        × {item.quantity}
                       </Text>
                       <Text style={text.body}>
                         {formatMoney(item.unitPriceMinor * item.quantity, locale)}

@@ -7,7 +7,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, before, describe, it } from 'node:test';
+import { after, before, describe, it, mock } from 'node:test';
 import sharp from 'sharp';
 import { seedReferenceDeliveryDestinations, type LiveCheckoutPolicy } from '@atlas/commerce';
 import { runMigrations } from '@atlas/database';
@@ -137,6 +137,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   const pushes: PushMessage[] = [];
   /** WhatsApp template messages handed to the (fake) Meta transport. */
   const whatsapps: { to: string; template: string; params: readonly string[] }[] = [];
+  let failShopWhatsApp = false;
   const pushTransport = {
     send: async (messages: readonly PushMessage[]) => {
       pushes.push(...messages);
@@ -212,6 +213,8 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       new WhatsAppNotifier(
         pool,
         async (message) => {
+          if (failShopWhatsApp && message.template === 'atlas_new_order')
+            throw new Error('Synthetic WhatsApp outage');
           whatsapps.push(message);
           return `wamid.test.${whatsapps.length}`;
         },
@@ -2149,9 +2152,60 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const sellerOrder = order.body.sellerOrders[0];
     assert.equal(sellerOrder.dataClass, 'live');
     {
-      // The shop hears about the new order on WhatsApp, from the Atlas DZ number, once.
-      await flush();
-      await flush();
+      // An email and WhatsApp outage must not block push or the buyer's email. Persisted
+      // progress makes the retry send only the failed channels, with real PostgreSQL dedup.
+      const notifier = app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER);
+      const send = notifier.newSellerOrder.bind(notifier);
+      let failSellerEmail = true;
+      const emailMock = mock.method(
+        notifier,
+        'newSellerOrder',
+        async (value: Parameters<MarketplaceNotifier['newSellerOrder']>[0]) => {
+          if (failSellerEmail) throw new Error('Synthetic SMTP outage');
+          await send(value);
+        },
+      );
+      failShopWhatsApp = true;
+      try {
+        await flush();
+        const queued = await pool.query<{ event_id: string; progress: Record<string, boolean> }>(
+          `SELECT event_id, notification_progress AS progress FROM platform.outbox_events
+           WHERE event_type = 'seller_order.routed' AND payload->>'sellerOrderId' = $1`,
+          [sellerOrder.id],
+        );
+        const event = queued.rows[0];
+        assert.ok(event);
+        assert.equal(event.progress.sellerPush, true);
+        assert.equal(event.progress.customerEmail, true);
+        assert.equal(event.progress.sellerEmail, undefined);
+        assert.equal(event.progress.sellerWhatsApp, undefined);
+        const failed = await pool.query(
+          `SELECT status FROM platform.whatsapp_messages WHERE dedup_key = $1`,
+          [`shop-order:${sellerOrder.id}`],
+        );
+        assert.equal(failed.rows[0]?.status, 'FAILED');
+        const pushed = pushes.filter((p) => p.to === 'ExponentPushToken[seller-phone-1]').length;
+        failSellerEmail = false;
+        failShopWhatsApp = false;
+        await pool.query(
+          'UPDATE platform.outbox_events SET available_at = now() WHERE event_id = $1',
+          [event.event_id],
+        );
+        await flush();
+        assert.equal(
+          pushes.filter((p) => p.to === 'ExponentPushToken[seller-phone-1]').length,
+          pushed,
+        );
+        const delivered = await pool.query(
+          `SELECT status FROM platform.whatsapp_messages WHERE dedup_key = $1`,
+          [`shop-order:${sellerOrder.id}`],
+        );
+        assert.equal(delivered.rows[0]?.status, 'SENT');
+        await flush();
+      } finally {
+        failShopWhatsApp = false;
+        emailMock.mock.restore();
+      }
       const ref = sellerOrder.id.slice(0, 8).toUpperCase();
       const shopPings = whatsapps.filter(
         (m) => m.template === 'atlas_new_order' && m.params[0] === ref,

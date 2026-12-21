@@ -26,7 +26,7 @@ if (
 const config = loadRuntimeConfig({
   ...process.env,
   HOST: process.env['ATLAS_LOCAL_HOST'] ?? '127.0.0.1',
-  PORT: '3003',
+  PORT: process.env['ATLAS_LOCAL_API_PORT'] ?? '3003',
 });
 if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(config.databaseUrl).hostname)) {
   throw new Error('Synthetic catalog accounts require a loopback database');

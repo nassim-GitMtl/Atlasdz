@@ -35,6 +35,7 @@ import { colors } from '@/lib/theme';
 import type { CatalogProduct, CatalogProductList, ReviewPage } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
+import { packChoices, packLabel, perPieceMinor, perPieceSuffix, startingChoice } from '@/lib/packs';
 
 export default function ProductScreen() {
   const { slug, option } = useLocalSearchParams<{ slug: string; option?: string }>();
@@ -59,6 +60,8 @@ export default function ProductScreen() {
   const [adding, setAdding] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // Single piece or a pack, per offer (owner, 2026-12-21).
+  const [packs, setPacks] = useState<Record<string, number>>({});
 
   const item = product.data;
   // Options (sizes, colours, styles): chosen first, then the sellers of that option.
@@ -80,7 +83,7 @@ export default function ProductScreen() {
     setAdding(offerId);
     setFailure(null);
     try {
-      await cart.add(offerId, quantity, slug);
+      await cart.add(offerId, quantity, slug, false, packOf(offerId));
       setAdded(offerId);
     } catch (error) {
       setFailure(errorCode(error));
@@ -95,7 +98,7 @@ export default function ProductScreen() {
     setAdding(offerId);
     setFailure(null);
     try {
-      await cart.add(offerId, quantity, slug, true);
+      await cart.add(offerId, quantity, slug, true, packOf(offerId));
       router.push({ pathname: '/checkout', params: { only: offerId } });
     } catch (error) {
       setFailure(errorCode(error));
@@ -119,14 +122,23 @@ export default function ProductScreen() {
   // The cheapest offer that can be bought now, for the bar at the bottom (canvas 2b).
   const barOffer = [...shown]
     .filter((offer) => offer.availableQuantity >= quantity || offer.preorder)
-    .sort((a, b) => a.priceMinor - b.priceMinor)[0];
+    .sort((a, b) => startingChoice(a).priceMinor - startingChoice(b).priceMinor)[0];
   // The shop shown on the page and in the bar: the one picked in « Autres vendeurs », else the
   // cheapest that can be bought now.
   const [chosen, setChosen] = useState<string | null>(null);
   const [othersOpen, setOthersOpen] = useState(false);
   const [fullText, setFullText] = useState(false);
   const offer = shown.find((o) => o.id === chosen) ?? barOffer ?? shown[0];
-  const sellable = !!offer && (offer.availableQuantity >= quantity || !!offer.preorder);
+  const choices = offer ? packChoices(offer) : [];
+  const choice = choices.find((c) => c.size === (offer && packs[offer.id])) ?? choices[0];
+  const packSize = choice?.size ?? 1;
+  const itemPrice = choice?.priceMinor ?? offer?.priceMinor ?? 0;
+  function packOf(offerId: string): number {
+    const target = shown.find((o) => o.id === offerId);
+    const options = target ? packChoices(target) : [];
+    return (options.find((c) => c.size === packs[offerId]) ?? options[0])?.size ?? 1;
+  }
+  const sellable = !!offer && (offer.availableQuantity >= quantity * packSize || !!offer.preorder);
   const buyLabel = locale === 'ar' ? 'اشترِ الآن' : locale === 'en' ? 'Buy now' : 'Acheter';
 
   return (
@@ -265,7 +277,9 @@ export default function ProductScreen() {
                 </Text>
                 {offer.preorder ? <PreorderNote preorder={offer.preorder} /> : null}
                 <Text style={text.muted}>{t.product.deliveryNote}</Text>
-                {offer.regularPriceMinor && offer.regularPriceMinor > offer.priceMinor ? (
+                {packSize === 1 &&
+                offer.regularPriceMinor &&
+                offer.regularPriceMinor > offer.priceMinor ? (
                   <Text style={styles.promo}>
                     {fill(isFlashSale(offer.promotionEndsAt) ? t.promo.flash : t.promo.tag, {
                       n: discountPercent(offer.priceMinor, offer.regularPriceMinor),
@@ -279,7 +293,8 @@ export default function ProductScreen() {
                       : ''}
                   </Text>
                 ) : null}
-                {offer.regularPriceMinor &&
+                {packSize === 1 &&
+                offer.regularPriceMinor &&
                 offer.regularPriceMinor > offer.priceMinor &&
                 offer.promotionEndsAt &&
                 isFlashSale(offer.promotionEndsAt) ? (
@@ -290,9 +305,8 @@ export default function ProductScreen() {
                   <Notice tone="info">
                     {(() => {
                       const d = offer.autoDiscount;
-                      const after =
-                        offer.priceMinor - Math.floor((offer.priceMinor * d.percentOff) / 100);
-                      const reached = d.minSubtotalMinor <= offer.priceMinor;
+                      const after = itemPrice - Math.floor((itemPrice * d.percentOff) / 100);
+                      const reached = d.minSubtotalMinor <= itemPrice;
                       const until = d.endsAt
                         ? ` · ${fill(t.promo.until, { date: formatDate(d.endsAt, locale) })}`
                         : '';
@@ -339,13 +353,50 @@ export default function ProductScreen() {
                     })()}
                   </Notice>
                 ) : null}
+                {buying && (choices.length > 1 || packSize > 1) ? (
+                  <View style={styles.packs} accessibilityRole="radiogroup">
+                    {choices.map((c) => {
+                      const on = c.size === packSize;
+                      return (
+                        <Pressable
+                          key={c.size}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`${packLabel(c.size, locale)} · ${formatMoney(c.priceMinor, locale)}`}
+                          accessibilityState={{ checked: on }}
+                          onPress={() => {
+                            setPacks((all) => ({ ...all, [offer.id]: c.size }));
+                            setQuantity(1);
+                          }}
+                          style={[styles.pack, on && styles.packOn]}
+                        >
+                          <View style={styles.grow}>
+                            <Text style={text.body}>{packLabel(c.size, locale)}</Text>
+                            {c.size > 1 ? (
+                              <Text style={text.muted}>
+                                {`${c.priceMinor % c.size !== 0 ? '≈ ' : ''}${formatMoney(perPieceMinor(c.priceMinor, c.size), locale)} ${perPieceSuffix(locale)}`}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text style={styles.packPrice}>{formatMoney(c.priceMinor, locale)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
                 {buying ? (
                   <View style={styles.quantity}>
                     <Text style={[text.body, styles.grow]}>{t.product.quantity}</Text>
                     <Stepper
                       value={quantity}
                       min={1}
-                      max={maxQuantity}
+                      max={
+                        packSize > 1 && !offer.preorder
+                          ? Math.max(
+                              1,
+                              Math.min(99, Math.floor(offer.availableQuantity / packSize)),
+                            )
+                          : maxQuantity
+                      }
                       decreaseLabel={t.cart.decrease}
                       increaseLabel={t.cart.increase}
                       onChange={setQuantity}
@@ -454,7 +505,9 @@ export default function ProductScreen() {
                           style={[styles.sellerLink, styles.othersHead]}
                         >
                           <Text style={[text.body, styles.grow]}>{other.seller.name}</Text>
-                          <Text style={text.price}>{formatMoney(other.priceMinor, locale)}</Text>
+                          <Text style={text.price}>
+                            {formatMoney(startingChoice(other).priceMinor, locale)}
+                          </Text>
                         </Pressable>
                       ))
                   : null}
@@ -518,7 +571,7 @@ export default function ProductScreen() {
         <View style={styles.bar}>
           <View style={styles.barPrice}>
             <Text style={styles.barAmount} numberOfLines={1}>
-              {formatMoney(offer.priceMinor, locale)}
+              {formatMoney(itemPrice, locale)}
             </Text>
             <Text
               style={
@@ -629,6 +682,21 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   headerButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   quantity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  packs: { gap: 8 },
+  pack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  packOn: { borderWidth: 2, borderColor: colors.primary },
+  packPrice: { fontSize: 16, fontWeight: '800', color: colors.ink },
   similar: { gap: 12, paddingVertical: 2 },
   // A full-size touch target (44 pt), not just the line of text.
   sellerLink: { minHeight: 44, justifyContent: 'center' },

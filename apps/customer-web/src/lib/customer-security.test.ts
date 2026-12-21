@@ -11,6 +11,29 @@ const local = {
   ATLAS_LOCAL_ACCOUNTS: 'true',
   CATALOG_API_BASE_URL: 'http://127.0.0.1:3003',
 };
+test('an isolated API port keeps the synthetic login boundary on loopback and explicit opt-ins', () => {
+  const isolated = {
+    ...local,
+    ATLAS_LOCAL_API_PORT: '3004',
+    CATALOG_API_BASE_URL: 'http://127.0.0.1:3004',
+  };
+  assert.equal(customerLocalEnabled(isolated, 'localhost:3001'), true);
+  assert.equal(
+    customerLocalEnabled({ ...isolated, ATLAS_LOCAL_API_PORT: undefined }, 'localhost:3001'),
+    false,
+  );
+  assert.equal(
+    customerLocalEnabled({ ...isolated, APP_ENV: 'production' }, 'localhost:3001'),
+    false,
+  );
+  assert.equal(
+    customerLocalEnabled(
+      { ...isolated, CATALOG_API_BASE_URL: 'http://remote.example:3004' },
+      'localhost:3001',
+    ),
+    false,
+  );
+});
 test('synthetic checkout requires its own opt-in and the local account boundary', () => {
   assert.equal(customerLocalCheckoutEnabled(local, 'localhost:3001'), false);
   const checkout = { ...local, ATLAS_LOCAL_CHECKOUT: 'true' };

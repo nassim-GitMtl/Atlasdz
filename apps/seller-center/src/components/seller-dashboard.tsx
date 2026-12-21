@@ -13,7 +13,16 @@ import {
   listSupport,
 } from '@/lib/api';
 import { dashboardCopy, fill } from '@/lib/dashboard-copy';
-import { href, money, type Locale, localized, intlLocale, lang, withVariant } from '@/lib/i18n';
+import {
+  href,
+  money,
+  type Locale,
+  localized,
+  intlLocale,
+  lang,
+  withPack,
+  withVariant,
+} from '@/lib/i18n';
 
 const LOW_STOCK = 3;
 const time = (value: string, locale: Locale) =>
@@ -178,7 +187,7 @@ export async function SellerDashboard({
                         {order.snapshot.items
                           .map(
                             (item) =>
-                              `${withVariant(localized(item.title, locale), item.variantLabel)} × ${item.quantity}`,
+                              `${withPack(withVariant(localized(item.title, locale), item.variantLabel), item.packSize, locale)} × ${item.quantity}`,
                           )
                           .join(', ')}
                       </td>

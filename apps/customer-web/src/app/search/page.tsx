@@ -61,7 +61,7 @@ export default async function SearchPage({
       ...refineFilters(refine),
       page: pageNumber,
     }),
-    getCategories().catch(() => []),
+    getCategories(query).catch(() => []),
     // Paid placements (at most 2, marked "Sponsorisé") on the first page of a search.
     query && pageNumber === 1 ? getSponsoredProducts('SEARCH', { query }) : Promise.resolve([]),
   ]);

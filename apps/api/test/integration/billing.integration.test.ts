@@ -5,6 +5,7 @@ import { Client, Pool } from 'pg';
 import { runMigrations, seedSyntheticData } from '@atlas/database';
 import { seedSyntheticCatalog, SYNTHETIC_CATALOG_IDS } from '@atlas/catalog';
 import { BillingError, BillingService, CAPACITY } from '../../src/billing/billing.js';
+import { PromotionsController } from '../../src/billing/billing.controller.js';
 
 describe('billing placements with isolated PostgreSQL', () => {
   const source = process.env['DATABASE_URL'];
@@ -41,6 +42,17 @@ describe('billing placements with isolated PostgreSQL', () => {
     await pool?.end();
     if (created) await admin.query(`DROP DATABASE "${name}"`);
     await admin.end();
+  });
+  it('publishes current plan prices without private payment instructions', async () => {
+    const settings = await service.settings();
+    const plans = await new PromotionsController(service).sellerPlans();
+    assert.deepEqual(plans, {
+      commissionBps: settings.commissionBps,
+      proCommissionBps: settings.proCommissionBps,
+      proPriceMinor: settings.proPriceMinor,
+      freeOfferLimit: settings.freeOfferLimit,
+    });
+    assert.equal('paymentDetails' in plans, false);
   });
   it('starts product and cart ads, excludes the viewed product and pauses sold-out ads', async () => {
     for (const kind of ['PRODUCT', 'CART'] as const) {

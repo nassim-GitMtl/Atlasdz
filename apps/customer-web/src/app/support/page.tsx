@@ -1,10 +1,10 @@
 import { liveCheckoutEnabled } from '@/lib/orders-copy';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { UuidSchema } from '@atlas/contracts';
 import { SiteChrome } from '@/components/site-chrome';
 import { SupportForm } from '@/components/support-form';
+import { PublicHelp } from '@/components/public-help';
 import { customerToken } from '@/lib/cart-api';
 import { getSupport, getOrderSupport, listSupport } from '@/lib/orders-api';
 import { supportCopy } from '@/lib/support-copy';
@@ -20,7 +20,12 @@ export default async function Support({
   const locale = resolveLocale(query.lang);
   const t = supportCopy[locale];
   const token = await customerToken();
-  if (!token) redirect(localizedHref('/login', locale));
+  if (!token)
+    return (
+      <SiteChrome locale={locale} pathname="/support" searchParams={query}>
+        <PublicHelp locale={locale} />
+      </SiteChrome>
+    );
   const base = localizedHref('/support', locale);
   const caseId = typeof query.caseId === 'string' ? query.caseId : undefined;
   const orderId = typeof query.sellerOrderId === 'string' ? query.sellerOrderId : undefined;

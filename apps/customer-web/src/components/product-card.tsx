@@ -7,6 +7,7 @@ import { AutoDiscountBadge, autoDiscountLine } from './auto-discount';
 import { UnlessBlocked } from './hidden-context';
 import { bestOffer, formatMoney } from '@/lib/catalog-view';
 import { copy, localizedHref, text, type Locale, lang } from '@/lib/i18n';
+import { offerAvailable, packLabel, startingChoice } from '@/lib/packs';
 
 export function ProductCard({
   product,
@@ -17,6 +18,7 @@ export function ProductCard({
 }) {
   const t = copy[locale];
   const offer = bestOffer(product);
+  const choice = startingChoice(offer);
   const title = text(product.title, locale);
   const sellers = new Set(product.offers.map((item) => item.seller.id)).size;
   // The shop's automatic discount (owner, 2026-12-11): a badge and a line under the price.
@@ -36,7 +38,7 @@ export function ProductCard({
             height={560}
             sizes="(max-width: 760px) 50vw, 25vw"
           />
-          {offer.availableQuantity === 0 && (
+          {!offerAvailable(offer) && (
             <span className="stock-badge stock-badge--empty">{t.unavailable}</span>
           )}
           {discount && <AutoDiscountBadge discount={discount} />}
@@ -60,16 +62,19 @@ export function ProductCard({
           <p className="price-line">
             {sellers > 1 && <small>{t.from}</small>}
             <strong>
-              <bdi>{formatMoney(offer.priceMinor, locale)}</bdi>
+              <bdi>{formatMoney(choice.priceMinor, locale)}</bdi>
             </strong>
           </p>
-          <PromoPrice
-            priceMinor={offer.priceMinor}
-            regularPriceMinor={offer.regularPriceMinor}
-            endsAt={offer.promotionEndsAt}
-            locale={locale}
-            compact
-          />
+          {choice.size > 1 && <small>{packLabel(choice.size, locale)}</small>}
+          {choice.size === 1 && (
+            <PromoPrice
+              priceMinor={offer.priceMinor}
+              regularPriceMinor={offer.regularPriceMinor}
+              endsAt={offer.promotionEndsAt}
+              locale={locale}
+              compact
+            />
+          )}
           {discount && (
             <span className="product-card__discount">{autoDiscountLine(discount, locale)}</span>
           )}

@@ -335,14 +335,16 @@ async function lockedTerms(
       title: product.title,
       imageUrl: product.imageUrl,
       quantity: line.quantity,
-      unitPriceMinor: offer.priceMinor,
+      // A pack's price per pack (owner, 2026-12-21), else the piece price.
+      unitPriceMinor: line.itemPriceMinor ?? offer.priceMinor,
       offerVersion: rowVersion,
       handlingDays: offer.handlingDays,
       preorder: offer.preorder ?? null,
       // Last, as in the snapshot schema: quotes are compared as JSON.
       variantLabel: offer.variantLabel ?? null,
+      ...(line.packSize > 1 ? { packSize: line.packSize } : {}),
     });
-    group.itemsSubtotalMinor += offer.priceMinor * line.quantity;
+    group.itemsSubtotalMinor += (line.itemPriceMinor ?? offer.priceMinor) * line.quantity;
   }
   const couriers = new Map<string, NonNullable<SellerOrderSnapshot['courier']>>();
   let destination: DeliveryDestination | undefined;
@@ -861,12 +863,13 @@ export class PostgresOrderRepository {
         for (const item of seller.items) {
           const reserved = await client.query(
             `UPDATE offers.offers SET available_quantity=available_quantity-$2,row_version=row_version+1 WHERE id=$1 AND available_quantity >= $2`,
-            [item.offerId, item.quantity],
+            [item.offerId, item.quantity * (item.packSize ?? 1)],
           );
           if (reserved.rowCount !== 1) throw new OrderWriteError('QUOTE_CHANGED');
+          // Stock counts pieces: a pack of 3 reserves 3 (owner, 2026-12-21).
           await client.query(
             'INSERT INTO commerce.stock_reservations(seller_order_id,offer_id,seller_id,quantity) VALUES($1,$2,$3,$4)',
-            [sellerOrder.id, item.offerId, seller.sellerId, item.quantity],
+            [sellerOrder.id, item.offerId, seller.sellerId, item.quantity * (item.packSize ?? 1)],
           );
         }
         await evidence(

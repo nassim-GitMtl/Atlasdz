@@ -111,7 +111,7 @@ export class WhatsAppNotifier {
        FROM commerce.seller_orders so
        JOIN commerce.orders o ON o.id = so.order_id
        JOIN sellers.sellers s ON s.id = so.seller_id
-       WHERE so.id = $1`,
+       WHERE so.id = $1 AND so.status = 'AWAITING_SELLER'`,
       [sellerOrderId],
     );
     const found = row.rows[0];
@@ -209,12 +209,17 @@ export class WhatsAppNotifier {
       : !to.live
         ? 'Test order (log only)'
         : null;
-    // Claimed first: an outbox retry finds the row and sends nothing again.
+    // Successful and log-only messages stay deduplicated. Failed sends can retry with the
+    // current recipient/consent and template parameters supplied by the caller.
     const claimed = await this.pool.query<{ id: string }>(
       `INSERT INTO platform.whatsapp_messages (dedup_key, user_id, seller_order_id, to_phone,
          template, language, params, status, note)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (dedup_key) DO NOTHING RETURNING id`,
+       ON CONFLICT (dedup_key) DO UPDATE
+         SET to_phone = EXCLUDED.to_phone, language = EXCLUDED.language,
+             params = EXCLUDED.params, status = EXCLUDED.status, note = EXCLUDED.note
+         WHERE platform.whatsapp_messages.status = 'FAILED'
+       RETURNING id`,
       [
         dedupKey,
         to.user_id,
@@ -247,6 +252,7 @@ export class WhatsAppNotifier {
         String((error as Error).message ?? error).slice(0, 500),
       ]);
       this.logger.warn({ code: 'WHATSAPP_SEND_FAILED', template }, 'whatsapp send failed');
+      throw new Error('WHATSAPP_SEND_FAILED', { cause: error });
     }
   }
 }

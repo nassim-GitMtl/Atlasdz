@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   CatalogLocalizedTextSchema,
   CatalogProductSchema,
+  MAX_PACK_SIZE,
   PreorderSchema,
   SellerLegalSchema,
 } from './catalog.js';
@@ -181,6 +182,8 @@ export const OrderItemSnapshotSchema = z
     preorder: PreorderSchema.nullish(),
     /** The option bought ("M", "Rouge"); absent for products without options. */
     variantLabel: z.string().min(1).max(40).nullish(),
+    /** Pieces per item for a pack (owner, 2026-12-21); absent for single pieces. */
+    packSize: z.number().int().min(2).max(MAX_PACK_SIZE).optional(),
   })
   .strict();
 /**

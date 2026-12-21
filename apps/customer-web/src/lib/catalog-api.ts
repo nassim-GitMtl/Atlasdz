@@ -182,6 +182,7 @@ export interface ProductPage {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
+  readonly similar?: boolean;
   /** Brands of every match (the brand filter left out), most common first. */
   readonly brands: readonly { readonly name: string; readonly count: number }[];
 }
@@ -253,14 +254,21 @@ export async function getProductPage(
     total: result.total ?? result.items.length,
     page: result.page ?? 1,
     pageSize: result.pageSize ?? result.items.length,
+    ...(result.similar ? { similar: true } : {}),
     brands: result.brands ?? [],
   };
 }
 
 /** Categories that have products on sale (the browsing filters). */
-export async function getCategories() {
-  return (await requestJson('/api/v1/catalog/categories', CatalogCategoryListSchema, 'categories'))
-    .items;
+export async function getCategories(query?: string) {
+  const params = query ? `?${new URLSearchParams({ query })}` : '';
+  return (
+    await requestJson(
+      `/api/v1/catalog/categories${params}`,
+      CatalogCategoryListSchema,
+      'categories',
+    )
+  ).items;
 }
 
 /** Each seller's delivery fee to one commune, or that it does not deliver there. */

@@ -202,7 +202,24 @@ export function CatalogResults({
     <>
       <header className="browse-heading browse-heading--r4">
         <div>
-          <h1>{title}</h1>
+          <h1>
+            {query ? (
+              <>
+                {t.resultsFor} <bdi className="search-term">« {query} »</bdi>
+              </>
+            ) : (
+              title
+            )}
+          </h1>
+          {results.similar && (
+            <p role="status">
+              {say(
+                'Aucun résultat exact. Voici des produits aux noms proches.',
+                'لا توجد نتائج مطابقة. إليك منتجات بأسماء قريبة.',
+                'No exact matches. Showing products with similar names.',
+              )}
+            </p>
+          )}
           <p className="result-count">
             <strong>{results.total}</strong> {results.total === 1 ? t.result : t.results}
           </p>

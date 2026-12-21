@@ -29,7 +29,13 @@ interface Cart {
   readonly refresh: () => Promise<void>;
   /** Adds `quantity` of an offer, retrying once if the cart changed meanwhile. */
   /** `exact`: the line gets exactly this quantity (« Acheter »), else it is added. */
-  readonly add: (offerId: string, quantity: number, slug: string, exact?: boolean) => Promise<void>;
+  readonly add: (
+    offerId: string,
+    quantity: number,
+    slug: string,
+    exact?: boolean,
+    packSize?: number,
+  ) => Promise<void>;
   readonly setGuestQuantity: (offerId: string, quantity: number) => void;
   /** Moves the phone's cart into the account's (once signed in) and returns the result. */
   readonly mergeGuest: () => Promise<CustomerCart | null>;
@@ -83,12 +89,15 @@ export function CartProvider({ children }: { readonly children: ReactNode }) {
         const lines = guestRef.current;
         let cart = await request<CustomerCart>('/api/v1/cart');
         for (const line of lines) {
-          const existing = cart.items.find((item) => item.offerId === line.offerId)?.quantity ?? 0;
+          const packSize = line.packSize ?? 1;
+          const held = cart.items.find((item) => item.offerId === line.offerId);
+          const existing = held?.packSize === packSize ? held.quantity : 0;
           try {
             cart = await request<CustomerCart>(`/api/v1/cart/items/${line.offerId}`, {
               method: 'PUT',
               body: {
                 quantity: Math.min(99, existing + line.quantity),
+                packSize,
                 expectedVersion: cart.version,
               },
             });
@@ -124,20 +133,23 @@ export function CartProvider({ children }: { readonly children: ReactNode }) {
   }, [active, request, mergeGuest]);
 
   const add = useCallback(
-    async (offerId: string, quantity: number, slug: string, exact = false) => {
+    async (offerId: string, quantity: number, slug: string, exact = false, packSize = 1) => {
       if (!active) {
         const base = exact ? setGuestQuantity(guestRef.current, offerId, 0) : guestRef.current;
-        saveGuest(addGuestLine(base, offerId, slug, quantity));
+        saveGuest(addGuestLine(base, offerId, slug, quantity, packSize));
         return;
       }
       for (let attempt = 0; ; attempt += 1) {
         const cart = await request<CustomerCart>('/api/v1/cart');
         const line = cart.items.find((item) => item.offerId === offerId);
+        // Another pack of the same offer replaces the line's choice (owner, 2026-12-21).
+        const kept = !exact && line?.packSize === packSize ? line.quantity : 0;
         try {
           const updated = await request<CustomerCart>(`/api/v1/cart/items/${offerId}`, {
             method: 'PUT',
             body: {
-              quantity: Math.min(99, (exact ? 0 : (line?.quantity ?? 0)) + quantity),
+              quantity: Math.min(99, kept + quantity),
+              packSize,
               expectedVersion: cart.version,
             },
           });

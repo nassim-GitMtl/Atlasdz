@@ -39,15 +39,36 @@ test('offers, prices, availability and images come from the product', () => {
   ]);
   assert.deepEqual(data.brand, { '@type': 'Brand', name: 'Atlas' });
   const offers = data.offers as Record<string, unknown>;
-  assert.equal(offers['@type'], 'AggregateOffer');
-  assert.equal(offers.lowPrice, '1999.00');
-  assert.equal(offers.highPrice, '3000.00');
-  const list = offers.offers as Record<string, unknown>[];
-  assert.deepEqual(
-    list.map((item) => item.availability),
-    ['https://schema.org/InStock', 'https://schema.org/OutOfStock', 'https://schema.org/PreOrder'],
-  );
+  // An unavailable cheaper shop must not advertise an unpurchasable starting price.
+  assert.equal(offers['@type'], 'Offer');
+  assert.equal(offers.price, '2500.00');
+  assert.equal(offers.availability, 'https://schema.org/InStock');
   assert.equal(data.url, 'https://shop.example/product/p-1?lang=en');
+});
+
+test('metadata includes available preorders and marks an exhausted preorder out of stock', () => {
+  const available = productJsonLd(
+    { ...product, offers: [offer('1', 250000, 3), offer('3', 300000, 2, true)] } as CatalogProduct,
+    null,
+    'fr',
+    '',
+  );
+  const aggregate = available.offers as Record<string, unknown>;
+  assert.equal(aggregate['@type'], 'AggregateOffer');
+  assert.equal(aggregate.lowPrice, '2500.00');
+  assert.equal(aggregate.highPrice, '3000.00');
+  const list = aggregate.offers as Record<string, unknown>[];
+  assert.equal(list[1]?.availability, 'https://schema.org/PreOrder');
+  const exhausted = productJsonLd(
+    { ...product, offers: [offer('3', 300000, 0, true)] } as CatalogProduct,
+    null,
+    'fr',
+    '',
+  );
+  assert.equal(
+    (exhausted.offers as Record<string, unknown>).availability,
+    'https://schema.org/OutOfStock',
+  );
 });
 
 test('a rating appears only with real reviews', () => {

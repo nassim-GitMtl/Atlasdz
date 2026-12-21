@@ -155,6 +155,26 @@ export const ProductVariantSchema = z
   .object({ id: UuidSchema, label: VariantLabelSchema })
   .strict();
 
+/**
+ * Packs (owner, 2026-12-21): up to 3 per offer, each a number of pieces at one price the shop
+ * sets. Stock stays counted in pieces.
+ */
+export const MAX_PACKS = 3;
+export const MAX_PACK_SIZE = 999;
+export const OfferPackSchema = z
+  .object({
+    size: z.number().int().min(2).max(MAX_PACK_SIZE),
+    priceMinor: MoneyMinorSchema.refine((value) => value > 0),
+  })
+  .strict();
+export const OfferPacksSchema = z
+  .array(OfferPackSchema)
+  .max(MAX_PACKS)
+  .refine((packs) => new Set(packs.map((pack) => pack.size)).size === packs.length, {
+    message: 'Each pack size once',
+  });
+export type OfferPack = z.infer<typeof OfferPackSchema>;
+
 export const CatalogOfferSchema = z
   .object({
     id: UuidSchema,
@@ -201,6 +221,10 @@ export const CatalogOfferSchema = z
     /** The option this offer sells (absent for products without options). */
     variantId: UuidSchema.optional(),
     variantLabel: VariantLabelSchema.nullish(),
+    /** Its packs, smallest first; absent when it sells single pieces only. */
+    packs: OfferPacksSchema.nullish(),
+    /** False when the shop sells packs only (absent: single pieces are sold). */
+    sellsUnit: z.boolean().nullish(),
   })
   .strict();
 
@@ -303,6 +327,8 @@ export const CatalogProductListSchema = z
     total: z.number().int().min(0).optional(),
     page: z.number().int().min(1).optional(),
     pageSize: z.number().int().min(1).max(100).optional(),
+    /** No literal matches: titles within one edit of a single search term are shown. */
+    similar: z.boolean().optional(),
     /** Brands among all matching products (other filters applied, not the brand one). */
     brands: z
       .array(z.object({ name: z.string().min(1).max(80), count: z.number().int().min(1) }).strict())
@@ -409,6 +435,10 @@ export const CreateOfferInputSchema = z
      * product from the catalogue search, so it may sell it although another shop proposed it.
      */
     fromCatalog: z.literal(true).optional(),
+    /** Packs (owner, 2026-12-21). Absent on update: unchanged; on create: none. */
+    packs: OfferPacksSchema.optional(),
+    /** Absent on update: unchanged; on create: true. False needs at least one pack. */
+    sellsUnit: z.boolean().optional(),
   })
   .strict();
 

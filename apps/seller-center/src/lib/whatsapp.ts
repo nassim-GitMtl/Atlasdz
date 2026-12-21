@@ -34,7 +34,12 @@ function itemLines(order: SellerOrder, locale: 'fr' | 'ar', site: string): strin
     const title = (ar ? item.title.ar : item.title.fr).slice(0, 120);
     const link = productLink(order, item.productId, locale, site);
     const option = item.variantLabel ? ` (${item.variantLabel})` : '';
-    return `• ${title}${option} × ${item.quantity}${link ? `\n${link}` : ''}`;
+    const pack = item.packSize
+      ? ar
+        ? ` (حزمة من ${item.packSize})`
+        : ` (pack de ${item.packSize})`
+      : '';
+    return `• ${title}${option}${pack} × ${item.quantity}${link ? `\n${link}` : ''}`;
   });
   const more = order.snapshot.items.length - shown.length;
   if (more > 0) items.push(ar ? `• + ${more} منتجات أخرى` : `• + ${more} autre(s) article(s)`);

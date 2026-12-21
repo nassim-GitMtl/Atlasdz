@@ -1,3 +1,4 @@
+import { cartItemPrice } from '@/lib/packs';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -107,7 +108,7 @@ export default function CheckoutScreen() {
             const line = cartState.guestLines.find((item) => item.offerId === offer.id);
             if (!line) continue;
             found.set(offer.seller.id, offer.seller.name);
-            count(offer.seller.id, offer.priceMinor * line.quantity);
+            count(offer.seller.id, (cartItemPrice(offer, line.packSize ?? 1) ?? 0) * line.quantity);
           }
       }
       return [...found].map(([id, name]) => ({ id, name, subtotalMinor: subtotal.get(id) ?? 0 }));

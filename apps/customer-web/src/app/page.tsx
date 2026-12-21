@@ -32,9 +32,9 @@ export async function generateMetadata({
   return pageMetadata('/', locale, null, {
     description: lang(
       locale,
-      'Achetez chez des vendeurs algériens et payez à la livraison, dans les 69 wilayas.',
-      'اشترِ من بائعين جزائريين وادفع عند الاستلام، في 69 ولاية.',
-      'Buy from Algerian sellers and pay cash on delivery, in all 69 wilayas.',
+      'Achetez chez des vendeurs algériens et payez à la livraison. Vérifiez les tarifs et la disponibilité pour votre commune.',
+      'اشترِ من بائعين جزائريين وادفع عند الاستلام. تحقق من الأسعار وتوفر التوصيل إلى بلديتك.',
+      'Buy from Algerian sellers and pay cash on delivery. Check rates and availability for your commune.',
     ),
   });
 }
@@ -135,6 +135,7 @@ export default async function HomePage({
     <SiteChrome locale={locale} pathname="/" searchParams={params}>
       <div className="home-shell home-shell--r2">
         <h1 className="sr-only">{c.title}</h1>
+        <p className="home-payment">{c.title}</p>
         {tiles.length > 0 && (
           <section
             className="home-tiles"
@@ -297,12 +298,7 @@ export default async function HomePage({
         <section className="home-cod" aria-labelledby="cod-title">
           <div>
             <h2 id="cod-title">
-              {lang(
-                locale,
-                'Paiement à la livraison, partout en Algérie',
-                'الدفع عند الاستلام، في كل الجزائر',
-                'Cash on delivery, everywhere in Algeria',
-              )}
+              {lang(locale, 'Paiement à la livraison', 'الدفع عند الاستلام', 'Cash on delivery')}
             </h2>
             <p>
               {lang(

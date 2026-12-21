@@ -5,7 +5,7 @@ export const authCopy = {
     signInBody: 'Retrouvez votre panier, vos commandes et vos échanges avec les vendeurs.',
     register: 'Créer un compte',
     registerBody:
-      'Conseillé : gratuit, un e-mail et un mot de passe suffisent pour suivre vos commandes.',
+      'Gratuit : utilisez votre e-mail ou votre téléphone et un mot de passe pour suivre vos commandes.',
     guestTitle: 'Commander sans compte',
     guestBody:
       'Seulement votre e-mail : nous créons votre compte et vous envoyons un lien pour choisir un mot de passe quand vous voulez.',
@@ -62,7 +62,7 @@ export const authCopy = {
     signIn: 'Sign in',
     signInBody: 'Find your cart, your orders and your messages with sellers.',
     register: 'Create an account',
-    registerBody: 'Recommended: free, an email and a password are enough to follow your orders.',
+    registerBody: 'Free: use your email or phone and a password to follow your orders.',
     guestTitle: 'Order without an account',
     guestBody:
       'Just your email: we create your account and send you a link to choose a password whenever you like.',
@@ -116,7 +116,7 @@ export const authCopy = {
     signIn: 'تسجيل الدخول',
     signInBody: 'اعثر على سلتك وطلباتك ومحادثاتك مع البائعين.',
     register: 'إنشاء حساب',
-    registerBody: 'مجاني. يكفي بريد إلكتروني وكلمة مرور.',
+    registerBody: 'مجاني: استخدم بريدك الإلكتروني أو هاتفك وكلمة مرور لمتابعة طلباتك.',
     guestTitle: 'الطلب بدون حساب',
     guestBody: 'بريدك الإلكتروني فقط: ننشئ لك حسابًا ونرسل لك رابطًا لاختيار كلمة المرور متى شئت.',
     guestSubmit: 'المتابعة بدون حساب',

@@ -112,9 +112,9 @@ export const copy = {
     noReview: 'Aucune offre en attente.',
     seller: 'Vendeur',
     offerId: 'Référence de l’offre',
-    loggedOutTitle: 'Votre boutique commence ici.',
+    loggedOutTitle: 'Vendez sur Atlas DZ.',
     loggedOutBody:
-      'Retrouvez vos offres et préparez votre présence sur Atlas DZ. La connexion vendeur de production n’est pas encore configurée.',
+      'Ouvrez votre boutique, publiez vos produits et gérez vos commandes au même endroit. Vous préparez les colis et choisissez vos conditions de livraison.',
     localLink: 'Ouvrir la session de test locale',
     localTitle: 'Comptes de test locaux',
     localBody:
@@ -225,9 +225,9 @@ export const copy = {
     noReview: 'No offers waiting.',
     seller: 'Seller',
     offerId: 'Offer reference',
-    loggedOutTitle: 'Your shop starts here.',
+    loggedOutTitle: 'Sell on Atlas DZ.',
     loggedOutBody:
-      'Find your offers and prepare your presence on Atlas DZ. Production seller sign-in is not configured yet.',
+      'Open your shop, publish products and manage orders in one place. You prepare parcels and set your delivery terms.',
     localLink: 'Open the local test session',
     localTitle: 'Local test accounts',
     localBody:
@@ -334,9 +334,9 @@ export const copy = {
     noReview: 'لا توجد عروض تنتظر المراجعة.',
     seller: 'البائع',
     offerId: 'مرجع العرض',
-    loggedOutTitle: 'متجرك يبدأ هنا.',
+    loggedOutTitle: 'بِع على أطلس دي زد.',
     loggedOutBody:
-      'اعرض منتجاتك واستعد لحضورك على Atlas DZ. تسجيل الدخول للبائعين في بيئة الإنتاج غير مهيأ بعد.',
+      'افتح متجرك وانشر منتجاتك وتابع طلباتك من مكان واحد. أنت تحضّر الطرود وتحدد شروط التوصيل.',
     localLink: 'فتح جلسة الاختبار المحلية',
     localTitle: 'حسابات اختبار محلية',
     localBody: 'هذه حسابات تجريبية للتحقق من المسارات على هذا الجهاز فقط. لا تنشئ حساباً حقيقياً.',
@@ -380,3 +380,8 @@ export const copy = {
 /** A product title with the option sold, if any: "T-shirt — M". */
 export const withVariant = (title: string, label?: string | null) =>
   label ? `${title} — ${label}` : title;
+/** « … — Pack de 3 » for a pack bought (owner, 2026-12-21); unchanged for single pieces. */
+export const withPack = (title: string, packSize: number | null | undefined, locale: Locale) =>
+  packSize && packSize > 1
+    ? `${title} — ${locale === 'ar' ? `حزمة من ${packSize}` : locale === 'en' ? `Pack of ${packSize}` : `Pack de ${packSize}`}`
+    : title;

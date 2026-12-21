@@ -15,7 +15,7 @@ import { errorMessage } from '@/lib/strings';
 import type { CheckoutQuote, CustomerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
-import { withVariant } from '@/lib/collections';
+import { withPack, withVariant } from '@/lib/collections';
 import { useLibrary } from '@/lib/library';
 
 export default function ReviewScreen() {
@@ -84,8 +84,12 @@ export default function ReviewScreen() {
                 <Fragment key={item.offerId}>
                   <View style={styles.row}>
                     <Text style={[text.body, styles.grow]}>
-                      {withVariant(localized(item.title, locale), item.variantLabel)} ×{' '}
-                      {item.quantity}
+                      {withPack(
+                        withVariant(localized(item.title, locale), item.variantLabel),
+                        item.packSize,
+                        locale,
+                      )}{' '}
+                      × {item.quantity}
                     </Text>
                     <Text style={text.body}>
                       {formatMoney(item.unitPriceMinor * item.quantity, locale)}

@@ -24,6 +24,14 @@ const PUBLIC = `o.status = 'APPROVED' AND s.status = 'APPROVED'
   AND p.status = 'ACTIVE' AND p.moderation_status = 'APPROVED'
   AND c.status = 'ACTIVE' AND c.moderation_status = 'APPROVED'
   AND c.restriction_class = 'STANDARD'`;
+/**
+ * Price of one item of a cart line (owner, 2026-12-21): a pack's price, or the piece price
+ * when single pieces are sold; null when that choice is no longer offered.
+ */
+const ITEM_PRICE = `(CASE WHEN ci.pack_size = 1 THEN CASE WHEN o.sells_unit THEN ${EFFECTIVE} END
+  ELSE (SELECT (pk->>'priceMinor')::bigint FROM jsonb_array_elements(o.packs) pk
+    WHERE (pk->>'size')::int = ci.pack_size LIMIT 1) END)`;
+const PIECES = `(ci.quantity * ci.pack_size)`;
 const JOINS = `JOIN sellers.sellers s ON s.id = o.seller_id
   JOIN catalog.products p ON p.id = o.product_id
   JOIN catalog.categories c ON c.id = p.category_id`;
@@ -40,9 +48,10 @@ export async function readCartSnapshot(
     FROM commerce.carts cart
     LEFT JOIN LATERAL (
       SELECT jsonb_agg(jsonb_build_object(
-        'offerId', ci.offer_id, 'quantity', ci.quantity,
-        'state', CASE WHEN NOT (${PUBLIC}) THEN 'UNAVAILABLE'
-          WHEN ci.quantity > o.available_quantity THEN 'INSUFFICIENT_STOCK' ELSE 'AVAILABLE' END,
+        'offerId', ci.offer_id, 'quantity', ci.quantity, 'packSize', ci.pack_size,
+        'itemPriceMinor', CASE WHEN ${PUBLIC} THEN ${ITEM_PRICE} END,
+        'state', CASE WHEN NOT (${PUBLIC}) OR ${ITEM_PRICE} IS NULL THEN 'UNAVAILABLE'
+          WHEN ${PIECES} > o.available_quantity THEN 'INSUFFICIENT_STOCK' ELSE 'AVAILABLE' END,
         'product', CASE WHEN ${PUBLIC} THEN jsonb_build_object(
           'id', p.id, 'slug', p.slug, 'title', jsonb_strip_nulls(jsonb_build_object('fr', p.title_fr, 'ar', p.title_ar, 'en', p.title_en)),
           'imageUrl', p.image_url) ELSE NULL END,
@@ -56,6 +65,9 @@ export async function readCartSnapshot(
       || CASE WHEN o.preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', o.preorder_deposit_percent) END ELSE NULL END,
           'variantId', o.variant_id,
           'variantLabel', (SELECT v.label FROM catalog.product_variants v WHERE v.id = o.variant_id),
+          'packs', CASE WHEN jsonb_array_length(o.packs) > 0 THEN (SELECT jsonb_agg(pk ORDER BY (pk->>'size')::int)
+            FROM jsonb_array_elements(o.packs) pk) END,
+          'sellsUnit', CASE WHEN NOT o.sells_unit THEN false END,
           -- The shop's best automatic discount, shown in the cart (owner, 2026-12-11).
           'autoDiscount', (SELECT jsonb_build_object('percentOff', ac.percent_off,
               'minSubtotalMinor', ac.min_subtotal_minor,
@@ -71,10 +83,10 @@ export async function readCartSnapshot(
           'someWilayas', cardinality(fs.wilaya_ids) > 0)
         FROM sellers.free_shipping fs WHERE fs.seller_id = o.seller_id AND fs.enabled)
         ) ELSE NULL END,
-        'lineSubtotalMinor', CASE WHEN ${PUBLIC} THEN ci.quantity::bigint * ${EFFECTIVE} ELSE NULL END
+        'lineSubtotalMinor', CASE WHEN ${PUBLIC} THEN ci.quantity::bigint * ${ITEM_PRICE} ELSE NULL END
       ) ORDER BY ci.created_at, ci.offer_id) AS items,
-      SUM(CASE WHEN (${PUBLIC}) AND ci.quantity <= o.available_quantity
-        THEN ci.quantity::bigint * ${EFFECTIVE} ELSE 0 END) AS subtotal
+      SUM(CASE WHEN (${PUBLIC}) AND ${PIECES} <= o.available_quantity
+        THEN COALESCE(ci.quantity::bigint * ${ITEM_PRICE}, 0) ELSE 0 END) AS subtotal
       FROM commerce.cart_items ci JOIN offers.offers o ON o.id = ci.offer_id ${JOINS}
       WHERE ci.customer_id = cart.customer_id
     ) lines ON true WHERE cart.customer_id = $1`,
@@ -104,7 +116,7 @@ export class PostgresCartRepository {
   ): Promise<CustomerCart> {
     UuidSchema.parse(customerId);
     UuidSchema.parse(offerId);
-    const { quantity, expectedVersion } = SetCartItemInputSchema.parse(input);
+    const { quantity, expectedVersion, packSize: chosen } = SetCartItemInputSchema.parse(input);
     const client = await this.pool.connect();
     let broken = false;
     try {
@@ -125,10 +137,18 @@ export class PostgresCartRepository {
           [customerId, offerId],
         );
       } else {
+        // Absent: the line keeps its pack (older apps only change the quantity).
+        const kept = await client.query<{ pack_size: number }>(
+          'SELECT pack_size FROM commerce.cart_items WHERE customer_id = $1 AND offer_id = $2',
+          [customerId, offerId],
+        );
+        const packSize = chosen ?? kept.rows[0]?.pack_size ?? 1;
         const offer = await client.query(
           `SELECT o.id FROM offers.offers o ${JOINS}
-          WHERE o.id = $1 AND ${PUBLIC} AND o.available_quantity >= $2`,
-          [offerId, quantity],
+          WHERE o.id = $1 AND ${PUBLIC} AND o.available_quantity >= $2::int * $3::int
+            AND CASE WHEN $3::int = 1 THEN o.sells_unit
+              ELSE o.packs @> jsonb_build_array(jsonb_build_object('size', $3::int)) END`,
+          [offerId, quantity, packSize],
         );
         if (offer.rows.length !== 1) throw new CartWriteError('CART_OFFER_UNAVAILABLE');
         const size = await client.query<{ count: number; exists: boolean }>(
@@ -139,9 +159,10 @@ export class PostgresCartRepository {
         if ((size.rows[0]?.count ?? 0) >= 50 && !size.rows[0]?.exists)
           throw new CartWriteError('CART_LIMIT_REACHED');
         await client.query(
-          `INSERT INTO commerce.cart_items (customer_id, offer_id, quantity)
-          VALUES ($1, $2, $3) ON CONFLICT (customer_id, offer_id) DO UPDATE SET quantity = EXCLUDED.quantity`,
-          [customerId, offerId, quantity],
+          `INSERT INTO commerce.cart_items (customer_id, offer_id, quantity, pack_size)
+          VALUES ($1, $2, $3, $4) ON CONFLICT (customer_id, offer_id)
+          DO UPDATE SET quantity = EXCLUDED.quantity, pack_size = EXCLUDED.pack_size`,
+          [customerId, offerId, quantity, packSize],
         );
       }
       await client.query(

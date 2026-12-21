@@ -28,7 +28,10 @@ export async function GET() {
       o.createdAt,
       o.status,
       o.snapshot.items
-        .map((i) => `${i.title.fr}${i.variantLabel ? ` — ${i.variantLabel}` : ''} x${i.quantity}`)
+        .map(
+          (i) =>
+            `${i.title.fr}${i.variantLabel ? ` — ${i.variantLabel}` : ''}${i.packSize ? ` (pack de ${i.packSize})` : ''} x${i.quantity}`,
+        )
         .join('; '),
       (o.snapshot.itemsSubtotalMinor / 100).toFixed(2),
       (o.snapshot.shippingFeeMinor / 100).toFixed(2),

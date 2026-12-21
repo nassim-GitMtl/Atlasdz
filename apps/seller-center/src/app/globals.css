@@ -613,8 +613,7 @@ dd small {
 .welcome {
   position: relative;
   overflow: hidden;
-  padding: 45px 35px 300px;
-  min-height: 570px;
+  padding: clamp(24px, 4vw, 45px);
   background: #f5f7fa;
   border: 1px solid #e3e7ef;
   border-radius: 15px;
@@ -634,53 +633,53 @@ dd small {
   position: relative;
   z-index: 1;
 }
-.welcome-art {
-  position: absolute;
-  bottom: -35px;
-  inset-inline-end: -20px;
-  width: 440px;
-  height: 275px;
-  transform: rotate(-9deg);
-}
-.parcel {
-  width: 315px;
-  height: 230px;
-  margin: 0 auto;
-  background: #dce5ff;
-  border: 1px solid #b8c6f0;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 20px 20px 0 #e3e7ef;
-}
-.parcel > span {
-  font-size: 39px;
-  letter-spacing: -2px;
-  font-weight: 800;
-  direction: ltr;
-  z-index: 1;
-}
-.parcel-line {
-  position: absolute;
-  height: 85%;
-  width: 45px;
-  background: #eef2ff;
-  transform: rotate(-9deg);
-  opacity: 0.8;
-}
-.art-circle {
-  position: absolute;
-  inset-inline-end: 48px;
-  top: -15px;
-  width: 75px;
-  height: 75px;
-  border-radius: 50%;
-  background: var(--olive);
-  color: #fff;
+.welcome-steps {
   display: grid;
-  place-items: center;
-  font-size: 42px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding: 32px 0 0;
+  margin: 32px 0 0;
+  border-top: 1px solid var(--line);
+  list-style-position: inside;
+}
+.welcome-steps li::marker {
+  color: var(--muted);
+  font-weight: 700;
+}
+.welcome-steps h2 {
+  margin: 12px 0;
+  font-size: 20px;
+}
+.welcome-steps p {
+  margin: 0;
+  line-height: 1.6;
+}
+.welcome-pricing {
+  margin-block: 32px;
+}
+.welcome-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 20px;
+}
+.welcome-plans article {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+}
+.welcome-plans strong {
+  font-size: 28px;
+}
+.welcome-plans p {
+  margin: 12px 0 0;
+}
+@media (max-width: 650px) {
+  .welcome-steps,
+  .welcome-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .login-panel {
   max-width: 570px;
@@ -916,15 +915,10 @@ dd small {
     display: none;
   }
   .welcome {
-    padding: 30px 23px 280px;
+    padding: 24px;
   }
   .welcome p {
-    font-size: 12px;
-  }
-  .welcome-art {
-    width: 350px;
-    transform: rotate(-9deg) scale(0.9);
-    inset-inline-end: -53px;
+    font-size: 14px;
   }
   .login-panel {
     padding: 27px 23px;

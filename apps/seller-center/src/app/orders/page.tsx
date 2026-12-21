@@ -17,6 +17,7 @@ import {
   type SearchParams,
   localized,
   lang,
+  withPack,
   withVariant,
 } from '@/lib/i18n';
 import {
@@ -250,7 +251,7 @@ function OrderList({
                   {order.snapshot.items
                     .map(
                       (item) =>
-                        `${withVariant(localized(item.title, locale), item.variantLabel)} × ${item.quantity}`,
+                        `${withPack(withVariant(localized(item.title, locale), item.variantLabel), item.packSize, locale)} × ${item.quantity}`,
                     )
                     .join(', ')}
                 </Link>

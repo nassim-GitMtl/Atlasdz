@@ -1,4 +1,5 @@
-import type { CatalogProduct, DeliveryContact, Localized, SellerOrder } from './types';
+import type { CatalogProduct, DeliveryContact, Locale, Localized, SellerOrder } from './types';
+import { offerAvailable, purchasableOffers, startingChoice } from './packs';
 
 /** What the phone keeps about a product for favorites and recently viewed. */
 export interface ProductSummary {
@@ -6,14 +7,21 @@ export interface ProductSummary {
   readonly title: Localized;
   readonly imageUrl: string;
   readonly priceMinor: number;
+  readonly packSize?: number;
 }
 
-export const summarize = (product: CatalogProduct): ProductSummary => ({
-  slug: product.slug,
-  title: product.title,
-  imageUrl: product.imageUrl,
-  priceMinor: Math.min(...product.offers.map((offer) => offer.priceMinor)),
-});
+export const summarize = (product: CatalogProduct): ProductSummary => {
+  const choice = purchasableOffers(product.offers)
+    .map(startingChoice)
+    .sort((a, b) => a.priceMinor - b.priceMinor)[0];
+  return {
+    slug: product.slug,
+    title: product.title,
+    imageUrl: product.imageUrl,
+    priceMinor: choice?.priceMinor ?? 0,
+    ...(choice && choice.size > 1 ? { packSize: choice.size } : {}),
+  };
+};
 
 /**
  * Saved products (favorites, recently viewed) as the catalogue lists them now: current price,
@@ -80,7 +88,7 @@ export function saveAddress(list: readonly SavedAddress[], address: SavedAddress
 export type SortMode = 'relevance' | 'priceAsc' | 'priceDesc';
 
 const lowest = (product: CatalogProduct) =>
-  Math.min(...product.offers.map((offer) => offer.priceMinor));
+  Math.min(...purchasableOffers(product.offers).map((offer) => startingChoice(offer).priceMinor));
 
 export function sortProducts(products: readonly CatalogProduct[], mode: SortMode) {
   if (mode === 'relevance') return [...products];
@@ -151,7 +159,7 @@ export function defaultVariant(product: CatalogProduct, asked?: string | null): 
   const variants = product.variants ?? [];
   if (variants.length === 0) return null;
   const inStock = (id: string) =>
-    product.offers.some((offer) => offer.variantId === id && offer.availableQuantity > 0);
+    product.offers.some((offer) => offer.variantId === id && offerAvailable(offer));
   return (
     variants.find((variant) => variant.id === asked)?.id ??
     variants.find((variant) => inStock(variant.id))?.id ??
@@ -169,6 +177,12 @@ export const offersFor = (product: CatalogProduct, variantId: string | null) =>
 /** "T-shirt — M": a title with the option bought, if any. */
 export const withVariant = (title: string, label?: string | null) =>
   label ? `${title} — ${label}` : title;
+
+/** « … — Pack de 3 » for a pack bought (owner, 2026-12-21); unchanged for single pieces. */
+export const withPack = (title: string, packSize: number | null | undefined, locale: Locale) =>
+  packSize && packSize > 1
+    ? `${title} — ${locale === 'ar' ? `حزمة من ${packSize}` : locale === 'en' ? `Pack of ${packSize}` : `Pack de ${packSize}`}`
+    : title;
 
 /** "S, M,  L" or one per line → ['S', 'M', 'L'] (empty entries dropped). */
 export const splitOptions = (text: string) =>

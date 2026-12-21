@@ -15,6 +15,7 @@ import {
   ProductSubmissionSchema,
   ModerationSettingsSchema,
   SellerBillingSchema,
+  PublicSellerPlansSchema,
   PromotionSchema,
   type SubmitProductInput,
   type ReviewProductInput,
@@ -88,6 +89,9 @@ const OfferListSchema = z.object({ items: z.array(SellerOfferSchema).max(1000) }
 const SessionSchema = z
   .object({ accessToken: z.string().min(1).max(8192), expiresAt: z.iso.datetime() })
   .strict();
+
+export const getPublicSellerPlans = () =>
+  request('/api/v1/catalog/seller-plans', PublicSellerPlansSchema);
 
 async function request<T>(
   path: string,

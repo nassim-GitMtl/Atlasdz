@@ -24,7 +24,7 @@ export function customerLocalEnabled(env: CustomerEnvironment, host: string | nu
     return (
       api.protocol === 'http:' &&
       localHosts.has(api.hostname) &&
-      api.port === '3003' &&
+      api.port === (env['ATLAS_LOCAL_API_PORT'] ?? '3003') &&
       localHosts.has(web.hostname) &&
       web.port === '3001' &&
       web.host === host

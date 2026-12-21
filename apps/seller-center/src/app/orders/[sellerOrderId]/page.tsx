@@ -32,6 +32,7 @@ import {
   type SearchParams,
   localized,
   lang,
+  withPack,
   withVariant,
 } from '@/lib/i18n';
 import { liveCheckoutEnabled, orderDate, orderText } from '@/lib/orders-copy';
@@ -236,7 +237,13 @@ export default async function OrderDetail({
                   width={64}
                   height={64}
                 />
-                <h3>{withVariant(localized(item.title, locale), item.variantLabel)}</h3>
+                <h3>
+                  {withPack(
+                    withVariant(localized(item.title, locale), item.variantLabel),
+                    item.packSize,
+                    locale,
+                  )}
+                </h3>
                 <p className="order-item-line">
                   {lang(locale, 'Qté', 'الكمية', 'Qty')} {item.quantity} ·{' '}
                   <bdi>{money(item.unitPriceMinor, locale)}</bdi>

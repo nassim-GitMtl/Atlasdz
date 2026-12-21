@@ -1,17 +1,18 @@
 import type { CatalogProduct } from '@atlas/contracts';
 
 import type { Locale } from './i18n';
+import { offerAvailable, startingChoice } from './packs.ts';
 
 export type ProductSort = 'recommended' | 'price-asc' | 'price-desc' | 'fastest' | 'newest';
 type CatalogOffer = CatalogProduct['offers'][number];
 
 export function offerTotal(offer: CatalogOffer): number {
   // Destination-specific shipping is unknown until checkout; never sort by legacy offer fees.
-  return offer.priceMinor;
+  return startingChoice(offer).priceMinor;
 }
 
 export function compareOffers(left: CatalogOffer, right: CatalogOffer): number {
-  const availability = Number(right.availableQuantity > 0) - Number(left.availableQuantity > 0);
+  const availability = Number(offerAvailable(right)) - Number(offerAvailable(left));
   if (availability !== 0) return availability;
   return offerTotal(left) - offerTotal(right) || left.handlingDays - right.handlingDays;
 }

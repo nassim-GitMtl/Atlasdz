@@ -237,7 +237,7 @@ export class CourierService {
       products: order.snapshot.items
         .map(
           (item) =>
-            `${item.title.fr}${item.variantLabel ? ` — ${item.variantLabel}` : ''} × ${item.quantity}`,
+            `${item.title.fr}${item.variantLabel ? ` — ${item.variantLabel}` : ''}${item.packSize ? ` (pack de ${item.packSize})` : ''} × ${item.quantity}`,
         )
         .join(', ')
         .slice(0, 250),

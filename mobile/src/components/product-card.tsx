@@ -14,6 +14,7 @@ import { isFlashSale } from '@/lib/flash';
 import { FlashCountdown } from './flash-countdown';
 import { colors } from '@/lib/theme';
 import type { CatalogProduct } from '@/lib/types';
+import { offerAvailable, packLabel } from '@/lib/packs';
 
 /** Catalogue card: lowest price, number of sellers, stock, favorite heart. */
 export function ProductCard({
@@ -38,7 +39,7 @@ function VisibleProductCard({
   readonly compact: boolean;
 }) {
   const { t } = useI18n();
-  const inStock = product.offers.some((offer) => offer.availableQuantity > 0);
+  const inStock = product.offers.some(offerAvailable);
   const sellers = new Set(product.offers.map((offer) => offer.seller.id)).size;
   const meta = !inStock
     ? t.home.outOfStock
@@ -48,7 +49,11 @@ function VisibleProductCard({
   const item = summarize(product);
   // A running promotion on the cheapest offer shows with the seller's real regular price.
   const promoted = product.offers.find(
-    (offer) => offer.priceMinor === item.priceMinor && offer.regularPriceMinor,
+    (offer) =>
+      !item.packSize &&
+      offer.sellsUnit !== false &&
+      offer.priceMinor === item.priceMinor &&
+      offer.regularPriceMinor,
   );
   return (
     <SummaryCard
@@ -115,6 +120,9 @@ export function SummaryCard({
               ? fill(t.home.from, { price: formatMoney(item.priceMinor, locale) })
               : formatMoney(item.priceMinor, locale)}
           </Text>
+          {item.packSize ? (
+            <Text style={styles.meta}>{packLabel(item.packSize, locale)}</Text>
+          ) : null}
           {regularPriceMinor && regularPriceMinor > item.priceMinor ? (
             <View style={styles.promoRow}>
               <Text style={styles.promoTag}>

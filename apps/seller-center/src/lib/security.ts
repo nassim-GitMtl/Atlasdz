@@ -37,7 +37,7 @@ export function localAccountsEnabled(
     return (
       api.protocol === 'http:' &&
       LOCAL_HOSTS.has(api.hostname) &&
-      api.port === '3003' &&
+      api.port === (environment.ATLAS_LOCAL_API_PORT ?? '3003') &&
       LOCAL_HOSTS.has(web.hostname) &&
       web.port === '3002' &&
       web.pathname === '/' &&

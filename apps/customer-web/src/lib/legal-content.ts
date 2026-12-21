@@ -21,22 +21,23 @@ export interface LegalFacts {
   readonly reviewed: boolean;
 }
 
-const missing = { fr: '[à compléter]', ar: '[يُستكمل]', en: '[to be completed]' } as const;
-
 export function legalFacts(
   env: Readonly<Record<string, string | undefined>>,
-  locale: 'fr' | 'ar' | 'en',
+  _locale: 'fr' | 'ar' | 'en',
 ): LegalFacts {
-  const get = (key: string) => env[key]?.trim() || missing[locale];
+  const get = (key: string) => env[key]?.trim() || '';
+  const complete = ['NAME', 'ADDRESS', 'RC', 'NIF', 'EMAIL', 'HOST'].every((key) =>
+    get(`ATLAS_LEGAL_${key}`),
+  );
   return {
-    name: get('ATLAS_LEGAL_NAME'),
+    name: get('ATLAS_LEGAL_NAME') || 'Atlas DZ — Algérie',
     address: get('ATLAS_LEGAL_ADDRESS'),
     rc: get('ATLAS_LEGAL_RC'),
     nif: get('ATLAS_LEGAL_NIF'),
     email: get('ATLAS_LEGAL_EMAIL'),
     phone: get('ATLAS_LEGAL_PHONE'),
     host: get('ATLAS_LEGAL_HOST'),
-    reviewed: env['ATLAS_LEGAL_REVIEWED'] === 'true',
+    reviewed: complete && env['ATLAS_LEGAL_REVIEWED'] === 'true',
   };
 }
 
@@ -52,9 +53,11 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: 'Éditeur de la plateforme',
           paragraphs: [
-            `${f.name}, ${f.address}.`,
-            `Registre du commerce : ${f.rc} — NIF : ${f.nif}.`,
-            `Contact : ${f.email} — ${f.phone}.`,
+            [f.name, f.address].filter(Boolean).join(', '),
+            [f.rc && `Registre du commerce : ${f.rc}`, f.nif && `NIF : ${f.nif}`]
+              .filter(Boolean)
+              .join(' — '),
+            [f.email, f.phone].filter(Boolean).join(' — '),
           ],
         },
         { heading: 'Hébergement', paragraphs: [f.host] },
@@ -78,20 +81,20 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: '2. Vendeurs',
           paragraphs: [
-            'Chaque vendeur est vérifié par Atlas DZ avant de pouvoir vendre. Le vendeur est seul responsable de ses produits, de leurs prix, de leur conformité, de la préparation et de la livraison de sa commande.',
+            'Les boutiques et les offres sont soumises à la modération d’Atlas DZ. Cela ne constitue pas une garantie d’authenticité de chaque produit. Le vendeur est responsable de ses produits, de leurs prix, de leur conformité, de la préparation et de la livraison de sa commande.',
           ],
         },
         {
           heading: '3. Commande',
           paragraphs: [
-            'Le client confirme son adresse e-mail (et, si demandé, son numéro de mobile) avant de commander. Le récapitulatif présente, pour chaque vendeur, les articles, les frais de livraison vers la commune choisie et le total à payer.',
+            'Le client renseigne les coordonnées nécessaires à la livraison. Une commande sans e-mail est possible lorsque ce parcours est proposé. Le récapitulatif présente, pour chaque vendeur, les articles, les frais de livraison vers la commune choisie et le total à payer.',
             'Chaque vendeur accepte ou refuse sa partie de la commande dans le délai affiché. Sans réponse, elle est annulée automatiquement et aucun paiement n’est dû.',
           ],
         },
         {
           heading: '4. Paiement à la livraison',
           paragraphs: [
-            'Le paiement s’effectue en espèces à la réception, auprès du vendeur ou de son transporteur. Atlas DZ ne perçoit aucune somme. Le client vérifie le colis avant de payer.',
+            'Le paiement s’effectue en espèces à la réception, auprès du vendeur ou de son transporteur. Atlas DZ ne perçoit aucune somme. Les conditions d’ouverture et de vérification du colis dépendent du vendeur et du transporteur ; renseignez-vous avant de commander.',
           ],
         },
         {
@@ -132,7 +135,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
       sections: [
         {
           heading: 'Responsable du traitement',
-          paragraphs: [`${f.name}, ${f.address} — ${f.email}.`],
+          paragraphs: [[f.name, f.address, f.email].filter(Boolean).join(' — ')],
         },
         {
           heading: 'Données traitées et finalités',
@@ -159,7 +162,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: 'Sous-traitants et hébergement',
           paragraphs: [
-            `Hébergement : ${f.host}. Envoi d’e-mails et de SMS par des prestataires techniques.`,
+            `${f.host ? `Hébergement : ${f.host}. ` : ''}Envoi d’e-mails et de SMS par des prestataires techniques.`,
           ],
         },
         {
@@ -191,9 +194,11 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: 'ناشر المنصة',
           paragraphs: [
-            `${f.name}، ${f.address}.`,
-            `السجل التجاري: ${f.rc} — رقم التعريف الجبائي: ${f.nif}.`,
-            `الاتصال: ${f.email} — ${f.phone}.`,
+            [f.name, f.address].filter(Boolean).join('، '),
+            [f.rc && `السجل التجاري: ${f.rc}`, f.nif && `رقم التعريف الجبائي: ${f.nif}`]
+              .filter(Boolean)
+              .join(' — '),
+            [f.email, f.phone].filter(Boolean).join(' — '),
           ],
         },
         { heading: 'الاستضافة', paragraphs: [f.host] },
@@ -217,20 +222,20 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: '2. البائعون',
           paragraphs: [
-            'تتحقق أطلس دي زد من كل بائع قبل السماح له بالبيع. البائع وحده مسؤول عن منتجاته وأسعارها ومطابقتها وتحضير طلبه وتوصيله.',
+            'تخضع المتاجر والعروض لمراجعة أطلس دي زد، ولا تعني المراجعة ضمان أصالة كل منتج. البائع مسؤول عن منتجاته وأسعارها ومطابقتها وتحضير طلبه وتوصيله.',
           ],
         },
         {
           heading: '3. الطلب',
           paragraphs: [
-            'يؤكد العميل بريده الإلكتروني (ورقم جواله عند الطلب) قبل الطلب. يعرض الملخص لكل بائع المنتجات ورسوم التوصيل إلى البلدية المختارة والمبلغ المستحق.',
+            'يقدم العميل بيانات الاتصال اللازمة للتوصيل. يمكن الطلب دون بريد إلكتروني عندما يكون هذا المسار متاحًا. يعرض الملخص لكل بائع المنتجات ورسوم التوصيل إلى البلدية المختارة والمبلغ المستحق.',
             'يقبل كل بائع جزءه من الطلب أو يرفضه في المهلة المعروضة. وإلا يُلغى تلقائيًا دون أي دفع.',
           ],
         },
         {
           heading: '4. الدفع عند الاستلام',
           paragraphs: [
-            'يتم الدفع نقدًا عند الاستلام للبائع أو لناقله. لا تحصّل أطلس دي زد أي مبلغ. يتحقق العميل من الطرد قبل الدفع.',
+            'يتم الدفع نقدًا عند الاستلام للبائع أو لناقله. لا تحصّل أطلس دي زد أي مبلغ. تعتمد شروط فتح الطرد وفحصه على البائع والناقل؛ استفسر عنها قبل الطلب.',
           ],
         },
         {
@@ -269,7 +274,10 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
     confidentialite: {
       title: 'سياسة الخصوصية',
       sections: [
-        { heading: 'المسؤول عن المعالجة', paragraphs: [`${f.name}، ${f.address} — ${f.email}.`] },
+        {
+          heading: 'المسؤول عن المعالجة',
+          paragraphs: [[f.name, f.address, f.email].filter(Boolean).join(' — ')],
+        },
         {
           heading: 'البيانات المعالجة وأغراضها',
           paragraphs: [
@@ -295,7 +303,7 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
         {
           heading: 'المتعاقدون من الباطن والاستضافة',
           paragraphs: [
-            `الاستضافة: ${f.host}. إرسال البريد الإلكتروني والرسائل القصيرة عبر مزودين تقنيين.`,
+            `${f.host ? `الاستضافة: ${f.host}. ` : ''}إرسال البريد الإلكتروني والرسائل القصيرة عبر مزودين تقنيين.`,
           ],
         },
         {
@@ -320,7 +328,13 @@ export function legalContent(page: LegalPage, locale: 'fr' | 'ar' | 'en', f: Leg
       ],
     },
   };
-  return (locale === 'ar' ? ar : fr)[page];
+  const content = (locale === 'ar' ? ar : fr)[page];
+  return {
+    ...content,
+    sections: content.sections
+      .map((section) => ({ ...section, paragraphs: section.paragraphs.filter(Boolean) }))
+      .filter((section) => section.paragraphs.length > 0),
+  };
 }
 
 export const legalTitles = {

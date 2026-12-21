@@ -23,6 +23,7 @@ import {
   nextSellerAction,
   simpleStep,
   type SellerAction,
+  withPack,
   withVariant,
 } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
@@ -282,8 +283,12 @@ export default function SellerOrderScreen() {
               <Fragment key={item.offerId}>
                 <View style={styles.row}>
                   <Text style={[text.body, styles.grow]}>
-                    {withVariant(localized(item.title, locale), item.variantLabel)} ×{' '}
-                    {item.quantity}
+                    {withPack(
+                      withVariant(localized(item.title, locale), item.variantLabel),
+                      item.packSize,
+                      locale,
+                    )}{' '}
+                    × {item.quantity}
                   </Text>
                   <Text style={text.body}>
                     {formatMoney(item.unitPriceMinor * item.quantity, locale)}

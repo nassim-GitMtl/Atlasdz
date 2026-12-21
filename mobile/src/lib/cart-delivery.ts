@@ -18,7 +18,7 @@ export function sellerCartGroups(lines: readonly CartLine[]) {
     group.items.push(line);
     group.valid &&= line.state === 'AVAILABLE' && line.offer !== null;
     if (line.state === 'AVAILABLE' && line.offer)
-      group.subtotalMinor += line.offer.priceMinor * line.quantity;
+      group.subtotalMinor += line.lineSubtotalMinor ?? 0;
     groups.set(id, group);
   }
   return [...groups.values()];

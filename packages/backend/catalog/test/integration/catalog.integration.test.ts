@@ -79,6 +79,103 @@ describe('PostgreSQL seller catalog', () => {
       [submissionId, actorUserId],
     );
 
+  it('saves up to 3 packs and packs-only offers (owner, 2026-12-21)', async () => {
+    const sellerId = await newSeller();
+    const offer = await repository.createOffer(
+      sellerId,
+      {
+        ...input(),
+        packs: [
+          { size: 6, priceMinor: 5000000 },
+          { size: 3, priceMinor: 2700000 },
+        ],
+      },
+      context(),
+    );
+    assert.deepEqual(offer.packs, [
+      { size: 3, priceMinor: 2700000 },
+      { size: 6, priceMinor: 5000000 },
+    ]);
+    assert.equal(offer.sellsUnit, true);
+    const base = {
+      priceMinor: offer.priceMinor,
+      availableQuantity: offer.availableQuantity,
+      handlingDays: offer.handlingDays,
+    };
+    // Absent packs keep the saved ones.
+    const same = await repository.updateOffer(
+      sellerId,
+      offer.id,
+      { ...base, expectedVersion: offer.rowVersion },
+      context(),
+    );
+    assert.equal(same.rowVersion, offer.rowVersion);
+    await assert.rejects(
+      repository.updateOffer(
+        sellerId,
+        offer.id,
+        { ...base, expectedVersion: offer.rowVersion, packs: [], sellsUnit: false },
+        context(),
+      ),
+      (error: unknown) => error instanceof CatalogWriteError && error.code === 'OFFER_INVALID',
+    );
+    const packsOnly = await repository.updateOffer(
+      sellerId,
+      offer.id,
+      { ...base, expectedVersion: offer.rowVersion, sellsUnit: false },
+      context(),
+    );
+    assert.equal(packsOnly.sellsUnit, false);
+    assert.equal(packsOnly.packs?.length, 2);
+    await repository.approveOffer(actorUserId, offer.id, randomUUID());
+    try {
+      const marked = await pool.query<{ price: number }>(
+        'SELECT commerce.product_price_now($1) AS price',
+        [offer.productId],
+      );
+      // Other shops may sell this product; its baseline must never be the pack-only offer's
+      // unusable unit price. Compare it with the public starting prices for every offer.
+      const product = await repository.getProduct(
+        (await repository.listProducts({ seller: `test-${sellerId}` })).items[0]?.slug ?? '',
+      );
+      assert.ok(product);
+      const startingPrices = product.offers.flatMap((o) => [
+        ...(o.sellsUnit !== false && o.availableQuantity > 0 ? [o.priceMinor] : []),
+        ...(o.packs ?? []).filter((p) => p.size <= o.availableQuantity).map((p) => p.priceMinor),
+      ]);
+      assert.equal(marked.rows[0]?.price, Math.min(...startingPrices));
+      const filter = { seller: `test-${sellerId}` };
+      assert.equal(
+        (await repository.listProducts({ ...filter, maxPrice: 2000000 })).items.length,
+        0,
+      );
+      assert.equal(
+        (await repository.listProducts({ ...filter, minPrice: 2000000, available: true })).items
+          .length,
+        1,
+      );
+      await pool.query('UPDATE offers.offers SET available_quantity=2 WHERE id=$1', [offer.id]);
+      assert.equal((await repository.listProducts({ ...filter, available: true })).items.length, 0);
+      await pool.query(
+        `UPDATE offers.offers SET available_quantity=5,
+        packs='[{"size":3,"priceMinor":2700000},{"size":6,"priceMinor":1000000}]' WHERE id=$1`,
+        [offer.id],
+      );
+      assert.equal(
+        (await repository.listProducts({ ...filter, maxPrice: 2000000, available: true })).items
+          .length,
+        0,
+      );
+      assert.equal(
+        (await repository.listProducts({ ...filter, minPrice: 2000000, available: true })).items
+          .length,
+        1,
+      );
+    } finally {
+      await pool.query("UPDATE offers.offers SET status='WITHDRAWN' WHERE id=$1", [offer.id]);
+    }
+  });
+
   it('updates only owned mutable offer terms with optimistic concurrency and immutable moderation', async () => {
     const sellerId = await newSeller();
     const offer = await repository.createOffer(sellerId, input(), context());
@@ -185,6 +282,32 @@ describe('PostgreSQL seller catalog', () => {
       'air-fryer-5l',
     );
     assert.equal((await repository.listProducts({ query: 'Friteuse' })).items.length, 1);
+    const categories = await repository.listCategories('Friteuse');
+    assert.equal(
+      categories.items.reduce((total, category) => total + category.productCount, 0),
+      1,
+    );
+    assert.equal((await repository.listCategories('no-such-product-xyz')).items.length, 0);
+    for (const query of ['Friteuze', 'Friteusee', 'Frteuse', 'Frtieuse']) {
+      const similar = await repository.listProducts({ query });
+      assert.equal(similar.similar, true);
+      assert.deepEqual(
+        similar.items.map((product) => product.slug),
+        ['air-fryer-5l'],
+      );
+      assert.equal(similar.total, 1);
+      assert.equal(
+        (await repository.listCategories(query)).items.reduce(
+          (sum, category) => sum + category.productCount,
+          0,
+        ),
+        1,
+      );
+    }
+    assert.equal(
+      (await repository.listProducts({ query: 'Friteuze', minPrice: 99999999 })).total,
+      0,
+    );
     // Accents, case and Arabic spelling variants do not matter.
     const slugsFor = async (query: string) =>
       (await repository.listProducts({ query })).items.map((item) => item.slug);

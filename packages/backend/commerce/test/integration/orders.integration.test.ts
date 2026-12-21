@@ -1331,6 +1331,125 @@ describe('transactional synthetic order routing', () => {
     }
   });
 
+  it('sells packs: pack price per item, stock counted in pieces (owner, 2026-12-21)', async () => {
+    const stockBefore = await stock();
+    await pool.query(
+      `UPDATE offers.offers SET packs='[{"size":3,"priceMinor":120000}]', available_quantity=20,
+         row_version=row_version+1 WHERE id=$1`,
+      [offer],
+    );
+    try {
+      const setup = await fixture();
+      await assert.rejects(
+        carts.setItem(setup.customerId, offer, { quantity: 1, packSize: 4, expectedVersion: 0 }),
+        (error: unknown) => error instanceof Error && error.message === 'CART_OFFER_UNAVAILABLE',
+      );
+      const cart = await carts.setItem(setup.customerId, offer, {
+        quantity: 2,
+        packSize: 3,
+        expectedVersion: 0,
+      });
+      const line = cart.items[0];
+      assert.equal(line?.packSize, 3);
+      assert.equal(line?.itemPriceMinor, 120000);
+      assert.equal(line?.lineSubtotalMinor, 240000);
+      assert.equal(line?.state, 'AVAILABLE');
+      assert.deepEqual(line?.offer?.packs, [{ size: 3, priceMinor: 120000 }]);
+      // A quantity change without packSize (older apps) keeps the pack.
+      const kept = await carts.setItem(setup.customerId, offer, {
+        quantity: 2,
+        expectedVersion: cart.version,
+      });
+      assert.equal(kept.items[0]?.packSize, 3);
+      const before = await stock();
+      const quote = await setup.repo.createQuote(setup.customerId, 2, destination, contact);
+      const order = await setup.repo.place(setup.customerId, quote.id, randomUUID());
+      const sellerOrder = order.sellerOrders[0];
+      assert.ok(sellerOrder);
+      const item = sellerOrder.snapshot.items[0];
+      assert.equal(item?.packSize, 3);
+      assert.equal(item?.quantity, 2);
+      assert.equal(item?.unitPriceMinor, 120000);
+      assert.equal(sellerOrder.snapshot.itemsSubtotalMinor, 240000);
+      assert.equal(await stock(), before - 6);
+      await cancel(setup.repo, setup.customerId, sellerOrder.id);
+      assert.equal(await stock(), before);
+      // Packs only: a single piece can no longer be put in the cart.
+      await pool.query('UPDATE offers.offers SET sells_unit=false WHERE id=$1', [offer]);
+      const other = await fixture();
+      await assert.rejects(
+        carts.setItem(other.customerId, offer, { quantity: 1, expectedVersion: 0 }),
+        (error: unknown) => error instanceof Error && error.message === 'CART_OFFER_UNAVAILABLE',
+      );
+    } finally {
+      await pool.query(
+        `UPDATE offers.offers SET packs='[]', sells_unit=true, available_quantity=$2,
+           row_version=row_version+1 WHERE id=$1`,
+        [offer, stockBefore],
+      );
+    }
+  });
+
+  it('revalidates changed packs and reserves the maximum pack size in pieces', async () => {
+    const stockBefore = await stock();
+    await pool.query(
+      `UPDATE offers.offers SET packs='[{"size":999,"priceMinor":120000}]',
+        available_quantity=98901, row_version=row_version+1 WHERE id=$1`,
+      [offer],
+    );
+    try {
+      const setup = await fixture();
+      const cart = await carts.setItem(setup.customerId, offer, {
+        quantity: 99,
+        packSize: 999,
+        expectedVersion: 0,
+      });
+      const quote = await setup.repo.createQuote(
+        setup.customerId,
+        cart.version,
+        destination,
+        contact,
+      );
+      await pool.query(
+        `UPDATE offers.offers SET packs='[{"size":999,"priceMinor":120001}]', row_version=row_version+1 WHERE id=$1`,
+        [offer],
+      );
+      await assert.rejects(
+        setup.repo.place(setup.customerId, quote.id, randomUUID()),
+        failure('QUOTE_CHANGED'),
+      );
+      const refreshed = await setup.repo.createQuote(
+        setup.customerId,
+        cart.version,
+        destination,
+        contact,
+      );
+      const order = await setup.repo.place(setup.customerId, refreshed.id, randomUUID());
+      const sellerOrder = order.sellerOrders[0];
+      assert.ok(sellerOrder);
+      assert.equal(sellerOrder.snapshot.items[0]?.packSize, 999);
+      assert.equal(await stock(), 0);
+      await cancel(setup.repo, setup.customerId, sellerOrder.id);
+      assert.equal(await stock(), 98901);
+      const other = await fixture();
+      await carts.setItem(other.customerId, offer, {
+        quantity: 1,
+        packSize: 999,
+        expectedVersion: 0,
+      });
+      await pool.query(
+        `UPDATE offers.offers SET packs='[]', row_version=row_version+1 WHERE id=$1`,
+        [offer],
+      );
+      assert.equal((await carts.getCart(other.customerId)).items[0]?.state, 'UNAVAILABLE');
+    } finally {
+      await pool.query(
+        `UPDATE offers.offers SET packs='[]', sells_unit=true, available_quantity=$2, row_version=row_version+1 WHERE id=$1`,
+        [offer, stockBefore],
+      );
+    }
+  });
+
   it('pages a seller inbox with a cursor: newest first, no gaps or repeats', async () => {
     const { repo, sellerOrder } = await placed();
     await placed();

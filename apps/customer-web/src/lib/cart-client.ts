@@ -63,12 +63,14 @@ export const setCartItem = (
   offerId: string,
   quantity: number,
   expectedVersion: number,
+  /** Pieces per item (packs, owner 2026-12-21); absent keeps the line's choice. */
+  packSize?: number,
 ) =>
   call(
     `/api/v1/cart/items/${encodeURIComponent(offerId)}`,
     CustomerCartSchema,
     token,
-    { quantity, expectedVersion },
+    { quantity, expectedVersion, ...(packSize ? { packSize } : {}) },
     'PUT',
   );
 export const createCustomerSession = () =>

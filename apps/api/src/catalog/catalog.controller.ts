@@ -137,8 +137,10 @@ export class CatalogController {
   }
 
   @Get('categories')
-  public async categories() {
-    return CatalogCategoryListSchema.parse(await this.catalog.listCategories());
+  public async categories(@Query('query') query?: string) {
+    const parsed = ListProductsInputSchema.safeParse({ query });
+    if (!parsed.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return CatalogCategoryListSchema.parse(await this.catalog.listCategories(parsed.data.query));
   }
 
   @Get('products/:slug')

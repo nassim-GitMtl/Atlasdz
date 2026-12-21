@@ -19,6 +19,8 @@ test('offer edits validate version and mutable fields without product or shippin
       availableQuantity: 12,
       handlingDays: 2,
       promotion: null,
+      packs: [],
+      sellsUnit: true,
     });
   for (const version of ['0', '-1', '1e2', '2147483647', 'bad'])
     assert.equal(parseOfferUpdate(values, version).success, false);
@@ -38,6 +40,8 @@ test('DZD conversion preserves fractional centimes exactly and accepts French de
       handlingDays: 2,
       deliveryFeeMinor: 50000,
       promotion: null,
+      packs: [],
+      sellsUnit: true,
     });
 });
 
@@ -112,4 +116,45 @@ test('pre-order terms are sent only when the box is ticked', () => {
   // The deposit is required on a pre-order.
   assert.equal(parseOfferValues({ ...base, preorder: 'yes', preorderDeposit: '' }).success, false);
   assert.equal(parseOfferValues({ ...base, preorder: 'yes', preorderMax: '10' }).success, false);
+});
+
+test('reads up to 3 packs and the single-piece choice (owner, 2026-12-21)', () => {
+  const base = {
+    productId: '00000000-0000-4000-8000-000000000001',
+    price: '400',
+    quantity: '120',
+    handlingDays: '2',
+    deliveryFee: '0',
+  };
+  const plain = parseOfferValues(base);
+  assert.ok(plain.success);
+  assert.deepEqual(plain.data.packs, []);
+  assert.equal(plain.data.sellsUnit, true);
+  const packs = parseOfferValues({
+    ...base,
+    packs: 'yes',
+    pack1Size: '3',
+    pack1Price: '1000',
+    pack2Size: '6',
+    pack2Price: '1800',
+  });
+  assert.ok(packs.success);
+  assert.deepEqual(packs.data.packs, [
+    { size: 3, priceMinor: 100000 },
+    { size: 6, priceMinor: 180000 },
+  ]);
+  assert.equal(packs.data.sellsUnit, false);
+  // A half-filled row or the same size twice is refused.
+  assert.equal(parseOfferValues({ ...base, packs: 'yes', pack1Size: '3' }).success, false);
+  assert.equal(
+    parseOfferValues({
+      ...base,
+      packs: 'yes',
+      pack1Size: '3',
+      pack1Price: '1000',
+      pack2Size: '3',
+      pack2Price: '900',
+    }).success,
+    false,
+  );
 });

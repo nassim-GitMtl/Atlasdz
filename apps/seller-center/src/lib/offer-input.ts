@@ -13,7 +13,15 @@ export type OfferValues = Readonly<
         | 'promoPrice'
         | 'promoStart'
         | 'promoEnd'
-        | 'variantId',
+        | 'variantId'
+        | 'packs'
+        | 'sellsUnit'
+        | 'pack1Size'
+        | 'pack1Price'
+        | 'pack2Size'
+        | 'pack2Price'
+        | 'pack3Size'
+        | 'pack3Price',
         string
       >
     >
@@ -36,6 +44,16 @@ export const emptyOfferValues: OfferValues = {
   promoEnd: '',
   /** The option sold, for a product with options ('' otherwise). */
   variantId: '',
+  /** Packs (owner, 2026-12-21): 'yes' when sold in packs; up to 3 rows of pieces + price. */
+  packs: '',
+  /** 'yes' when single pieces are sold too (with packs on). */
+  sellsUnit: '',
+  pack1Size: '',
+  pack1Price: '',
+  pack2Size: '',
+  pack2Price: '',
+  pack3Size: '',
+  pack3Price: '',
 };
 
 export function moneyToMinor(value: string): number | undefined {
@@ -81,6 +99,24 @@ function promotionOf(values: OfferValues) {
   };
 }
 
+const PACK_ROWS = [
+  ['pack1Size', 'pack1Price'],
+  ['pack2Size', 'pack2Price'],
+  ['pack3Size', 'pack3Price'],
+] as const;
+/** Packs when the box is ticked: filled rows only; a half-filled row is refused. */
+function packsOf(values: OfferValues) {
+  if (values.packs !== 'yes') return { packs: [], sellsUnit: true };
+  const packs = PACK_ROWS.flatMap(([size, price]) => {
+    const rawSize = (values[size] ?? '').trim();
+    const rawPrice = (values[price] ?? '').trim();
+    if (rawSize === '' && rawPrice === '') return [];
+    return [{ size: integer(rawSize), priceMinor: moneyToMinor(rawPrice) }];
+  });
+  // No row filled: single pieces only, as without packs.
+  return { packs, sellsUnit: packs.length === 0 || values.sellsUnit === 'yes' };
+}
+
 export function parseOfferValues(values: OfferValues) {
   return CreateOfferInputSchema.safeParse({
     productId: values.productId,
@@ -90,6 +126,7 @@ export function parseOfferValues(values: OfferValues) {
     deliveryFeeMinor: moneyToMinor(values.deliveryFee),
     ...preorderOf(values),
     ...promotionOf(values),
+    ...packsOf(values),
     ...(values.variantId ? { variantId: values.variantId } : {}),
   });
 }
@@ -101,5 +138,6 @@ export function parseOfferUpdate(values: OfferValues, version: string) {
     handlingDays: integer(values.handlingDays),
     ...preorderOf(values),
     ...promotionOf(values),
+    ...packsOf(values),
   });
 }

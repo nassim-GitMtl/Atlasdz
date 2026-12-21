@@ -25,6 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     slug: config.slug ?? 'atlas-dz',
     android: {
       ...config.android,
+      googleServicesFile: process.env['GOOGLE_SERVICES_JSON'] ?? config.android?.googleServicesFile,
       blockedPermissions: [
         'android.permission.READ_MEDIA_IMAGES',
         'android.permission.READ_MEDIA_VIDEO',

@@ -16,7 +16,7 @@ import { Text, TextInput } from '@/components/text';
 
 import { Photo } from '@/components/photo';
 import { ProductCard, SummaryCard } from '@/components/product-card';
-import { Button, Checkbox, Empty, Field, LoadState, Segmented } from '@/components/ui';
+import { Button, Checkbox, Empty, Field, LoadState, Segmented, text } from '@/components/ui';
 import {
   FAST_HANDLING_DAYS,
   filterParams,
@@ -105,8 +105,10 @@ export default function HomeScreen() {
 
   // Every category with products on sale, and pages of products sorted by the API across the
   // whole catalogue (more load as the shopper scrolls).
-  const categoryList = useRequest('categories', () =>
-    api<CatalogCategoryList>('/api/v1/catalog/categories'),
+  const categoryList = useRequest(`categories:${query}`, () =>
+    api<CatalogCategoryList>(
+      `/api/v1/catalog/categories${query ? `?${new URLSearchParams({ query })}` : ''}`,
+    ),
   );
   const categoryItems = categoryList.data?.items ?? [];
   const categories = categoryItems.map(
@@ -298,6 +300,16 @@ export default function HomeScreen() {
         </View>
       ) : null}
       <View style={styles.body}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="cash-outline" size={20} color={colors.ink} accessible={false} />
+          <Text style={[text.muted, { flex: 1 }]}>
+            {say(locale, [
+              'Paiement en espèces à la livraison',
+              'الدفع نقدًا عند الاستلام',
+              'Pay cash on delivery',
+            ])}
+          </Text>
+        </View>
         <View style={styles.kinds} accessibilityRole="tablist">
           {(
             [
@@ -434,6 +446,15 @@ export default function HomeScreen() {
             <Text style={styles.sectionCount}> · {shown.data.total ?? products.length}</Text>
           ) : null}
         </Text>
+        {shown.data?.similar ? (
+          <Text style={text.muted}>
+            {say(locale, [
+              'Aucun résultat exact. Produits aux noms proches.',
+              'لا توجد نتائج مطابقة. منتجات بأسماء قريبة.',
+              'No exact matches. Products with similar names.',
+            ])}
+          </Text>
+        ) : null}
         <Segmented<SortMode>
           options={[
             ['relevance', t.home.sortRelevance],

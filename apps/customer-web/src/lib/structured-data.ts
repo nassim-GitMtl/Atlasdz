@@ -1,5 +1,6 @@
 import type { CatalogProduct } from '@atlas/contracts';
 import type { ReviewSummary } from '@atlas/contracts';
+import { offerAvailable, purchasableOffers, startingChoice } from './packs.ts';
 
 type Locale = 'fr' | 'ar' | 'en';
 const pick = (text: { fr: string; ar: string; en?: string | undefined }, locale: Locale) =>
@@ -16,19 +17,21 @@ export function productJsonLd(
   origin: string,
 ): Record<string, unknown> {
   const url = `${origin}/product/${product.slug}${locale === 'fr' ? '' : `?lang=${locale}`}`;
-  const offers = product.offers.map((offer) => ({
+  const offers = purchasableOffers(product.offers).map((offer) => ({
     '@type': 'Offer',
-    price: (offer.priceMinor / 100).toFixed(2),
+    price: (startingChoice(offer).priceMinor / 100).toFixed(2),
     priceCurrency: offer.currency,
-    availability: offer.preorder
-      ? 'https://schema.org/PreOrder'
-      : offer.availableQuantity > 0
-        ? 'https://schema.org/InStock'
-        : 'https://schema.org/OutOfStock',
+    availability: offerAvailable(offer)
+      ? offer.preorder
+        ? 'https://schema.org/PreOrder'
+        : 'https://schema.org/InStock'
+      : 'https://schema.org/OutOfStock',
     seller: { '@type': 'Organization', name: offer.seller.name },
     url,
   }));
-  const prices = product.offers.map((offer) => offer.priceMinor / 100);
+  const prices = purchasableOffers(product.offers).map(
+    (offer) => startingChoice(offer).priceMinor / 100,
+  );
   const brand = product.specs?.find((spec) => spec.key === 'brand')?.value;
   return {
     '@context': 'https://schema.org',

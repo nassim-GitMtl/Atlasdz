@@ -34,7 +34,7 @@ import {
 } from '@/lib/i18n';
 
 import { DocumentLocale } from './document-locale';
-import { CommuneSheet, DeliverTo } from './deliver-to';
+import { DeliverTo } from './deliver-to';
 import { cookies } from 'next/headers';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { SearchSuggest } from './search-suggest';
@@ -130,18 +130,6 @@ async function DeliverToSlot({ locale }: { readonly locale: Locale }) {
   if (!commune) return <DeliverTo locale={locale} saved={null} />;
   const restored = { id: commune.id, name: commune.name[contentLocale(locale)] };
   return <DeliverTo locale={locale} saved={restored} fromAccount />;
-}
-
-/** The first-visit commune sheet, only when neither this browser nor the account has one. */
-async function CommuneSheetSlot({ locale }: { readonly locale: Locale }) {
-  if (readCommune((await cookies()).get(COMMUNE_COOKIE)?.value)) return null;
-  const token = await customerToken();
-  const commune = token
-    ? await getAccountLocation(token)
-        .then((location) => location.commune)
-        .catch(() => null)
-    : null;
-  return commune ? null : <CommuneSheet locale={locale} />;
 }
 
 /** Items in the cart (account cart, or the cookie cart when signed out). */
@@ -504,9 +492,6 @@ export function SiteChrome({
           </div>
         </AccountSheet>
       </nav>
-      <Suspense fallback={null}>
-        <CommuneSheetSlot locale={locale} />
-      </Suspense>
       <footer className="site-footer">
         <ul className="footer-facts">
           {nav.facts.map(([title, body], index) => {

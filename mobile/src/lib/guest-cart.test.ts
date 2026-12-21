@@ -5,6 +5,42 @@ import { addGuestLine, buildGuestCart, guestCount, setGuestQuantity } from './gu
 import type { CatalogProduct } from './types';
 
 describe('cart without an account', () => {
+  it('replaces a pack choice and checks piece stock at the pack price', () => {
+    const product = {
+      id: 'p1',
+      slug: 'fryer',
+      title: { fr: 'Friteuse', ar: 'مقلاة' },
+      imageUrl: '/assets/x.png',
+      offers: [
+        {
+          id: 'o1',
+          priceMinor: 1000,
+          availableQuantity: 5,
+          sellsUnit: false,
+          packs: [
+            { size: 3, priceMinor: 2500 },
+            { size: 6, priceMinor: 4500 },
+          ],
+        },
+      ],
+    } as unknown as CatalogProduct;
+    let lines = addGuestLine([], 'o1', 'fryer', 2, 6);
+    lines = addGuestLine(lines, 'o1', 'fryer', 1, 3);
+    assert.equal(lines[0]?.quantity, 1);
+    const cart = buildGuestCart(lines, new Map([['fryer', product]]));
+    assert.equal(cart.items[0]?.itemPriceMinor, 2500);
+    assert.equal(cart.availableSubtotalMinor, 2500);
+    assert.equal(
+      buildGuestCart(addGuestLine(lines, 'o1', 'fryer', 1, 3), new Map([['fryer', product]]))
+        .items[0]?.state,
+      'INSUFFICIENT_STOCK',
+    );
+    assert.equal(
+      buildGuestCart([{ offerId: 'o1', slug: 'fryer', quantity: 1 }], new Map([['fryer', product]]))
+        .items[0]?.state,
+      'UNAVAILABLE',
+    );
+  });
   it('adds, caps at 99, changes and removes lines', () => {
     let lines = addGuestLine([], 'o1', 'fryer', 2);
     lines = addGuestLine(lines, 'o1', 'fryer', 120);

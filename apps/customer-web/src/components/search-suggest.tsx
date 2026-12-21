@@ -3,8 +3,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatMoney } from '@/lib/catalog-view';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
+import { packLabel } from '@/lib/packs';
 
-type Suggestion = { slug: string; title: string; priceMinor: number };
+type Suggestion = { slug: string; title: string; priceMinor: number; packSize?: number };
 
 /**
  * The header search box with product suggestions (ARIA combobox). Arrow keys move through
@@ -112,7 +113,12 @@ export function SearchSuggest({
             }}
           >
             <span>{item.title}</span>
-            <bdi>{formatMoney(item.priceMinor, locale)}</bdi>
+            <bdi>
+              {formatMoney(item.priceMinor, locale)}
+              {item.packSize && item.packSize > 1 ? (
+                <small className="search-suggest__pack">{packLabel(item.packSize, locale)}</small>
+              ) : null}
+            </bdi>
           </li>
         ))}
       </ul>

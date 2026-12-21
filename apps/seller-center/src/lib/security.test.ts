@@ -8,6 +8,30 @@ const local = {
   SELLER_API_BASE_URL: 'http://127.0.0.1:3003',
 };
 
+test('an isolated API port never opens synthetic access outside the local environment', () => {
+  const isolated = {
+    ...local,
+    ATLAS_LOCAL_API_PORT: '3004',
+    SELLER_API_BASE_URL: 'http://127.0.0.1:3004',
+  };
+  assert.equal(localAccountsEnabled(isolated, '127.0.0.1:3002'), true);
+  assert.equal(
+    localAccountsEnabled({ ...isolated, ATLAS_LOCAL_API_PORT: undefined }, '127.0.0.1:3002'),
+    false,
+  );
+  assert.equal(
+    localAccountsEnabled({ ...isolated, APP_ENV: 'production' }, '127.0.0.1:3002'),
+    false,
+  );
+  assert.equal(
+    localAccountsEnabled(
+      { ...isolated, SELLER_API_BASE_URL: 'http://remote.example:3004' },
+      '127.0.0.1:3002',
+    ),
+    false,
+  );
+});
+
 test('synthetic account access needs explicit local environment, API and web loopback boundaries', () => {
   assert.equal(localAccountsEnabled(local, '127.0.0.1:3002'), true);
   assert.equal(localAccountsEnabled(local, 'localhost:3002'), true);

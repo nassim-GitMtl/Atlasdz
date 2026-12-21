@@ -15,7 +15,7 @@ import {
   text,
 } from '@/components/ui';
 import { errorCode } from '@/lib/api';
-import { dinarsText, parseDinars, withVariant } from '@/lib/collections';
+import { dinarsText, parseDinars, withPack, withVariant } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { askedDeposit, preorderTab } from '@/lib/preorder';
@@ -28,7 +28,9 @@ import { useRequest } from '@/lib/use-request';
 type Tab = 'ACCEPT' | 'IMPORT' | 'ARRIVED';
 const pieces = (orders: readonly SellerOrder[]) =>
   orders.reduce(
-    (sum, order) => sum + order.snapshot.items.reduce((count, item) => count + item.quantity, 0),
+    (sum, order) =>
+      sum +
+      order.snapshot.items.reduce((count, item) => count + item.quantity * (item.packSize ?? 1), 0),
     0,
   );
 const deposits = (orders: readonly SellerOrder[]) =>
@@ -115,7 +117,12 @@ function OrderHead({ order, line }: { readonly order: SellerOrder; readonly line
       <Text style={text.muted}>{line}</Text>
       {order.snapshot.items.map((item) => (
         <Text key={`${item.offerId}:${item.variantLabel ?? ''}`}>
-          {withVariant(localized(item.title, locale), item.variantLabel)} × {item.quantity}
+          {withPack(
+            withVariant(localized(item.title, locale), item.variantLabel),
+            item.packSize,
+            locale,
+          )}{' '}
+          × {item.quantity}
         </Text>
       ))}
     </>
@@ -223,7 +230,11 @@ function ImportGroup({
   return (
     <Card>
       <Text style={text.heading}>
-        {withVariant(localized(item.title, locale), item.variantLabel)}
+        {withPack(
+          withVariant(localized(item.title, locale), item.variantLabel),
+          item.packSize,
+          locale,
+        )}
       </Text>
       <Text style={text.muted}>
         {fill(t.seller.groupLine, {
@@ -296,7 +307,7 @@ function StageStep({
         <Checkbox
           key={order.id}
           checked={picked.includes(order.id)}
-          label={`#${order.id.slice(0, 8)} ${order.deliveryContact?.recipientName ?? ''} · ${order.snapshot.items.reduce((n, line) => n + line.quantity, 0)} · ${fill(t.seller.depositLine, { amount: formatMoney(order.preorderImport?.depositMinor ?? 0, locale) })}`}
+          label={`#${order.id.slice(0, 8)} ${order.deliveryContact?.recipientName ?? ''} · ${order.snapshot.items.reduce((n, line) => n + line.quantity * (line.packSize ?? 1), 0)} · ${fill(t.seller.depositLine, { amount: formatMoney(order.preorderImport?.depositMinor ?? 0, locale) })}`}
           onToggle={() => toggle(order.id)}
         />
       ))}

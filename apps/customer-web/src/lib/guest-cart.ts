@@ -1,4 +1,11 @@
-import { CatalogSlugSchema, UuidSchema, type CartLine, type CustomerCart } from '@atlas/contracts';
+import {
+  cartItemPrice,
+  CatalogSlugSchema,
+  MAX_PACK_SIZE,
+  UuidSchema,
+  type CartLine,
+  type CustomerCart,
+} from '@atlas/contracts';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { getProduct } from './catalog-api';
@@ -14,6 +21,8 @@ const GuestLineSchema = z
     offerId: UuidSchema,
     slug: CatalogSlugSchema,
     quantity: z.number().int().min(1).max(99),
+    /** Pieces per item for a pack (owner, 2026-12-21); absent: single pieces. */
+    packSize: z.number().int().min(2).max(MAX_PACK_SIZE).optional(),
   })
   .strict();
 export type GuestLine = z.infer<typeof GuestLineSchema>;
@@ -67,20 +76,25 @@ export async function guestCart(lines: readonly GuestLine[]): Promise<CustomerCa
   const items: CartLine[] = lines.map((line) => {
     const product = products.get(line.slug) ?? null;
     const offer = product?.offers.find((candidate) => candidate.id === line.offerId) ?? null;
-    const state = !offer
-      ? 'UNAVAILABLE'
-      : offer.availableQuantity < line.quantity
-        ? 'INSUFFICIENT_STOCK'
-        : 'AVAILABLE';
+    const packSize = line.packSize ?? 1;
+    const itemPriceMinor = offer ? cartItemPrice(offer, packSize) : null;
+    const state =
+      !offer || itemPriceMinor === null
+        ? 'UNAVAILABLE'
+        : offer.availableQuantity < line.quantity * packSize
+          ? 'INSUFFICIENT_STOCK'
+          : 'AVAILABLE';
     return {
       offerId: line.offerId,
       quantity: line.quantity,
+      packSize,
+      itemPriceMinor,
       state,
       product: product
         ? { id: product.id, slug: product.slug, title: product.title, imageUrl: product.imageUrl }
         : null,
       offer,
-      lineSubtotalMinor: offer ? offer.priceMinor * line.quantity : null,
+      lineSubtotalMinor: itemPriceMinor === null ? null : itemPriceMinor * line.quantity,
     };
   });
   return {
@@ -100,13 +114,16 @@ export async function mergeGuestCart(token: string): Promise<void> {
   if (lines.length === 0) return;
   let cart = await getCart(token);
   for (const line of lines) {
-    const existing = cart.items.find((item) => item.offerId === line.offerId)?.quantity ?? 0;
+    const packSize = line.packSize ?? 1;
+    const held = cart.items.find((item) => item.offerId === line.offerId);
+    const existing = held?.packSize === packSize ? held.quantity : 0;
     try {
       cart = await setCartItem(
         token,
         line.offerId,
         Math.min(99, existing + line.quantity),
         cart.version,
+        packSize,
       );
     } catch {
       // An offer that is no longer sold is simply left out; the rest still moves.

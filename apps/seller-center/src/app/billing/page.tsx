@@ -86,9 +86,9 @@ export default async function Billing({
               <p>
                 {lang(
                   locale,
-                  'Vous ne payez que quand vous vendez. Un relevé par mois, payé par CCP, BaridiMob ou virement.',
-                  'تدفع فقط عندما تبيع. كشف واحد كل شهر، يُدفع عبر CCP أو BaridiMob أو تحويل.',
-                  'You pay only when you sell. One statement a month, paid by CCP, BaridiMob or transfer.',
+                  'Vos frais dépendent de votre formule, de vos options payantes et des commissions applicables. Un relevé par mois.',
+                  'تعتمد الرسوم على خطتك وخياراتك المدفوعة والعمولات المطبقة. كشف واحد كل شهر.',
+                  'Your fees depend on your plan, paid options and applicable commissions. One statement per month.',
                 )}
               </p>
             </div>
@@ -326,9 +326,9 @@ export default async function Billing({
                 {b.settings.paymentDetails ||
                   lang(
                     locale,
-                    'Les coordonnées de paiement (CCP, RIP) seront indiquées ici.',
-                    'ستظهر هنا بيانات الدفع (CCP، RIP).',
-                    'Payment details (CCP, RIP) will be shown here.',
+                    'Les instructions de paiement ne sont pas encore disponibles. Attendez des coordonnées vérifiées avant tout versement.',
+                    'تعليمات الدفع غير متاحة بعد. انتظر بيانات دفع مؤكدة قبل تحويل أي مبلغ.',
+                    'Payment instructions are not available yet. Wait for verified payment details before sending money.',
                   )}
               </p>
               <small className="muted">

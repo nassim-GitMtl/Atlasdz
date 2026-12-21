@@ -5,6 +5,7 @@ import type { CatalogProduct } from '@atlas/contracts';
 
 import {
   bestOffer,
+  offerTotal,
   formatMoney,
   sortProducts,
   parsePriceBound,
@@ -53,6 +54,20 @@ const product = {
 
 test('bestOffer favors an available offer over a cheaper unavailable offer', () => {
   assert.equal(bestOffer(product).seller.slug, 'seller-two');
+});
+
+test('packs-only catalogue prices and availability describe a purchasable pack', () => {
+  const base = product.offers[1];
+  assert.ok(base);
+  const packed = {
+    ...base,
+    id: '018f0c12-8c71-7a4b-9f2a-7f56a3e74599',
+    priceMinor: 1,
+    sellsUnit: false,
+    packs: [{ size: 6, priceMinor: 5000 }],
+  };
+  assert.equal(offerTotal(packed), 5000);
+  assert.equal(bestOffer({ ...product, offers: [packed, base] }).id, base.id);
 });
 
 test('sortProducts uses item price without guessing destination shipping', () => {

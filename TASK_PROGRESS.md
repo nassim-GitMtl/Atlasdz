@@ -1,5 +1,41 @@
 # Task progress — Algeria growth features
 
+## Current improvement pass (2026-12-21)
+
+Owner authorized packs first, then Claude review and section improvements. UI UX Pro Max,
+Product Design and Playwright in use; existing uncommitted work preserved.
+
+- [x] Packs: native editor, 2–999 sizes, purchasable prices, cart transfer, reservations,
+      changed quotes, cancellation/reorder. Native save/reload/restore passed.
+- [x] Order alerts: independent channels, durable progress, WhatsApp retries, first reminder
+      after 2 hours. New-order default remains 48 hours; no historical deadline rewrite.
+- [x] Public help, query-safe links, seller onboarding/current prices, billing explanations,
+      optional location, visible COD, typo fallback and query category counts.
+- [x] Migrations 116–119: notification progress, fixed function paths, five lookup indexes,
+      pack-aware wishlist price marks. Hosted migrations 115–119 applied; all 119 checksums match.
+- [x] Production smoke checks: tablet header, Arabic wrapping, visible autocomplete,
+      pack labels, stock-aware prices, billing copy, native cart transfer/editor save/restore.
+- [ ] Release: database complete; API/shop/Seller Center production builds prepared,
+      Android APK rebuilding with EAS Firebase file configuration. Promotion/install pending.
+- [ ] [owner] Configure real providers and approved business policies/content; verify
+      production roles/cron secrets and real devices.
+
+Passing: catalogue 25, commerce 57, API journey/billing 12, focused API 36, web unit 49,
+Seller unit 61, mobile unit 86, contracts 18, catalogue unit 5. Website/API production builds,
+Expo web/Android/iOS bundle exports, relevant lint/typechecks and diff whitespace check passed.
+
+Owner approved synthetic local mobile sessions. Public identity: “Atlas DZ — Algérie”.
+No invented contact, RC/NIF, bank details, return periods or authenticity claims. Legal review,
+provider setup, catalogue content, production role/cron audit and real-device checks remain open.
+Report: `docs/implementation/IMPROVEMENT-PASS-2026-12-21.md`.
+
+Artifacts/logs/scripts: `/private/tmp/atlas-improvement/`; `preview.env` is private. Disposable
+DB `atlas_improve_1797857941476`; API 3004, production customer 3001 / seller 3002, exported
+app 8082. Original API 3003 / Expo 8081 untouched. Playwright: `atlas-production` and
+`atlas-mobile-production`; invoke wrapper through `bash`. Release authorized 2026-12-21.
+Private pre-115 backup restored locally (Supabase-only pg_attver metadata omitted from
+local restore); hosted counts unchanged: 22 orders / 51 offers. Release logs remain private.
+
 ### Seller workflow polish (2026-12-03)
 
 - Continued offers, orders/detail and notifications. Order action panel and deadline-priority inbox retained; added priority regression coverage. Offers put secondary tools behind a disclosure, reject invalid bulk restock values and preserve centimes in percentage changes; stock steppers have 44px targets and safe bounds.
@@ -367,8 +403,9 @@ Masquer les précommandes, Vendeur vérifié, 4 étoiles et plus. Active filters
 
 Decisions: import requests go to the owner's own shop (API env ATLAS_IMPORT_SHOP, test copy = slug `test`); up to 3 packs per offer, unit sale optional.
 
-- [ ] P1 Filter « ✈️ Import sur commande » (API importOnly, web chips + home chip, app chips)
-- [ ] P2 « Demander une importation » form (web + app) → shop chat with ATLAS_IMPORT_SHOP (text: link, description, qty, budget; no photo)
+- [x] P1 Filter « ✈️ Import sur commande » (API importOnly, web chips + home chip, app chips)
+- [x] P2 « Demander une importation » form (web + app) → shop chat with ATLAS_IMPORT_SHOP (text: link, description, qty, budget; no photo). Shipped baa8f75, API env set + deployed
 - [ ] P3 Packs: offer packs (≤3) + sellsUnit, product page choice, cart/checkout/stock × pack size (migration)
+      Design: offers.packs jsonb [{size 2..999, priceMinor}] ≤3 + offers.sells_unit (default true); cart_items.pack_size (default 1, one line per offer); quote unitPriceMinor = pack price, quantity = packs, snapshot item packSize; stock/reservation = packs × size; promo only on unit price; displays show « Pack de N ».
 - [ ] P4 verify, deploy API/web/SC, rebuild apps
       Local test data: po-setup.mjs in scratchpad/browser (restore with `restore`).

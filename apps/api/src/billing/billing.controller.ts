@@ -10,6 +10,7 @@ import {
   CreditOrderInputSchema,
   SponsoredClickSchema,
   BillingSettingsSchema,
+  PublicSellerPlansSchema,
   DecidePromotionInputSchema,
   StopPromotionInputSchema,
   FeaturedShopsSchema,
@@ -471,6 +472,19 @@ export class PromotionsController {
   private readonly clicks = new InMemoryRateLimiter({ click: { limit: 300, windowSeconds: 60 } });
 
   constructor(@Inject(BILLING) private readonly billing: BillingService) {}
+
+  @Get('seller-plans')
+  @Public()
+  async sellerPlans() {
+    const { commissionBps, proCommissionBps, proPriceMinor, freeOfferLimit } =
+      await this.billing.settings();
+    return PublicSellerPlansSchema.parse({
+      commissionBps,
+      proCommissionBps,
+      proPriceMinor,
+      freeOfferLimit,
+    });
+  }
 
   @Get('sponsored')
   @Public()

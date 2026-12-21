@@ -47,6 +47,11 @@ If one of these ports is already running, reuse that service or stop its own ter
 before restarting; do not kill unrelated processes. Builds require restarting the web
 processes and reloading browser tabs. No public deployment is authorized by these commands.
 
+For an isolated synthetic database alongside an existing API, set `ATLAS_LOCAL_API_PORT`
+on the local API and both web apps, and point their API base URLs at that loopback port.
+The default is still `3003`; synthetic web accounts remain limited to ports `3001`/`3002`
+with the explicit local/test flags. Use a separate database; do not reset existing test data.
+
 ## Try the journey
 
 ### Create a new product first

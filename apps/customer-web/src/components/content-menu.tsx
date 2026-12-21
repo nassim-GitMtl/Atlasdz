@@ -489,7 +489,13 @@ export function StoreBlock({
   const hidden = useHidden();
   const [pending, start] = useTransition();
   const entry = hidden.data?.sellers.find((shop) => shop.sellerId === sellerId);
-  if (!entry) return <BlockShopButton sellerId={sellerId} name={name} locale={locale} />;
+  if (!entry)
+    return (
+      <details className="store-safety">
+        <summary>{lang(locale, 'Options de la boutique', 'خيارات المتجر', 'Shop options')}</summary>
+        <BlockShopButton sellerId={sellerId} name={name} locale={locale} />
+      </details>
+    );
   return (
     <div className="store-blocked" role="status">
       <p>

@@ -15,6 +15,7 @@ import { CartQuantityForm, CustomerSessionForm } from '@/components/cart-forms';
 import { CartApiError, customerToken, getCart } from '@/lib/cart-api';
 import { cartCopy } from '@/lib/cart-copy';
 import { formatMoney } from '@/lib/catalog-view';
+import { packLabel } from '@/lib/packs';
 import {
   localizedHref,
   type SearchParams,
@@ -43,7 +44,7 @@ function sellerGroups(lines: readonly CartLine[]) {
     const group = groups.get(key) ?? { key, seller, lines: [], subtotalMinor: 0 };
     group.lines.push(line);
     if (line.offer && line.state === 'AVAILABLE')
-      group.subtotalMinor += line.offer.priceMinor * line.quantity;
+      group.subtotalMinor += line.lineSubtotalMinor ?? 0;
     groups.set(key, group);
   }
   return [...groups.values()];
@@ -159,15 +160,28 @@ export default async function CartPage({
                             </h3>
                             {line.offer && (
                               <>
-                                <p>
-                                  {t.price}: <bdi>{formatMoney(line.offer.priceMinor, locale)}</bdi>{' '}
-                                  <PromoPrice
-                                    priceMinor={line.offer.priceMinor}
-                                    regularPriceMinor={line.offer.regularPriceMinor}
-                                    endsAt={line.offer.promotionEndsAt}
-                                    locale={locale}
-                                  />
-                                </p>
+                                {line.packSize > 1 ? (
+                                  // A pack (owner, 2026-12-21): its own price, no promotion.
+                                  <p>
+                                    <strong className="pack-badge">
+                                      {packLabel(line.packSize, locale)}
+                                    </strong>{' '}
+                                    {line.itemPriceMinor !== null && (
+                                      <bdi>{formatMoney(line.itemPriceMinor, locale)}</bdi>
+                                    )}
+                                  </p>
+                                ) : (
+                                  <p>
+                                    {t.price}:{' '}
+                                    <bdi>{formatMoney(line.offer.priceMinor, locale)}</bdi>{' '}
+                                    <PromoPrice
+                                      priceMinor={line.offer.priceMinor}
+                                      regularPriceMinor={line.offer.regularPriceMinor}
+                                      endsAt={line.offer.promotionEndsAt}
+                                      locale={locale}
+                                    />
+                                  </p>
+                                )}
                               </>
                             )}
                             {line.offer?.preorder && (

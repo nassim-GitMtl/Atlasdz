@@ -1,5 +1,5 @@
 import type { SellerOrder } from '@atlas/contracts';
-import { lang, localized, money, type Locale, withVariant } from '@/lib/i18n';
+import { lang, localized, money, type Locale, withPack, withVariant } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 
 const daysLabel = (days: { min: number; max: number }, locale: Locale) =>
@@ -193,7 +193,13 @@ export function OrderDocument({
           {snapshot.items.map((item) => (
             <tr key={item.offerId}>
               <td>
-                <bdi>{withVariant(localized(item.title, locale), item.variantLabel)}</bdi>
+                <bdi>
+                  {withPack(
+                    withVariant(localized(item.title, locale), item.variantLabel),
+                    item.packSize,
+                    locale,
+                  )}
+                </bdi>
               </td>
               <td>{item.quantity}</td>
               <td>

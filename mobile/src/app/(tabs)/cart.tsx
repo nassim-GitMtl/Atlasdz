@@ -24,7 +24,7 @@ import type { CartLine, CatalogProduct, CustomerCart } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { preorderSpan } from '@/lib/preorder';
-import { withVariant } from '@/lib/collections';
+import { withPack, withVariant } from '@/lib/collections';
 
 export default function CartScreen() {
   const { t, locale } = useI18n();
@@ -46,8 +46,9 @@ export default function CartScreen() {
   const session = useSession();
   const badge = useCart();
   const signedIn = session.status === 'signedIn';
-  const cart = useRequest(signedIn ? 'cart' : null, () =>
-    session.request<CustomerCart>('/api/v1/cart'),
+  const cart = useRequest(
+    signedIn ? 'cart' : null,
+    async () => (await badge.mergeGuest()) ?? session.request<CustomerCart>('/api/v1/cart'),
   );
   // Signed out: the phone's cart, priced from the live catalogue (no account needed to shop).
   const lines = badge.guestLines;
@@ -182,9 +183,13 @@ export default function CartScreen() {
                   <View style={styles.lineBody}>
                     <Text style={text.body} numberOfLines={2}>
                       {line.product
-                        ? withVariant(
-                            localized(line.product.title, locale),
-                            line.offer?.variantLabel,
+                        ? withPack(
+                            withVariant(
+                              localized(line.product.title, locale),
+                              line.offer?.variantLabel,
+                            ),
+                            line.packSize,
+                            locale,
                           )
                         : '—'}
                     </Text>
@@ -214,7 +219,16 @@ export default function CartScreen() {
                   <Stepper
                     label={t.cart.increase}
                     icon="add"
-                    disabled={busy !== null || line.quantity >= 99}
+                    disabled={
+                      busy !== null ||
+                      line.quantity >=
+                        Math.min(
+                          99,
+                          line.offer && !line.offer.preorder
+                            ? Math.floor(line.offer.availableQuantity / line.packSize)
+                            : 99,
+                        )
+                    }
                     onPress={() => void setQuantity(line, line.quantity + 1)}
                   />
                   <Pressable

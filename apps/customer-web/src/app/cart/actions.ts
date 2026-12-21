@@ -1,6 +1,6 @@
 'use server';
 
-import { UuidSchema, type CustomerCart } from '@atlas/contracts';
+import { MAX_PACK_SIZE, UuidSchema, type CustomerCart } from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -14,7 +14,13 @@ import {
   setCartItem,
 } from '@/lib/cart-api';
 import { customerLocalEnabled, customerTrustedOrigin } from '@/lib/customer-security';
-import { guestCart, readGuestCart, withLine, writeGuestCart } from '@/lib/guest-cart';
+import {
+  guestCart,
+  mergeGuestCart,
+  readGuestCart,
+  withLine,
+  writeGuestCart,
+} from '@/lib/guest-cart';
 import { CatalogSlugSchema } from '@atlas/contracts';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
 import { getOrder } from '@/lib/orders-api';
@@ -64,6 +70,11 @@ export async function addCartAction(
   const rawAdd = String(form.get('quantity') ?? '1');
   if (!/^[1-9]\d?$/.test(rawAdd)) return { error: 'invalid' };
   const add = Number(rawAdd);
+  // A pack chosen on the product page (owner, 2026-12-21); absent or 1: single pieces.
+  const rawPack = String(form.get('packSize') ?? '1');
+  if (!/^[1-9]\d{0,2}$/.test(rawPack) || Number(rawPack) > MAX_PACK_SIZE)
+    return { error: 'invalid' };
+  const packSize = Number(rawPack);
   // « Acheter » (canvas 2b, owner 2026-12-17): exactly this quantity, then checkout of this
   // item alone; the rest of the cart stays for later.
   const buy = form.get('intent') === 'buy';
@@ -72,11 +83,16 @@ export async function addCartAction(
     const slug = CatalogSlugSchema.safeParse(form.get('productSlug'));
     if (!slug.success) return { error: 'invalid' };
     const lines = await readGuestCart();
-    const quantity = buy
-      ? add
-      : (lines.find((line) => line.offerId === id.data)?.quantity ?? 0) + add;
+    // Another pack of the same offer replaces the line's choice.
+    const held = lines.find((line) => line.offerId === id.data);
+    const quantity = buy || (held?.packSize ?? 1) !== packSize ? add : (held?.quantity ?? 0) + add;
     if (quantity > 99) return { error: 'invalid' };
-    const next = withLine(lines, { offerId: id.data, slug: slug.data, quantity });
+    const next = withLine(lines, {
+      offerId: id.data,
+      slug: slug.data,
+      quantity,
+      ...(packSize > 1 ? { packSize } : {}),
+    });
     if (next === null) return { error: 'limit' };
     await writeGuestCart(next);
     revalidatePath('/cart');
@@ -88,12 +104,11 @@ export async function addCartAction(
   }
   try {
     const cart = await getCart(token);
-    const quantity = buy
-      ? add
-      : (cart.items.find((item) => item.offerId === id.data)?.quantity ?? 0) + add;
+    const held = cart.items.find((item) => item.offerId === id.data);
+    const quantity = buy || (held?.packSize ?? 1) !== packSize ? add : (held?.quantity ?? 0) + add;
     if (quantity > 99) return { error: 'invalid' };
     // The API answers with the updated cart: no second read.
-    const next = await setCartItem(token, id.data, quantity, cart.version);
+    const next = await setCartItem(token, id.data, quantity, cart.version, packSize);
     revalidatePath('/cart');
     if (!buy) return { added: true, cart: summarize(next, id.data) };
   } catch (error) {
@@ -154,6 +169,7 @@ export async function customerLoginAction(
       path: '/',
       expires: new Date(issued.expiresAt),
     });
+    await mergeGuestCart(issued.accessToken).catch(() => undefined);
   } catch (error) {
     return failure(error);
   }
@@ -203,8 +219,16 @@ export async function reorderAction(_state: ReorderState, form: FormData): Promi
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const cart = await getCart(token);
-        const current = cart.items.find((line) => line.offerId === item.offerId)?.quantity ?? 0;
-        await setCartItem(token, item.offerId, Math.min(99, current + item.quantity), cart.version);
+        const packSize = item.packSize ?? 1;
+        const held = cart.items.find((line) => line.offerId === item.offerId);
+        const current = held?.packSize === packSize ? held.quantity : 0;
+        await setCartItem(
+          token,
+          item.offerId,
+          Math.min(99, current + item.quantity),
+          cart.version,
+          packSize,
+        );
         added += 1;
         break;
       } catch (error) {

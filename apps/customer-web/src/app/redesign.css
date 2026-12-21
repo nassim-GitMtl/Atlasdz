@@ -1506,6 +1506,7 @@ button.button[disabled] {
   padding: 6px;
   list-style: none;
   background: #fff;
+  color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 12px 30px rgba(16, 24, 40, 0.12);
@@ -2432,10 +2433,88 @@ dd.checkout-summary__total {
 }
 
 /* Paid placements: always marked, never mistaken for the usual results. */
+@media (max-width: 760px) {
+  .order-form.checkout-layout {
+    padding-block-end: 148px;
+  }
+  .checkout-bar {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+  }
+}
+
 .sponsored {
   display: grid;
   gap: 12px;
   margin-block: 8px 24px;
+}
+
+/* Public help uses the same quiet surfaces as checkout, without requiring an account. */
+.public-help {
+  padding-block: 32px 64px;
+}
+.public-help > header {
+  max-width: 72ch;
+  margin-block-end: 32px;
+}
+.public-help > header h1 {
+  margin: 0 0 12px;
+}
+.public-help > header p,
+.public-help details p,
+.public-help__account p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.public-help__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  align-items: start;
+  gap: 32px;
+}
+.public-help__questions details {
+  border-block-end: 1px solid var(--line);
+  padding-block: 8px;
+}
+.public-help__questions summary {
+  min-height: 48px;
+  padding-block: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.public-help__questions details p {
+  margin-block: 4px 16px;
+}
+.public-help__account {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.public-help__account h2,
+.public-help__account p {
+  margin: 0;
+}
+.public-help__account h2 {
+  font-size: 20px;
+}
+.public-help__account nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.public-help__account a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .public-help__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
 }
 
 .category-sponsor {
@@ -3530,12 +3609,14 @@ dd.checkout-summary__total {
   align-items: stretch;
   height: 46px;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 0;
   border-radius: 10px;
   background: #fff;
 }
 .site-header .header-search__category {
+  border-start-start-radius: 10px;
+  border-end-start-radius: 10px;
   max-width: 150px;
   border: 0;
   border-inline-end: 1px solid #d6dbe6;
@@ -3552,12 +3633,16 @@ dd.checkout-summary__total {
   min-width: 0;
   border: 0;
   padding: 0 14px;
+  border-start-start-radius: 10px;
+  border-end-start-radius: 10px;
 }
 .site-header .header-search button[type='submit'] {
   width: 56px;
   min-height: 46px;
   border: 0;
   border-radius: 0;
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
   background: #ffb020;
   color: #101522;
 }
@@ -4371,28 +4456,33 @@ body:has(.cart-page) {
     gap: 16px;
   }
   .phone-buy-bar {
-    position: sticky;
+    position: fixed;
+    inset-inline: 0;
     bottom: 72px;
     z-index: 20;
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-inline: -16px;
-    padding: 10px 16px;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 16px;
     border-top: 1px solid #e3e7ef;
     background: #fff;
     box-shadow: 0 -6px 16px rgba(16, 21, 34, 0.08);
   }
   .phone-buy-bar strong {
-    font-size: 20px;
+    font-size: 16px;
   }
   .phone-buy-bar__cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 46px;
-    padding: 0 20px;
+    min-width: 0;
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.25;
     border-radius: 999px;
     background: #ffb020;
     color: #101522;
@@ -4828,18 +4918,18 @@ a.auth-hint {
   border-color: #e06a0e;
 }
 @media (max-width: 1100px) {
-  form.phone-buy-bar .phone-buy-bar__cta {
+  .phone-buy-bar .phone-buy-bar__cta {
     flex: 1;
     border: 0;
-    font: inherit;
-    font-weight: 800;
+    font-family: inherit;
+    font-weight: 600;
     cursor: pointer;
   }
   .phone-buy-bar__cta--buy {
     background: #f07b1e;
   }
-  form.phone-buy-bar .feedback,
-  form.phone-buy-bar [role='alert'] {
+  .phone-buy-bar .feedback,
+  .phone-buy-bar [role='alert'] {
     position: absolute;
     bottom: 100%;
     inset-inline: 16px;
@@ -5152,4 +5242,106 @@ a.auth-hint {
 .import-request-form label {
   margin-top: 6px;
   font-weight: 700;
+}
+/* Packs (owner, 2026-12-21, mockup ④): single piece or a pack, each with the shop's price. */
+.pack-picker {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+}
+.pack-picker legend {
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.pack-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.pack-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pack-option span {
+  display: grid;
+  gap: 2px;
+}
+.pack-option small {
+  color: #5b6474;
+  font-size: 13px;
+}
+.pack-option.is-selected {
+  border: 2px solid #2957f5;
+  padding: 9px 13px;
+}
+.pack-option:has(input:focus-visible) {
+  outline: 2px solid #2957f5;
+  outline-offset: 2px;
+}
+.pack-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #2957f5;
+  font-size: 13px;
+}
+.store-safety {
+  margin-block: 12px;
+  color: var(--muted, #53627a);
+}
+.store-safety summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+}
+.store-safety[open] summary {
+  margin-bottom: 8px;
+}
+.home-payment {
+  margin: 0 0 16px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink, #172033);
+}
+.search-term {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .site-header .header-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand deliver actions' 'search search search';
+    gap: 8px 16px;
+  }
+  .site-header .header-search {
+    min-width: 0;
+    max-width: none;
+  }
+  .site-header .deliver-to__button {
+    max-width: 100%;
+  }
+  .site-header .deliver-to__button > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.search-suggest__pack {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
 }

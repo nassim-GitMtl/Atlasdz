@@ -4579,3 +4579,13 @@ label:has(> .label-hint) {
   cursor: default;
   opacity: 1;
 }
+/* Packs (owner, 2026-12-21): pieces + pack price side by side. */
+.offer-editor .pack-row {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+}
+.offer-editor .pack-row > div {
+  display: grid;
+  gap: 6px;
+}

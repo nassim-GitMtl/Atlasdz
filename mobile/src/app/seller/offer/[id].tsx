@@ -26,6 +26,7 @@ import type { CatalogEntry, SellerOffer } from '@/lib/types';
 import { OptionChips } from '@/components/option-chips';
 import { useRequest } from '@/lib/use-request';
 import { parsePreorder } from '@/lib/preorder';
+import { packFormCopy, parsePacks, type PackRow } from '@/lib/packs';
 
 /** Creates an offer on a catalogue product (`/seller/offer/new?productId=`) or edits one. */
 export default function OfferScreen() {
@@ -118,11 +119,19 @@ function OfferForm({
   readonly product: CatalogEntry | undefined;
   readonly onSaved: (offer: SellerOffer) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
   const [price, setPrice] = useState(offer ? dinarsText(offer.priceMinor) : '');
   const [stock, setStock] = useState(offer ? String(offer.availableQuantity) : '');
   const [handling, setHandling] = useState(offer ? String(offer.handlingDays) : '2');
+  const [hasPacks, setHasPacks] = useState(Boolean(offer?.packs?.length));
+  const [sellsUnit, setSellsUnit] = useState(offer?.sellsUnit !== false);
+  const [packRows, setPackRows] = useState<PackRow[]>(() =>
+    offer?.packs?.length
+      ? offer.packs.map((pack) => ({ size: String(pack.size), price: dinarsText(pack.priceMinor) }))
+      : [{ size: '', price: '' }],
+  );
+  const k = packFormCopy[locale];
   // Pre-order: not in stock yet (often imported); buyers accept the estimated window.
   const [isPreorder, setIsPreorder] = useState(Boolean(offer?.preorder));
   const [preMin, setPreMin] = useState(offer?.preorder ? String(offer.preorder.minDays) : '');
@@ -158,7 +167,9 @@ function OfferForm({
       : null;
   const preorder = parsePreorder(isPreorder, preMin, preMax, preOrigin, preDeposit);
   const promotion = parsePromotion(isPromo, promoPrice, promoStart, promoEnd, priceMinor);
+  const packs = parsePacks(hasPacks, packRows, sellsUnit, parseDinars);
   const valid =
+    packs !== 'invalid' &&
     promotion !== 'invalid' &&
     priceMinor !== null &&
     priceMinor > 0 &&
@@ -181,6 +192,9 @@ function OfferForm({
       promoStart,
       promoEnd,
       variantId,
+      hasPacks,
+      sellsUnit,
+      packRows,
     },
     !!offer,
   );
@@ -202,6 +216,7 @@ function OfferForm({
               // Always sent, so an edit here never silently changes the pre-order terms.
               preorder,
               promotion,
+              ...packs,
               expectedVersion: offer.rowVersion,
             },
           })
@@ -215,6 +230,7 @@ function OfferForm({
               handlingDays: days,
               preorder,
               promotion,
+              ...packs,
               // Delivery is charged from the seller's delivery zones, not per offer.
               deliveryFeeMinor: 0,
             },
@@ -270,6 +286,55 @@ function OfferForm({
         keyboardType="number-pad"
         error={showErrors && days === null}
       />
+      <Checkbox
+        checked={hasPacks}
+        label={k.toggle}
+        onToggle={() => setHasPacks((value) => !value)}
+      />
+      {hasPacks ? (
+        <>
+          <Text style={text.muted}>{k.help}</Text>
+          <Checkbox
+            checked={sellsUnit}
+            label={k.unit}
+            onToggle={() => setSellsUnit((value) => !value)}
+          />
+          {packRows.map((row, index) => (
+            <Card key={index}>
+              <Field
+                label={`${k.pieces} (${index + 1})`}
+                value={row.size}
+                maxLength={3}
+                keyboardType="number-pad"
+                error={showErrors && packs === 'invalid'}
+                onChangeText={(size) =>
+                  setPackRows((rows) =>
+                    rows.map((value, i) => (i === index ? { ...value, size } : value)),
+                  )
+                }
+              />
+              <Field
+                label={`${k.price} (${index + 1})`}
+                value={row.price}
+                keyboardType="decimal-pad"
+                error={showErrors && packs === 'invalid'}
+                onChangeText={(price) =>
+                  setPackRows((rows) =>
+                    rows.map((value, i) => (i === index ? { ...value, price } : value)),
+                  )
+                }
+              />
+            </Card>
+          ))}
+          {packRows.length < 3 ? (
+            <Button
+              label={k.add}
+              onPress={() => setPackRows((rows) => [...rows, { size: '', price: '' }])}
+            />
+          ) : null}
+          {showErrors && packs === 'invalid' ? <Notice tone="error">{k.invalid}</Notice> : null}
+        </>
+      ) : null}
       <Checkbox
         checked={isPreorder}
         label={t.preorder.toggle}

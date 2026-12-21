@@ -39,6 +39,35 @@ const promoCopy = {
     end: 'اليوم الأخير',
   },
 } as const;
+const packCopy = {
+  fr: {
+    title: 'Packs',
+    label: 'Vendre aussi en pack',
+    help: 'Jusqu’à 3 packs : nombre de pièces et prix du pack. Le stock reste compté en pièces.',
+    unit: 'Vendre aussi à l’unité',
+    pieces: 'Pièces',
+    price: 'Prix du pack (DZD)',
+    add: '+ Ajouter un pack',
+  },
+  en: {
+    title: 'Packs',
+    label: 'Also sell in packs',
+    help: 'Up to 3 packs: number of pieces and pack price. Stock stays counted in pieces.',
+    unit: 'Also sell single pieces',
+    pieces: 'Pieces',
+    price: 'Pack price (DZD)',
+    add: '+ Add a pack',
+  },
+  ar: {
+    title: 'الحزم',
+    label: 'البيع أيضًا بالحزمة',
+    help: 'حتى 3 حزم: عدد القطع وسعر الحزمة. يبقى المخزون محسوبًا بالقطع.',
+    unit: 'البيع أيضًا بالقطعة',
+    pieces: 'عدد القطع',
+    price: 'سعر الحزمة (دج)',
+    add: '+ إضافة حزمة',
+  },
+} as const;
 /** yyyy-mm-dd of an instant in Algiers time (UTC+1, no daylight saving). */
 const algiersDay = (iso: string) =>
   new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
@@ -82,6 +111,14 @@ export function OfferForm({
           promoPrice: offer.promotion ? (offer.promotion.priceMinor / 100).toFixed(2) : '',
           promoStart: offer.promotion ? algiersDay(offer.promotion.startsAt) : '',
           promoEnd: offer.promotion ? algiersDay(offer.promotion.endsAt) : '',
+          packs: offer.packs?.length ? 'yes' : '',
+          sellsUnit: offer.sellsUnit === false ? '' : 'yes',
+          ...Object.fromEntries(
+            (offer.packs ?? []).flatMap((pack, index) => [
+              [`pack${index + 1}Size`, String(pack.size)],
+              [`pack${index + 1}Price`, (pack.priceMinor / 100).toFixed(2)],
+            ]),
+          ),
         }
       : { ...emptyOfferValues, productId: preselectedProductId });
   const [preorder, setPreorder] = useState(values.preorder === 'yes');
@@ -89,6 +126,15 @@ export function OfferForm({
   const [productId, setProductId] = useState(values.productId);
   const chosen = products.find((product) => product.id === productId);
   const [promo, setPromo] = useState(values.promo === 'yes');
+  const [packs, setPacks] = useState(values.packs === 'yes');
+  const [packRows, setPackRows] = useState(
+    Math.max(
+      1,
+      [1, 2, 3].filter((n) => (values as Record<string, string | undefined>)[`pack${n}Size`])
+        .length,
+    ),
+  );
+  const k = packCopy[locale];
   const p = promoCopy[locale];
   const preorderMin = values.preorderMin ?? '';
   const preorderMax = values.preorderMax ?? '';
@@ -320,6 +366,78 @@ export function OfferForm({
                 required
                 defaultValue={values.promoEnd ?? ''}
               />
+            </>
+          )}
+        </fieldset>
+        <fieldset className="field preorder-fields" data-enabled={packs}>
+          <legend>{k.title}</legend>
+          <label className="option-toggle" htmlFor="packs">
+            <input
+              id="packs"
+              name="packs"
+              type="checkbox"
+              value="yes"
+              checked={packs}
+              onChange={(event) => setPacks(event.target.checked)}
+            />{' '}
+            {k.label}
+          </label>
+          <small>{k.help}</small>
+          {packs && (
+            <>
+              <label className="option-toggle" htmlFor="sellsUnit">
+                <input
+                  id="sellsUnit"
+                  name="sellsUnit"
+                  type="checkbox"
+                  value="yes"
+                  defaultChecked={values.sellsUnit !== ''}
+                />{' '}
+                {k.unit}
+              </label>
+              {[1, 2, 3].slice(0, packRows).map((n) => (
+                <div className="pack-row" key={n}>
+                  <div>
+                    <label htmlFor={`pack${n}Size`}>{k.pieces}</label>
+                    <input
+                      id={`pack${n}Size`}
+                      name={`pack${n}Size`}
+                      type="number"
+                      min="2"
+                      max="999"
+                      step="1"
+                      required={n === 1}
+                      defaultValue={
+                        (values as Record<string, string | undefined>)[`pack${n}Size`] ?? ''
+                      }
+                      placeholder={String(n * 3)}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`pack${n}Price`}>{k.price}</label>
+                    <input
+                      id={`pack${n}Price`}
+                      name={`pack${n}Price`}
+                      type="text"
+                      inputMode="decimal"
+                      required={n === 1}
+                      maxLength={11}
+                      defaultValue={
+                        (values as Record<string, string | undefined>)[`pack${n}Price`] ?? ''
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
+              {packRows < 3 && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => setPackRows((rows) => rows + 1)}
+                >
+                  {k.add}
+                </button>
+              )}
             </>
           )}
         </fieldset>

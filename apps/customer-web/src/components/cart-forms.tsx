@@ -15,6 +15,7 @@ import {
 import { cartCopy } from '@/lib/cart-copy';
 import { preorderCopy } from '@/lib/preorder';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
+import { formatMoney } from '@/lib/catalog-view';
 
 function Feedback({ state, locale }: { readonly state: CartActionState; readonly locale: Locale }) {
   const t = cartCopy[locale];
@@ -38,6 +39,8 @@ export function AddCartForm({
   locale,
   disabled,
   maxQuantity = 99,
+  packSize = 1,
+  phoneBar = false,
   item,
 }: {
   readonly offerId: string;
@@ -47,6 +50,9 @@ export function AddCartForm({
   readonly disabled: boolean;
   /** Highest quantity the shopper can pick: the stock, at most 99. */
   readonly maxQuantity?: number;
+  /** Pieces per item: 1, or the chosen pack (owner, 2026-12-21). */
+  readonly packSize?: number;
+  readonly phoneBar?: boolean;
   /** Shown in the panel that opens once the item is in the cart. */
   readonly item?: {
     readonly name: string;
@@ -69,6 +75,7 @@ export function AddCartForm({
       <input type="hidden" name="offerId" value={offerId} />
       <input type="hidden" name="productSlug" value={productSlug} />
       <input type="hidden" name="lang" value={locale} />
+      {packSize > 1 && <input type="hidden" name="packSize" value={packSize} />}
       {!disabled && (
         <div className="qty-stepper" role="group" aria-label={t.quantity}>
           <span>{t.quantity}</span>
@@ -109,6 +116,14 @@ export function AddCartForm({
           {lang(locale, 'Acheter', 'اشترِ الآن', 'Buy now')}
         </button>
       </div>
+      {phoneBar && item ? (
+        <PhoneBuyBar
+          price={formatMoney(item.priceMinor, locale)}
+          locale={locale}
+          disabled={disabled || pending}
+          added={Boolean(state.added)}
+        />
+      ) : null}
       {state.added && state.cart && item ? null : <Feedback state={state} locale={locale} />}
       {open && state.cart && item && (
         <AddedPanel locale={locale} item={item} cart={state.cart} onClose={() => setOpen(false)} />
@@ -118,55 +133,39 @@ export function AddCartForm({
 }
 /**
  * The bar fixed at the bottom of the product page on phones (canvas 2b): price, « Ajouter au
- * panier » and « Acheter », for the shown offer. Products with options send to the buy box.
+ * panier » and « Acheter ». It shares the selected offer, pack and quantity with its form.
  */
-export function PhoneBuyBar({
-  offerId,
-  productSlug,
+function PhoneBuyBar({
   price,
   locale,
-  pickOption,
+  disabled,
+  added,
 }: {
-  readonly offerId: string;
-  readonly productSlug: string;
   readonly price: string;
   readonly locale: Locale;
-  readonly pickOption: boolean;
+  readonly disabled: boolean;
+  readonly added: boolean;
 }) {
-  const [state, action, pending] = useActionState(addCartAction, {});
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
   const t = cartCopy[locale];
-  if (pickOption)
-    return (
-      <div className="phone-buy-bar">
-        <strong>
-          <bdi>{price}</bdi>
-        </strong>
-        <a className="phone-buy-bar__cta" href="#buybox">
-          {say('Choisir une option', 'اختر خيارًا', 'Choose an option')}
-        </a>
-      </div>
-    );
   return (
-    <form action={action} className="phone-buy-bar">
-      <input type="hidden" name="offerId" value={offerId} />
-      <input type="hidden" name="productSlug" value={productSlug} />
-      <input type="hidden" name="lang" value={locale} />
-      <input type="hidden" name="quantity" value="1" />
-      <button className="phone-buy-bar__cta" type="submit" disabled={pending}>
-        {state.added ? say('Ajouté ✓', 'أُضيف ✓', 'Added ✓') : t.add}
+    <div className="phone-buy-bar">
+      <strong>
+        <bdi>{price}</bdi>
+      </strong>
+      <button className="phone-buy-bar__cta" type="submit" disabled={disabled}>
+        {added ? say('Ajouté ✓', 'أُضيف ✓', 'Added ✓') : t.add}
       </button>
       <button
         className="phone-buy-bar__cta phone-buy-bar__cta--buy"
         type="submit"
         name="intent"
         value="buy"
-        disabled={pending}
+        disabled={disabled}
       >
         {say('Acheter', 'اشترِ الآن', 'Buy now')}
       </button>
-      {state.error ? <Feedback state={state} locale={locale} /> : null}
-    </form>
+    </div>
   );
 }
 export function CartQuantityForm({
@@ -184,7 +183,7 @@ export function CartQuantityForm({
   const stock = line.offer
     ? line.offer.preorder
       ? 99
-      : Math.min(99, line.offer.availableQuantity)
+      : Math.min(99, Math.floor(line.offer.availableQuantity / line.packSize))
     : 0;
   const canAdd = line.state === 'AVAILABLE' && line.quantity < stock;
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);

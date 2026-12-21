@@ -38,11 +38,24 @@ export function localizedHref(
   locale: Locale,
   params: Readonly<Record<string, string | undefined>> = {},
 ): string {
-  const query = new URLSearchParams({ lang: locale });
+  const { path, query, hash } = routeParts(pathname);
+  query.set('lang', locale);
   for (const [key, value] of Object.entries(params)) {
     if (value && key !== 'lang') query.set(key, value);
   }
-  return `${pathname}?${query.toString()}`;
+  return `${path}?${query.toString()}${hash}`;
+}
+
+function routeParts(pathname: string) {
+  const hashAt = pathname.indexOf('#');
+  const hash = hashAt < 0 ? '' : pathname.slice(hashAt);
+  const route = hashAt < 0 ? pathname : pathname.slice(0, hashAt);
+  const queryAt = route.indexOf('?');
+  return {
+    path: queryAt < 0 ? route : route.slice(0, queryAt),
+    query: new URLSearchParams(queryAt < 0 ? '' : route.slice(queryAt + 1)),
+    hash,
+  };
 }
 
 export function languageSwitchHref(
@@ -50,14 +63,15 @@ export function languageSwitchHref(
   locale: Locale,
   searchParams: SearchParams,
 ): string {
-  const query = new URLSearchParams();
+  const { path, query, hash } = routeParts(pathname);
   for (const [key, rawValue] of Object.entries(searchParams)) {
     if (key === 'lang') continue;
+    query.delete(key);
     const values = Array.isArray(rawValue) ? rawValue : rawValue ? [rawValue] : [];
     for (const value of values) query.append(key, value);
   }
   query.set('lang', locale);
-  return `${pathname}?${query.toString()}`;
+  return `${path}?${query.toString()}${hash}`;
 }
 
 export const copy = {
@@ -306,3 +320,8 @@ export const copy = {
 /** A product title with the option bought, if any: "T-shirt — M". */
 export const withVariant = (title: string, label?: string | null) =>
   label ? `${title} — ${label}` : title;
+/** « … — Pack de 3 » for a pack bought (owner, 2026-12-21); unchanged for single pieces. */
+export const withPack = (title: string, packSize: number | null | undefined, locale: Locale) =>
+  packSize && packSize > 1
+    ? `${title} — ${locale === 'ar' ? `حزمة من ${packSize}` : locale === 'en' ? `Pack of ${packSize}` : `Pack de ${packSize}`}`
+    : title;
