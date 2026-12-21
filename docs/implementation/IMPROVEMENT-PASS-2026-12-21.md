@@ -87,10 +87,36 @@ findings have not been independently revalidated in this local pass.
   all 119 checksums match. Existing counts unchanged: 22 orders and 51 offers.
 - Private pre-115 application-schema backup restored into a disposable local database.
   Local restore omitted Supabase-only `pg_attver` column metadata; the archive is unchanged.
-- API and both website production builds prepared without moving live domains;
-  promotion and deployed smoke checks pending.
+- API and both websites promoted successfully; public readiness, catalogue, categories,
+  safe seller plans, shop, help, search and seller onboarding return HTTP 200.
+  Browser checks cover French/Arabic mobile help, payment FAQ, product controls and
+  seller pricing; no console errors.
+
+  | Service       | Release deployment                 | Previous deployment                |
+  | ------------- | ---------------------------------- | ---------------------------------- |
+  | API           | `dpl_Cyj8tXeRX5oxQjys9HS3CrJXXNsw` | `dpl_AtQ9b1znYrTMtESiWc8AaRNYuFKE` |
+  | Shop          | `dpl_778oECK5WQR7Nyt7MXPucF2jSNfq` | `dpl_DFfyxjhEk9o7vLAnGyuNk2iuBZDu` |
+  | Seller Center | `dpl_3zZ3vBnTRMSSDA6W5ZszTSDj3v87` | `dpl_8Pbz8F7nTbNKxotJPDY2dEzuawHz` |
+
 - Android APK build uses the real API/shop addresses. Firebase client configuration is supplied
   through the EAS secret file variable `GOOGLE_SERVICES_JSON`, with a local-file fallback.
-  Initial build failed on the missing uploaded file; corrected build is in progress.
+  Initial build failed on the missing uploaded file; corrected build succeeded:
+  [EAS build](https://expo.dev/accounts/nams-dza/projects/atlas-dz/builds/8a26ed45-4d9e-4ef0-850f-4386e10b3380),
+  Android package `dz.atlasdz.app`, version 1.0.0 (1), APK 101,548,660 bytes.
+  Local artifact: `artifacts/atlas-dz-2026-12-21.apk` (ignored).
+  APK signature verification passes; SHA-256:
+  `7dc154cd87e78d490c97f6bdf0249d997e4499f6c1f630ca14449855642c4fdc`.
+- Emulator update was rejected with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: its old
+  installation has a different signing key. Replacement requires owner approval because
+  uninstalling clears that emulator app's local data. No data cleared.
+- Verified APK signing certificate configured as production `ANDROID_CERT_SHA256`;
+  customer-site redeploy complete; public `/.well-known/assetlinks.json` returns HTTP 200
+  with package `dz.atlasdz.app` and the verified APK certificate.
+- EAS Expo Doctor: 19/20 checks pass; dependency-version check recommends updates to
+  Expo 58.1.4, Router 58.1.1, screens 4.31.0, Metro runtime 58.0.19, notifications 58.1.12,
+  secure-store 58.0.4, status-bar 58.0.6 and React Native 0.88.2. Tested versions are retained
+  for this release; dependency updates require a separate validated build.
+- Release source: `c620cf8`. Staged gitleaks scan, mobile lint/typecheck and changed-file
+  formatting pass. APK artifacts are excluded from Vercel uploads.
 - Existing provider settings and checkout mode retained. Approved business policies,
   provider delivery, catalogue cleanup and physical-device checks remain open.

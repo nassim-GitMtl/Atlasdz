@@ -2,39 +2,37 @@
 
 ## Current improvement pass (2026-12-21)
 
-Owner authorized packs first, then Claude review and section improvements. UI UX Pro Max,
-Product Design and Playwright in use; existing uncommitted work preserved.
+Owner authorized packs first, Claude review/section improvements, then release.
+UI UX Pro Max, Product Design and Playwright applied; existing work preserved.
 
-- [x] Packs: native editor, 2–999 sizes, purchasable prices, cart transfer, reservations,
-      changed quotes, cancellation/reorder. Native save/reload/restore passed.
-- [x] Order alerts: independent channels, durable progress, WhatsApp retries, first reminder
-      after 2 hours. New-order default remains 48 hours; no historical deadline rewrite.
-- [x] Public help, query-safe links, seller onboarding/current prices, billing explanations,
-      optional location, visible COD, typo fallback and query category counts.
-- [x] Migrations 116–119: notification progress, fixed function paths, five lookup indexes,
-      pack-aware wishlist price marks. Hosted migrations 115–119 applied; all 119 checksums match.
-- [x] Production smoke checks: tablet header, Arabic wrapping, visible autocomplete,
-      pack labels, stock-aware prices, billing copy, native cart transfer/editor save/restore.
-- [ ] Release: database complete; API/shop/Seller Center production builds prepared,
-      Android APK rebuilding with EAS Firebase file configuration. Promotion/install pending.
-- [ ] [owner] Configure real providers and approved business policies/content; verify
-      production roles/cron secrets and real devices.
+- [x] Packs: native editor, 2–999 sizes, prices, cart transfer, reservations,
+      changed quotes, cancellation/reorder; save/reload/restore verified.
+- [x] Independent durable order alerts/retries; first seller reminder after 2 hours.
+      New-order default remains 48 hours; historical deadlines retained.
+- [x] Public help, current seller prices/onboarding, billing copy, optional location,
+      visible COD, typo/category search, autocomplete, RTL and mobile layout fixes.
+- [x] Hosted migrations 115–119 applied; all 119 checksums match. Counts unchanged:
+      22 orders / 51 offers. Private pre-115 backup restored locally, preserved in
+      `~/atlas-vercel/backups/`; Supabase-only metadata omitted only in local restore.
+- [x] API/shop/Seller Center deployed; eight public HTTP checks and FR/AR desktop/mobile
+      browser smoke pass, zero console errors. Source committed as `c620cf8`.
+- [x] Signed Android APK built; signature verification passes. Artifact:
+      `artifacts/atlas-dz-2026-12-21.apk`. EAS build `8a26ed45-4d9e-4ef0-850f-4386e10b3380`.
+- [x] Android app-link website redeploy/check; public association matches verified APK.
+      Release record saved; signed APK available for installation.
+- [ ] Emulator reinstall: Android rejected old installation's different signing key;
+      owner approval requested to clear only its local app data. No uninstall performed.
+- [ ] [owner] Approved policies/contact facts, real provider/role/cron audits,
+      physical-device/iOS checks. Public identity remains “Atlas DZ — Algérie”.
 
-Passing: catalogue 25, commerce 57, API journey/billing 12, focused API 36, web unit 49,
-Seller unit 61, mobile unit 86, contracts 18, catalogue unit 5. Website/API production builds,
-Expo web/Android/iOS bundle exports, relevant lint/typechecks and diff whitespace check passed.
+Passing: catalogue integration 25, commerce 57, API journey/billing 12, focused API 36,
+web 49, seller 61, mobile 86, contracts 18, catalogue unit 5. Production builds,
+bundle exports, relevant lint/typechecks, formatting and staged gitleaks pass.
+EAS Doctor 19/20: eight recommended SDK dependency updates remain for a separate build.
 
-Owner approved synthetic local mobile sessions. Public identity: “Atlas DZ — Algérie”.
-No invented contact, RC/NIF, bank details, return periods or authenticity claims. Legal review,
-provider setup, catalogue content, production role/cron audit and real-device checks remain open.
 Report: `docs/implementation/IMPROVEMENT-PASS-2026-12-21.md`.
-
-Artifacts/logs/scripts: `/private/tmp/atlas-improvement/`; `preview.env` is private. Disposable
-DB `atlas_improve_1797857941476`; API 3004, production customer 3001 / seller 3002, exported
-app 8082. Original API 3003 / Expo 8081 untouched. Playwright: `atlas-production` and
-`atlas-mobile-production`; invoke wrapper through `bash`. Release authorized 2026-12-21.
-Private pre-115 backup restored locally (Supabase-only pg_attver metadata omitted from
-local restore); hosted counts unchanged: 22 orders / 51 offers. Release logs remain private.
+Private logs: `/private/tmp/atlas-improvement/`. Local synthetic sessions remain isolated;
+original API 3003 / Expo 8081 untouched. No real orders/messages/account deletions.
 
 ### Seller workflow polish (2026-12-03)
 
