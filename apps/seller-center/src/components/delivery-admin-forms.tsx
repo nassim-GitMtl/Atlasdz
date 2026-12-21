@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 
 import { useActionState, useState } from 'react';
 import {
@@ -269,9 +270,15 @@ export function DeliveryFeesForm({
           'Customers see the final price: courier price plus these fees, rounded up.',
         )}
       </p>
-      <button className="button" type="submit" disabled={pending}>
+      <SaveButton
+        className="button"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {lang(locale, 'Enregistrer les frais', 'حفظ الرسوم', 'Save fees')}
-      </button>
+      </SaveButton>
       <Result
         state={state}
         locale={locale}

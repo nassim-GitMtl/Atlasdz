@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import { useActionState } from 'react';
 import { quickUpdateOffersAction } from '@/app/actions';
 import { copy, lang, type Locale } from '@/lib/i18n';
@@ -114,11 +115,17 @@ export function QuickEditForm({
             : ''}
         </p>
       )}
-      <button className="button" type="submit" disabled={pending}>
+      <SaveButton
+        className="button"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={state.saved !== undefined && !state.error && !state.failed?.length}
+      >
         {pending
           ? copy[locale].submitting
           : lang(locale, 'Enregistrer les modifications', 'حفظ التعديلات', 'Save changes')}
-      </button>
+      </SaveButton>
     </form>
   );
 }

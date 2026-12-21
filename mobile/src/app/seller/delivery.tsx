@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 import { FreeShippingCard } from '@/components/free-shipping-card';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
@@ -146,12 +147,14 @@ function WilayaRate({
   const [failure, setFailure] = useState<string | null>(null);
   const feeMinor = parseDinars(fee);
   const days = parseDays(minDays, maxDays);
+  const saveState = useSaved({ enabled, fee, collector, minDays, maxDays }, !!base);
 
   async function save() {
     if (feeMinor === null || days === undefined) return;
     setBusy(true);
     setFailure(null);
     setNotice(null);
+    const sent = saveState.values;
     try {
       await session.request(`/api/v1/seller/delivery/${wilayaId}`, {
         body: {
@@ -163,6 +166,7 @@ function WilayaRate({
         },
       });
       setNotice(t.delivery.saved);
+      saveState.markSaved(sent);
       onSaved();
     } catch (error) {
       setFailure(errorCode(error));
@@ -221,6 +225,7 @@ function WilayaRate({
       <Button
         label={t.common.save}
         busy={busy}
+        saved={saveState.saved}
         disabled={feeMinor === null || (enabled && days === undefined)}
         onPress={() => void save()}
       />
@@ -260,6 +265,7 @@ function CommuneRate({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const feeMinor = parseDinars(fee);
+  const saveState = useSaved({ mode, fee }, true);
 
   const summary =
     initial === 'inherit'
@@ -283,6 +289,7 @@ function CommuneRate({
           useWilayaRate: mode === 'inherit',
         },
       });
+      saveState.markSaved({ mode, fee });
       setOpen(false);
       onSaved();
     } catch (error) {
@@ -327,6 +334,7 @@ function CommuneRate({
           <Button
             label={t.common.save}
             busy={busy}
+            saved={saveState.saved}
             disabled={mode === 'custom' && feeMinor === null}
             onPress={() => void save()}
           />

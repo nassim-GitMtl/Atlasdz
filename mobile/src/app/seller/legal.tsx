@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Notice, Screen, Segmented, text } from '@/components/ui';
@@ -60,9 +61,12 @@ export default function SellerLegalScreen() {
     /^\+?[0-9]{9,15}$/.test(form.phone.replace(/\s/g, '')) &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
 
+  const saveState = useSaved({ form, kind }, loaded);
+
   async function save() {
     setBusy(true);
     setFailure(null);
+    const sent = saveState.values;
     try {
       await session.request('/api/v1/seller/account/legal', {
         body: {
@@ -76,6 +80,7 @@ export default function SellerLegalScreen() {
         },
       });
       setSaved(true);
+      saveState.markSaved(sent);
       await account.reload();
       router.back();
     } catch (error) {
@@ -168,6 +173,7 @@ export default function SellerLegalScreen() {
       <Button
         label={words('Enregistrer', 'حفظ', 'Save')}
         busy={busy}
+        saved={saveState.saved && !!current?.legal}
         disabled={!valid}
         onPress={() => void save()}
       />

@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import { useActionState } from 'react';
 import {
   adminCouponAction,
@@ -42,9 +43,15 @@ export function AdminWhatsappForm({
         defaultValue={whatsapp ? local(whatsapp) : ''}
         aria-label={say('Numéro WhatsApp', 'رقم واتساب', 'WhatsApp number')}
       />
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       {whatsapp && (
         <button
           className="button secondary small"
@@ -133,9 +140,15 @@ export function AdminLegalForm({
     <form action={action} className="legal-form">
       <input type="hidden" name="sellerId" value={sellerId} />
       <LegalFields locale={locale} prefix="admin" values={legal} />
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {lang(locale, 'Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );
@@ -225,9 +238,15 @@ export function AdminPhonesForm({
         defaultValue={phones?.phone2 ? shopPhoneLocal(phones.phone2) : ''}
         aria-label={say('Téléphone 2', 'الهاتف 2', 'Phone 2')}
       />
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );

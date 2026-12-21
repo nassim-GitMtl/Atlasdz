@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import { useActionState } from 'react';
 import { whatsappAction } from '@/app/auth-actions';
 import { copy, lang, type Locale } from '@/lib/i18n';
@@ -66,9 +67,15 @@ export function WhatsappForm({
             {lang(locale, 'Numéro enregistré.', 'تم حفظ الرقم.', 'Number saved.')}
           </p>
         )}
-        <button className="button" type="submit" disabled={pending}>
+        <SaveButton
+          className="button"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {lang(locale, 'Enregistrer', 'حفظ', 'Save')}
-        </button>
+        </SaveButton>
       </form>
       {whatsapp && (
         <form action={action}>

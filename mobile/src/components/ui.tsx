@@ -50,6 +50,7 @@ export function Button({
   disabled = false,
   busy = false,
   why,
+  saved = false,
 }: {
   readonly label: string;
   readonly onPress: () => void;
@@ -58,13 +59,18 @@ export function Button({
   readonly busy?: boolean;
   /** Shown under a greyed-out button: what is missing (owner, 2026-12-12: no silent buttons). */
   readonly why?: string | null | undefined;
+  /** A save button with nothing new to save (owner, 2026-12-21): grey « ✓ Enregistré ». */
+  readonly saved?: boolean;
 }) {
-  const inactive = disabled || busy;
+  const { t } = useI18n();
+  const done = saved && !busy;
+  const inactive = disabled || busy || done;
+  const shown = done ? `✓ ${t.common.savedButton}` : label;
   const button = (
     <Pressable
       accessibilityRole="button"
       // Keeps its name while the spinner replaces the text (busy is announced by the state).
-      accessibilityLabel={label}
+      accessibilityLabel={shown}
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       onPress={onPress}
@@ -74,6 +80,7 @@ export function Button({
         variant === 'secondary' && styles.secondary,
         variant === 'danger' && styles.dangerButton,
         inactive && styles.inactive,
+        done && styles.savedButton,
         pressed && styles.pressed,
       ]}
     >
@@ -83,8 +90,14 @@ export function Button({
           color={variant === 'secondary' ? colors.olive : colors.card}
         />
       ) : (
-        <Text style={[styles.buttonText, variant === 'secondary' && styles.secondaryText]}>
-          {label}
+        <Text
+          style={[
+            styles.buttonText,
+            variant === 'secondary' && styles.secondaryText,
+            done && styles.savedText,
+          ]}
+        >
+          {shown}
         </Text>
       )}
     </Pressable>
@@ -355,6 +368,8 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   dangerButton: { backgroundColor: colors.danger },
   inactive: { opacity: 0.5 },
+  savedButton: { backgroundColor: colors.line, borderColor: colors.line, opacity: 1 },
+  savedText: { color: colors.muted },
   pressed: { opacity: 0.8 },
   buttonText: { color: colors.card, fontSize: 16, fontWeight: '800' },
   secondaryText: { color: colors.ink },

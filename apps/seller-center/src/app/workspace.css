@@ -4568,3 +4568,14 @@ label:has(> .label-hint) {
   border-radius: 50%;
   background: var(--success, #0f7a2f);
 }
+
+/* Save buttons with nothing new to save (owner, 2026-12-21): grey « ✓ Enregistré ». */
+.button.is-saved,
+.button.is-saved:hover,
+.workspace .button.is-saved {
+  color: #5b6577;
+  background: #e3e7ef;
+  border-color: #e3e7ef;
+  cursor: default;
+  opacity: 1;
+}

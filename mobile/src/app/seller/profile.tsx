@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -61,10 +62,13 @@ export default function SellerProfileScreen() {
     form.fr.trim().length >= DESCRIPTION_MIN &&
     form.ar.trim().length >= DESCRIPTION_MIN;
 
+  const saveState = useSaved(form, loaded);
+
   async function save() {
     setBusy(true);
     setFailure(null);
     setSent(false);
+    const values = saveState.values;
     try {
       await session.request('/api/v1/seller/profile', {
         body: {
@@ -77,6 +81,7 @@ export default function SellerProfileScreen() {
         },
       });
       setSent(true);
+      saveState.markSaved(values);
       await profile.reload();
     } catch (error) {
       setFailure(errorCode(error));
@@ -160,6 +165,7 @@ export default function SellerProfileScreen() {
       <Button
         label={words('Envoyer pour validation', 'إرسال للمراجعة', 'Send for approval')}
         busy={busy}
+        saved={saveState.saved}
         disabled={!valid}
         why={
           !loaded

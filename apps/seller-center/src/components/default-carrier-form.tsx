@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import type { CarrierChoice, SellerCarriers } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
 import { defaultCarrierAction } from '@/app/delivery/actions';
@@ -63,9 +64,15 @@ export function DefaultCarrierForm({
             aria-label={say('Nom du transporteur', 'اسم شركة التوصيل', 'Courier name')}
           />
         )}
-        <button className="button secondary small" type="submit" disabled={pending}>
+        <SaveButton
+          className="button secondary small"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {say('Enregistrer', 'حفظ', 'Save')}
-        </button>
+        </SaveButton>
         {state.done && !state.error && (
           <small role="status" className="saved-note">
             {say('Enregistré', 'تم الحفظ', 'Saved')}

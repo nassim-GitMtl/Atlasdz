@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 
 export { AutoApproveForm } from './auto-approve-form';
 
@@ -511,9 +512,15 @@ export function SellerProfileForm({
             required
           />
         </div>
-        <button className="button" type="submit" disabled={pending}>
+        <SaveButton
+          className="button"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {say('Enregistrer', 'حفظ', 'Save')}
-        </button>
+        </SaveButton>
         <Saved state={state} locale={locale} />
       </form>
     </details>
@@ -565,9 +572,15 @@ export function OfferTermsForm({
       <span className="admin-inline__unit" aria-hidden="true">
         {say('en stock', 'في المخزون', 'in stock')}
       </span>
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );
@@ -618,9 +631,15 @@ export function DeliveryRateForm({
         <input type="checkbox" name="enabled" value="on" defaultChecked={rate.enabled} />
         {say('Livre ici', 'يوصل هنا', 'Delivers here')}
       </label>
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );
@@ -665,9 +684,15 @@ export function AdTopupDecisionForm({
           'I verified the payment and this decision.',
         )}
       </label>
-      <button className="button secondary" disabled={pending}>
+      <SaveButton
+        className="button secondary"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer la décision', 'حفظ القرار', 'Record decision')}
-      </button>
+      </SaveButton>
       <Feedback state={state} locale={locale} />
     </form>
   );
@@ -814,9 +839,15 @@ export function BillingSettingsForm({
           maxLength={1000}
         />
       </div>
-      <button className="button" type="submit" disabled={pending}>
+      <SaveButton
+        className="button"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer les tarifs', 'حفظ الأسعار', 'Save prices')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );
@@ -960,9 +991,15 @@ export function PlaceLimitsForm({
           'Lowering a limit stops nothing: new requests wait for a free place. Search empty: no limit.',
         )}
       </p>
-      <button className="button" type="submit" disabled={pending}>
+      <SaveButton
+        className="button"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer les limites', 'حفظ الحدود', 'Save limits')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );
@@ -1026,9 +1063,15 @@ export function AdjustCreditForm({
           'I confirm this advertising credit change.',
         )}
       </label>
-      <button className="button" type="submit" disabled={pending}>
+      <SaveButton
+        className="button"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer l’ajustement', 'حفظ التعديل', 'Save adjustment')}
-      </button>
+      </SaveButton>
       <p className="muted">
         {say(
           'Le solde ne peut pas passer sous 0. Chaque ajustement est inscrit dans l’historique et le journal d’audit.',
@@ -1117,9 +1160,15 @@ export function SellerBillingForm({
           dir="ltr"
         />
       </label>
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );
@@ -1152,9 +1201,15 @@ export function CategoryCommissionForm({
       <span className="admin-inline__unit" aria-hidden="true">
         %
       </span>
-      <button className="button secondary small" type="submit" disabled={pending}>
+      <SaveButton
+        className="button secondary small"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {say('Enregistrer', 'حفظ', 'Save')}
-      </button>
+      </SaveButton>
       <Saved state={state} locale={locale} />
     </form>
   );

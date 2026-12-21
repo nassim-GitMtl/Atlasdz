@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import type { FreeShipping } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
 import { freeShippingAction } from '@/app/delivery/actions';
@@ -122,9 +123,15 @@ export function FreeShippingForm({
             </div>
           )}
         </fieldset>
-        <button className="button" type="submit" disabled={pending}>
+        <SaveButton
+          className="button"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {pending ? say('Envoi…', 'جارٍ الإرسال…', 'Sending…') : say('Enregistrer', 'حفظ', 'Save')}
-        </button>
+        </SaveButton>
         {state.done && !state.error && (
           <p className="notice success" role="status">
             {say(

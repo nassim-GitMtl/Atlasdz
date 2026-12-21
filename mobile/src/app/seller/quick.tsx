@@ -39,6 +39,16 @@ export default function QuickUpdateScreen() {
   const edit = (id: string, key: 'price' | 'stock', value: string) =>
     setEdits((current) => ({ ...current, [id]: { ...current[id], [key]: value } }));
 
+  // Grey « ✓ Enregistré » until a price or stock differs from the shop's (owner, 2026-12-21).
+  const changed = editable.some((offer) => {
+    const change = edits[offer.id];
+    if (!change) return false;
+    return (
+      (change.price ?? dinarsText(offer.priceMinor)) !== dinarsText(offer.priceMinor) ||
+      (change.stock ?? String(offer.availableQuantity)) !== String(offer.availableQuantity)
+    );
+  });
+
   async function save() {
     setBusy(true);
     setSummary(null);
@@ -152,7 +162,12 @@ export default function QuickUpdateScreen() {
         </Notice>
       ) : null}
       {editable.length > 0 ? (
-        <Button label={t.catalog.quickSave} busy={busy} onPress={() => void save()} />
+        <Button
+          label={t.catalog.quickSave}
+          busy={busy}
+          saved={!changed}
+          onPress={() => void save()}
+        />
       ) : null}
     </Screen>
   );

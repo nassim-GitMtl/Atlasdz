@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 import { Alert } from 'react-native';
 import { Text } from '@/components/text';
 
@@ -165,6 +166,24 @@ function OfferForm({
     days !== null &&
     preorder !== 'invalid' &&
     (options.length === 0 || variantId !== null);
+  const saveState = useSaved(
+    {
+      price,
+      stock,
+      handling,
+      isPreorder,
+      preMin,
+      preMax,
+      preOrigin,
+      preDeposit,
+      isPromo,
+      promoPrice,
+      promoStart,
+      promoEnd,
+      variantId,
+    },
+    !!offer,
+  );
 
   async function save() {
     setShowErrors(true);
@@ -172,6 +191,7 @@ function OfferForm({
     setBusy(true);
     setFailure(null);
     setSaved(false);
+    const sent = saveState.values;
     try {
       const result = offer
         ? await session.request<SellerOffer>(`/api/v1/seller/offers/${offer.id}`, {
@@ -200,6 +220,7 @@ function OfferForm({
             },
           });
       setSaved(true);
+      saveState.markSaved(sent);
       onSaved(result);
     } catch (error) {
       setFailure(errorCode(error));
@@ -322,7 +343,12 @@ function OfferForm({
       {showErrors && !valid ? <Notice tone="error">{t.catalog.invalid}</Notice> : null}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {saved ? <Notice tone="success">{t.common.saved}</Notice> : null}
-      <Button label={t.catalog.saveOffer} busy={busy} onPress={() => void save()} />
+      <Button
+        label={t.catalog.saveOffer}
+        busy={busy}
+        saved={saveState.saved}
+        onPress={() => void save()}
+      />
     </Card>
   );
 }

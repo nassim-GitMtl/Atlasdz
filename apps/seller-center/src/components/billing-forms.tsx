@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import { useActionState, useState } from 'react';
 import {
   autoRenewAction,
@@ -158,9 +159,15 @@ export function ProBannerForm({
         )}
       </label>
       <textarea id="pro-banner" name="text" maxLength={160} defaultValue={text ?? ''} />
-      <button className="button secondary" disabled={pending}>
+      <SaveButton
+        className="button secondary"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {lang(locale, 'Enregistrer la bannière', 'حفظ اللافتة', 'Save banner')}
-      </button>
+      </SaveButton>
       <Feedback state={state} locale={locale} />
     </form>
   );

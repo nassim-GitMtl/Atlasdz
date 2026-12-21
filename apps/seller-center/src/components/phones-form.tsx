@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import { shopPhoneLocal } from '@atlas/contracts';
 import { useActionState } from 'react';
 import { phonesAction } from '@/app/auth-actions';
@@ -60,9 +61,15 @@ export function PhonesForm({
             defaultValue={phones?.phone2 ? shopPhoneLocal(phones.phone2) : ''}
           />
         </label>
-        <button className="button" type="submit" disabled={pending}>
+        <SaveButton
+          className="button"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {pending ? say('Envoi…', 'جارٍ الإرسال…', 'Sending…') : say('Enregistrer', 'حفظ', 'Save')}
-        </button>
+        </SaveButton>
         {state.done && !state.error && (
           <p className="notice success" role="status">
             {say('Numéros enregistrés.', 'تم حفظ الأرقام.', 'Numbers saved.')}

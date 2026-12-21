@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -39,14 +40,17 @@ export default function SellerPhonesScreen() {
   const phone1 = shopPhone(first);
   const phone2 = second.trim() ? shopPhone(second) : null;
   const valid = phone1 !== null && (!second.trim() || phone2 !== null);
+  const form = useSaved({ first, second }, loaded);
 
   async function save() {
     setBusy(true);
     setFailure(null);
     setSaved(false);
+    const sent = form.values;
     try {
       await session.request('/api/v1/seller/account/phones', { body: { phone1, phone2 } });
       setSaved(true);
+      form.markSaved(sent);
       await account.reload();
     } catch (error) {
       setFailure(errorCode(error));
@@ -100,6 +104,7 @@ export default function SellerPhonesScreen() {
       <Button
         label={words('Enregistrer', 'حفظ', 'Save')}
         busy={busy}
+        saved={form.saved && first.trim() !== ''}
         disabled={!valid}
         why={words(
           'Numéro algérien attendu (mobile 05/06/07 ou fixe), par exemple 0555 12 34 56.',

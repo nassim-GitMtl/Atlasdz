@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 
 import { useActionState, useState } from 'react';
 import { savePickupAction } from '@/app/delivery/actions';
@@ -83,9 +84,15 @@ export function PickupForm({
             ))}
           </select>
         </label>
-        <button className="button" type="submit" disabled={pending}>
+        <SaveButton
+          className="button"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {lang(locale, 'Enregistrer', 'حفظ', 'Save')}
-        </button>
+        </SaveButton>
       </form>
       {state.done && (
         <p className="notice success" role="status">

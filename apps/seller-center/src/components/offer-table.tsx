@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import Image from 'next/image';
 import Link from 'next/link';
 import { DotsThree, Minus, Package, Plus } from '@phosphor-icons/react';
@@ -402,9 +403,16 @@ export function OfferTable({
           <button type="button" className="link-button" onClick={() => setValues({})}>
             {lang(locale, 'Annuler', 'إلغاء', 'Undo')}
           </button>
-          <button className="button" type="submit" disabled={pending}>
+          <SaveButton
+            className="button"
+            locale={locale}
+            pending={pending}
+            result={state}
+            ok={false}
+            fresh
+          >
             {pending ? t.submitting : lang(locale, 'Enregistrer', 'حفظ', 'Save')}
-          </button>
+          </SaveButton>
         </div>
       )}
     </form>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 
 import { Text } from '@/components/text';
 import { Button, Card, Checkbox, Field, Notice, Segmented, text } from '@/components/ui';
@@ -42,18 +43,21 @@ export function FreeShippingCard() {
     if (data.minSubtotalMinor > 0) setAmount(String(data.minSubtotalMinor / 100));
   }
   const minimum = amount.trim() === '' ? (enabled ? undefined : 0) : parseDinars(amount);
+  const saveState = useSaved({ enabled, amount, modes }, loaded);
 
   async function save() {
     if (minimum === undefined || !data) return;
     setBusy(true);
     setFailure(null);
     setSaved(false);
+    const sent = saveState.values;
     try {
       await session.request('/api/v1/seller/delivery/free-shipping', {
         // The wilayas chosen on the website stay as they are.
         body: { enabled, minSubtotalMinor: minimum, modes, wilayaIds: data.wilayaIds },
       });
       setSaved(true);
+      saveState.markSaved(sent);
       await current.reload();
     } catch (error) {
       setFailure(errorCode(error));
@@ -136,6 +140,7 @@ export function FreeShippingCard() {
       <Button
         label={words('Enregistrer', 'حفظ', 'Save')}
         busy={busy}
+        saved={saveState.saved}
         disabled={minimum === undefined}
         why={words('Indiquez un montant en DA.', 'أدخل مبلغًا بالدينار.', 'Enter an amount in DA.')}
         onPress={() => void save()}

@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 
 import type { Role, RoleSpace } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
@@ -176,11 +177,17 @@ export function RoleEditor({
         </fieldset>
       ))}
       <Message state={state} locale={locale} />
-      <button className="button" type="submit" disabled={pending}>
+      <SaveButton
+        className="button"
+        locale={locale}
+        pending={pending}
+        result={state}
+        ok={!!state.done && !state.error}
+      >
         {role
           ? lang(locale, 'Enregistrer le rôle', 'حفظ الدور', 'Save the role')
           : lang(locale, 'Créer le rôle', 'إنشاء الدور', 'Create the role')}
-      </button>
+      </SaveButton>
     </form>
   );
 }

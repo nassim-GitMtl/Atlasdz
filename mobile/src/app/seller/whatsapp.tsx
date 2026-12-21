@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSaved } from '@/lib/use-saved';
 
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -37,15 +38,18 @@ export default function SellerWhatsappScreen() {
     if (current.whatsapp) setPhone(local(current.whatsapp));
   }
   const number = whatsappNumber(phone);
+  const form = useSaved({ phone }, loaded);
 
   async function save(value: string | null) {
     setBusy(true);
     setFailure(null);
     setSaved(false);
+    const sent = form.values;
     try {
       await session.request('/api/v1/seller/account/whatsapp', { body: { phone: value } });
       if (value === null) setPhone('');
       setSaved(true);
+      form.markSaved(value === null ? { phone: '' } : sent);
       await account.reload();
     } catch (error) {
       setFailure(errorCode(error));
@@ -93,6 +97,7 @@ export default function SellerWhatsappScreen() {
       <Button
         label={words('Enregistrer', 'حفظ', 'Save')}
         busy={busy}
+        saved={form.saved && phone.trim() !== ''}
         disabled={!number}
         onPress={() => void save(number)}
       />

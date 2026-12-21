@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 import { PRODUCT_SPEC_KEYS, PRODUCT_SPEC_LABELS, type ProductSubmission } from '@atlas/contracts';
 import Image from 'next/image';
 import { useActionState } from 'react';
@@ -103,9 +104,15 @@ export function AdminProductEditor({
           ))}
         </fieldset>
         <div className="admin-product-form__actions">
-          <button className="button" type="submit" disabled={pending}>
+          <SaveButton
+            className="button"
+            locale={locale}
+            pending={pending}
+            result={state}
+            ok={!!state.done && !state.error}
+          >
             {say('Enregistrer le produit', 'حفظ المنتج', 'Save the product')}
-          </button>
+          </SaveButton>
           <Saved state={state} locale={locale} />
         </div>
       </form>

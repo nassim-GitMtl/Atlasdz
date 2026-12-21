@@ -1,4 +1,5 @@
 'use client';
+import { SaveButton } from '@/components/save-button';
 
 import type { SellerTerms } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
@@ -162,9 +163,15 @@ export function SellerTermsForm({
         </table>
       </div>
       <div className="admin-inline">
-        <button className="button" type="submit" disabled={pending}>
+        <SaveButton
+          className="button"
+          locale={locale}
+          pending={pending}
+          result={state}
+          ok={!!state.done && !state.error}
+        >
           {lang(locale, 'Enregistrer les tarifs', 'حفظ الأسعار', 'Save the rates')}
-        </button>
+        </SaveButton>
         <Saved state={state} locale={locale} />
       </div>
     </form>
