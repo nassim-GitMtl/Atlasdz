@@ -86,6 +86,7 @@ function Navigator() {
                 <Stack.Screen name="seller/coupons" options={{ title: t.coupons.title }} />
                 <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
                 <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
+                <Stack.Screen name="seller/preorders" options={{ title: t.seller.preorders }} />
                 <Stack.Screen
                   name="seller/phones"
                   options={{

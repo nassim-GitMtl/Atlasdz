@@ -44,6 +44,8 @@ import type {
   ShippingOffice,
 } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { askedDeposit, isPreorderOrder } from '@/lib/preorder';
+import { dinarsText, parseDinars } from '@/lib/collections';
 import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
 import { DiscountRow } from '@/components/discount-row';
@@ -99,6 +101,16 @@ export default function SellerOrderScreen() {
   const [rememberCarrier, setRememberCarrier] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // A pre-order is accepted with the deposit the shop received (owner, 2026-12-20).
+  const [deposit, setDeposit] = useState<string | null>(null);
+  const depositText = (data: SellerOrder) => {
+    const asked = askedDeposit(data);
+    return deposit ?? (asked === null ? '' : dinarsText(asked));
+  };
+  const depositMinor = (data: SellerOrder) => {
+    const minor = parseDinars(depositText(data));
+    return minor !== null && minor >= 100 ? minor : null;
+  };
 
   async function confirm(data: SellerOrder, action: Pending) {
     setBusy(true);
@@ -134,6 +146,9 @@ export default function SellerOrderScreen() {
                 }
               : {}),
             ...(action === 'CONFIRM_DELIVERY' ? { verified: true } : {}),
+            ...(action === 'ACCEPT' && isPreorderOrder(data)
+              ? { depositMinor: depositMinor(data) ?? 0 }
+              : {}),
             ...(action === 'ACCEPT' && carriers.data
               ? {
                   carrier: chosenCarrier(),
@@ -627,6 +642,22 @@ export default function SellerOrderScreen() {
                   />
                 </>
               ) : null}
+              {pending === 'ACCEPT' && isPreorderOrder(data) ? (
+                <Field
+                  label={t.seller.depositReceived}
+                  value={depositText(data)}
+                  onChangeText={setDeposit}
+                  keyboardType="decimal-pad"
+                  error={depositMinor(data) === null}
+                  hint={
+                    askedDeposit(data) === null
+                      ? t.seller.depositHintFree
+                      : fill(t.seller.depositHint, {
+                          amount: formatMoney(askedDeposit(data) ?? 0, locale),
+                        })
+                  }
+                />
+              ) : null}
               <Notice>{pending === 'REJECT' ? t.seller.reject : t.seller[pending]}</Notice>
               <Button
                 label={t.common.confirm}
@@ -637,6 +668,7 @@ export default function SellerOrderScreen() {
                 }
                 busy={busy}
                 disabled={
+                  (pending === 'ACCEPT' && isPreorderOrder(data) && depositMinor(data) === null) ||
                   (pending === 'ACCEPT' &&
                     currentCarrier() === 'OTHER' &&
                     chosenCarrier().kind === 'OTHER' &&

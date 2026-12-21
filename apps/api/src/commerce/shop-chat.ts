@@ -1,11 +1,22 @@
 import { CatalogSlugSchema, SafeApplicationError, UuidSchema } from '@atlas/contracts';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Optional,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import {
   getRequestPrincipal,
   RequirePermission,
   type AuthenticatedRequest,
 } from '../auth/index.js';
+import { PUSH_NOTIFIER, type PushNotifier } from '../notifications/push.js';
 import { RateLimited } from '../rate-limit/index.js';
 import { SharedDatabasePool } from '../shared-database-pool.js';
 
@@ -72,7 +83,11 @@ const clientLabel = (threadId: string) => `Client ${threadId.slice(0, 4).toUpper
 @Controller('api/v1/shop-chat')
 @RequirePermission('support.manage')
 export class ShopChatController {
-  public constructor(@Inject(SharedDatabasePool) private readonly database: SharedDatabasePool) {}
+  public constructor(
+    @Inject(SharedDatabasePool) private readonly database: SharedDatabasePool,
+    /** The other side's phones hear of each message (owner, 2026-12-21), never its text. */
+    @Optional() @Inject(PUSH_NOTIFIER) private readonly push: PushNotifier | null = null,
+  ) {}
 
   private threads(who: Side, where: string, values: unknown[]) {
     const mine = who.kind === 'CUSTOMER' ? 't.customer_id = $1' : 't.seller_id = $1';
@@ -214,6 +229,7 @@ export class ShopChatController {
     } finally {
       client.release();
     }
+    await this.push?.chatMessage(threadId, who.kind);
     return this.thread(who, threadId);
   }
 
@@ -248,6 +264,7 @@ export class ShopChatController {
     } finally {
       client.release();
     }
+    await this.push?.chatMessage(parsed.data, who.kind);
     return this.thread(who, parsed.data);
   }
 }

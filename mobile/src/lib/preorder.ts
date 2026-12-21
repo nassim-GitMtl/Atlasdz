@@ -1,6 +1,6 @@
 import { fill, formatDate } from './format';
 import type { Strings } from './strings';
-import type { Locale, Preorder } from './types';
+import type { Locale, Preorder, SellerOrder } from './types';
 
 /** "Livraison estimée sous 20 à 35 jours · Provenance : Turquie". */
 export function preorderText(preorder: Preorder, t: Strings['preorder']): string {
@@ -57,4 +57,27 @@ export function parsePreorder(
   const depositPercent = days(deposit);
   if (!(depositPercent >= 5 && depositPercent <= 100)) return 'invalid';
   return { minDays, maxDays, origin: from === '' ? null : from, depositPercent };
+}
+
+/** Whether a seller order holds pre-order items (owner, 2026-12-20). */
+export const isPreorderOrder = (order: SellerOrder) =>
+  order.snapshot.items.some((item) => item.preorder);
+
+/** The deposit asked on the offer, in centimes rounded up to whole DA (null when none). */
+export function askedDeposit(order: SellerOrder): number | null {
+  let asked = 0;
+  let any = false;
+  for (const item of order.snapshot.items) {
+    const percent = item.preorder?.depositPercent;
+    if (!percent) continue;
+    any = true;
+    asked += (item.unitPriceMinor * item.quantity * percent) / 100;
+  }
+  return any ? Math.ceil(asked / 100) * 100 : null;
+}
+
+/** The Précommandes tab: waiting for acceptance, on the import list, or arrived. */
+export function preorderTab(order: SellerOrder): 'ACCEPT' | 'IMPORT' | 'ARRIVED' {
+  if (order.status === 'AWAITING_SELLER') return 'ACCEPT';
+  return order.preorderImport?.stage === 'ARRIVED' ? 'ARRIVED' : 'IMPORT';
 }

@@ -7,10 +7,12 @@ import { Text } from '@/components/text';
 import { OnboardingCard } from '@/components/onboarding-card';
 import { RatingLine } from '@/components/reviews';
 import { SalesChart } from '@/components/sales-chart';
+import { useNotificationCenter } from '@/components/notification-center';
 import { Badge, Card, ListRow, Notice, Screen, text } from '@/components/ui';
 import { sellerSummary, withVariant } from '@/lib/collections';
 import { fill, formatDate, formatMoney, formatTime, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { preorderTab } from '@/lib/preorder';
 import {
   dailySales,
   deliveredSince,
@@ -54,6 +56,11 @@ export default function DashboardScreen() {
   const support = useRequest('seller-support', () =>
     session.request<{ items: SupportCase[]; nextCursor?: string | null }>('/api/v1/support'),
   );
+  // Pre-orders and unread client messages (owner, 2026-12-20, mockups approved).
+  const preorders = useRequest('seller-preorders', () =>
+    session.request<{ items: SellerOrder[] }>('/api/v1/seller/preorders'),
+  );
+  const { messages } = useNotificationCenter();
   const { refreshAccount } = session;
   const reloadOrders = orders.reload;
   const reloadProducts = products.reload;
@@ -61,7 +68,9 @@ export default function DashboardScreen() {
   const reloadReviews = reviews.reload;
   const reloadSupport = support.reload;
   const reloadQuestions = questions.reload;
+  const reloadPreorders = preorders.reload;
   const reload = useCallback(() => {
+    void reloadPreorders();
     void reloadSupport();
     void reloadQuestions();
     void refreshAccount();
@@ -77,6 +86,7 @@ export default function DashboardScreen() {
     reloadReviews,
     reloadSupport,
     reloadQuestions,
+    reloadPreorders,
   ]);
   useFocusEffect(reload);
 
@@ -113,6 +123,15 @@ export default function DashboardScreen() {
       go: () => router.navigate('/seller-orders'),
     },
     {
+      key: 'messages',
+      icon: 'chatbubbles-outline',
+      label: t.seller.clientMessages,
+      detail: t.seller.clientMessagesSub,
+      count: String(messages),
+      warn: messages > 0,
+      go: () => router.push('/messages'),
+    },
+    {
       key: 'requests',
       icon: 'chatbubble-ellipses-outline',
       label: t.seller.requests,
@@ -132,6 +151,24 @@ export default function DashboardScreen() {
       go: () => router.push('/seller/reviews'),
     },
   ];
+  const preorderItems = preorders.data?.items ?? [];
+  const toAccept = preorderItems.filter((order) => preorderTab(order) === 'ACCEPT').length;
+  const toBuyPieces = preorderItems
+    .filter((order) => order.preorderImport?.stage === 'TO_BUY')
+    .reduce(
+      (sum, order) => sum + order.snapshot.items.reduce((n, item) => n + item.quantity, 0),
+      0,
+    );
+  if (preorderItems.length > 0)
+    todo.push({
+      key: 'preorders',
+      icon: 'airplane-outline',
+      label: t.seller.preorders,
+      detail: fill(t.seller.preordersSub, { accept: toAccept, pieces: toBuyPieces }),
+      count: String(toAccept + toBuyPieces),
+      warn: toAccept > 0,
+      go: () => router.push('/seller/preorders'),
+    });
   const openQuestions = (questions.data?.items ?? []).filter((item) => item.answer === null).length;
   if (openQuestions > 0)
     todo.push({

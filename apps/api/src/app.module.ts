@@ -12,6 +12,12 @@ import {
 } from './commerce/shipping-offices.js';
 import { SharedWishlistController, WishlistsController } from './commerce/wishlists.js';
 import { ShopChatController } from './commerce/shop-chat.js';
+import {
+  PUSH_NOTIFIER,
+  PushNotifier,
+  pushNotifierFromEnv,
+  type PushTransport,
+} from './notifications/push.js';
 import { PublicShopRatingController, ShopRatingController } from './commerce/shop-ratings.js';
 import {
   AdminWhatsAppController,
@@ -292,6 +298,8 @@ export interface AppModuleOptions {
   readonly links?: MarketplaceLinks;
   /** SMS gateway for customer phone verification; when absent, phones are not verified. */
   readonly sms?: SmsSender;
+  /** Phone notifications sent by request handlers (tests); defaults to PUSH_GATEWAY_URL. */
+  readonly pushTransport?: PushTransport;
   /** Directory for seller product photos; enables upload and /media serving. */
   readonly mediaDirectory?: string;
   /** Keep photos in the database instead (no persistent disk, e.g. serverless functions). */
@@ -732,6 +740,14 @@ export class AppModule {
                         ),
                     },
                   ]),
+              {
+                provide: PUSH_NOTIFIER,
+                inject: [SharedDatabasePool],
+                useFactory: (database: SharedDatabasePool) =>
+                  options.pushTransport
+                    ? new PushNotifier(database.pool, options.pushTransport, options.logger)
+                    : pushNotifierFromEnv(database.pool, options.logger),
+              },
               {
                 provide: MAILER,
                 useValue: new PlaceholderGuardMailer(

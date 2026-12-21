@@ -179,6 +179,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       mediaDirectory,
       mailer,
       sms,
+      pushTransport,
       couriers: (couriers = new CourierService(pool, randomBytes(32), () => fakeCourier)),
       links: {
         sellerWebOrigin: 'https://seller.example.dz',
@@ -2265,6 +2266,19 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .expect(200);
       await flush();
       await flush();
+      // Each side's phones hear of the other's message (owner, 2026-12-21), never its text.
+      const ref = sellerOrder.id.slice(0, 8);
+      const aboutThread = (to: string) =>
+        pushes.filter((p) => p.to === to && p.data.path === `/messages/${sellerOrder.id}`);
+      const toBuyer = aboutThread('ExponentPushToken[buyer-phone-01]');
+      assert.equal(toBuyer.length, 1, 'one push for the shop message, the resend adds none');
+      assert.match(toBuyer[0]?.title ?? '', /^ردّ عليك /);
+      assert.equal(toBuyer[0]?.body, `بخصوص طلبك #${ref}.`);
+      const toShop = aboutThread('ExponentPushToken[seller-phone-1]');
+      assert.equal(toShop.length, 1);
+      assert.equal(toShop[0]?.title, `Nouveau message · commande #${ref}`);
+      assert.match(toShop[0]?.body ?? '', / vous a écrit\. Touchez pour répondre\.$/);
+      assert.ok(!pushes.some((p) => /livraison demain/.test(p.body) || p.body === 'OK'));
       const shopMessages = whatsapps.filter((m) => m.template === 'atlas_shop_message');
       assert.equal(shopMessages.length, 1, 'one WhatsApp for the shop message, none for the reply');
       assert.match(shopMessages[0]?.to ?? '', /^\+2135[0-9]{8}$|^\+213[67][0-9]{8}$/);
@@ -2296,6 +2310,38 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .set(bearer(customer))
         .send({ requestId: randomUUID(), body: '   ' })
         .expect(422);
+    }
+    {
+      // Chat before an order: the shop's phones, then the client's (owner, 2026-12-21).
+      const chat = (
+        await http()
+          .post(`/api/v1/shop-chat/shops/${sellerSlug}`)
+          .set(bearer(customer))
+          .send({ body: 'Vous avez la taille M ?' })
+          .expect(200)
+      ).body as { id: string };
+      const chatPath = `/messages/chat?thread=${chat.id}`;
+      const aboutChat = (to: string) =>
+        pushes.filter((p) => p.to === to && p.data.path === chatPath);
+      assert.deepEqual(
+        aboutChat('ExponentPushToken[seller-phone-1]').map((p) => [p.title, p.body]),
+        [
+          [
+            'Nouveau message d’un client',
+            'Une question avant de commander. Touchez pour répondre.',
+          ],
+        ],
+      );
+      assert.equal(aboutChat('ExponentPushToken[buyer-phone-01]').length, 0);
+      await http()
+        .post(`/api/v1/shop-chat/${chat.id}`)
+        .set(bearer(seller))
+        .send({ body: 'Oui, en M.' })
+        .expect(200);
+      assert.deepEqual(
+        aboutChat('ExponentPushToken[buyer-phone-01]').map((p) => p.body),
+        ['اضغط لقراءة الرد.'],
+      );
     }
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;
@@ -2437,7 +2483,14 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     assert.equal(sellerPush?.title, 'Nouvelle commande');
     assert.match(sellerPush?.body ?? '', /^Commande de .+ DA à accepter avant le /);
     assert.deepEqual(sellerPush?.data, { path: `/seller/order/${sellerOrder.id}` });
-    assert.ok(!pushes.some((push) => push.to === 'ExponentPushToken[buyer-phone-01]'));
+    // (The buyer's phone heard only of the shop's message above, not of the order.)
+    assert.ok(
+      !pushes.some(
+        (push) =>
+          push.to === 'ExponentPushToken[buyer-phone-01]' &&
+          !push.data.path.startsWith('/messages/'),
+      ),
+    );
     const phones = async () =>
       (
         await pool.query<{ token: string }>(
@@ -2953,7 +3006,10 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       .expect(200);
     // The buyer's phone hears it in the buyer's language and opens the order.
     await flush();
-    const buyerPush = pushes.find((push) => push.to === 'ExponentPushToken[buyer-phone-01]');
+    const buyerPush = pushes.find(
+      (push) =>
+        push.to === 'ExponentPushToken[buyer-phone-01]' && push.data.path.startsWith('/order/'),
+    );
     assert.equal(buyerPush?.title, 'طلبك');
     assert.match(buyerPush?.body ?? '', /قبل طلبك/);
     assert.deepEqual(buyerPush?.data, { path: `/order/${order.body.id}` });

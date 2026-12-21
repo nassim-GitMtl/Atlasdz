@@ -86,6 +86,9 @@ export async function removePushDevice(pool: Pool, userId: string, token: string
 }
 
 // A device counts while the sign-in that registered it is still open and the account active.
+/** The request handlers' notifier (null without a push service). */
+export const PUSH_NOTIFIER = Symbol('atlas.push-notifier');
+
 const LIVE_DEVICE = `JOIN identity.session_families f ON f.id = d.session_family_id
     AND f.revoked_at IS NULL AND f.expires_at > clock_timestamp()
   JOIN identity.users u ON u.id = d.user_id AND u.status = 'ACTIVE'`;
@@ -176,6 +179,13 @@ const copy = {
         ? '1 article est toujours dans votre panier.'
         : `${n} articles sont toujours dans votre panier.`,
     status: (seller: string, text: string) => `Le vendeur « ${seller} » ${text}.`,
+    orderMessage: (ref: string) => `Nouveau message · commande #${ref}`,
+    clientWrote: (name: string) => `${name} vous a écrit. Touchez pour répondre.`,
+    chatMessage: 'Nouveau message d’un client',
+    chatBody: 'Une question avant de commander. Touchez pour répondre.',
+    shopReplied: (shop: string) => `${shop} vous a répondu`,
+    aboutOrder: (ref: string) => `À propos de votre commande #${ref}.`,
+    readReply: 'Touchez pour lire sa réponse.',
   },
   ar: {
     newOrder: 'طلب جديد',
@@ -189,6 +199,13 @@ const copy = {
     cartTitle: 'سلّتك في انتظارك',
     cart: (n: number) => (n === 1 ? 'منتج واحد ما زال في سلّتك.' : `${n} منتجات ما زالت في سلّتك.`),
     status: (seller: string, text: string) => `البائع «${seller}» ${text}.`,
+    orderMessage: (ref: string) => `رسالة جديدة · الطلب #${ref}`,
+    clientWrote: (name: string) => `${name} كتب إليك. اضغط للرد.`,
+    chatMessage: 'رسالة جديدة من زبون',
+    chatBody: 'سؤال قبل الطلب. اضغط للرد.',
+    shopReplied: (shop: string) => `ردّ عليك ${shop}`,
+    aboutOrder: (ref: string) => `بخصوص طلبك #${ref}.`,
+    readReply: 'اضغط لقراءة الرد.',
   },
   en: {
     newOrder: 'New order',
@@ -204,9 +221,24 @@ const copy = {
     cart: (n: number) =>
       n === 1 ? '1 item is still in your cart.' : `${n} items are still in your cart.`,
     status: (seller: string, text: string) => `The seller “${seller}” ${text}.`,
+    orderMessage: (ref: string) => `New message · order #${ref}`,
+    clientWrote: (name: string) => `${name} wrote to you. Tap to reply.`,
+    chatMessage: 'New message from a client',
+    chatBody: 'A question before ordering. Tap to reply.',
+    shopReplied: (shop: string) => `${shop} replied to you`,
+    aboutOrder: (ref: string) => `About your order #${ref}.`,
+    readReply: 'Tap to read the reply.',
   },
 } as const;
 const asLocale = (value: string): Locale => (value === 'ar' || value === 'en' ? value : 'fr');
+/** « Nadia K. » from the delivery name (the shop already sees it on the order). */
+function shortName(name: string | null, locale: Locale): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  if (!first) return locale === 'ar' ? 'الزبون' : locale === 'en' ? 'The client' : 'Le client';
+  const last = parts.length > 1 ? parts[parts.length - 1] : '';
+  return last ? `${first} ${last.charAt(0).toUpperCase()}.` : first;
+}
 const titleIn = (title: { fr: string; ar: string; en?: string | undefined }, locale: Locale) =>
   locale === 'ar' ? title.ar : locale === 'en' ? (title.en ?? title.fr) : title.fr;
 
@@ -340,6 +372,118 @@ export class PushNotifier {
           title: message.title,
           body: message.body,
           data: { path: message.path },
+        };
+      });
+    });
+  }
+
+  /** Phones of a shop's team (members whose role is still active). */
+  private shopDevices(sellerId: string) {
+    return this.pool.query<{ token: string; locale: string }>(
+      `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
+       WHERE f.scope_type = 'SELLER' AND f.scope_id = $1
+         AND EXISTS (SELECT 1 FROM identity.user_role_assignments a
+           WHERE a.user_id = d.user_id AND a.scope_type = 'SELLER' AND a.scope_id = $1
+             AND a.revoked_at IS NULL)`,
+      [sellerId],
+    );
+  }
+
+  private customerDevices(customerId: string) {
+    return this.pool.query<{ token: string; locale: string }>(
+      `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
+       WHERE d.user_id = $1 AND f.actor_type = 'customer'`,
+      [customerId],
+    );
+  }
+
+  /**
+   * A message in an order conversation (owner, 2026-12-21): the client wrote, the shop's phones
+   * hear of it; the shop answered, the client's. Only when the event's version is a message of
+   * that side (not a status change). Never the message itself: the lock screen shows only who
+   * wrote and the order.
+   */
+  public async orderMessage(caseId: string, version: number, actorType: string): Promise<void> {
+    if (actorType !== 'customer' && actorType !== 'seller_user') return;
+    await this.safely(async () => {
+      const found = await this.pool.query<{
+        seller_order_id: string;
+        seller_id: string;
+        customer_id: string;
+        seller_name: string;
+        recipient: string | null;
+      }>(
+        `SELECT so.id AS seller_order_id, so.seller_id, o.customer_id,
+           so.snapshot->>'sellerName' AS seller_name,
+           q.snapshot->'deliveryContact'->>'recipientName' AS recipient
+         FROM commerce.support_messages m
+         JOIN commerce.support_cases c ON c.id = m.case_id
+         JOIN commerce.seller_orders so ON so.id = c.seller_order_id
+         JOIN commerce.orders o ON o.id = so.order_id
+         JOIN commerce.checkout_quotes q ON q.id = o.quote_id
+         WHERE m.case_id = $1 AND m.version = $2 AND m.actor_type = $3
+           AND o.payment_state = 'CASH_ON_DELIVERY'`,
+        [caseId, version, actorType],
+      );
+      const row = found.rows[0];
+      if (!row) return [];
+      const ref = row.seller_order_id.slice(0, 8);
+      const path = `/messages/${row.seller_order_id}`;
+      if (actorType === 'customer') {
+        const devices = await this.shopDevices(row.seller_id);
+        return devices.rows.map((device) => {
+          const locale = asLocale(device.locale);
+          return {
+            to: device.token,
+            title: copy[locale].orderMessage(ref),
+            body: copy[locale].clientWrote(shortName(row.recipient, locale)),
+            data: { path },
+          };
+        });
+      }
+      const devices = await this.customerDevices(row.customer_id);
+      return devices.rows.map((device) => {
+        const locale = asLocale(device.locale);
+        return {
+          to: device.token,
+          title: copy[locale].shopReplied(row.seller_name),
+          body: copy[locale].aboutOrder(ref),
+          data: { path },
+        };
+      });
+    });
+  }
+
+  /** A message before ordering (owner, 2026-12-21): to the other side's phones, never its text. */
+  public async chatMessage(threadId: string, author: 'CUSTOMER' | 'SELLER'): Promise<void> {
+    await this.safely(async () => {
+      const found = await this.pool.query<{
+        seller_id: string;
+        customer_id: string;
+        seller_name: string;
+      }>(
+        `SELECT t.seller_id, t.customer_id, s.name AS seller_name
+         FROM commerce.shop_threads t JOIN sellers.sellers s ON s.id = t.seller_id
+         WHERE t.id = $1`,
+        [threadId],
+      );
+      const row = found.rows[0];
+      if (!row) return [];
+      const path = `/messages/chat?thread=${threadId}`;
+      const devices =
+        author === 'CUSTOMER'
+          ? await this.shopDevices(row.seller_id)
+          : await this.customerDevices(row.customer_id);
+      return devices.rows.map((device) => {
+        const locale = asLocale(device.locale);
+        return {
+          to: device.token,
+          title:
+            author === 'CUSTOMER'
+              ? copy[locale].chatMessage
+              : copy[locale].shopReplied(row.seller_name),
+          body: author === 'CUSTOMER' ? copy[locale].chatBody : copy[locale].readReply,
+          data: { path },
         };
       });
     });

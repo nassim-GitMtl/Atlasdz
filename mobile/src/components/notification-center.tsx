@@ -87,9 +87,16 @@ interface CenterState {
   readonly unread: number;
   /** Shops only: orders still to accept, prepare or ship. */
   readonly ordersWaiting: number;
+  /** Shops only: unread client messages (order messages and pre-order chats). */
+  readonly messages: number;
   readonly open: () => void;
 }
-const Center = createContext<CenterState>({ unread: 0, ordersWaiting: 0, open: () => undefined });
+const Center = createContext<CenterState>({
+  unread: 0,
+  ordersWaiting: 0,
+  messages: 0,
+  open: () => undefined,
+});
 export const useNotificationCenter = () => useContext(Center);
 
 /**
@@ -167,7 +174,11 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
     void refresh();
   }, [refresh]);
   const waiting = seller ? ordersWaiting : 0;
-  const value = useMemo(() => ({ unread, ordersWaiting: waiting, open }), [unread, waiting, open]);
+  const unreadMessages = seller ? messages : 0;
+  const value = useMemo(
+    () => ({ unread, ordersWaiting: waiting, messages: unreadMessages, open }),
+    [unread, waiting, unreadMessages, open],
+  );
   const entries = mergeEntries(orders?.items ?? [], client ? (inbox?.items ?? []) : []);
 
   async function choose(entry: Entry) {

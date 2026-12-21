@@ -28,6 +28,7 @@ import type { Mailer } from '../notifications/mailer.js';
 import type { MarketplaceLinks } from '../notifications/marketplace-notifier.js';
 import { MAX_IMAGE_BYTES } from '../media/media.js';
 import type { SmsSender } from '../commerce/cod-risk.js';
+import type { PushTransport } from '../notifications/push.js';
 
 export interface CreateApiApplicationOptions {
   readonly config: RuntimeConfig;
@@ -51,6 +52,8 @@ export interface CreateApiApplicationOptions {
   readonly couriers?: CourierService;
   readonly deliverySettingsWithoutCheckout?: boolean;
   readonly sms?: SmsSender;
+  /** Phone notifications sent by request handlers; defaults to PUSH_GATEWAY_URL. */
+  readonly pushTransport?: PushTransport;
   /** Express `trust proxy` value when running behind the release reverse proxy. */
   readonly trustProxy?: string;
 }

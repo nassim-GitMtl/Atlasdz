@@ -206,6 +206,13 @@ export class OutboxDispatcher {
     if (claim.eventType === 'offer.updated') return;
     // WhatsApp updates (customers who agreed): each simple step and each shop message.
     await this.whatsappNotice(claim);
+    // A message in an order conversation: the other side's phones (owner, 2026-12-21).
+    if (claim.eventType === 'support.case_changed') {
+      const { caseId } = claim.data;
+      if (typeof caseId === 'string' && claim.actorType)
+        await this.push?.orderMessage(caseId, Number(claim.aggregateVersion), claim.actorType);
+      return;
+    }
     const { sellerOrderId, sellerId, orderId, status, dataClass } = claim.data;
     if (
       (this.notifier === null && this.push === null) ||

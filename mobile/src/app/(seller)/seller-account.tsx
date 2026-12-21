@@ -116,6 +116,11 @@ export default function SellerAccountScreen() {
       )}
       <Card>
         <ListRow
+          icon="airplane-outline"
+          label={t.seller.preorders}
+          onPress={() => router.push('/seller/preorders')}
+        />
+        <ListRow
           icon="car-outline"
           label={t.seller.delivery}
           onPress={() => router.push('/seller/delivery')}

@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { parsePreorder, preorderDates, preorderSpan, preorderText } from './preorder';
+import {
+  askedDeposit,
+  isPreorderOrder,
+  parsePreorder,
+  preorderDates,
+  preorderSpan,
+  preorderTab,
+  preorderText,
+} from './preorder';
 import { strings } from './strings';
+import type { SellerOrder } from './types';
 
 const t = strings.fr.preorder;
 const terms = { minDays: 20, maxDays: 35, origin: 'Turquie' };
@@ -45,5 +54,34 @@ describe('pre-orders', () => {
     // The deposit is required (owner, 2026-12-20).
     assert.equal(parsePreorder(true, '20', '35', '', ''), 'invalid');
     assert.equal(parsePreorder(true, '20', '35', '', '2'), 'invalid');
+  });
+});
+
+describe('seller pre-orders', () => {
+  const order = (status: string, stage?: string) =>
+    ({
+      status,
+      snapshot: {
+        items: [
+          { unitPriceMinor: 333_300, quantity: 2, preorder: { depositPercent: 30 } },
+          { unitPriceMinor: 100_000, quantity: 1, preorder: null },
+        ],
+      },
+      ...(stage ? { preorderImport: { stage } } : {}),
+    }) as unknown as SellerOrder;
+
+  it('asks the deposit on pre-order items, rounded up to the dinar', () => {
+    assert.equal(askedDeposit(order('AWAITING_SELLER')), 200_000);
+    assert.equal(isPreorderOrder(order('AWAITING_SELLER')), true);
+    const plain = { snapshot: { items: [{ unitPriceMinor: 1, quantity: 1 }] } };
+    assert.equal(askedDeposit(plain as unknown as SellerOrder), null);
+    assert.equal(isPreorderOrder(plain as unknown as SellerOrder), false);
+  });
+
+  it('puts each order in its tab', () => {
+    assert.equal(preorderTab(order('AWAITING_SELLER')), 'ACCEPT');
+    assert.equal(preorderTab(order('ACCEPTED', 'TO_BUY')), 'IMPORT');
+    assert.equal(preorderTab(order('ACCEPTED', 'BOUGHT')), 'IMPORT');
+    assert.equal(preorderTab(order('ACCEPTED', 'ARRIVED')), 'ARRIVED');
   });
 });
