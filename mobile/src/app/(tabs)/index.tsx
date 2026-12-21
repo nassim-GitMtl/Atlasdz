@@ -89,6 +89,12 @@ export default function HomeScreen() {
     brands: [],
     toggles: [],
   });
+  // Visible kind filter (owner, 2026-12-21): all, in stock only, or imports only.
+  const [kind, setKind] = useState<'all' | 'ready' | 'import'>('all');
+  const browsing = !query && !category && kind === 'all';
+  const importShop = useRequest(kind === 'import' ? 'import-shop' : null, () =>
+    api<{ shop: { slug: string; name: string } | null }>('/api/v1/catalog/import-shop'),
+  );
   const activeFilters =
     filters.brands.length +
     filters.toggles.length +
@@ -110,6 +116,8 @@ export default function HomeScreen() {
   if (query) params.set('query', query);
   if (category) params.set('category', category);
   for (const [key, value] of Object.entries(filterParams(filters))) params.set(key, value);
+  if (kind === 'ready') params.set('readyOnly', 'true');
+  if (kind === 'import') params.set('importOnly', 'true');
   const shown = usePaged<CatalogProduct, ProductPage>(params.toString(), async (cursor) => {
     const page = Number(cursor ?? '1');
     const list = await api<CatalogProductList>(
@@ -290,8 +298,27 @@ export default function HomeScreen() {
         </View>
       ) : null}
       <View style={styles.body}>
+        <View style={styles.kinds} accessibilityRole="tablist">
+          {(
+            [
+              ['all', say(locale, ['Tout', 'الكل', 'All'])],
+              ['ready', say(locale, ['En stock', 'متوفر', 'In stock'])],
+              ['import', say(locale, ['✈️ Import', '✈️ استيراد', '✈️ Import'])],
+            ] as const
+          ).map(([value, label]) => (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: kind === value }}
+              onPress={() => setKind(value)}
+              style={[styles.kind, kind === value && styles.kindOn]}
+            >
+              <Text style={[styles.kindText, kind === value && styles.kindTextOn]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
-        {!query && !category ? (
+        {browsing ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => setPicking(true)}
@@ -306,7 +333,7 @@ export default function HomeScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         ) : null}
-        {!query && !category
+        {browsing
           ? nearRows
               .filter((row) => row.items.length > 0)
               .map((row) => (
@@ -326,7 +353,7 @@ export default function HomeScreen() {
                 </View>
               ))
           : null}
-        {!query && !category
+        {browsing
           ? (tiles.data ?? []).map(({ category: item, products: items }) => (
               <View key={item.slug} style={styles.tile}>
                 <Text style={styles.tileTitle} accessibilityRole="header">
@@ -360,7 +387,7 @@ export default function HomeScreen() {
               </View>
             ))
           : null}
-        {!query && !category && flash.data && flash.data.items.length > 0 ? (
+        {browsing && flash.data && flash.data.items.length > 0 ? (
           <>
             <View style={styles.flashHead}>
               <Text style={styles.section} accessibilityRole="header">
@@ -383,7 +410,7 @@ export default function HomeScreen() {
             </ScrollView>
           </>
         ) : null}
-        {!query && !category && recent.items && recent.items.length > 0 ? (
+        {browsing && recent.items && recent.items.length > 0 ? (
           <>
             <Text style={styles.section}>{t.home.recent}</Text>
             <ScrollView
@@ -400,7 +427,9 @@ export default function HomeScreen() {
         <Text style={styles.section} accessibilityRole="header">
           {category
             ? (categories.find(([slug]) => slug === category)?.[1] ?? t.home.catalog)
-            : t.home.catalog}
+            : kind === 'import'
+              ? say(locale, ['Import sur commande', 'استيراد حسب الطلب', 'Import to order'])
+              : t.home.catalog}
           {shown.data ? (
             <Text style={styles.sectionCount}> · {shown.data.total ?? products.length}</Text>
           ) : null}
@@ -569,16 +598,45 @@ export default function HomeScreen() {
           onEndReached={() => void shown.loadMore()}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
-            shown.hasMore ? (
-              <View style={styles.pad}>
-                <Button
-                  label={t.home.more}
-                  variant="secondary"
-                  busy={shown.loadingMore}
-                  onPress={() => void shown.loadMore()}
-                />
-              </View>
-            ) : undefined
+            <>
+              {shown.hasMore ? (
+                <View style={styles.pad}>
+                  <Button
+                    label={t.home.more}
+                    variant="secondary"
+                    busy={shown.loadingMore}
+                    onPress={() => void shown.loadMore()}
+                  />
+                </View>
+              ) : null}
+              {kind === 'import' && importShop.data?.shop ? (
+                // « Produit introuvable ? » (owner, 2026-12-21): ask the import shop.
+                <View style={[styles.pad, styles.importCard]}>
+                  <Text style={styles.importTitle}>
+                    {say(locale, [
+                      '📦 Produit introuvable ?',
+                      '📦 لم تجد المنتج؟',
+                      '📦 Can’t find a product?',
+                    ])}
+                  </Text>
+                  <Text style={styles.importText}>
+                    {say(locale, [
+                      'Demandez-nous de l’importer : prix et délai dans vos Messages.',
+                      'اطلب منا استيراده: السعر والمدة في رسائلك.',
+                      'Ask us to import it: price and delay in your Messages.',
+                    ])}
+                  </Text>
+                  <Button
+                    label={say(locale, [
+                      'Demander une importation',
+                      'اطلب استيراد منتج',
+                      'Request an import',
+                    ])}
+                    onPress={() => router.push('/import-request')}
+                  />
+                </View>
+              ) : null}
+            </>
           }
           refreshControl={
             <RefreshControl
@@ -598,6 +656,29 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  kinds: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  kind: {
+    paddingHorizontal: 14,
+    minHeight: 38,
+    justifyContent: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  kindOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  kindText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  kindTextOn: { color: colors.card },
+  importCard: {
+    gap: 8,
+    margin: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  importTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  importText: { color: colors.muted, fontSize: 14 },
   filterToggle: {
     flexDirection: 'row',
     alignItems: 'center',

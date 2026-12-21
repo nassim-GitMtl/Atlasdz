@@ -1233,6 +1233,7 @@ export class PostgresCatalogRepository {
     // $4/$5: price range of the lowest current offer price (null: no bound).
     const filter = `${parsed.available ? 'AND public_offers.in_stock' : ''}
       ${parsed.flash ? 'AND public_offers.flash_ends IS NOT NULL' : ''}
+      ${parsed.importOnly ? `AND ${LIVE_OFFER('fo.preorder')}` : ''}
       AND ($4::bigint IS NULL OR public_offers.best_price >= $4)
       AND ($5::bigint IS NULL OR public_offers.best_price <= $5)
       AND ($6::text[] IS NULL OR p.slug = ANY($6::text[]))

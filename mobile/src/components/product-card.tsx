@@ -59,6 +59,7 @@ function VisibleProductCard({
       promotionEndsAt={promoted?.promotionEndsAt ?? null}
       compact={compact}
       autoPercent={product.offers.find((offer) => offer.autoDiscount)?.autoDiscount?.percentOff}
+      importWindow={product.offers.find((offer) => offer.preorder)?.preorder ?? null}
     />
   );
 }
@@ -72,6 +73,7 @@ export function SummaryCard({
   regularPriceMinor = null,
   promotionEndsAt = null,
   autoPercent,
+  importWindow = null,
 }: {
   readonly item: ProductSummary;
   readonly meta?: string | undefined;
@@ -83,6 +85,8 @@ export function SummaryCard({
   readonly promotionEndsAt?: string | null;
   /** The shop's automatic discount (owner, 2026-12-11), applied in the cart. */
   readonly autoPercent?: number | undefined;
+  /** An import to order (owner, 2026-12-21): « ✈️ Import · 20–35 j ». */
+  readonly importWindow?: { readonly minDays: number; readonly maxDays: number } | null;
 }) {
   const { t, locale } = useI18n();
   const title = localized(item.title, locale);
@@ -101,6 +105,11 @@ export function SummaryCard({
             {title}
           </Text>
           {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+          {importWindow ? (
+            <Text style={styles.importBadge}>
+              {`✈️ ${locale === 'ar' ? 'استيراد' : 'Import'} · ${importWindow.minDays}–${importWindow.maxDays} ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'd' : 'j'}`}
+            </Text>
+          ) : null}
           <Text style={styles.price}>
             {from
               ? fill(t.home.from, { price: formatMoney(item.priceMinor, locale) })
@@ -136,6 +145,17 @@ export function SummaryCard({
 }
 
 const styles = StyleSheet.create({
+  importBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    backgroundColor: '#fff1de',
+    color: '#7a3e00',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   autoDiscount: { fontSize: 12, fontWeight: '800', color: '#b02a17' },
   card: { flex: 1, backgroundColor: colors.card },
   compact: { width: 150, flex: 0 },

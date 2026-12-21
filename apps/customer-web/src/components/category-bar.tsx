@@ -112,6 +112,11 @@ export async function CategoryBar({
         previous={lang(locale, 'Catégories précédentes', 'الفئات السابقة', 'Previous categories')}
         next={lang(locale, 'Catégories suivantes', 'الفئات التالية', 'Next categories')}
       >
+        {/* Imports to order, first and always visible (owner, 2026-12-21). */}
+        <Link className="category-chip" href={localizedHref('/search', locale, { import: '1' })}>
+          <span aria-hidden="true">✈️</span>
+          {lang(locale, 'Import sur commande', 'استيراد حسب الطلب', 'Import to order')}
+        </Link>
         {busiest.map((category) => {
           const CategoryIcon = categoryIcon(category.slug);
           const href = `/category/${category.slug}`;

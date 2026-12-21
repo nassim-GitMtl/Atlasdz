@@ -114,6 +114,7 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
       config,
       logger: createLogger({ service: config.serviceName, environment: 'test', level: 'silent' }),
       catalog: new PostgresCatalogRepository(pool),
+      importShop: 'techway',
       localSessionIssuer: identity,
       localCheckoutPolicy: {
         environment: 'test',
@@ -1416,6 +1417,17 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
       listed.items.flatMap((p) => p.offers).find((o) => o.id === offerId)?.preorder,
       terms,
     );
+    // Import requests go to the configured shop (owner, 2026-12-21).
+    assert.deepEqual((await http().get('/api/v1/catalog/import-shop').expect(200)).body, {
+      shop: { slug: 'techway', name: 'TechWay' },
+    });
+    // « ✈️ Import sur commande » (owner, 2026-12-21): only products with a pre-order offer.
+    const imports = (
+      await http().get('/api/v1/catalog/products?limit=100&importOnly=true').expect(200)
+    ).body as { items: { offers: { id: string; preorder: unknown }[] }[] };
+    assert.ok(imports.items.length > 0);
+    assert.ok(imports.items.every((p) => p.offers.some((o) => o.preorder)));
+    assert.ok(imports.items.length < listed.items.length);
 
     let cart = CustomerCartSchema.parse(
       (await http().get('/api/v1/cart').set('Authorization', customer).expect(200)).body,
@@ -1487,6 +1499,10 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
       ).body,
     );
     assert.equal(inStock.preorder ?? null, null);
+    const noImports = (
+      await http().get('/api/v1/catalog/products?limit=100&importOnly=true').expect(200)
+    ).body as { items: { offers: { id: string }[] }[] };
+    assert.ok(!noImports.items.some((p) => p.offers.some((o) => o.id === offerId)));
   });
 
   it('pages, sorts and counts the whole public catalogue, with category counts', async () => {

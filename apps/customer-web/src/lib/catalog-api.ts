@@ -112,6 +112,16 @@ export function getProduct(slug: string): Promise<CatalogProduct> {
   );
 }
 
+/** The shop receiving « Demander une importation » (owner, 2026-12-21); null: no button. */
+export async function getImportShop(): Promise<{ slug: string; name: string } | null> {
+  const result = await requestJson(
+    '/api/v1/catalog/import-shop',
+    z.object({ shop: z.object({ slug: z.string(), name: z.string() }).nullable() }),
+    'import shop',
+  ).catch(() => ({ shop: null }));
+  return result.shop;
+}
+
 export function getSeller(slug: string): Promise<CatalogSeller> {
   return requestJson(
     `/api/v1/catalog/sellers/${encodeURIComponent(slug)}`,
@@ -199,6 +209,8 @@ export async function getProductPage(
     readonly stopDesk?: boolean;
     readonly promo?: boolean;
     readonly readyOnly?: boolean;
+    /** Only pre-order imports (owner, 2026-12-21). */
+    readonly importOnly?: boolean;
     readonly verified?: boolean;
     readonly minRating?: number;
     readonly page?: number;
@@ -220,7 +232,14 @@ export async function getProductPage(
   if (filters.brands?.length) query.set('brands', filters.brands.join(','));
   if (filters.maxHandlingDays) query.set('maxHandlingDays', String(filters.maxHandlingDays));
   if (filters.minRating) query.set('minRating', String(filters.minRating));
-  for (const key of ['freeShipping', 'stopDesk', 'promo', 'readyOnly', 'verified'] as const)
+  for (const key of [
+    'freeShipping',
+    'stopDesk',
+    'promo',
+    'readyOnly',
+    'importOnly',
+    'verified',
+  ] as const)
     if (filters[key]) query.set(key, 'true');
   if (filters.page && filters.page > 1) query.set('page', String(filters.page));
   query.set('limit', String(filters.limit ?? 24));

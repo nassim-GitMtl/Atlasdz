@@ -75,7 +75,8 @@ export function ProductCard({
           )}
           <span className="product-card__handling">
             {offer.preorder
-              ? lang(locale, 'Précommande', 'طلب مسبق', 'Pre-order')
+              ? // Imports to order show their window (owner, 2026-12-21).
+                `✈️ ${lang(locale, 'Import', 'استيراد', 'Import')} · ${offer.preorder.minDays}–${offer.preorder.maxDays} ${lang(locale, 'j', 'يوم', 'd')}`
               : `${t.preparation} ${offer.handlingDays} ${offer.handlingDays === 1 ? t.day : t.days}`}
           </span>
         </div>

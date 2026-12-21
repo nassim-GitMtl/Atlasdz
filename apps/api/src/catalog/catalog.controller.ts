@@ -17,7 +17,18 @@ import {
   OfferVisibilityInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Optional,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 
 import {
   getRequestPrincipal,
@@ -29,6 +40,7 @@ import type { CorrelatedRequest } from '../http-types.js';
 import { RateLimited } from '../rate-limit/index.js';
 import { CATALOG_REPOSITORY, type CatalogRepositoryPort } from './catalog-infrastructure.js';
 import { SELLER_LEGAL_REQUIRED, withoutSellerLegal } from '../seller-legal.js';
+import { IMPORT_SHOP } from './import-shop.js';
 
 type CatalogRequest = AuthenticatedRequest & CorrelatedRequest;
 
@@ -81,7 +93,16 @@ export class CatalogController {
   public constructor(
     @Inject(CATALOG_REPOSITORY) private readonly catalog: CatalogRepositoryPort,
     @Inject(SELLER_LEGAL_REQUIRED) private readonly legalRequired: boolean,
+    @Optional() @Inject(IMPORT_SHOP) private readonly importShop: string | null = null,
   ) {}
+
+  /** Where « Demander une importation » goes (owner, 2026-12-21): null hides the button. */
+  @Get('import-shop')
+  public async importShopInfo() {
+    if (!this.importShop) return { shop: null };
+    const seller = await this.catalog.getSeller(this.importShop);
+    return { shop: seller ? { slug: seller.slug, name: seller.name } : null };
+  }
 
   @Get('products')
   public async list(@Query() query: Record<string, unknown>) {
@@ -105,7 +126,7 @@ export class CatalogController {
         ? { brands: query['brands'].split(',').filter(Boolean) }
         : {}),
       ...Object.fromEntries(
-        (['freeShipping', 'stopDesk', 'promo', 'readyOnly', 'verified'] as const)
+        (['freeShipping', 'stopDesk', 'promo', 'readyOnly', 'importOnly', 'verified'] as const)
           .filter((key) => query[key] !== undefined)
           .map((key) => [key, query[key] === 'true']),
       ),

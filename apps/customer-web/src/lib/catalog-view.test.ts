@@ -118,3 +118,10 @@ test('shop filters read from the address and sent to the API (owner, 2026-12-20)
   assert.deepEqual(refineFilters(parseRefine(() => undefined)), {});
   assert.equal(parseRefine((key) => (key === 'stars' ? '5' : undefined)).stars, false);
 });
+
+test('« ✈️ Import sur commande » keeps only pre-order imports (owner, 2026-12-21)', () => {
+  const refine = parseRefine((key) => (key === 'import' ? '1' : undefined));
+  assert.equal(refine.imported, true);
+  assert.deepEqual(refineParams(refine), { import: '1' });
+  assert.deepEqual(refineFilters(refine), { importOnly: true });
+});

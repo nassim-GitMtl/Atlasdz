@@ -11,6 +11,7 @@ import { AutoSubmitSelect } from './auto-submit-select';
 import { CommuneFilter } from './commune-filter';
 import { EmptyState } from './states';
 import { ProductGrid } from './product-card';
+import { ImportRequestCard } from './import-request-card';
 
 interface CatalogResultsProps {
   /** One page, already sorted and filtered by the API across the whole catalogue. */
@@ -367,6 +368,40 @@ export function CatalogResults({
           </a>
         </aside>
         <section id="results" className="browse-main" aria-label={title}>
+          {/* Visible kind filter (owner, 2026-12-21): all, in stock only, or imports only. */}
+          <nav
+            className="kind-chips"
+            aria-label={say('Type de produits', 'نوع المنتجات', 'Product kind')}
+          >
+            {(
+              [
+                ['all', say('Tout', 'الكل', 'All'), { ready: null, import: null }],
+                ['ready', say('En stock', 'متوفر', 'In stock'), { ready: '1', import: null }],
+                [
+                  'import',
+                  say('✈️ Import sur commande', '✈️ استيراد حسب الطلب', '✈️ Import to order'),
+                  { import: '1', ready: null },
+                ],
+              ] as const
+            ).map(([key, label, changes]) => {
+              const on =
+                key === 'import'
+                  ? refine.imported
+                  : key === 'ready'
+                    ? refine.ready && !refine.imported
+                    : !refine.ready && !refine.imported;
+              return (
+                <Link
+                  key={key}
+                  className={on ? 'kind-chip is-on' : 'kind-chip'}
+                  aria-current={on ? 'true' : undefined}
+                  href={withParams({ ...changes, page: null })}
+                >
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
           {priceSwapped && (
             <p className="cart-notice" role="status">
               {say(
@@ -397,6 +432,7 @@ export function CatalogResults({
           ) : (
             <EmptyState locale={locale} />
           )}
+          {refine.imported && <ImportRequestCard locale={locale} />}
           {pages > 1 && (
             <nav className="pagination" aria-label={t.pageOf(results.page, pages)}>
               {results.page > 1 ? (

@@ -70,6 +70,17 @@ function Navigator() {
                   options={{ title: t.reviews.rateTitle }}
                 />
                 <Stack.Screen name="addresses" options={{ title: t.addresses.title }} />
+                <Stack.Screen
+                  name="import-request"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'طلب استيراد'
+                        : locale === 'en'
+                          ? 'Import request'
+                          : 'Demande d’importation',
+                  }}
+                />
                 <Stack.Screen name="alerts" options={{ title: t.account.stockAlerts }} />
                 <Stack.Screen name="phone" options={{ title: t.phone.title }} />
                 <Stack.Screen name="delete-account" options={{ title: t.deleteAccount.title }} />
@@ -158,6 +169,10 @@ function Navigator() {
               <Stack.Screen name="notifications" options={{ title: t.notifications.title }} />
               <Stack.Screen
                 name="messages/index"
+                options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
+              />
+              <Stack.Screen
+                name="messages/chat"
                 options={{ title: locale === 'ar' ? 'الرسائل' : 'Messages' }}
               />
               <Stack.Screen

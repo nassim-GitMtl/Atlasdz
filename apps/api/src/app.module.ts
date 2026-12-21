@@ -173,6 +173,7 @@ import {
   SellerPickupController,
 } from './couriers/platform-couriers.controller.js';
 import { SELLER_LEGAL_REQUIRED, sellerLegalRequiredFromEnv } from './seller-legal.js';
+import { IMPORT_SHOP, importShopFromEnv } from './catalog/import-shop.js';
 import {
   SellerCourierRatesController,
   SellerCouriersController,
@@ -288,6 +289,8 @@ export interface AppModuleOptions {
   readonly pilotCheckoutPolicy?: PilotCheckoutPolicy;
   /** Seller legal identity and its checks (default: ATLAS_SELLER_LEGAL_REQUIRED). */
   readonly sellerLegalRequired?: boolean;
+  /** The shop receiving import requests (default: ATLAS_IMPORT_SHOP; null: none). */
+  readonly importShop?: string | null;
   /** Test copy: sellers set delivery rates while checkout stays off (ignored with a policy). */
   readonly deliverySettingsWithoutCheckout?: boolean;
   readonly localSessionIssuer?: LocalSessionIssuer;
@@ -515,6 +518,10 @@ export class AppModule {
         {
           provide: SELLER_LEGAL_REQUIRED,
           useValue: options.sellerLegalRequired ?? sellerLegalRequiredFromEnv(),
+        },
+        {
+          provide: IMPORT_SHOP,
+          useValue: options.importShop === undefined ? importShopFromEnv() : options.importShop,
         },
         {
           provide: DELIVERY_WITHOUT_CHECKOUT,

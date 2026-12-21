@@ -373,6 +373,8 @@ export const ListProductsInputSchema = z
     promo: z.boolean().optional(),
     /** At least one offer that is not a pre-order. */
     readyOnly: z.boolean().optional(),
+    /** Only products sold as pre-order imports (owner, 2026-12-21). */
+    importOnly: z.boolean().optional(),
     /** At least one offer from a verified shop. */
     verified: z.boolean().optional(),
     /** Published reviews averaging at least this many stars. */

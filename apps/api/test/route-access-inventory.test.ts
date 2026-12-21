@@ -125,6 +125,7 @@ describe('route access inventory', () => {
       'CartReminderController.get:permission-protected',
       'CartReminderController.set:permission-protected',
       'CatalogController.categories:public',
+      'CatalogController.importShopInfo:public',
       'CatalogController.list:public',
       'CatalogController.product:public',
       'CatalogController.seller:public',

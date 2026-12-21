@@ -362,3 +362,13 @@ Masquer les précommandes, Vendeur vérifié, 4 étoiles et plus. Active filters
 - [x] F2 Shop site: filters column, chips, phone sheet
 - [x] F3 App: filter sheet
 - [x] F4 Checks, deploy test copy, iPhone + APK
+
+## Import build (owner, 2026-12-21, mockup 5ufjUvzcQi1fj1qtYNZc22 approved)
+
+Decisions: import requests go to the owner's own shop (API env ATLAS_IMPORT_SHOP, test copy = slug `test`); up to 3 packs per offer, unit sale optional.
+
+- [ ] P1 Filter « ✈️ Import sur commande » (API importOnly, web chips + home chip, app chips)
+- [ ] P2 « Demander une importation » form (web + app) → shop chat with ATLAS_IMPORT_SHOP (text: link, description, qty, budget; no photo)
+- [ ] P3 Packs: offer packs (≤3) + sellsUnit, product page choice, cart/checkout/stock × pack size (migration)
+- [ ] P4 verify, deploy API/web/SC, rebuild apps
+      Local test data: po-setup.mjs in scratchpad/browser (restore with `restore`).

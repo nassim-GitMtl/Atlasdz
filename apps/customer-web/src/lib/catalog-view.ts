@@ -121,6 +121,8 @@ export interface Refine {
   readonly pickup: boolean;
   readonly promo: boolean;
   readonly ready: boolean;
+  /** « ✈️ Import sur commande »: only pre-order imports (owner, 2026-12-21). */
+  readonly imported: boolean;
   readonly verified: boolean;
   readonly stars: boolean;
 }
@@ -141,6 +143,7 @@ export function parseRefine(read: (key: string) => string | undefined): Refine {
     pickup: on('pickup'),
     promo: on('promo'),
     ready: on('ready'),
+    imported: on('import'),
     verified: on('verified'),
     stars: read('stars') === '4',
   };
@@ -155,6 +158,7 @@ export function refineParams(refine: Refine): Record<string, string> {
     ...(refine.pickup ? { pickup: '1' } : {}),
     ...(refine.promo ? { promo: '1' } : {}),
     ...(refine.ready ? { ready: '1' } : {}),
+    ...(refine.imported ? { import: '1' } : {}),
     ...(refine.verified ? { verified: '1' } : {}),
     ...(refine.stars ? { stars: '4' } : {}),
   };
@@ -169,6 +173,7 @@ export function refineFilters(refine: Refine) {
     ...(refine.pickup ? { stopDesk: true } : {}),
     ...(refine.promo ? { promo: true } : {}),
     ...(refine.ready ? { readyOnly: true } : {}),
+    ...(refine.imported ? { importOnly: true } : {}),
     ...(refine.verified ? { verified: true } : {}),
     ...(refine.stars ? { minRating: 4 } : {}),
   };

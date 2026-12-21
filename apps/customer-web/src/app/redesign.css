@@ -5088,3 +5088,68 @@ a.auth-hint {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
 }
+
+/* Visible kind filter and the import request card (owner, 2026-12-21). */
+.kind-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.kind-chip {
+  padding: 8px 14px;
+  border: 1px solid #e3e7ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #171c24;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.kind-chip.is-on {
+  border-color: #171c24;
+  background: #171c24;
+  color: #fff;
+}
+.import-request-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e3e7ef;
+  border-radius: 14px;
+  background: #fff;
+}
+.import-request-card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.import-request-card p {
+  margin: 0;
+  color: #5b6474;
+  font-size: 14px;
+}
+.import-request-card > div {
+  flex: 1;
+}
+.import-request-card__icon {
+  font-size: 26px;
+}
+@media (max-width: 760px) {
+  .import-request-card {
+    flex-wrap: wrap;
+  }
+  .import-request-card .button {
+    width: 100%;
+  }
+}
+.import-request-form {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+}
+.import-request-form label {
+  margin-top: 6px;
+  font-weight: 700;
+}
