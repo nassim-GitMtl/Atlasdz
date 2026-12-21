@@ -603,6 +603,16 @@ export class PasswordIdentityRepository {
     const sellerId = seller.rows[0]?.id;
     if (sellerId === undefined) throw new Error('Seller was not created');
     await this.assignRole(client, userId, 'SELLER_OWNER', sellerId, 'Seller self-registration');
+    // Every new shop comes with its client account (owner, 2026-12-21): the same sign-in can
+    // shop at once. An account that already shops keeps its client space.
+    await client.query(
+      `INSERT INTO identity.user_role_assignments
+         (user_id, role_id, actor_type, scope_type, granted_reason)
+       SELECT $1, r.id, r.actor_type, r.assignment_scope_type, 'Client account opened with the shop'
+       FROM identity.roles r WHERE r.code = 'CUSTOMER' AND r.status = 'ACTIVE' AND r.is_system
+       ON CONFLICT DO NOTHING`,
+      [userId],
+    );
     await audit(client, {
       actorType: 'anonymous',
       actorId: null,

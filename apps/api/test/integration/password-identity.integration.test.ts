@@ -177,9 +177,22 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
         },
       })
       .expect(201);
-    const enrollment = await http()
+    // The shop comes with its client account (owner, 2026-12-21): sign-in asks which space.
+    const choose = await http()
       .post('/api/v1/auth/login')
       .send({ email: 'shop@example.dz', password })
+      .expect(200);
+    assert.equal(choose.body.status, 'SPACE_REQUIRED');
+    assert.deepEqual([...choose.body.spaces].sort(), ['customer', 'seller_user']);
+    const shopping = await http()
+      .post('/api/v1/auth/login')
+      .send({ email: 'shop@example.dz', password, space: 'customer' })
+      .expect(200);
+    assert.equal(shopping.body.status, 'AUTHENTICATED');
+    assert.equal(shopping.body.actorType, 'customer');
+    const enrollment = await http()
+      .post('/api/v1/auth/login')
+      .send({ email: 'shop@example.dz', password, space: 'seller_user' })
       .expect(200);
     assert.equal(enrollment.body.status, 'MFA_ENROLLMENT_REQUIRED');
     assert.match(enrollment.body.otpauthUri, /^otpauth:\/\/totp\//);
@@ -187,24 +200,24 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
     // Re-requesting before confirmation returns the same pending secret.
     const again = await http()
       .post('/api/v1/auth/login')
-      .send({ email: 'shop@example.dz', password })
+      .send({ email: 'shop@example.dz', password, space: 'seller_user' })
       .expect(200);
     assert.equal(again.body.secret, secret);
 
     const code = currentCode(secret);
     const login = await http()
       .post('/api/v1/auth/login')
-      .send({ email: 'shop@example.dz', password, totpCode: code })
+      .send({ email: 'shop@example.dz', password, totpCode: code, space: 'seller_user' })
       .expect(200);
     assert.equal(login.body.status, 'AUTHENTICATED');
     assert.equal(login.body.actorType, 'seller_user');
     await http()
       .post('/api/v1/auth/login')
-      .send({ email: 'shop@example.dz', password, totpCode: code })
+      .send({ email: 'shop@example.dz', password, totpCode: code, space: 'seller_user' })
       .expect(401);
     const confirmed = await http()
       .post('/api/v1/auth/login')
-      .send({ email: 'shop@example.dz', password })
+      .send({ email: 'shop@example.dz', password, space: 'seller_user' })
       .expect(200);
     assert.deepEqual(confirmed.body, { status: 'MFA_REQUIRED' });
 

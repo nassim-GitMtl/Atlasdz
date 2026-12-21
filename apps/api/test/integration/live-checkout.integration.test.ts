@@ -235,15 +235,22 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
   /** Enroll TOTP and return an MFA session; each call uses a fresh time step (no replay). */
   const secrets = new Map<string, ReturnType<typeof base32Decode>>();
   async function mfaLogin(email: string): Promise<string> {
-    const enrollment = await http()
-      .post('/api/v1/auth/login')
-      .send({ email, password })
-      .expect(200);
+    let enrollment = await http().post('/api/v1/auth/login').send({ email, password }).expect(200);
+    // A shop owner also has its client account (owner, 2026-12-21): sign in to the shop space.
+    const work =
+      enrollment.body.status === 'SPACE_REQUIRED'
+        ? (enrollment.body.spaces as string[]).find((space) => space !== 'customer')
+        : undefined;
+    if (work)
+      enrollment = await http()
+        .post('/api/v1/auth/login')
+        .send({ email, password, space: work })
+        .expect(200);
     const secret = base32Decode(enrollment.body.secret as string);
     secrets.set(email, secret);
     const login = await http()
       .post('/api/v1/auth/login')
-      .send({ email, password, totpCode: totpCode(secret, step) })
+      .send({ email, password, totpCode: totpCode(secret, step), ...(work ? { space: work } : {}) })
       .expect(200);
     return login.body.accessToken as string;
   }
