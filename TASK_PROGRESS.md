@@ -406,7 +406,7 @@ products/prices/discount editable until shipped, after that only address/phone/n
       client notification, billing skips source<>'ONLINE'; integration tests
 - [~] O3 Seller Center (built, not yet seen in a browser): « Nouvelle commande » + « Modifier » pages, history
 - [x] O4a App: client order shows « Modifiée » + before/after, cancel until shipped
-- [ ] O4b App: seller new/edit screens (artboards AppNew/AppEdit)
+- [x] O4b App: seller new/edit screens (artboards AppNew/AppEdit); not yet seen on a device
 - [x] O5 Web client notice; 000122 applied (ledger 122, orders 23/offers 52 kept); API + shop deployed
 - [ ] O6 EAS Android build once O4b is done
 - [x] Store header with socials (mockup QYEpA5EKA5b5BuHSmGPcxy approved): migration 000121, Seller Center « Réseaux sociaux », web shop header (app shop screen not done)
