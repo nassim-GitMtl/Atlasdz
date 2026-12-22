@@ -120,7 +120,8 @@ export function ShopHeader({
       ) : pending ? (
         <Text style={styles.sub}>{t.seller.pendingNote}</Text>
       ) : null}
-      {approved && seller.slug ? (
+      {/* View / share stay the owner's, as before the redesign. */}
+      {approved && seller.slug && seller.role !== 'STAFF' ? (
         <View style={styles.actions}>
           <View style={styles.action}>
             <Button

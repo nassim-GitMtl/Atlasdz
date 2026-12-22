@@ -281,7 +281,7 @@ export default function SellerOrderScreen() {
               </Text>
             ) : null}
           </Card>
-          {pending || next ? (
+          {pending || next || canReportFailure(data.status) || canReject(data.status) ? (
             <Section title={words('À faire', 'المطلوب الآن', 'To do')}>
               {pending ? (
                 <Card>
@@ -536,6 +536,20 @@ export default function SellerOrderScreen() {
                       variant="strong"
                       label={t.seller[next]}
                       onPress={() => setPending(next)}
+                    />
+                  ) : null}
+                  {canReportFailure(data.status) ? (
+                    <Button
+                      label={t.seller.REPORT_DELIVERY_FAILED}
+                      variant="secondary"
+                      onPress={() => setPending('REPORT_DELIVERY_FAILED')}
+                    />
+                  ) : null}
+                  {canReject(data.status) ? (
+                    <Button
+                      label={t.seller.reject}
+                      variant="secondary"
+                      onPress={() => setPending('REJECT')}
                     />
                   ) : null}
                 </>
@@ -801,7 +815,7 @@ export default function SellerOrderScreen() {
               ) : null}
             </Section>
           ) : null}
-          {contactEditable(data) || canReportFailure(data.status) || canReject(data.status) ? (
+          {contactEditable(data) ? (
             <Section title={words('Plus d’actions', 'إجراءات أخرى', 'More actions')}>
               {contactEditable(data) ? (
                 <Button
@@ -814,20 +828,6 @@ export default function SellerOrderScreen() {
                   }
                   variant="secondary"
                   onPress={() => router.push(`/seller/order-edit/${data.id}`)}
-                />
-              ) : null}
-              {canReportFailure(data.status) ? (
-                <Button
-                  label={t.seller.REPORT_DELIVERY_FAILED}
-                  variant="secondary"
-                  onPress={() => setPending('REPORT_DELIVERY_FAILED')}
-                />
-              ) : null}
-              {canReject(data.status) ? (
-                <Button
-                  label={t.seller.reject}
-                  variant="secondary"
-                  onPress={() => setPending('REJECT')}
                 />
               ) : null}
             </Section>

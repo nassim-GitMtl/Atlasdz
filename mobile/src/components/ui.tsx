@@ -11,6 +11,7 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/components/text';
 
 import { useI18n } from '@/lib/i18n';
@@ -104,7 +105,9 @@ export function Section({
 
 /** White bar fixed at the bottom of a form, for its main button(s). Pass it as Screen `footer`. */
 export function SaveBar({ children }: { readonly children: ReactNode }) {
-  return <View style={styles.saveBar}>{children}</View>;
+  // Above the home indicator on recent iPhones (no tab bar under stack screens).
+  const { bottom } = useSafeAreaInsets();
+  return <View style={[styles.saveBar, { paddingBottom: Math.max(12, bottom) }]}>{children}</View>;
 }
 
 /** Two-column grid of Tiles. */
