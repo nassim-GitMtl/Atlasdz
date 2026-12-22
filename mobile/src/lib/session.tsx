@@ -180,8 +180,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
           setAccount(await api<Account>('/api/v1/account', { token: current.token }));
         }
       } catch (error) {
-        if (error instanceof ApiError && SESSION_ENDED.has(error.code))
-          await forget(current.token);
+        if (error instanceof ApiError && SESSION_ENDED.has(error.code)) await forget(current.token);
       }
     },
     [forget],
