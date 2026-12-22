@@ -1,3 +1,4 @@
+import { customerDesk } from './shop-order';
 import type { SellerOrder } from './types';
 
 /** An Algerian phone as WhatsApp wants it (digits, country code, no plus): 213XXXXXXXXX. */
@@ -65,8 +66,10 @@ export function shippedMessage(order: SellerOrder, locale: 'fr' | 'ar', site = '
   const total = amount(order.snapshot.totalMinor);
   const parcel = order.shipment;
   const carrier = parcel?.carrier ?? order.carrier?.label ?? null;
+  const picked = customerDesk(order.snapshot);
   const office =
     order.pickupOffice ??
+    (picked ? { ...picked, mapsUrl: null } : null) ??
     (order.courierPickup
       ? {
           name: order.courierPickup.name,

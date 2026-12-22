@@ -78,7 +78,7 @@ export default function SellerAccountScreen() {
     },
     delivery: {
       icon: 'car-outline',
-      label: words('Livraison et bureaux', 'التوصيل والمكاتب', 'Delivery & offices'),
+      label: words('Livraison', 'التوصيل', 'Delivery'),
       todo: todo('DELIVERY'),
       onPress: () => router.push('/seller/delivery'),
     },

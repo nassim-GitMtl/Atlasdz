@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 import { FreeShippingCard } from '@/components/free-shipping-card';
+import { CourierCard, SamePriceCard } from '@/components/simple-delivery-cards';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
-import { router } from 'expo-router';
 import { PlacePicker, type Place } from '@/components/place-picker';
 import {
   Button,
   Card,
   Checkbox,
   Field,
-  ListRow,
   LoadState,
   Notice,
   Screen,
@@ -73,6 +72,14 @@ export default function DeliveryScreen() {
   return (
     <Screen refreshing={rates.loading && !!rates.data} onRefresh={reload}>
       <ScreenHeader subtitle={t.delivery.intro} />
+      <CourierCard />
+      {rates.data ? (
+        <SamePriceCard
+          key={rates.data.items.map((r) => r.version).join(',')}
+          rates={rates.data.items}
+          onSaved={reload}
+        />
+      ) : null}
       <FreeShippingCard />
       <LoadState
         loading={(destinations.loading && !destinations.data) || (rates.loading && !rates.data)}
@@ -116,20 +123,7 @@ export default function DeliveryScreen() {
             : null}
         </>
       ) : null}
-      {/* The offices live next to delivery in the new Compte (redesign 2026-12-22). */}
-      <Card>
-        <ListRow
-          icon="business-outline"
-          label={
-            locale === 'ar'
-              ? 'مكاتب الشحن'
-              : locale === 'en'
-                ? 'Shipping offices'
-                : 'Bureaux d’expédition'
-          }
-          onPress={() => router.push('/seller/offices')}
-        />
-      </Card>
+      {/* Manual offices hidden (livraison simple, 2026-12-22): customers pick the courier's. */}
     </Screen>
   );
 }

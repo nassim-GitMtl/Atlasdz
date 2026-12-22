@@ -46,12 +46,13 @@ import type {
   ShippingOffice,
 } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
-import { contactEditable } from '@/lib/shop-order';
+import { contactEditable, customerDesk } from '@/lib/shop-order';
 import { askedDeposit, isPreorderOrder } from '@/lib/preorder';
 import { dinarsText, parseDinars } from '@/lib/collections';
 import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
 import { DiscountRow } from '@/components/discount-row';
+import { YalidineShipCard } from '@/components/simple-delivery-cards';
 
 type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL' | 'RISKY_CUSTOMER';
 type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT';
@@ -221,7 +222,9 @@ export default function SellerOrderScreen() {
   const pickupOpen =
     data?.snapshot.deliveryRate?.mode === 'STOP_DESK' &&
     ['ACCEPTED', 'PREPARING', 'SHIPPED', 'DELIVERY_FAILED'].includes(data.status);
-  const offices = useRequest(pickupOpen ? 'seller-offices' : null, () =>
+  // The office the customer picked at checkout replaces the shop's manual offices (2026-12-22).
+  const pickedDesk = data ? customerDesk(data.snapshot) : null;
+  const offices = useRequest(pickupOpen && !pickedDesk ? 'seller-offices' : null, () =>
     session.request<{ items: ShippingOffice[] }>('/api/v1/seller/shipping-offices'),
   );
   async function chooseOffice(officeId: string) {
@@ -283,6 +286,13 @@ export default function SellerOrderScreen() {
           </Card>
           {pending || next || canReportFailure(data.status) || canReject(data.status) ? (
             <Section title={words('À faire', 'المطلوب الآن', 'To do')}>
+              <YalidineShipCard
+                order={data}
+                onCreated={(reference) => {
+                  setCarrier('Yalidine');
+                  setTracking(reference);
+                }}
+              />
               {pending ? (
                 <Card>
                   {pending === 'SHIP' ? (
@@ -662,7 +672,19 @@ export default function SellerOrderScreen() {
                 ) : null}
               </Card>
             ) : null}
-            {data && (pickupOpen || data.pickupOffice) ? (
+            {data && pickedDesk ? (
+              <Card>
+                <Text style={text.muted}>
+                  {officeWords(
+                    'Bureau choisi par le client',
+                    'المكتب الذي اختاره الزبون',
+                    'Office the customer picked',
+                  )}
+                </Text>
+                <Text style={text.heading}>{pickedDesk.name}</Text>
+                {pickedDesk.address ? <Text style={text.body}>{pickedDesk.address}</Text> : null}
+              </Card>
+            ) : data && (pickupOpen || data.pickupOffice) ? (
               <Card>
                 <Text style={text.muted}>
                   {officeWords('Bureau de retrait', 'مكتب الاستلام', 'Pickup office')}

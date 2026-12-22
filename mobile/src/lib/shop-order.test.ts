@@ -79,3 +79,43 @@ test('counts the stock an edit gives back or takes, in pieces', () => {
   );
   assert.equal(cleanPhone('0555 12-34.56'), '0555123456');
 });
+
+test('reads the office the customer picked (livraison simple)', async () => {
+  const { customerDesk } = await import('./shop-order');
+  const desk = {
+    id: '160101',
+    name: 'Agence Bab Ezzouar',
+    address: 'Cité 5 juillet',
+    communeName: 'Bab Ezzouar',
+    provider: 'yalidine' as const,
+  };
+  assert.deepEqual(customerDesk({ deliveryRate: { mode: 'STOP_DESK', desk } }), {
+    name: 'Agence Bab Ezzouar',
+    address: 'Cité 5 juillet',
+  });
+  assert.equal(customerDesk({ deliveryRate: { mode: 'STOP_DESK' } }), null);
+  assert.equal(customerDesk({}), null);
+});
+
+test('the one-tap Yalidine button shows only for an open order with a picked desk', async () => {
+  const { oneTapYalidine } = await import('./shop-order');
+  const snapshot = {
+    deliveryRate: {
+      mode: 'STOP_DESK' as const,
+      desk: { name: 'Agence Bab Ezzouar', address: null },
+    },
+  };
+  assert.equal(oneTapYalidine({ status: 'ACCEPTED', snapshot }, ['yalidine'], false), true);
+  assert.equal(oneTapYalidine({ status: 'PREPARING', snapshot }, ['yalidine'], false), true);
+  assert.equal(oneTapYalidine({ status: 'SHIPPED', snapshot }, ['yalidine'], false), false);
+  assert.equal(oneTapYalidine({ status: 'ACCEPTED', snapshot }, ['ecotrack'], false), false);
+  assert.equal(oneTapYalidine({ status: 'ACCEPTED', snapshot }, ['yalidine'], true), false);
+  assert.equal(
+    oneTapYalidine(
+      { status: 'ACCEPTED', snapshot: { deliveryRate: { mode: 'STOP_DESK' } } },
+      ['yalidine'],
+      false,
+    ),
+    false,
+  );
+});
