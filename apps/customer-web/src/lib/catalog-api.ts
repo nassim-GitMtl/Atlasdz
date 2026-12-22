@@ -21,6 +21,12 @@ import { z } from 'zod';
 
 const DEFAULT_API_BASE_URL = 'http://127.0.0.1:3000';
 const REQUEST_TIMEOUT_MS = 5_000;
+/**
+ * Public catalogue answers are shared for a short time (CPU over quota, 2026-12-22): one API
+ * call serves every visitor, and robots, of the same page for this long. Stock, prices and
+ * delivery fees are checked again by the API at checkout.
+ */
+const CATALOG_SECONDS = 60;
 
 export class CatalogNotFoundError extends Error {
   constructor(resource: string) {
@@ -105,6 +111,7 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Catalog
     `/api/v1/catalog/products${suffix}`,
     CatalogProductListSchema,
     'product list',
+    CATALOG_SECONDS,
   );
   return result.items;
 }
@@ -114,6 +121,7 @@ export function getProduct(slug: string): Promise<CatalogProduct> {
     `/api/v1/catalog/products/${encodeURIComponent(slug)}`,
     CatalogProductSchema,
     'product',
+    CATALOG_SECONDS,
   );
 }
 
@@ -123,6 +131,7 @@ export async function getImportShop(): Promise<{ slug: string; name: string } | 
     '/api/v1/catalog/import-shop',
     z.object({ shop: z.object({ slug: z.string(), name: z.string() }).nullable() }),
     'import shop',
+    5 * CATALOG_SECONDS,
   ).catch(() => ({ shop: null }));
   return result.shop;
 }
@@ -132,6 +141,7 @@ export function getSeller(slug: string): Promise<CatalogSeller> {
     `/api/v1/catalog/sellers/${encodeURIComponent(slug)}`,
     CatalogSellerSchema,
     'seller',
+    CATALOG_SECONDS,
   );
 }
 
@@ -255,7 +265,7 @@ export async function getProductPage(
     `/api/v1/catalog/products?${query.toString()}`,
     CatalogProductListSchema,
     'product list',
-    placement === 'homepage' ? 30 : 0,
+    placement === 'homepage' ? 30 : CATALOG_SECONDS,
   );
   return {
     items: result.items,
@@ -275,7 +285,7 @@ async function loadCategories(query?: string) {
       `/api/v1/catalog/categories${params}`,
       CatalogCategoryListSchema,
       'categories',
-      query ? 0 : 60,
+      CATALOG_SECONDS,
     )
   ).items;
 }
