@@ -71,6 +71,51 @@ describe('ShopDeskService', () => {
     await service.list(seller, destination);
     assert.equal(calls, 2);
   });
+  it('keeps a courier failure for a minute (no repeated calls on the shop key)', async () => {
+    let calls = 0;
+    let now = 0;
+    const service = new ShopDeskService(
+      async () => {
+        calls += 1;
+        throw new Error('429');
+      },
+      place,
+      () => now,
+    );
+    await service.list(seller, destination);
+    await service.list(seller, destination);
+    assert.equal(calls, 1);
+    now = 61_000;
+    await service.list(seller, destination);
+    assert.equal(calls, 2);
+  });
+  it('shares one courier call between requests at the same time', async () => {
+    let calls = 0;
+    const service = new ShopDeskService(async () => {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return desks;
+    }, place);
+    await Promise.all([service.list(seller, destination), service.list(seller, destination)]);
+    assert.equal(calls, 1);
+  });
+  it('serves the last good list when the courier fails later', async () => {
+    let now = 0;
+    let fail = false;
+    const service = new ShopDeskService(
+      async () => {
+        if (fail) throw new Error('down');
+        return desks;
+      },
+      place,
+      () => now,
+    );
+    await service.list(seller, destination);
+    fail = true;
+    now = 11 * 60_000;
+    assert.equal((await service.list(seller, destination)).scope, 'COMMUNE');
+    assert.equal((await service.find(seller, destination, '16201'))?.id, '16201');
+  });
   it('finds a desk of the wilaya, even outside the commune', async () => {
     const service = new ShopDeskService(async () => desks, place);
     assert.equal((await service.find(seller, destination, '16201'))?.name, 'Agence Rouiba');

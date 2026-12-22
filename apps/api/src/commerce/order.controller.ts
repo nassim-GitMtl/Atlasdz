@@ -97,15 +97,19 @@ export class CheckoutController {
   ) {}
   /** The offices the customer picked, each checked against the shop's courier now. */
   private async chosenDesks(destinationId: string, choices: readonly DeskChoice[]) {
-    const desks = [];
-    for (const choice of choices) {
-      const desk = this.desks
-        ? await this.desks.find(choice.sellerId, destinationId, choice.deskId)
-        : null;
+    // Checked side by side: two slow shops cost one wait, not two.
+    const found = await Promise.all(
+      choices.map(async (choice) => ({
+        sellerId: choice.sellerId,
+        desk: this.desks
+          ? await this.desks.find(choice.sellerId, destinationId, choice.deskId)
+          : null,
+      })),
+    );
+    return found.map(({ sellerId, desk }) => {
       if (!desk) throw new SafeApplicationError('DELIVERY_UNAVAILABLE');
-      desks.push({ sellerId: choice.sellerId, desk });
-    }
-    return desks;
+      return { sellerId, desk };
+    });
   }
   @Post()
   @RequirePermission('order.create')

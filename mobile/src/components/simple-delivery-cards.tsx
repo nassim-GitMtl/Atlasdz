@@ -83,9 +83,9 @@ export function SamePriceCard({
         <>
           <Text style={text.muted}>
             {words(
-              'Pour toutes les wilayas. Les wilayas désactivées le restent ; vos prix par commune sont gardés.',
-              'لكل الولايات. الولايات المعطّلة تبقى معطّلة، وتُحفظ أسعارك حسب البلدية.',
-              'For every wilaya. Wilayas switched off stay off; your commune prices are kept.',
+              'Pour toutes les wilayas. Les wilayas pas encore réglées sont activées, celles que vous avez désactivées restent éteintes ; vos prix par commune sont gardés.',
+              'لكل الولايات. تُفعَّل الولايات غير المضبوطة بعد، وتبقى التي عطّلتها معطّلة، وتُحفظ أسعارك حسب البلدية.',
+              'For every wilaya. Wilayas not set yet are switched on, those you switched off stay off; your commune prices are kept.',
             )}
           </Text>
           <Field

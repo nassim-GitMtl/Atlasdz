@@ -39,9 +39,9 @@ export function SamePriceForm({
       </h2>
       <p className="muted">
         {say(
-          'Un prix à domicile et un prix au bureau pour toutes les wilayas. Les wilayas désactivées le restent ; vos prix par commune sont gardés.',
-          'سعر للتوصيل إلى المنزل وسعر للمكتب لكل الولايات. الولايات المعطّلة تبقى معطّلة، وتُحفظ أسعارك حسب البلدية.',
-          'One home price and one office price for every wilaya. Wilayas switched off stay off; your commune prices are kept.',
+          'Un prix à domicile et un prix au bureau pour toutes les wilayas. Les wilayas pas encore réglées sont activées, celles que vous avez désactivées restent éteintes ; vos prix par commune sont gardés.',
+          'سعر للتوصيل إلى المنزل وسعر للمكتب لكل الولايات. تُفعَّل الولايات غير المضبوطة بعد، وتبقى التي عطّلتها معطّلة، وتُحفظ أسعارك حسب البلدية.',
+          'One home price and one office price for every wilaya. Wilayas not set yet are switched on, those you switched off stay off; your commune prices are kept.',
         )}
       </p>
       <form action={action} className="free-shipping__form">

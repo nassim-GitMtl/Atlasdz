@@ -9,6 +9,8 @@ export const SHOP_DESKS = Symbol('SHOP_DESKS');
 /** How long a shop's office list is kept, and how long the courier may take to answer. */
 const KEEP_MS = 10 * 60_000;
 const WAIT_MS = 5_000;
+/** A failed read is kept this long, so the public list cannot hammer a shop's courier key. */
+const FAIL_MS = 60_000;
 
 /**
  * The offices offered to the customer (livraison simple, 2026-12-22): those of their commune,
@@ -35,7 +37,12 @@ const NOT_CONNECTED: ShopDesks = { connected: false, scope: 'NONE', items: [] };
 
 /** The shop's Yalidine offices for one customer commune, read with the shop's own account. */
 export class ShopDeskService {
-  private readonly kept = new Map<string, { at: number; desks: StopDesk[] }>();
+  /** The last answer per shop and wilaya (desks null: failed or no account) and when it came. */
+  private readonly kept = new Map<string, { at: number; desks: StopDesk[] | null }>();
+  /** The last good list, served when the courier fails later. */
+  private readonly good = new Map<string, StopDesk[]>();
+  /** One courier call at a time per shop and wilaya. */
+  private readonly running = new Map<string, Promise<StopDesk[] | null>>();
 
   public constructor(
     /** The shop's courier offices in a wilaya; null when the shop has no Yalidine account. */
@@ -63,21 +70,40 @@ export class ShopDeskService {
     const place = await this.place(destinationId).catch(() => null);
     if (place === null) return null;
     const key = `${sellerId}:${place.wilayaCode}`;
+    const desks = await this.desks(key, sellerId, place.wilayaCode);
+    return desks === null ? null : { desks, communeName: place.communeName };
+  }
+
+  /** Kept answer, else one shared courier call; a failure serves the last good list. */
+  private async desks(key: string, sellerId: string, wilayaCode: string) {
     const kept = this.kept.get(key);
-    if (kept && this.now() - kept.at < KEEP_MS)
-      return { desks: kept.desks, communeName: place.communeName };
+    if (kept && this.now() - kept.at < (kept.desks === null ? FAIL_MS : KEEP_MS))
+      return kept.desks ?? this.good.get(key) ?? null;
+    const running = this.running.get(key);
+    if (running) return running;
+    const call = this.fetch(sellerId, wilayaCode).then((desks) => {
+      this.kept.set(key, { at: this.now(), desks });
+      if (desks !== null) this.good.set(key, desks);
+      return desks ?? this.good.get(key) ?? null;
+    });
+    this.running.set(key, call);
+    try {
+      return await call;
+    } finally {
+      this.running.delete(key);
+    }
+  }
+
+  private async fetch(sellerId: string, wilayaCode: string): Promise<StopDesk[] | null> {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const desks = await Promise.race([
-      this.source(sellerId, place.wilayaCode),
+    return Promise.race([
+      this.source(sellerId, wilayaCode),
       new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), WAIT_MS);
       }),
     ])
       .catch(() => null)
       .finally(() => clearTimeout(timer));
-    if (desks === null) return null;
-    this.kept.set(key, { at: this.now(), desks });
-    return { desks, communeName: place.communeName };
   }
 }
 
