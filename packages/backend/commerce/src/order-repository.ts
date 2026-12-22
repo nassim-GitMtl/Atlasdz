@@ -1590,11 +1590,23 @@ export class PostgresOrderRepository {
         return current;
       }
       // The client may cancel an accepted pre-order until the shop marks it bought.
+      // An order the shop changed: the client may cancel it until it ships (owner, 2026-12-22).
+      const parcel =
+        status === 'CANCELLED' && current.edits?.length
+          ? await client.query('SELECT 1 FROM commerce.courier_parcels WHERE seller_order_id=$1', [
+              current.id,
+            ])
+          : null;
       const cancellable =
         current.status === 'AWAITING_SELLER' ||
         (status === 'CANCELLED' &&
           current.status === 'ACCEPTED' &&
-          current.preorderImport?.stage === 'TO_BUY');
+          current.preorderImport?.stage === 'TO_BUY') ||
+        (status === 'CANCELLED' &&
+          (current.status === 'ACCEPTED' || current.status === 'PREPARING') &&
+          !current.preorderImport &&
+          parcel !== null &&
+          parcel.rowCount === 0);
       if (!cancellable || current.version !== input.expectedVersion)
         throw new OrderWriteError('ORDER_STATE_CONFLICT');
       const now = await clock(client);

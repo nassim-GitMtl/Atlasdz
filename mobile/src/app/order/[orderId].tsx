@@ -8,6 +8,7 @@ import { Text } from '@/components/text';
 
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { DiscountRow } from '@/components/discount-row';
+import { OrderEdits } from '@/components/order-edits';
 import { SellerLegal } from '@/components/seller-legal';
 import { errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -205,6 +206,7 @@ export default function OrderScreen() {
                   locale={locale}
                   detail={t.status[sellerOrder.status]}
                 />
+                <OrderEdits order={sellerOrder} />
                 {sellerOrder.snapshot.sellerLegal ? (
                   <SellerLegal
                     legal={sellerOrder.snapshot.sellerLegal}
@@ -346,7 +348,11 @@ export default function OrderScreen() {
                         }
                       />
                     ) : null}
-                    {canCancel(sellerOrder.status, sellerOrder.preorderImport?.stage) ? (
+                    {canCancel(
+                      sellerOrder.status,
+                      sellerOrder.preorderImport?.stage,
+                      Boolean(sellerOrder.edits?.length) && !sellerOrder.shipment,
+                    ) ? (
                       <Button
                         label={t.order.cancel}
                         variant="secondary"

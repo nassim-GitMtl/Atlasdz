@@ -12,6 +12,9 @@ export function statusTone(status: Status): 'neutral' | 'good' | 'bad' | 'wait' 
 
 /** What the customer may do now (mirrors the shop website and the API's rules). */
 // An accepted pre-order can be cancelled until the shop bought it (owner, 2026-12-20).
-export const canCancel = (status: Status, preorderStage?: string) =>
-  status === 'AWAITING_SELLER' || (status === 'ACCEPTED' && preorderStage === 'TO_BUY');
+// An order the shop edited can be cancelled until it ships (owner, 2026-12-22).
+export const canCancel = (status: Status, preorderStage?: string, edited = false) =>
+  status === 'AWAITING_SELLER' ||
+  (status === 'ACCEPTED' && preorderStage === 'TO_BUY') ||
+  (edited && !preorderStage && (status === 'ACCEPTED' || status === 'PREPARING'));
 export const canConfirmReceipt = (status: Status) => status === 'DELIVERY_REPORTED';

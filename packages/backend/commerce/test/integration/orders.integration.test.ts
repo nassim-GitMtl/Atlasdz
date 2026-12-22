@@ -1537,6 +1537,53 @@ describe('transactional synthetic order routing', () => {
         [created.id],
       ),
     );
+    // The client may cancel an edited order until it ships; its stock comes back.
+    const second = await repo.createShopOrder({
+      ...actor,
+      order: {
+        source: 'STORE',
+        contact,
+        destinationId: destination,
+        deliveryMode: 'HOME',
+        items: [{ offerId: offer, quantity: 1, unitPriceMinor: 100000 }],
+      },
+    });
+    const stockBefore = await stock();
+    const acceptedSecond = await processOrder(repo, second, {
+      action: 'ACCEPT',
+      expectedVersion: 1,
+    });
+    const customerId = (
+      await pool.query<{ customer_id: string }>(
+        'SELECT o.customer_id FROM commerce.orders o WHERE o.id=$1',
+        [second.orderId],
+      )
+    ).rows[0]?.customer_id as string;
+    // Not before the shop changed it: an accepted order is no longer the client's to cancel.
+    await assert.rejects(
+      repo.closeSellerOrder({
+        sellerOrderId: acceptedSecond.id,
+        actor: { type: 'customer', id: customerId },
+        expectedVersion: acceptedSecond.version,
+        reason: 'CUSTOMER_CANCELLED',
+        correlationId: randomUUID(),
+      }),
+      failure('ORDER_STATE_CONFLICT'),
+    );
+    const editedSecond = await repo.editSellerOrder({
+      ...actor,
+      sellerOrderId: second.id,
+      edit: { expectedVersion: 2, reason: 'OUT_OF_STOCK', shippingFeeMinor: 0 },
+    });
+    const cancelled = await repo.closeSellerOrder({
+      sellerOrderId: second.id,
+      actor: { type: 'customer', id: customerId },
+      expectedVersion: editedSecond.version,
+      reason: 'CUSTOMER_CANCELLED',
+      correlationId: randomUUID(),
+    });
+    assert.equal(cancelled.status, 'CANCELLED');
+    assert.equal(await stock(), stockBefore + 1);
     await pool.query(
       'UPDATE offers.offers SET available_quantity=$2,row_version=row_version+1 WHERE id=$1',
       [offer, original],

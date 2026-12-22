@@ -5494,3 +5494,41 @@ a.auth-hint {
     padding: 0 18px;
   }
 }
+
+/* A shop's edit, shown to the client (2026-12-22). */
+.order-edits {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #f0c36d;
+  border-radius: 10px;
+  background: #fff8e6;
+}
+.order-edits p {
+  margin: 0 0 6px;
+}
+.order-edits ul {
+  margin: 6px 0;
+  padding-inline-start: 18px;
+}
+.order-edits__badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #b45309;
+  color: #fff;
+  font-size: 12px;
+}
+.order-edits__tag {
+  font-size: 12px;
+  font-weight: 600;
+}
+.order-edits__tag--added {
+  color: #047857;
+}
+.order-edits__tag--removed {
+  color: #b91c1c;
+}
+.order-edits__hint {
+  color: #555;
+  font-size: 14px;
+}

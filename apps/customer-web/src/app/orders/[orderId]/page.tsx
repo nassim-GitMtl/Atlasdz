@@ -3,6 +3,7 @@ import { OrderSteps } from '@/components/order-steps';
 import { shopPhoneLocal } from '@atlas/contracts';
 import { OrderConfirmBox } from '@/components/order-confirm-box';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
+import { OrderEdits } from '@/components/order-edits';
 import Link from 'next/link';
 import {
   COURIER_STAGE_LABELS,
@@ -160,6 +161,7 @@ export default async function OrderDetail({
                     locale={locale}
                     placedAt={seller.createdAt}
                   />
+                  <OrderEdits seller={seller} locale={locale} />
                   {seller.carrier && (
                     // The courier the shop chose when accepting (owner, 2026-12-12).
                     <p className="order-card__carrier">
@@ -231,8 +233,12 @@ export default async function OrderDetail({
                     )}
                   {/* An accepted pre-order can be cancelled until the shop bought it. */}
                   {(seller.status === 'AWAITING_SELLER' ||
-                    (seller.status === 'ACCEPTED' &&
-                      seller.preorderImport?.stage === 'TO_BUY')) && (
+                    (seller.status === 'ACCEPTED' && seller.preorderImport?.stage === 'TO_BUY') ||
+                    // An order the shop edited can be cancelled until it ships (2026-12-22).
+                    (Boolean(seller.edits?.length) &&
+                      !seller.preorderImport &&
+                      !seller.shipment &&
+                      (seller.status === 'ACCEPTED' || seller.status === 'PREPARING'))) && (
                     <OrderForm
                       live={liveCheckoutEnabled()}
                       kind="cancel"
