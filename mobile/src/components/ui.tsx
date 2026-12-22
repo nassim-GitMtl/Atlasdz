@@ -57,20 +57,29 @@ export function Screen({
   );
 }
 
-/** Navy page title block (seller space redesign, 2026-12-22). */
+/**
+ * Navy block saying what the screen is for (seller space redesign, 2026-12-22). Under a native
+ * navy header that already shows the title, pass only `subtitle`.
+ */
 export function ScreenHeader({
   title,
   subtitle,
 }: {
-  readonly title: string;
+  readonly title?: string;
   readonly subtitle?: string | null | undefined;
 }) {
   return (
     <View style={styles.header}>
-      <Text accessibilityRole="header" style={styles.headerTitle}>
-        {title}
-      </Text>
-      {subtitle ? <Text style={styles.headerSubtitle}>{subtitle}</Text> : null}
+      {title ? (
+        <Text accessibilityRole="header" style={styles.headerTitle}>
+          {title}
+        </Text>
+      ) : null}
+      {subtitle ? (
+        <Text style={[styles.headerSubtitle, !title && styles.headerSubtitleAlone]}>
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -502,6 +511,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 24, fontWeight: '800', color: colors.card },
   headerSubtitle: { fontSize: 14, lineHeight: 20, color: '#c9d3ee' },
+  headerSubtitleAlone: { fontSize: 15, lineHeight: 22, color: colors.card },
   section: { gap: 10 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.muted },
   saveBar: {

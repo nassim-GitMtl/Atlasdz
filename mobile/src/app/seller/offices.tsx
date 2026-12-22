@@ -2,7 +2,17 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
-import { Button, Card, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Empty,
+  Field,
+  LoadState,
+  Notice,
+  Screen,
+  ScreenHeader,
+  text,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -63,18 +73,28 @@ export default function SellerOfficesScreen() {
 
   return (
     <Screen>
-      <Text style={text.muted}>
-        {words(
+      <ScreenHeader
+        subtitle={words(
           'Les bureaux du transporteur où vos clients retirent leurs colis. Sur chaque commande « retrait au bureau », choisissez le bureau : le client voit son nom, son adresse et le lien Google Maps.',
           'مكاتب شركة التوصيل التي يستلم منها زبائنك طرودهم. في كل طلب «استلام من المكتب» اختر المكتب: يرى الزبون اسمه وعنوانه ورابط خرائط Google.',
           'The courier offices where your customers collect their parcels. On each « office pickup » order, pick the office: the customer sees its name, address and Google Maps link.',
         )}
-      </Text>
+      />
       <LoadState
         loading={list.loading && !list.data}
         error={list.data ? undefined : list.error}
         onRetry={() => void list.reload()}
       />
+      {list.data && offices.length === 0 ? (
+        <Empty
+          icon="business-outline"
+          text={words(
+            'Aucun bureau pour le moment : ajoutez le premier ci-dessous.',
+            'لا يوجد مكتب بعد: أضف الأول أدناه.',
+            'No office yet: add the first one below.',
+          )}
+        />
+      ) : null}
       {offices.map((office) => (
         <Card key={office.id}>
           <Text style={text.heading}>{office.name}</Text>

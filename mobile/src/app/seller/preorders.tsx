@@ -7,10 +7,12 @@ import {
   Button,
   Card,
   Checkbox,
+  Empty,
   Field,
   LoadState,
   Notice,
   Screen,
+  ScreenHeader,
   Segmented,
   text,
 } from '@/components/ui';
@@ -72,7 +74,7 @@ export default function SellerPreordersScreen() {
 
   return (
     <Screen refreshing={list.loading && !!list.data} onRefresh={() => void reload()}>
-      <Text style={text.muted}>{t.seller.preorderIntro}</Text>
+      <ScreenHeader subtitle={t.seller.preorderIntro} />
       <Segmented
         options={[
           ['ACCEPT', `${t.seller.tabAccept} ${inTab('ACCEPT').length}`],
@@ -88,9 +90,7 @@ export default function SellerPreordersScreen() {
         onRetry={() => void reload()}
       />
       {list.data && shown.length === 0 ? (
-        <Card>
-          <Text style={text.muted}>{t.seller.preordersEmpty}</Text>
-        </Card>
+        <Empty icon="airplane-outline" text={t.seller.preordersEmpty} />
       ) : null}
       {tab === 'ACCEPT'
         ? shown.map((order) => (

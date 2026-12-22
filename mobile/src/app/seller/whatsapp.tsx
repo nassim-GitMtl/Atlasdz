@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 
-import { Text } from '@/components/text';
-import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Field,
+  LoadState,
+  Notice,
+  SaveBar,
+  Screen,
+  ScreenHeader,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -59,30 +67,44 @@ export default function SellerWhatsappScreen() {
   }
 
   return (
-    <Screen>
-      <Text style={text.muted}>
-        {words(
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={words('Enregistrer', 'حفظ', 'Save')}
+            busy={busy}
+            saved={form.saved && phone.trim() !== ''}
+            disabled={!number}
+            onPress={() => void save(number)}
+          />
+        </SaveBar>
+      }
+    >
+      <ScreenHeader
+        subtitle={words(
           'Vos clients voient « Écrire sur WhatsApp » sur votre boutique, vos produits et leurs commandes. Gratuit, sur votre propre WhatsApp.',
           'يرى زبائنك زر «راسلنا عبر واتساب» في متجرك ومنتجاتك وطلباتهم. مجاني، على واتساب الخاص بك.',
           'Customers see “Write on WhatsApp” on your shop, products and their orders. Free, on your own WhatsApp.',
         )}
-      </Text>
+      />
       <LoadState
         loading={account.loading && !current}
         error={current ? undefined : account.error}
         onRetry={() => void account.reload()}
       />
-      <Field
-        label={words('Numéro WhatsApp', 'رقم واتساب', 'WhatsApp number')}
-        value={phone}
-        onChangeText={(value) => {
-          setSaved(false);
-          setPhone(value);
-        }}
-        keyboardType="phone-pad"
-        placeholder="0555 12 34 56"
-        maxLength={20}
-      />
+      <Card>
+        <Field
+          label={words('Numéro WhatsApp', 'رقم واتساب', 'WhatsApp number')}
+          value={phone}
+          onChangeText={(value) => {
+            setSaved(false);
+            setPhone(value);
+          }}
+          keyboardType="phone-pad"
+          placeholder="0555 12 34 56"
+          maxLength={20}
+        />
+      </Card>
       {phone.trim() && !number ? (
         <Notice tone="error">
           {words(
@@ -94,13 +116,6 @@ export default function SellerWhatsappScreen() {
       ) : null}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {saved ? <Notice tone="success">{words('Enregistré.', 'تم الحفظ.', 'Saved.')}</Notice> : null}
-      <Button
-        label={words('Enregistrer', 'حفظ', 'Save')}
-        busy={busy}
-        saved={form.saved && phone.trim() !== ''}
-        disabled={!number}
-        onPress={() => void save(number)}
-      />
       {current?.whatsapp ? (
         <Button
           label={words('Retirer le numéro', 'إزالة الرقم', 'Remove the number')}

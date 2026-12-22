@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
-import { Badge, Button, Card, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  LoadState,
+  Notice,
+  Screen,
+  ScreenHeader,
+  text,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { fill, formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -65,7 +75,7 @@ export default function SellerTeamScreen() {
 
   return (
     <Screen refreshing={team.loading && !!team.data} onRefresh={() => void team.reload()}>
-      <Text style={text.muted}>{t.team.intro}</Text>
+      <ScreenHeader subtitle={t.team.intro} />
       <LoadState
         loading={team.loading && !team.data}
         error={team.data ? undefined : team.error}

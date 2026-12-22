@@ -10,6 +10,7 @@ import {
   LoadState,
   Notice,
   Screen,
+  ScreenHeader,
   Segmented,
   text,
 } from '@/components/ui';
@@ -39,8 +40,12 @@ const failureText = (t: Strings, code: string, full: boolean) =>
 
 /** The shop's discount codes: a percentage off its items, funded by the shop (owner only). */
 export default function SellerCouponsScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
+  // The new-code form opens from « + Nouveau code » (redesign 2026-12-22).
+  const [creating, setCreating] = useState(false);
+  const newLabel =
+    locale === 'ar' ? '+ رمز جديد' : locale === 'en' ? '+ New code' : '+ Nouveau code';
   const coupons = useRequest('seller-coupons', () =>
     session.request<{ items: SellerCoupon[] }>('/api/v1/seller/coupons'),
   );
@@ -48,26 +53,32 @@ export default function SellerCouponsScreen() {
   const full = items.length >= COUPONS_PER_SELLER;
   return (
     <Screen refreshing={coupons.loading && !!coupons.data} onRefresh={() => void coupons.reload()}>
-      <Text style={text.muted}>{t.coupons.intro}</Text>
+      <ScreenHeader subtitle={t.coupons.intro} />
       <LoadState
         loading={coupons.loading && !coupons.data}
         error={coupons.data ? undefined : coupons.error}
         onRetry={() => void coupons.reload()}
       />
-      {coupons.data && items.length === 0 ? (
+      {coupons.data && !full && !creating ? (
+        <Button variant="strong" label={newLabel} onPress={() => setCreating(true)} />
+      ) : null}
+      {coupons.data && full ? <Notice tone="info">{t.coupons.limit}</Notice> : null}
+      {coupons.data && !full && creating ? (
+        <NewCouponCard
+          full={full}
+          onDone={() => {
+            setCreating(false);
+            void coupons.reload();
+          }}
+        />
+      ) : null}
+      {coupons.data && items.length === 0 && !creating ? (
         <Empty icon="pricetag-outline" text={t.coupons.empty} />
       ) : null}
       {items.map((coupon) => (
         <CouponCard key={coupon.id} coupon={coupon} onDone={() => void coupons.reload()} />
       ))}
       {items.length > 0 ? <Text style={text.muted}>{t.coupons.keepNote}</Text> : null}
-      {coupons.data ? (
-        full ? (
-          <Notice tone="info">{t.coupons.limit}</Notice>
-        ) : (
-          <NewCouponCard full={full} onDone={() => void coupons.reload()} />
-        )
-      ) : null}
     </Screen>
   );
 }

@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 
-import { Text } from '@/components/text';
-import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Field,
+  LoadState,
+  Notice,
+  SaveBar,
+  Screen,
+  ScreenHeader,
+  Section,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -91,14 +100,41 @@ export default function SellerProfileScreen() {
   }
 
   return (
-    <Screen>
-      <Text style={text.muted}>
-        {words(
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={words('Envoyer pour validation', 'إرسال للمراجعة', 'Send for approval')}
+            busy={busy}
+            saved={saveState.saved}
+            disabled={!valid}
+            why={
+              !loaded
+                ? null
+                : form.name.trim().length < 2
+                  ? words(
+                      'Il manque le nom de la boutique.',
+                      'ينقص اسم المتجر.',
+                      'The shop name is missing.',
+                    )
+                  : words(
+                      `Il faut au moins ${DESCRIPTION_MIN} caractères dans chaque présentation (français et arabe).`,
+                      `يلزم ${DESCRIPTION_MIN} حرفًا على الأقل في كل تقديم (فرنسية وعربية).`,
+                      `Each presentation needs at least ${DESCRIPTION_MIN} characters (French and Arabic).`,
+                    )
+            }
+            onPress={() => void save()}
+          />
+        </SaveBar>
+      }
+    >
+      <ScreenHeader
+        subtitle={words(
           'Nom et présentation affichés sur votre page boutique. Chaque modification est vérifiée par l’équipe Atlas DZ avant d’être publiée.',
           'الاسم والتقديم المعروضان في صفحة متجرك. يراجع فريق Atlas DZ كل تعديل قبل نشره.',
           'Name and presentation shown on your shop page. The Atlas DZ team checks each change before publishing it.',
         )}
-      </Text>
+      />
       <LoadState
         loading={profile.loading && !data}
         error={data ? undefined : profile.error}
@@ -116,42 +152,50 @@ export default function SellerProfileScreen() {
       {data?.last?.status === 'REFUSED' && data.last.reason ? (
         <Notice tone="error">{data.last.reason}</Notice>
       ) : null}
-      <Field
-        label={words('Nom de la boutique', 'اسم المتجر', 'Shop name')}
-        value={form.name}
-        onChangeText={set('name')}
-        maxLength={160}
-      />
-      <Field
-        label={words('Présentation (français)', 'التقديم (بالفرنسية)', 'Presentation (French)')}
-        value={form.fr}
-        onChangeText={set('fr')}
-        hint={count(form.fr)}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
-      <Field
-        label={words('Présentation (arabe)', 'التقديم (بالعربية)', 'Presentation (Arabic)')}
-        value={form.ar}
-        onChangeText={set('ar')}
-        hint={count(form.ar)}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
-      <Field
-        label={words(
-          'Présentation (anglais, facultatif)',
-          'التقديم (بالإنجليزية، اختياري)',
-          'Presentation (English, optional)',
-        )}
-        value={form.en}
-        onChangeText={set('en')}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
+      <Section title={words('Nom', 'الاسم', 'Name')}>
+        <Card>
+          <Field
+            label={words('Nom de la boutique', 'اسم المتجر', 'Shop name')}
+            value={form.name}
+            onChangeText={set('name')}
+            maxLength={160}
+          />
+        </Card>
+      </Section>
+      <Section title={words('Présentation', 'التقديم', 'Presentation')}>
+        <Card>
+          <Field
+            label={words('Présentation (français)', 'التقديم (بالفرنسية)', 'Presentation (French)')}
+            value={form.fr}
+            onChangeText={set('fr')}
+            hint={count(form.fr)}
+            multiline
+            maxLength={8000}
+            style={multiline}
+          />
+          <Field
+            label={words('Présentation (arabe)', 'التقديم (بالعربية)', 'Presentation (Arabic)')}
+            value={form.ar}
+            onChangeText={set('ar')}
+            hint={count(form.ar)}
+            multiline
+            maxLength={8000}
+            style={multiline}
+          />
+          <Field
+            label={words(
+              'Présentation (anglais, facultatif)',
+              'التقديم (بالإنجليزية، اختياري)',
+              'Presentation (English, optional)',
+            )}
+            value={form.en}
+            onChangeText={set('en')}
+            multiline
+            maxLength={8000}
+            style={multiline}
+          />
+        </Card>
+      </Section>
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {sent ? (
         <Notice tone="success">
@@ -162,28 +206,6 @@ export default function SellerProfileScreen() {
           )}
         </Notice>
       ) : null}
-      <Button
-        label={words('Envoyer pour validation', 'إرسال للمراجعة', 'Send for approval')}
-        busy={busy}
-        saved={saveState.saved}
-        disabled={!valid}
-        why={
-          !loaded
-            ? null
-            : form.name.trim().length < 2
-              ? words(
-                  'Il manque le nom de la boutique.',
-                  'ينقص اسم المتجر.',
-                  'The shop name is missing.',
-                )
-              : words(
-                  `Il faut au moins ${DESCRIPTION_MIN} caractères dans chaque présentation (français et arabe).`,
-                  `يلزم ${DESCRIPTION_MIN} حرفًا على الأقل في كل تقديم (فرنسية وعربية).`,
-                  `Each presentation needs at least ${DESCRIPTION_MIN} characters (French and Arabic).`,
-                )
-        }
-        onPress={() => void save()}
-      />
     </Screen>
   );
 }

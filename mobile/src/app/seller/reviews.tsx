@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/text';
 
 import { RatingSummary, ReviewItem } from '@/components/reviews';
-import { Badge, Button, Card, Field, LoadState, Notice, text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Field,
+  LoadState,
+  Notice,
+  ScreenHeader,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -14,7 +22,7 @@ import { usePaged } from '@/lib/use-paged';
 
 /** The seller's reviews: average, every review (hidden ones marked) and public replies. */
 export default function SellerReviewsScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
   const reviews = usePaged<SellerReview, SellerReviewPage>('seller-reviews-list', (cursor) =>
     session.request<SellerReviewPage>(
@@ -40,19 +48,28 @@ export default function SellerReviewsScreen() {
       }
       ListHeaderComponent={
         <View style={styles.header}>
+          <ScreenHeader
+            subtitle={
+              locale === 'ar'
+                ? 'آراء زبائنك وردودك العلنية.'
+                : locale === 'en'
+                  ? 'Your customers’ reviews and your public replies.'
+                  : 'Les avis de vos clients et vos réponses publiques.'
+            }
+          />
           <LoadState
             loading={reviews.loading && !reviews.data}
             error={reviews.data ? undefined : reviews.error}
             onRetry={() => void reviews.reload()}
           />
           {reviews.data ? (
-            <Card>
-              {reviews.data.summary.count > 0 ? (
+            reviews.data.summary.count > 0 ? (
+              <Card>
                 <RatingSummary summary={reviews.data.summary} />
-              ) : (
-                <Text style={text.muted}>{t.reviews.sellerNone}</Text>
-              )}
-            </Card>
+              </Card>
+            ) : (
+              <Empty icon="star-outline" text={t.reviews.sellerNone} />
+            )
           ) : null}
         </View>
       }
@@ -142,7 +159,7 @@ function SellerReviewCard({ initial }: { readonly initial: SellerReview }) {
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.cream },
+  list: { flex: 1, backgroundColor: colors.page },
   content: { padding: gap, gap: 12, paddingBottom: 40 },
   header: { gap: 12 },
   row: { flexDirection: 'row' },

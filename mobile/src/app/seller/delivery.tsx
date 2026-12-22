@@ -15,6 +15,7 @@ import {
   LoadState,
   Notice,
   Screen,
+  ScreenHeader,
   Segmented,
   text,
 } from '@/components/ui';
@@ -71,7 +72,7 @@ export default function DeliveryScreen() {
 
   return (
     <Screen refreshing={rates.loading && !!rates.data} onRefresh={reload}>
-      <Text style={text.muted}>{t.delivery.intro}</Text>
+      <ScreenHeader subtitle={t.delivery.intro} />
       <FreeShippingCard />
       <LoadState
         loading={(destinations.loading && !destinations.data) || (rates.loading && !rates.data)}

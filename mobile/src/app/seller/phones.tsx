@@ -1,9 +1,18 @@
 import { useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 
-import { Text } from '@/components/text';
 import { router } from 'expo-router';
-import { Button, Card, Field, ListRow, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Field,
+  ListRow,
+  LoadState,
+  Notice,
+  SaveBar,
+  Screen,
+  ScreenHeader,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -61,59 +70,66 @@ export default function SellerPhonesScreen() {
   }
 
   return (
-    <Screen>
-      <Text style={text.muted}>
-        {words(
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={words('Enregistrer', 'حفظ', 'Save')}
+            busy={busy}
+            saved={form.saved && first.trim() !== ''}
+            disabled={!valid}
+            why={words(
+              'Numéro algérien attendu (mobile 05/06/07 ou fixe), par exemple 0555 12 34 56.',
+              'يجب إدخال رقم جزائري (جوال 05/06/07 أو ثابت)، مثل 0555 12 34 56.',
+              'An Algerian number is expected (mobile 05/06/07 or landline), e.g. 0555 12 34 56.',
+            )}
+            onPress={() => void save()}
+          />
+        </SaveBar>
+      }
+    >
+      <ScreenHeader
+        subtitle={words(
           'L’équipe Atlas DZ vous appelle à ce numéro, et vos clients le voient sur leurs commandes chez vous (jamais sur la page publique).',
           'يتصل بك فريق Atlas DZ على هذا الرقم، ويراه زبائنك في طلباتهم لديك (وليس في الصفحة العامة).',
           'The Atlas DZ team calls you on this number, and your customers see it on their orders with you (never on the public page).',
         )}
-      </Text>
+      />
       <LoadState
         loading={account.loading && !current}
         error={current ? undefined : account.error}
         onRetry={() => void account.reload()}
       />
-      <Field
-        label={words('Téléphone 1 (obligatoire)', 'الهاتف 1 (إلزامي)', 'Phone 1 (required)')}
-        value={first}
-        onChangeText={(value) => {
-          setSaved(false);
-          setFirst(value);
-        }}
-        keyboardType="phone-pad"
-        placeholder="0555 12 34 56"
-        maxLength={20}
-      />
-      <Field
-        label={words('Téléphone 2 (facultatif)', 'الهاتف 2 (اختياري)', 'Phone 2 (optional)')}
-        value={second}
-        onChangeText={(value) => {
-          setSaved(false);
-          setSecond(value);
-        }}
-        keyboardType="phone-pad"
-        placeholder="021 23 45 67"
-        maxLength={20}
-      />
+      <Card>
+        <Field
+          label={words('Téléphone 1 (obligatoire)', 'الهاتف 1 (إلزامي)', 'Phone 1 (required)')}
+          value={first}
+          onChangeText={(value) => {
+            setSaved(false);
+            setFirst(value);
+          }}
+          keyboardType="phone-pad"
+          placeholder="0555 12 34 56"
+          maxLength={20}
+        />
+        <Field
+          label={words('Téléphone 2 (facultatif)', 'الهاتف 2 (اختياري)', 'Phone 2 (optional)')}
+          value={second}
+          onChangeText={(value) => {
+            setSaved(false);
+            setSecond(value);
+          }}
+          keyboardType="phone-pad"
+          placeholder="021 23 45 67"
+          maxLength={20}
+        />
+      </Card>
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {saved ? (
         <Notice tone="success">
           {words('Numéros enregistrés.', 'تم حفظ الأرقام.', 'Numbers saved.')}
         </Notice>
       ) : null}
-      <Button
-        label={words('Enregistrer', 'حفظ', 'Save')}
-        busy={busy}
-        saved={form.saved && first.trim() !== ''}
-        disabled={!valid}
-        why={words(
-          'Numéro algérien attendu (mobile 05/06/07 ou fixe), par exemple 0555 12 34 56.',
-          'يجب إدخال رقم جزائري (جوال 05/06/07 أو ثابت)، مثل 0555 12 34 56.',
-          'An Algerian number is expected (mobile 05/06/07 or landline), e.g. 0555 12 34 56.',
-        )}
-        onPress={() => void save()}
-      />
       {/* WhatsApp lives next to the phones in the new Compte (redesign 2026-12-22). */}
       <Card>
         <ListRow
