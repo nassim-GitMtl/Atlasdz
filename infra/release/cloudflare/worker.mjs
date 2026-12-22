@@ -7,7 +7,8 @@ export class AtlasService extends DurableObject {
       const env = JSON.parse(this.env.RUNTIME_JSON);
       container.start({
         image: container.images.base,
-        instance: 'standard-1',
+        // basic: 1/4 vCPU, 1 GiB (Vercel ran the API in 1 GiB). Raise in wrangler vars if needed.
+        instance: this.env.CONTAINER_INSTANCE || 'basic',
         enableInternet: true,
         env: { ...env, NODE_ENV: 'production', HOSTNAME: '0.0.0.0', PORT: '3000' },
       });
