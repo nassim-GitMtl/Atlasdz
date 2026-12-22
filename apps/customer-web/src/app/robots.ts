@@ -10,8 +10,16 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      // Category pages in other languages stay crawlable; their filtered copies do not.
+      allow: ['/', '/category/*?lang='],
       disallow: [
+        // Search results and filtered categories are noindex already, and crawling them cost
+        // most of the shop's server time (2026-12-22). Products are listed in the sitemap.
+        '/search',
+        '/category/*?*',
+        '/favorites',
+        '/following',
+        '/import-request',
         '/account',
         '/cart',
         '/checkout',
