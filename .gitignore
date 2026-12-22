@@ -30,3 +30,8 @@ tools/testing/browser/mobile-shots/
 
 # Local code graph (graphify)
 graphify-out/
+
+# Cloudflare Workers local secrets and state
+.dev.vars
+.dev.vars.*
+.wrangler/
