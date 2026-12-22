@@ -303,6 +303,69 @@ function MobileNav({
   );
 }
 
+const AUTH_PATHS = new Set([
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/local-login',
+]);
+
+/** The navy panel of the sign-in screens: what the space is for, in true words only. */
+function AuthBrand({ locale }: { readonly locale: Locale }) {
+  const points = [
+    lang(
+      locale,
+      'Paiement à la livraison, encaissé par votre livreur',
+      'الدفع عند الاستلام، يحصّله موصّلك',
+      'Cash on delivery, collected by your courier',
+    ),
+    lang(
+      locale,
+      'Yalidine et vos autres livreurs',
+      'ياليدين وموصّلوك الآخرون',
+      'Yalidine and your other couriers',
+    ),
+    lang(
+      locale,
+      'L’équipe Atlas joignable depuis « Aide Atlas »',
+      'فريق أطلس متاح عبر «مساعدة أطلس»',
+      'The Atlas team reachable from « Atlas help »',
+    ),
+  ];
+  return (
+    <aside className="auth-brand">
+      <p className="auth-brand__mark" dir="ltr">
+        atlas<span>dz</span>
+      </p>
+      <div className="auth-brand__text">
+        <h2>
+          {lang(
+            locale,
+            'Gérez votre boutique Atlas DZ',
+            'أدر متجرك على أطلس ديزاد',
+            'Run your Atlas DZ shop',
+          )}
+        </h2>
+        <p>
+          {lang(
+            locale,
+            'Commandes, produits, livraison et messages clients au même endroit, sur ordinateur et dans l’app.',
+            'الطلبات والمنتجات والتوصيل ورسائل العملاء في مكان واحد، على الحاسوب وفي التطبيق.',
+            'Orders, products, delivery and customer messages in one place, on computer and in the app.',
+          )}
+        </p>
+      </div>
+      <ul>
+        {points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
 export async function Shell({
   locale,
   currentPath,
@@ -317,6 +380,8 @@ export async function Shell({
   readonly children: ReactNode;
 }) {
   const t = copy[locale];
+  // Sign-in, sign-up and password screens: the navy brand panel beside the form (owner, 2026-12-22).
+  const auth = !signedIn && AUTH_PATHS.has(currentPath);
   const g = groups[locale];
   // Older sessions have no hint: show both menus; the API still decides what each can do.
   const kind = signedIn ? await accountKind() : undefined;
@@ -601,7 +666,11 @@ export async function Shell({
   const crumbGroup = isStaff ? staffGroups.find((group) => group.items.some(current)) : undefined;
   const crumb = crumbGroup?.items.find(current);
   return (
-    <div className={isStaff ? 'workspace workspace--staff' : 'workspace'}>
+    <div
+      className={
+        isStaff ? 'workspace workspace--staff' : auth ? 'workspace workspace--auth' : 'workspace'
+      }
+    >
       <DocumentLocale locale={locale} />
       {signedIn && <NotificationRefresh />}
       <a className="skip-link" href="#content">
@@ -804,6 +873,7 @@ export async function Shell({
           sending={locale === 'ar' ? 'جارٍ الإرسال…' : locale === 'en' ? 'Sending…' : 'Envoi…'}
         />
         <main id="content">
+          {auth && <AuthBrand locale={locale} />}
           {support && kind === 'seller' ? (
             <div className="support-band" role="status">
               <strong>{supportBand(locale, support.name, minutesLeft(support.endsAt))}</strong>
