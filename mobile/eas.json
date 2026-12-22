@@ -8,8 +8,8 @@
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_SHOP_URL": "https://atlas-dz-shop.vercel.app",
-        "EXPO_PUBLIC_API_URL": "https://atlas-dz-api.vercel.app"
+        "EXPO_PUBLIC_SHOP_URL": "https://atlasdz.shop",
+        "EXPO_PUBLIC_API_URL": "https://api.atlasdz.shop"
       }
     },
     "testflight": {
@@ -20,7 +20,10 @@
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_SHOP_URL": "https://your-shop-domain.example" }
+      "env": {
+        "EXPO_PUBLIC_SHOP_URL": "https://atlasdz.shop",
+        "EXPO_PUBLIC_API_URL": "https://api.atlasdz.shop"
+      }
     }
   },
   "submit": {
