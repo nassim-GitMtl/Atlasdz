@@ -95,7 +95,7 @@ findings have not been independently revalidated in this local pass.
   | Service       | Release deployment                 | Previous deployment                |
   | ------------- | ---------------------------------- | ---------------------------------- |
   | API           | `dpl_Cyj8tXeRX5oxQjys9HS3CrJXXNsw` | `dpl_AtQ9b1znYrTMtESiWc8AaRNYuFKE` |
-  | Shop          | `dpl_778oECK5WQR7Nyt7MXPucF2jSNfq` | `dpl_DFfyxjhEk9o7vLAnGyuNk2iuBZDu` |
+  | Shop          | `dpl_GBBiz8UwHHhyAoRise6ZdqdtkM6W` | `dpl_DFfyxjhEk9o7vLAnGyuNk2iuBZDu` |
   | Seller Center | `dpl_3zZ3vBnTRMSSDA6W5ZszTSDj3v87` | `dpl_8Pbz8F7nTbNKxotJPDY2dEzuawHz` |
 
 - Android APK build uses the real API/shop addresses. Firebase client configuration is supplied
@@ -106,9 +106,13 @@ findings have not been independently revalidated in this local pass.
   Local artifact: `artifacts/atlas-dz-2026-12-21.apk` (ignored).
   APK signature verification passes; SHA-256:
   `7dc154cd87e78d490c97f6bdf0249d997e4499f6c1f630ca14449855642c4fdc`.
-- Emulator update was rejected with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: its old
-  installation has a different signing key. Replacement requires owner approval because
-  uninstalling clears that emulator app's local data. No data cleared.
+- Initial emulator update was rejected with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+  Owner explicitly approved replacing that installation and clearing its local data.
+  The verified APK is installed on `emulator-5554` (1.0.0 / versionCode 1), launches,
+  loads live catalogue/product data, and handles a real public product URL in
+  `dz.atlasdz.app/.MainActivity`. Android reports the shop domain **verified**;
+  app process remains running with zero fatal startup/JavaScript errors.
+  Server accounts/orders were not altered.
 - Verified APK signing certificate configured as production `ANDROID_CERT_SHA256`;
   customer-site redeploy complete; public `/.well-known/assetlinks.json` returns HTTP 200
   with package `dz.atlasdz.app` and the verified APK certificate.
@@ -116,7 +120,9 @@ findings have not been independently revalidated in this local pass.
   Expo 58.1.4, Router 58.1.1, screens 4.31.0, Metro runtime 58.0.19, notifications 58.1.12,
   secure-store 58.0.4, status-bar 58.0.6 and React Native 0.88.2. Tested versions are retained
   for this release; dependency updates require a separate validated build.
-- Release source: `c620cf8`. Staged gitleaks scan, mobile lint/typecheck and changed-file
+- Release source: `c620cf8`, pushed to `main` with release record `089d674`.
+  [GitHub foundation-ci](https://github.com/nassim-GitMtl/Atlasdz/actions/runs/50925719551)
+  and Vercel commit status pass. Staged gitleaks scan, mobile lint/typecheck and changed-file
   formatting pass. APK artifacts are excluded from Vercel uploads.
 - Existing provider settings and checkout mode retained. Approved business policies,
   provider delivery, catalogue cleanup and physical-device checks remain open.

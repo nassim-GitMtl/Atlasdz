@@ -19,9 +19,10 @@ UI UX Pro Max, Product Design and Playwright applied; existing work preserved.
 - [x] Signed Android APK built; signature verification passes. Artifact:
       `artifacts/atlas-dz-2026-12-21.apk`. EAS build `8a26ed45-4d9e-4ef0-850f-4386e10b3380`.
 - [x] Android app-link website redeploy/check; public association matches verified APK.
-      Release record saved; signed APK available for installation.
-- [ ] Emulator reinstall: Android rejected old installation's different signing key;
-      owner approval requested to clear only its local app data. No uninstall performed.
+      Release committed/pushed; GitHub foundation-ci and Vercel status pass.
+- [x] Emulator replacement explicitly approved; release APK installed and launched.
+      Live product deep link opens the app, Android verifies the shop domain,
+      process stable with zero fatal/JavaScript errors. Server data untouched.
 - [ ] [owner] Approved policies/contact facts, real provider/role/cron audits,
       physical-device/iOS checks. Public identity remains “Atlas DZ — Algérie”.
 
