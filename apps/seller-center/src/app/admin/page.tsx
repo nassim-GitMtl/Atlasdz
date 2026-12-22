@@ -16,6 +16,12 @@ import { adminTodoCopy, QUEUE_LINKS } from '@/lib/admin-todo-copy';
 import { adminCopy } from '@/lib/admin-copy';
 import { href, localeFrom, money, type SearchParams, intlLocale } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
+import Link from 'next/link';
+import { listSellerApplications } from '@/lib/auth';
+import { listTeamTickets } from '@/lib/api';
+import { isUrgent, newest } from '@/lib/admin-home';
+import { requester, topicLabel } from '@/lib/team-tickets-copy';
+import { lang } from '@/lib/i18n';
 
 const QUEUE_ICONS: Record<keyof typeof QUEUE_LINKS, Icon> = {
   sellers: Storefront,
@@ -60,12 +66,19 @@ export default async function Admin({
   const token = await accessToken();
   if (!token) redirect(href('/login', locale));
   const days = query.days === '7' ? 7 : 30;
-  const [metrics, queues, trends] = await Promise.all([
+  const [metrics, queues, trends, applications, tickets] = await Promise.all([
     getDashboard(token)
       .then((data) => ({ data, error: undefined }))
       .catch((error: unknown) => ({ data: undefined, error })),
     getQueues(token).catch(() => null),
     getTrends(token, days).catch(() => null),
+    // The two lists of the mockup; each is left out when it cannot be read.
+    listSellerApplications(token)
+      .then((r) => r.items)
+      .catch(() => null),
+    listTeamTickets(token, true, 'OPEN')
+      .then((r) => r.items)
+      .catch(() => null),
   ]);
   const dayLabel = (value: string) =>
     new Intl.DateTimeFormat(intlLocale(locale), {
@@ -112,7 +125,7 @@ export default async function Admin({
               const QueueIcon = QUEUE_ICONS[key];
               const classes = [
                 queues[key] > 0 ? 'is-waiting' : '',
-                key === 'lateOrders' && queues[key] > 0 ? 'is-late' : '',
+                isUrgent(key, queues[key]) ? 'is-late' : '',
               ].join(' ');
               return (
                 <li key={key} className={classes.trim()}>
@@ -131,6 +144,80 @@ export default async function Admin({
             })}
           </ul>
         </section>
+      )}
+      {(applications || tickets) && (
+        <div className="admin-lists">
+          {applications && (
+            <section className="panel panel--pad" aria-labelledby="admin-shops">
+              <div className="panel-head">
+                <h2 id="admin-shops">
+                  {lang(locale, 'Boutiques à approuver', 'متاجر للموافقة', 'Shops to approve')}
+                </h2>
+                <Link href={href('/moderation/sellers', locale)}>
+                  {lang(locale, 'Tout voir', 'عرض الكل', 'See all')}
+                </Link>
+              </div>
+              {applications.length === 0 ? (
+                <p className="panel-empty">{todo.nothing}</p>
+              ) : (
+                <ul className="admin-list">
+                  {newest(applications, (a) => a.createdAt).map((shop) => (
+                    <li key={shop.sellerId}>
+                      <span className="admin-list__mark" aria-hidden="true">
+                        {shop.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="admin-list__text">
+                        <strong>{shop.name}</strong>
+                        <small>{dayLabel(shop.createdAt.slice(0, 10))}</small>
+                      </span>
+                      <Link
+                        className="button secondary small"
+                        href={href('/moderation/sellers', locale)}
+                      >
+                        {lang(locale, 'Examiner', 'مراجعة', 'Review')}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+          {tickets && (
+            <section className="panel panel--pad" aria-labelledby="admin-messages">
+              <div className="panel-head">
+                <h2 id="admin-messages">{lang(locale, 'Messages', 'الرسائل', 'Messages')}</h2>
+                <Link href={href('/admin/help', locale)}>
+                  {lang(locale, 'Tout voir', 'عرض الكل', 'See all')}
+                </Link>
+              </div>
+              {tickets.length === 0 ? (
+                <p className="panel-empty">{todo.nothing}</p>
+              ) : (
+                <ul className="admin-list">
+                  {newest(tickets, (ticket) => ticket.updatedAt).map((ticket) => (
+                    <li key={ticket.id}>
+                      <span
+                        className={`status-pill status-pill--${ticket.shop ? 'amber' : 'blue'}`}
+                      >
+                        {ticket.shop
+                          ? lang(locale, 'Boutique', 'متجر', 'Shop')
+                          : lang(locale, 'Client', 'عميل', 'Customer')}
+                      </span>
+                      <span className="admin-list__text">
+                        <Link href={href(`/admin/help/${ticket.id}`, locale)}>
+                          <strong>{requester(locale, ticket)}</strong>
+                        </Link>
+                        <small>
+                          {topicLabel(locale, ticket.topic)} · {ticket.subject}
+                        </small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
       )}
       {trends && (
         <section aria-labelledby="admin-trends">
