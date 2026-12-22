@@ -1,10 +1,21 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
-import { Button, Card, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Field,
+  LoadState,
+  Notice,
+  SaveBar,
+  Screen,
+  ScreenHeader,
+  text,
+} from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { fill, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { colors } from '@/lib/theme';
 import { dinarsText, parseDinars, parseStock } from '@/lib/quick-edit';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
@@ -109,8 +120,23 @@ export default function QuickUpdateScreen() {
   }
 
   return (
-    <Screen refreshing={offers.loading && !!offers.data} onRefresh={() => void offers.reload()}>
-      <Text style={text.muted}>{t.catalog.quickNote}</Text>
+    <Screen
+      refreshing={offers.loading && !!offers.data}
+      onRefresh={() => void offers.reload()}
+      footer={
+        editable.length > 0 ? (
+          <SaveBar>
+            <Button
+              label={t.catalog.quickSave}
+              busy={busy}
+              saved={!changed}
+              onPress={() => void save()}
+            />
+          </SaveBar>
+        ) : undefined
+      }
+    >
+      <ScreenHeader subtitle={t.catalog.quickNote} />
       <LoadState
         loading={offers.loading && !offers.data}
         error={offers.data ? undefined : offers.error}
@@ -118,6 +144,12 @@ export default function QuickUpdateScreen() {
       />
       {editable.map((offer) => {
         const problem = problems[offer.id];
+        const stockText = edits[offer.id]?.stock ?? String(offer.availableQuantity);
+        // − / + next to the stock (redesign 2026-12-22); the field stays for big changes.
+        const step = (by: number) => {
+          const now = Number.parseInt(stockText, 10);
+          edit(offer.id, 'stock', String(Math.max(0, (Number.isFinite(now) ? now : 0) + by)));
+        };
         return (
           <Card key={offer.id}>
             <Text style={text.heading} numberOfLines={2}>
@@ -145,11 +177,29 @@ export default function QuickUpdateScreen() {
               <View style={styles.cell}>
                 <Field
                   label={t.catalog.stock}
-                  value={edits[offer.id]?.stock ?? String(offer.availableQuantity)}
+                  value={stockText}
                   onChangeText={(value) => edit(offer.id, 'stock', value)}
                   keyboardType="number-pad"
                   maxLength={7}
                 />
+                <View style={styles.stepper}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.catalog.stock} −1`}
+                    onPress={() => step(-1)}
+                    style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.stepText}>−</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.catalog.stock} +1`}
+                    onPress={() => step(1)}
+                    style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.stepText}>+</Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
           </Card>
@@ -161,19 +211,24 @@ export default function QuickUpdateScreen() {
           {summary.failed ? ` · ${fill(t.catalog.quickFailed, { n: summary.failed })}` : ''}
         </Notice>
       ) : null}
-      {editable.length > 0 ? (
-        <Button
-          label={t.catalog.quickSave}
-          busy={busy}
-          saved={!changed}
-          onPress={() => void save()}
-        />
-      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
-  cell: { flex: 1 },
+  cell: { flex: 1, gap: 8 },
+  stepper: { flexDirection: 'row', gap: 8 },
+  stepButton: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { fontSize: 22, fontWeight: '800', color: colors.primary },
+  pressed: { opacity: 0.8 },
 });

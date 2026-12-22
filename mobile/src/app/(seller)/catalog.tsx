@@ -1,16 +1,27 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Photo } from '@/components/photo';
-import { Badge, Button, Card, Empty, LoadState, Screen, Segmented, text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Field,
+  LoadState,
+  Screen,
+  Segmented,
+  text,
+} from '@/components/ui';
 import { imageUri } from '@/lib/config';
 import { fill, formatMoney, localized } from '@/lib/format';
 import { withVariant } from '@/lib/collections';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { colors, radius } from '@/lib/theme';
+import { colors } from '@/lib/theme';
 import { missingDetails } from '@/lib/product-check';
 import type { CatalogEntry, ProductSubmission, SellerOffer } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
@@ -22,6 +33,7 @@ export default function SellerCatalogScreen() {
   const session = useSession();
   const [view, setView] = useState<CatalogView>('products');
   const [choosing, setChoosing] = useState(false);
+  const [query, setQuery] = useState('');
   const submissions = useRequest('catalog-submissions', () =>
     session.request<{ items: ProductSubmission[] }>('/api/v1/seller/products'),
   );
@@ -44,9 +56,49 @@ export default function SellerCatalogScreen() {
 
   const entry = (productId: string) => catalog.data?.items.find((item) => item.id === productId);
   const current = view === 'products' ? submissions : offers;
+  // Search by name, in the lists already loaded (redesign 2026-12-22).
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = (title: string) => !needle || title.toLocaleLowerCase().includes(needle);
+  const productItems = (submissions.data?.items ?? []).filter((item) =>
+    matches(localized(item.title, locale)),
+  );
+  const offerItems = (offers.data?.items ?? []).filter((offer) => {
+    const product = entry(offer.productId);
+    return matches(product ? localized(product.title, locale) : '');
+  });
+  // Price range and stock of a product, from the shop's own offers on it.
+  const offerSummary = (productId: string | null | undefined) => {
+    const own = productId
+      ? (offers.data?.items ?? []).filter((offer) => offer.productId === productId)
+      : [];
+    if (own.length === 0) return null;
+    const prices = own.map((offer) => offer.priceMinor);
+    const low = Math.min(...prices);
+    const high = Math.max(...prices);
+    return {
+      price:
+        low === high
+          ? formatMoney(low, locale)
+          : `${formatMoney(low, locale)} – ${formatMoney(high, locale)}`,
+      stock: own.reduce((sum, offer) => sum + offer.availableQuantity, 0),
+    };
+  };
 
   return (
     <Screen refreshing={current.loading && !!current.data} onRefresh={reload}>
+      <Field
+        label={
+          locale === 'ar'
+            ? 'ابحث عن منتج'
+            : locale === 'en'
+              ? 'Search a product'
+              : 'Rechercher un produit'
+        }
+        value={query}
+        onChangeText={setQuery}
+        autoCorrect={false}
+        returnKeyType="search"
+      />
       <Segmented<CatalogView>
         options={[
           ['products', t.catalog.products],
@@ -62,12 +114,20 @@ export default function SellerCatalogScreen() {
       />
       {view === 'products' ? (
         <>
-          <Button label={t.catalog.newProduct} onPress={() => router.push('/seller/product/new')} />
+          <Button
+            variant="strong"
+            label={t.catalog.newProduct}
+            onPress={() => router.push('/seller/product/new')}
+          />
           {submissions.data && submissions.data.items.length === 0 ? (
             <Empty icon="cube-outline" text={t.catalog.productsEmpty} />
           ) : null}
-          {submissions.data?.items.map((submission) => {
+          {submissions.data && submissions.data.items.length > 0 && productItems.length === 0 ? (
+            <Empty icon="search-outline" text={t.seller.noMatch} />
+          ) : null}
+          {productItems.map((submission) => {
             const image = submission.productId ? entry(submission.productId)?.imageUrl : undefined;
+            const summary = offerSummary(submission.productId);
             return (
               <Pressable
                 key={submission.id}
@@ -77,12 +137,23 @@ export default function SellerCatalogScreen() {
               >
                 <Card>
                   <View style={styles.row}>
-                    {image ? <Photo uri={imageUri(image, 'small')} style={styles.thumb} /> : null}
+                    {image ? (
+                      <Photo uri={imageUri(image, 'small')} style={styles.thumb} />
+                    ) : (
+                      <View style={[styles.thumb, styles.noPhoto]}>
+                        <Ionicons name="image-outline" size={26} color={colors.muted} />
+                      </View>
+                    )}
                     <View style={styles.grow}>
                       <Text style={text.heading} numberOfLines={2}>
                         {localized(submission.title, locale)}
                       </Text>
                       <Text style={text.muted}>{localized(submission.category.title, locale)}</Text>
+                      {summary ? (
+                        <Text style={text.body}>
+                          {summary.price} · {t.catalog.stock} : {summary.stock}
+                        </Text>
+                      ) : null}
                       <Badge
                         label={t.catalog[submission.status]}
                         tone={
@@ -155,7 +226,10 @@ export default function SellerCatalogScreen() {
               onPress={() => router.push('/seller/quick')}
             />
           ) : null}
-          {offers.data?.items.map((offer) => {
+          {offers.data && offers.data.items.length > 0 && offerItems.length === 0 ? (
+            <Empty icon="search-outline" text={t.seller.noMatch} />
+          ) : null}
+          {offerItems.map((offer) => {
             const product = entry(offer.productId);
             return (
               <Pressable
@@ -212,7 +286,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
   waiting: { color: colors.warning, fontWeight: '700' },
   grow: { flex: 1, gap: 4 },
-  thumb: { width: 72, height: 72, borderRadius: radius, backgroundColor: colors.soft },
+  thumb: { width: 72, height: 72, borderRadius: 12, backgroundColor: colors.soft },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
   thumbSmall: { width: 48, height: 48, borderRadius: 8, backgroundColor: colors.soft },
   choice: {
     flexDirection: 'row',

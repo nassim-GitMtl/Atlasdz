@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Text } from '@/components/text';
-import { Button, Card, Empty, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Empty,
+  Field,
+  LoadState,
+  Notice,
+  Screen,
+  ScreenHeader,
+  text,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { formatDate, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -11,7 +21,7 @@ import { useRequest } from '@/lib/use-request';
 
 /** Customers' questions on the seller's products; the answer is public on the product page. */
 export default function SellerQuestionsScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
   const questions = useRequest('seller-questions', () =>
     session.request<{ items: SellerQuestion[] }>('/api/v1/seller/questions'),
@@ -22,6 +32,15 @@ export default function SellerQuestionsScreen() {
       refreshing={questions.loading && !!questions.data}
       onRefresh={() => void questions.reload()}
     >
+      <ScreenHeader
+        subtitle={
+          locale === 'ar'
+            ? 'أسئلة زبائنك حول منتجاتك.'
+            : locale === 'en'
+              ? 'Your customers’ questions about your products.'
+              : 'Les questions de vos clients sur vos produits.'
+        }
+      />
       <LoadState
         loading={questions.loading && !questions.data}
         error={questions.data ? undefined : questions.error}

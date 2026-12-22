@@ -5,7 +5,19 @@ import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
 
 import { PlacePicker, type Place } from '@/components/place-picker';
-import { Button, Checkbox, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Checkbox,
+  Field,
+  LoadState,
+  Notice,
+  SaveBar,
+  Screen,
+  ScreenHeader,
+  Section,
+  text,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { formatTime, localized } from '@/lib/format';
 import { readJson, removeJson as removeDraft, writeJson } from '@/lib/local-store';
@@ -293,13 +305,27 @@ export default function NewProductScreen() {
       </Screen>
     );
   return (
-    <Screen>
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={
+              revision
+                ? words('Proposer la modification', 'اقتراح التعديل', 'Propose the change')
+                : t.catalog.submit
+            }
+            busy={busy}
+            onPress={send}
+          />
+        </SaveBar>
+      }
+    >
       {revision ? (
         <Stack.Screen
           options={{ title: words('Modifier le produit', 'تعديل المنتج', 'Edit the product') }}
         />
       ) : null}
-      <Text style={text.muted}>{t.catalog.reviewNote}</Text>
+      <ScreenHeader subtitle={t.catalog.reviewNote} />
       {revision ? (
         <LoadState
           loading={original.loading && !source}
@@ -312,191 +338,207 @@ export default function NewProductScreen() {
         error={categories.data ? undefined : categories.error}
         onRetry={() => void categories.reload()}
       />
-      <PlacePicker
-        label={t.catalog.category}
-        value={category}
-        places={(categories.data?.items ?? []).map((item) => ({
-          id: item.id,
-          label: localized(item.title, locale),
-        }))}
-        onChange={setCategory}
-      />
-      {/* One language is enough (owner, 2026-12-11): the screen's language, the other below. */}
-      <Field
-        label={main === 'Ar' ? t.catalog.titleAr : t.catalog.titleFr}
-        value={main === 'Ar' ? form.titleAr : form.titleFr}
-        onChangeText={set(main === 'Ar' ? 'titleAr' : 'titleFr')}
-        maxLength={500}
-        error={Boolean(problem('title'))}
-        hint={problem('title')}
-      />
-      <Field
-        label={main === 'Ar' ? t.catalog.descAr : t.catalog.descFr}
-        value={main === 'Ar' ? form.descAr : form.descFr}
-        onChangeText={set(main === 'Ar' ? 'descAr' : 'descFr')}
-        hint={help ? undefined : count(main === 'Ar' ? form.descAr : form.descFr)}
-        error={Boolean(problem('description'))}
-        multiline
-        maxLength={8000}
-        style={multiline}
-      />
-      <Checkbox
-        checked={help}
-        label={words(
-          'Aidez-moi : l’équipe Atlas DZ écrit la description (vous serez prévenu).',
-          'ساعدني: يكتب فريق Atlas DZ الوصف (ستصلك إشعار).',
-          'Help me: the Atlas DZ team writes the description (you will be notified).',
-        )}
-        onToggle={() => setHelp((now) => !now)}
-      />
-      <Button
-        label={
-          more
-            ? words('Masquer les détails', 'إخفاء التفاصيل', 'Hide details')
-            : words(
-                'Plus de détails (facultatif) : autre langue, marque, modèle…',
-                'تفاصيل أخرى (اختياري): لغة أخرى، العلامة، الطراز…',
-                'More details (optional): other language, brand, model…',
-              )
-        }
-        variant="secondary"
-        onPress={() => setMore((now) => !now)}
-      />
-      {more ? (
-        <>
-          <Text style={text.muted}>
-            {words(
-              'Une seule langue suffit : l’équipe Atlas DZ ajoute l’autre avant la validation.',
-              'لغة واحدة تكفي: يضيف فريق Atlas DZ الأخرى قبل الموافقة.',
-              'One language is enough: the Atlas DZ team adds the other before approval.',
-            )}
-          </Text>
+      <Section title={words('Infos', 'المعلومات', 'Details')}>
+        <Card>
+          <PlacePicker
+            label={t.catalog.category}
+            value={category}
+            places={(categories.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: localized(item.title, locale),
+            }))}
+            onChange={setCategory}
+          />
+          {/* One language is enough (owner, 2026-12-11): the screen's language, the other below. */}
           <Field
-            label={main === 'Ar' ? t.catalog.titleFr : t.catalog.titleAr}
-            value={main === 'Ar' ? form.titleFr : form.titleAr}
-            onChangeText={set(main === 'Ar' ? 'titleFr' : 'titleAr')}
+            label={main === 'Ar' ? t.catalog.titleAr : t.catalog.titleFr}
+            value={main === 'Ar' ? form.titleAr : form.titleFr}
+            onChangeText={set(main === 'Ar' ? 'titleAr' : 'titleFr')}
             maxLength={500}
+            error={Boolean(problem('title'))}
+            hint={problem('title')}
           />
           <Field
-            label={main === 'Ar' ? t.catalog.descFr : t.catalog.descAr}
-            value={main === 'Ar' ? form.descFr : form.descAr}
-            onChangeText={set(main === 'Ar' ? 'descFr' : 'descAr')}
+            label={main === 'Ar' ? t.catalog.descAr : t.catalog.descFr}
+            value={main === 'Ar' ? form.descAr : form.descFr}
+            onChangeText={set(main === 'Ar' ? 'descAr' : 'descFr')}
+            hint={help ? undefined : count(main === 'Ar' ? form.descAr : form.descFr)}
+            error={Boolean(problem('description'))}
             multiline
             maxLength={8000}
             style={multiline}
           />
-          <Text style={text.heading}>
-            {words('Marque et modèle', 'العلامة والطراز', 'Brand and model')}
-          </Text>
-          <Text style={text.muted}>
-            {words(
-              'Les clients cherchent souvent par marque et modèle.',
-              'يبحث الزبائن غالبًا بالعلامة والطراز.',
-              'Customers often search by brand and model.',
-            )}
-          </Text>
           <Checkbox
-            checked={noBrand}
-            label={words('Sans marque / fait main', 'بدون علامة / صنع يدوي', 'No brand / handmade')}
-            onToggle={() => setSpecs((current) => ({ ...current, brand: noBrand ? '' : NO_BRAND }))}
+            checked={help}
+            label={words(
+              'Aidez-moi : l’équipe Atlas DZ écrit la description (vous serez prévenu).',
+              'ساعدني: يكتب فريق Atlas DZ الوصف (ستصلك إشعار).',
+              'Help me: the Atlas DZ team writes the description (you will be notified).',
+            )}
+            onToggle={() => setHelp((now) => !now)}
           />
-          <Field
-            label={t.specs.brand}
-            value={specs.brand ?? ''}
-            editable={!noBrand}
-            onChangeText={(brand) => setSpecs((current) => ({ ...current, brand }))}
-            maxLength={120}
-          />
-          <Field
-            label={t.specs.model}
-            value={specs.model ?? ''}
-            hint={
-              noBrand
-                ? words(
-                    'Votre référence, ex. Carafe fleur 6 verres',
-                    'مرجعك، مثال: إبريق زهور 6 كؤوس',
-                    'Your reference, e.g. Flower carafe 6 glasses',
+          <Button
+            label={
+              more
+                ? words('Masquer les détails', 'إخفاء التفاصيل', 'Hide details')
+                : words(
+                    'Plus de détails (facultatif) : autre langue, marque, modèle…',
+                    'تفاصيل أخرى (اختياري): لغة أخرى، العلامة، الطراز…',
+                    'More details (optional): other language, brand, model…',
                   )
-                : undefined
             }
-            onChangeText={(model) => setSpecs((current) => ({ ...current, model }))}
-            maxLength={120}
+            variant="secondary"
+            onPress={() => setMore((now) => !now)}
           />
-          <Field
-            label={t.catalog.titleEn}
-            value={english.title}
-            onChangeText={(title) => setEnglish((current) => ({ ...current, title }))}
-            maxLength={500}
-          />
-          <Field
-            label={t.catalog.descEn}
-            value={english.description}
-            onChangeText={(description) => setEnglish((current) => ({ ...current, description }))}
-            multiline
-            maxLength={8000}
-            style={multiline}
-          />
-          <Text style={text.heading}>{t.specs.formTitle}</Text>
-          <Text style={text.muted}>{t.specs.formNote}</Text>
-          {SPEC_KEYS.filter((key) => key !== 'brand' && key !== 'model').map((key) => (
-            <Field
-              key={key}
-              label={t.specs[key]}
-              value={specs[key] ?? ''}
-              onChangeText={(value) => setSpecs((current) => ({ ...current, [key]: value }))}
-              maxLength={120}
-            />
-          ))}
-        </>
-      ) : null}
-      <Text style={text.heading}>{t.variants.kind}</Text>
-      <Text style={text.muted}>
-        {words(
-          'Plusieurs couleurs, tailles ou modèles ? Touchez les valeurs ou ajoutez les vôtres ; avec deux types, chaque combinaison devient une option.',
-          'عدة ألوان أو مقاسات أو طرازات؟ اختر القيم أو أضف قيمك؛ مع نوعين تصبح كل تركيبة خيارًا.',
-          'Several colours, sizes or styles? Tap the values or add your own; with two kinds, each combination becomes an option.',
-        )}
-      </Text>
-      <VariantPicker key={pickerKey} value={options} onChange={setOptions} />
-      {revision ? null : (
-        <>
-          <Text style={text.heading}>{t.catalog.proposalPhotos}</Text>
-          <Text style={text.muted}>{t.catalog.proposalNote}</Text>
-          {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
-          {photos.map((photo, index) => (
-            <View key={photo} style={styles.photoRow}>
-              <Photo
-                uri={photo}
-                label={`${t.catalog.proposalPhotos} ${index + 1}`}
-                style={styles.thumb}
-              />
-              <View style={styles.photoActions}>
-                <Button
-                  label={t.catalog.removeExtra}
-                  variant="secondary"
-                  disabled={busy}
-                  onPress={() => setPhotos((current) => current.filter((item) => item !== photo))}
-                />
-              </View>
-            </View>
-          ))}
-          {photos.length < MAX_PROPOSAL_PHOTOS ? (
+          {more ? (
             <>
-              <Button
-                label={t.catalog.takePhoto}
-                variant="secondary"
-                disabled={busy}
-                onPress={() => void addPhoto('camera')}
+              <Text style={text.muted}>
+                {words(
+                  'Une seule langue suffit : l’équipe Atlas DZ ajoute l’autre avant la validation.',
+                  'لغة واحدة تكفي: يضيف فريق Atlas DZ الأخرى قبل الموافقة.',
+                  'One language is enough: the Atlas DZ team adds the other before approval.',
+                )}
+              </Text>
+              <Field
+                label={main === 'Ar' ? t.catalog.titleFr : t.catalog.titleAr}
+                value={main === 'Ar' ? form.titleFr : form.titleAr}
+                onChangeText={set(main === 'Ar' ? 'titleFr' : 'titleAr')}
+                maxLength={500}
               />
-              <Button
-                label={t.catalog.choosePhoto}
-                variant="secondary"
-                disabled={busy}
-                onPress={() => void addPhoto('library')}
+              <Field
+                label={main === 'Ar' ? t.catalog.descFr : t.catalog.descAr}
+                value={main === 'Ar' ? form.descFr : form.descAr}
+                onChangeText={set(main === 'Ar' ? 'descFr' : 'descAr')}
+                multiline
+                maxLength={8000}
+                style={multiline}
               />
+              <Text style={text.heading}>
+                {words('Marque et modèle', 'العلامة والطراز', 'Brand and model')}
+              </Text>
+              <Text style={text.muted}>
+                {words(
+                  'Les clients cherchent souvent par marque et modèle.',
+                  'يبحث الزبائن غالبًا بالعلامة والطراز.',
+                  'Customers often search by brand and model.',
+                )}
+              </Text>
+              <Checkbox
+                checked={noBrand}
+                label={words(
+                  'Sans marque / fait main',
+                  'بدون علامة / صنع يدوي',
+                  'No brand / handmade',
+                )}
+                onToggle={() =>
+                  setSpecs((current) => ({ ...current, brand: noBrand ? '' : NO_BRAND }))
+                }
+              />
+              <Field
+                label={t.specs.brand}
+                value={specs.brand ?? ''}
+                editable={!noBrand}
+                onChangeText={(brand) => setSpecs((current) => ({ ...current, brand }))}
+                maxLength={120}
+              />
+              <Field
+                label={t.specs.model}
+                value={specs.model ?? ''}
+                hint={
+                  noBrand
+                    ? words(
+                        'Votre référence, ex. Carafe fleur 6 verres',
+                        'مرجعك، مثال: إبريق زهور 6 كؤوس',
+                        'Your reference, e.g. Flower carafe 6 glasses',
+                      )
+                    : undefined
+                }
+                onChangeText={(model) => setSpecs((current) => ({ ...current, model }))}
+                maxLength={120}
+              />
+              <Field
+                label={t.catalog.titleEn}
+                value={english.title}
+                onChangeText={(title) => setEnglish((current) => ({ ...current, title }))}
+                maxLength={500}
+              />
+              <Field
+                label={t.catalog.descEn}
+                value={english.description}
+                onChangeText={(description) =>
+                  setEnglish((current) => ({ ...current, description }))
+                }
+                multiline
+                maxLength={8000}
+                style={multiline}
+              />
+              <Text style={text.heading}>{t.specs.formTitle}</Text>
+              <Text style={text.muted}>{t.specs.formNote}</Text>
+              {SPEC_KEYS.filter((key) => key !== 'brand' && key !== 'model').map((key) => (
+                <Field
+                  key={key}
+                  label={t.specs[key]}
+                  value={specs[key] ?? ''}
+                  onChangeText={(value) => setSpecs((current) => ({ ...current, [key]: value }))}
+                  maxLength={120}
+                />
+              ))}
             </>
           ) : null}
-        </>
+        </Card>
+      </Section>
+      <Section title={t.variants.kind}>
+        <Card>
+          <Text style={text.muted}>
+            {words(
+              'Plusieurs couleurs, tailles ou modèles ? Touchez les valeurs ou ajoutez les vôtres ; avec deux types, chaque combinaison devient une option.',
+              'عدة ألوان أو مقاسات أو طرازات؟ اختر القيم أو أضف قيمك؛ مع نوعين تصبح كل تركيبة خيارًا.',
+              'Several colours, sizes or styles? Tap the values or add your own; with two kinds, each combination becomes an option.',
+            )}
+          </Text>
+          <VariantPicker key={pickerKey} value={options} onChange={setOptions} />
+        </Card>
+      </Section>
+      {revision ? null : (
+        <Section title={t.catalog.proposalPhotos}>
+          <Card>
+            <Text style={text.muted}>{t.catalog.proposalNote}</Text>
+            {denied ? <Notice tone="error">{t.catalog.permission}</Notice> : null}
+            {photos.map((photo, index) => (
+              <View key={photo} style={styles.photoRow}>
+                <Photo
+                  uri={photo}
+                  label={`${t.catalog.proposalPhotos} ${index + 1}`}
+                  style={styles.thumb}
+                />
+                <View style={styles.photoActions}>
+                  <Button
+                    label={t.catalog.removeExtra}
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => setPhotos((current) => current.filter((item) => item !== photo))}
+                  />
+                </View>
+              </View>
+            ))}
+            {photos.length < MAX_PROPOSAL_PHOTOS ? (
+              <>
+                <Button
+                  label={t.catalog.takePhoto}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => void addPhoto('camera')}
+                />
+                <Button
+                  label={t.catalog.choosePhoto}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => void addPhoto('library')}
+                />
+              </>
+            ) : null}
+          </Card>
+        </Section>
       )}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {tried && issues.length > 0 ? (
@@ -509,15 +551,6 @@ export default function NewProductScreen() {
           {issues.map((issue) => `\n• ${issue.label} : ${issue.message}`).join('')}
         </Notice>
       ) : null}
-      <Button
-        label={
-          revision
-            ? words('Proposer la modification', 'اقتراح التعديل', 'Propose the change')
-            : t.catalog.submit
-        }
-        busy={busy}
-        onPress={send}
-      />
       {revision ? null : (
         <>
           <Button
