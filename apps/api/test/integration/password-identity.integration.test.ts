@@ -316,6 +316,108 @@ describe('email/password identity with PostgreSQL and HTTP', () => {
       .get('/api/v1/admin/sellers')
       .set('Authorization', `Bearer ${sellerToken}`)
       .expect(403);
+
+    // « Agir comme cette boutique » (owner, 2026-12-22): staff open the shop's space for 1 hour.
+    const sellerId = account.body.sellerId as string;
+    const actAs = () =>
+      http()
+        .post(`/api/v1/admin/sellers/${sellerId}/act-as`)
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({});
+    await http()
+      .post(`/api/v1/admin/sellers/${sellerId}/act-as`)
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .send({})
+      .expect(403);
+    const started = await actAs().expect(200);
+    const supportToken = started.body.accessToken as string;
+    const minutes = (Date.parse(started.body.endsAt as string) - Date.now()) / 60_000;
+    assert.ok(minutes > 58 && minutes <= 60, `ends in ${minutes} min`);
+    const supportAccount = await http()
+      .get('/api/v1/seller/account')
+      .set('Authorization', `Bearer ${supportToken}`)
+      .expect(200);
+    assert.equal(supportAccount.body.sellerId, sellerId);
+    assert.equal(supportAccount.body.role, 'OWNER');
+    // The staff member is not a team member, never the shop's contact, never a login space.
+    const team = await http()
+      .get('/api/v1/seller/team')
+      .set('Authorization', `Bearer ${supportToken}`)
+      .expect(200);
+    assert.ok(
+      !JSON.stringify(team.body).includes('staff@example.dz'),
+      'support access is not listed in the team',
+    );
+    assert.equal((await identity.sellerContacts([sellerId]))[0]?.email, 'shop@example.dz');
+    // The shop is told, in « Aide Atlas ».
+    const notices = await pool.query<{ subject: string }>(
+      'SELECT subject FROM sellers.team_tickets WHERE seller_id = $1',
+      [sellerId],
+    );
+    assert.equal(notices.rows.length, 1);
+    // Leaving ends it at once; ending again is harmless (the token is already refused).
+    await http()
+      .post('/api/v1/seller/act-as/end')
+      .set('Authorization', `Bearer ${supportToken}`)
+      .send({})
+      .expect(200);
+    await http()
+      .get('/api/v1/seller/account')
+      .set('Authorization', `Bearer ${supportToken}`)
+      .expect(401);
+    await http()
+      .post('/api/v1/seller/act-as/end')
+      .set('Authorization', `Bearer ${supportToken}`)
+      .send({})
+      .expect(401);
+    const closedNotice = await pool.query<{ n: string }>(
+      `SELECT count(*) AS n FROM sellers.team_tickets WHERE seller_id = $1`,
+      [sellerId],
+    );
+    assert.equal(Number(closedNotice.rows[0]?.n), 2);
+    // A second start closes the first; an hour later the sweep closes the open one.
+    const first = (await actAs().expect(200)).body.accessToken as string;
+    const second = (await actAs().expect(200)).body.accessToken as string;
+    await http().get('/api/v1/seller/account').set('Authorization', `Bearer ${first}`).expect(401);
+    await http().get('/api/v1/seller/account').set('Authorization', `Bearer ${second}`).expect(200);
+    await pool.query(
+      `UPDATE identity.support_sessions SET started_at = started_at - interval '2 hours',
+         ends_at = clock_timestamp() - interval '1 minute'
+       WHERE ended_at IS NULL`,
+    );
+    const closed = await identity.closeExpiredSupportSessions();
+    assert.equal(closed.length, 1);
+    assert.equal(closed[0]?.sellerId, sellerId);
+    assert.equal(closed[0]?.staffEmail, 'staff@example.dz');
+    await http().get('/api/v1/seller/account').set('Authorization', `Bearer ${second}`).expect(401);
+    assert.deepEqual(await identity.closeExpiredSupportSessions(), []);
+    // A permission given to shop owners later is given to the support role too (trigger).
+    await pool.query(
+      `INSERT INTO identity.permissions (code, sensitivity, description)
+       VALUES ('test.owner_later', 'STANDARD', 'Test permission added after migration 000124')`,
+    );
+    const mirrored = async () =>
+      Number(
+        (
+          await pool.query<{ n: string }>(
+            `SELECT count(*) AS n FROM identity.role_permissions rp
+             JOIN identity.roles r ON r.id = rp.role_id AND r.code = 'SELLER_SUPPORT'
+             JOIN identity.permissions p ON p.id = rp.permission_id AND p.code = 'test.owner_later'`,
+          )
+        ).rows[0]?.n,
+      );
+    await pool.query(
+      `INSERT INTO identity.role_permissions (role_id, permission_id)
+       SELECT r.id, p.id FROM identity.roles r, identity.permissions p
+       WHERE r.code = 'SELLER_OWNER' AND p.code = 'test.owner_later'`,
+    );
+    assert.equal(await mirrored(), 1);
+    await pool.query(
+      `DELETE FROM identity.role_permissions rp USING identity.roles r, identity.permissions p
+       WHERE r.id = rp.role_id AND p.id = rp.permission_id
+         AND r.code = 'SELLER_OWNER' AND p.code = 'test.owner_later'`,
+    );
+    assert.equal(await mirrored(), 0);
   });
 
   it('resets a password with a single-use emailed token and revokes old sessions', async () => {

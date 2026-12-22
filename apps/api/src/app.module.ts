@@ -215,6 +215,7 @@ import {
 } from './notifications/marketplace-notifier.js';
 import {
   AdminSellersController,
+  SellerSupportController,
   AuthController,
   CustomerAccountController,
   PASSWORD_IDENTITY,
@@ -461,6 +462,7 @@ export class AppModule {
               SellerTeamController,
               MarketplaceStaffController,
               AdminSellersController,
+              SellerSupportController,
               PhoneVerificationController,
               CustomerAccountController,
               AdminController,

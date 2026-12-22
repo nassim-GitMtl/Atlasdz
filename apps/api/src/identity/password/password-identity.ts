@@ -124,6 +124,17 @@ interface AssignmentRow {
   session_epoch: string;
 }
 
+/** A closed « Agir comme cette boutique » session, for the shop's notice. */
+export interface SupportSessionClosed {
+  readonly id: string;
+  readonly staffUserId: string;
+  readonly staffEmail: string;
+  readonly sellerId: string;
+  readonly startedAt: string;
+  readonly endedAt: string;
+  readonly actions: readonly string[];
+}
+
 const tokenHash = (token: string) => createHash('sha256').update(token).digest();
 
 export function normalizeEmail(raw: string): string {
@@ -1526,12 +1537,202 @@ export class PasswordIdentityRepository {
        JOIN identity.roles r ON r.id = a.role_id
        WHERE a.user_id = $1 AND a.scope_type = 'SELLER' AND a.scope_id = $2
          AND a.revoked_at IS NULL
-         AND (r.code IN ('SELLER_OWNER', 'SELLER_STAFF') OR r.seller_id = $2)
+         AND (r.code IN ('SELLER_OWNER', 'SELLER_STAFF', 'SELLER_SUPPORT') OR r.seller_id = $2)
        ORDER BY a.valid_from LIMIT 1`,
       [userId, sellerId],
     );
     const code = result.rows[0]?.code;
-    return code === 'SELLER_OWNER' ? 'OWNER' : code === undefined ? null : 'STAFF';
+    // An Atlas DZ admin acting as the shop sees the shop as its owner does (2026-12-22).
+    return code === 'SELLER_OWNER' || code === 'SELLER_SUPPORT'
+      ? 'OWNER'
+      : code === undefined
+        ? null
+        : 'STAFF';
+  }
+
+  /**
+   * « Agir comme cette boutique » (owner, 2026-12-22): an Atlas DZ admin gets the shop owner's
+   * rights for one hour (SELLER_SUPPORT, never SELLER_OWNER) and a seller session for that shop.
+   * An admin's previous open one is closed first. Null when the shop or the admin is unusable.
+   */
+  public async startSupportSession(
+    staffUserId: string,
+    sellerId: string,
+    mfa: boolean,
+    context: AuditContext,
+  ): Promise<{
+    readonly accessToken: string;
+    readonly endsAt: string;
+    readonly closed: readonly SupportSessionClosed[];
+  } | null> {
+    return inTransaction(this.pool, async (client) => {
+      const shop = await client.query(
+        "SELECT 1 FROM sellers.sellers WHERE id = $1 AND status <> 'REJECTED'",
+        [sellerId],
+      );
+      const user = await client.query<{ session_epoch: string }>(
+        "SELECT session_epoch FROM identity.users WHERE id = $1 AND status = 'ACTIVE'",
+        [staffUserId],
+      );
+      const epoch = user.rows[0]?.session_epoch;
+      if (shop.rowCount !== 1 || epoch === undefined) return null;
+      const closed = await this.closeSupport(client, 's.staff_user_id = $1', [staffUserId]);
+      const granted = await client.query<{ id: string; valid_until: Date }>(
+        `INSERT INTO identity.user_role_assignments
+           (user_id, role_id, actor_type, scope_type, scope_id, valid_until, granted_by, granted_reason)
+         SELECT $1, r.id, r.actor_type, 'SELLER', $2, transaction_timestamp() + interval '1 hour',
+                $1, 'Agir comme cette boutique'
+         FROM identity.roles r WHERE r.code = 'SELLER_SUPPORT' AND r.status = 'ACTIVE'
+         RETURNING id, valid_until`,
+        [staffUserId, sellerId],
+      );
+      const assignment = granted.rows[0];
+      if (assignment === undefined) return null;
+      const issued = await this.issueSession(
+        client,
+        {
+          user_id: staffUserId,
+          password_hash: '',
+          failed_attempts: 0,
+          locked: false,
+          user_status: 'ACTIVE',
+          actor_type: 'seller_user',
+          scope_type: 'SELLER',
+          scope_id: sellerId,
+          session_epoch: epoch,
+        },
+        mfa,
+      );
+      const session = await client.query<{ id: string }>(
+        'SELECT id FROM identity.sessions WHERE token_hash = $1',
+        [tokenHash(issued.accessToken)],
+      );
+      await client.query(
+        `INSERT INTO identity.support_sessions
+           (staff_user_id, seller_id, assignment_id, session_id, started_at, ends_at)
+         VALUES ($1, $2, $3, $4, transaction_timestamp(), $5)`,
+        [staffUserId, sellerId, assignment.id, session.rows[0]?.id, assignment.valid_until],
+      );
+      await audit(client, {
+        actorType: 'staff',
+        actorId: staffUserId,
+        action: 'seller.support_started',
+        outcome: 'SUCCEEDED',
+        entityType: 'seller',
+        entityId: sellerId,
+        correlationId: context.correlationId,
+      });
+      return {
+        accessToken: issued.accessToken,
+        endsAt: assignment.valid_until.toISOString(),
+        closed,
+      };
+    });
+  }
+
+  /** « Quitter le mode »: ends the support session this sign-in belongs to. */
+  public async endSupportSession(
+    sessionId: string,
+    context: AuditContext,
+  ): Promise<SupportSessionClosed | null> {
+    return inTransaction(this.pool, async (client) => {
+      const closed = await this.closeSupport(client, 's.session_id = $1', [sessionId]);
+      for (const row of closed)
+        await audit(client, {
+          actorType: 'staff',
+          actorId: row.staffUserId,
+          action: 'seller.support_ended',
+          outcome: 'SUCCEEDED',
+          entityType: 'seller',
+          entityId: row.sellerId,
+          correlationId: context.correlationId,
+        });
+      return closed[0] ?? null;
+    });
+  }
+
+  /** Support sessions past their hour (already refused by the API): closed and reported. */
+  public async closeExpiredSupportSessions(): Promise<readonly SupportSessionClosed[]> {
+    return inTransaction(this.pool, async (client) => {
+      const closed = await this.closeSupport(client, 's.ends_at <= clock_timestamp()', []);
+      for (const row of closed)
+        await audit(client, {
+          actorType: 'staff',
+          actorId: row.staffUserId,
+          action: 'seller.support_ended',
+          outcome: 'SUCCEEDED',
+          entityType: 'seller',
+          entityId: row.sellerId,
+          correlationId: randomUUID(),
+        });
+      return closed;
+    });
+  }
+
+  private async closeSupport(
+    client: PoolClient,
+    filter: string,
+    params: readonly unknown[],
+  ): Promise<SupportSessionClosed[]> {
+    const ended = await client.query<{
+      id: string;
+      staff_user_id: string;
+      seller_id: string;
+      assignment_id: string;
+      session_id: string;
+      started_at: Date;
+      ended_at: Date;
+      email: string | null;
+    }>(
+      `UPDATE identity.support_sessions s SET ended_at = clock_timestamp()
+       WHERE s.ended_at IS NULL AND ${filter}
+       RETURNING s.id, s.staff_user_id, s.seller_id, s.assignment_id, s.session_id,
+         s.started_at, s.ended_at,
+         (SELECT c.email FROM identity.password_credentials c WHERE c.user_id = s.staff_user_id)
+           AS email`,
+      [...params],
+    );
+    const result: SupportSessionClosed[] = [];
+    for (const row of ended.rows) {
+      await client.query(
+        `UPDATE identity.user_role_assignments
+         SET revoked_at = greatest(clock_timestamp(), valid_from), revoked_by = $2,
+             revoke_reason = 'Fin du mode admin'
+         WHERE id = $1 AND revoked_at IS NULL`,
+        [row.assignment_id, row.staff_user_id],
+      );
+      await client.query(
+        `UPDATE identity.session_families f SET revoked_at = clock_timestamp(),
+           revoked_reason = 'Support ended'
+         FROM identity.sessions s
+         WHERE s.id = $1 AND f.id = s.family_id AND f.revoked_at IS NULL`,
+        [row.session_id],
+      );
+      await client.query(
+        `UPDATE identity.sessions SET revoked_at = clock_timestamp(), revoked_reason = 'Support ended'
+         WHERE family_id = (SELECT family_id FROM identity.sessions WHERE id = $1)
+           AND revoked_at IS NULL`,
+        [row.session_id],
+      );
+      // What the admin did as the shop: audited seller actions during the session.
+      const actions = await client.query<{ action: string }>(
+        `SELECT action FROM platform.audit_events
+         WHERE actor_id = $1 AND actor_type = 'seller_user'
+           AND occurred_at >= $2 AND occurred_at <= $3 AND action NOT LIKE 'identity.%'
+         ORDER BY occurred_at`,
+        [row.staff_user_id, row.started_at, row.ended_at],
+      );
+      result.push({
+        id: row.id,
+        staffUserId: row.staff_user_id,
+        staffEmail: row.email ?? '',
+        sellerId: row.seller_id,
+        startedAt: row.started_at.toISOString(),
+        endedAt: row.ended_at.toISOString(),
+        actions: actions.rows.map((action) => action.action),
+      });
+    }
+    return result;
   }
 
   /** Owner and team members of a seller; `pending` until the member has set up two-step login. */

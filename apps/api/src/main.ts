@@ -20,6 +20,9 @@ import {
   type MarketplaceNotifier,
 } from './notifications/marketplace-notifier.js';
 import { SharedDatabasePool } from './shared-database-pool.js';
+import { closeExpiredSupport, PASSWORD_IDENTITY } from './identity/password/auth.controller.js';
+import type { PasswordIdentityRepository } from './identity/password/password-identity.js';
+import { TEAM_TICKETS, type TeamTickets } from './support/team-tickets.js';
 
 const config = loadRuntimeConfig(process.env);
 if (config.identitySecretKey === null) {
@@ -143,6 +146,32 @@ const billingTimer = setInterval(() => {
     });
 }, 300_000);
 billingTimer.unref();
+// « Agir comme cette boutique »: sessions past their hour are closed and the shop is told.
+let supportRun: Promise<unknown> | undefined;
+const supportTimer = setInterval(() => {
+  if (supportRun) return;
+  let identity: PasswordIdentityRepository;
+  try {
+    identity = app.get<PasswordIdentityRepository>(PASSWORD_IDENTITY, { strict: false });
+  } catch {
+    return;
+  }
+  let tickets: TeamTickets | undefined;
+  try {
+    tickets = app.get<TeamTickets>(TEAM_TICKETS, { strict: false });
+  } catch {
+    tickets = undefined;
+  }
+  supportRun = closeExpiredSupport(identity, tickets)
+    .then((count) => {
+      if (count > 0) logger.info({ count }, 'closed expired admin support sessions');
+    })
+    .catch(() => logger.warn({ code: 'SUPPORT_EXPIRY_FAILED' }, 'support expiry failed'))
+    .finally(() => {
+      supportRun = undefined;
+    });
+}, 60_000);
+supportTimer.unref();
 const dispatcher = new OutboxDispatcher(
   app.get(SharedDatabasePool).pool,
   app.get<MarketplaceNotifier>(MARKETPLACE_NOTIFIER),

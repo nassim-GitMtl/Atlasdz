@@ -16,7 +16,18 @@ import {
 } from '@atlas/contracts';
 import type { SessionSelfService } from '@atlas/identity';
 import type { RuntimeConfig } from '@atlas/platform';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Optional,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 
 import {
   AuthenticatedOnly,
@@ -41,8 +52,26 @@ import {
   type PasswordIdentityRepository,
 } from './password-identity.js';
 import { SELLER_LEGAL_REQUIRED } from '../../seller-legal.js';
+import {
+  supportEndNotice,
+  supportStartNotice,
+  type SupportNotice,
+} from '../../support/support-notice.js';
+import { TEAM_TICKETS, type TeamTickets } from '../../support/team-tickets.js';
 
 export const PASSWORD_IDENTITY = Symbol('atlas.password-identity');
+
+/** « Aide Atlas » notice to the shop; a failed notice never undoes the action. */
+async function tellShop(
+  tickets: TeamTickets | undefined,
+  staffUserId: string,
+  sellerId: string,
+  notice: SupportNotice,
+) {
+  await tickets
+    ?.create({ kind: 'STAFF', userId: staffUserId }, { ...notice, sellerId })
+    .catch(() => undefined);
+}
 
 type Request = CorrelatedRequest;
 type Body = Record<string, unknown>;
@@ -567,6 +596,48 @@ export class PasswordChangeController {
   }
 }
 
+/** « Quitter le mode »: an admin acting as the shop ends it at once (owner, 2026-12-22). */
+@Controller('api/v1/seller/act-as')
+export class SellerSupportController {
+  public constructor(
+    @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
+    @Optional() @Inject(TEAM_TICKETS) private readonly tickets?: TeamTickets,
+  ) {}
+
+  @Post('end')
+  @HttpCode(200)
+  @AuthenticatedOnly()
+  @RateLimited('authenticated', 'seller.act_as.end')
+  public async end(@Req() request: AuthenticatedRequest & CorrelatedRequest) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'seller_user' || principal.scope.type !== 'SELLER') {
+      throw new SafeApplicationError('FORBIDDEN');
+    }
+    const closed = await this.identity.endSupportSession(principal.sessionId, {
+      correlationId: request.correlationId,
+    });
+    if (closed !== null)
+      await tellShop(
+        this.tickets,
+        closed.staffUserId,
+        closed.sellerId,
+        supportEndNotice(closed.actions),
+      );
+    return { ended: closed !== null };
+  }
+}
+
+/** Ends support sessions past their hour and tells each shop (run every minute). */
+export async function closeExpiredSupport(
+  identity: PasswordIdentityRepository,
+  tickets: TeamTickets | undefined,
+): Promise<number> {
+  const closed = await identity.closeExpiredSupportSessions();
+  for (const row of closed)
+    await tellShop(tickets, row.staffUserId, row.sellerId, supportEndNotice(row.actions));
+  return closed.length;
+}
+
 @Controller('api/v1/seller/account')
 export class SellerAccountController {
   public constructor(
@@ -742,7 +813,42 @@ export class AdminSellersController {
     @Inject(PASSWORD_IDENTITY) private readonly identity: PasswordIdentityRepository,
     @Inject(MARKETPLACE_NOTIFIER) private readonly notifier: MarketplaceNotifier,
     @Inject(SELLER_LEGAL_REQUIRED) private readonly sellerLegalRequired: boolean,
+    @Optional() @Inject(TEAM_TICKETS) private readonly tickets?: TeamTickets,
   ) {}
+
+  /** « Agir comme cette boutique » (owner, 2026-12-22): one hour with the shop owner's rights. */
+  @Post(':sellerId/act-as')
+  @HttpCode(200)
+  @RequirePermission('admin.sellers.act_as', {
+    scope: { type: 'GLOBAL' },
+    minimumAssurance: 'MFA',
+  })
+  @RateLimited('authenticated', 'admin.sellers.act_as')
+  public async actAs(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Param('sellerId') sellerId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = this.staffActor(request, sellerId);
+    object(body ?? {}, []);
+    const principal = getRequestPrincipal(request);
+    const started = await this.identity.startSupportSession(
+      actor.actorUserId,
+      sellerId,
+      principal.assuranceLevel === 'MFA',
+      actor,
+    );
+    if (started === null) throw new SafeApplicationError('RESOURCE_NOT_FOUND');
+    for (const closed of started.closed)
+      await tellShop(
+        this.tickets,
+        closed.staffUserId,
+        closed.sellerId,
+        supportEndNotice(closed.actions),
+      );
+    await tellShop(this.tickets, actor.actorUserId, sellerId, supportStartNotice(started.endsAt));
+    return { accessToken: started.accessToken, endsAt: started.endsAt };
+  }
 
   @Get()
   @RequirePermission('admin.sellers.view', { scope: { type: 'GLOBAL' }, minimumAssurance: 'MFA' })
