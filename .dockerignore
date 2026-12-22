@@ -31,3 +31,6 @@
 **/*.tsbuildinfo
 **/secrets
 **/artifacts
+
+**/.wrangler
+**/.dev.vars*

@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+ARG RELEASE_TARGET=seller-center
 ARG NODE_IMAGE=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 FROM ${NODE_IMAGE} AS workspace
 WORKDIR /workspace
@@ -58,3 +59,17 @@ CMD ["node", "start-release.mjs", "customer-web"]
 FROM runtime AS seller-center
 COPY --from=seller-build --chown=node:node /workspace/apps/seller-center/.next/standalone/ ./
 CMD ["node", "start-release.mjs", "seller-center"]
+
+FROM api AS cloud-api
+COPY --chown=node:node infra/release/cloudflare/server.mjs ./
+CMD ["node", "server.mjs"]
+
+FROM customer-web AS cloud-shop
+ENV HOSTNAME=0.0.0.0
+CMD ["node","apps/customer-web/server.js"]
+
+FROM seller-center AS cloud-seller
+ENV HOSTNAME=0.0.0.0
+CMD ["node","apps/seller-center/server.js"]
+
+FROM ${RELEASE_TARGET} AS selected
