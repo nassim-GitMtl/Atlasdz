@@ -1,3 +1,4 @@
+import { ShopMark } from '@/components/shop-mark';
 import Link from 'next/link';
 import type { CatalogProduct } from '@atlas/contracts';
 import { ProductPhoto } from './product-photo';
@@ -56,9 +57,7 @@ export function ProductCard({
           {sellers > 1 ? (
             `${sellers} ${lang(locale, 'vendeurs', 'بائعين', 'sellers')}`
           ) : (
-            <Link prefetch={false} href={localizedHref(`/store/${offer.seller.slug}`, locale)}>
-              {offer.seller.name}
-            </Link>
+            <ShopMark shop={offer.seller} locale={locale} />
           )}
         </p>
         <div className="product-card__bottom">

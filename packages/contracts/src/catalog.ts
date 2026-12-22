@@ -189,6 +189,7 @@ export const CatalogOfferSchema = z
       name: true,
       verifiedAt: true,
       whatsapp: true,
+      logoUrl: true,
     }),
     priceMinor: MoneyMinorSchema.refine((value) => value > 0),
     currency: z.literal('DZD'),

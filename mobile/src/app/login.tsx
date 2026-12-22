@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { accountPhone } from '@/lib/account-phone';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
@@ -18,7 +18,11 @@ import { colors } from '@/lib/theme';
 export default function LoginScreen() {
   const { t, locale } = useI18n();
   const session = useSession();
-  const [mode, setMode] = useState<'signIn' | 'register' | 'guest'>('signIn');
+  // « Créer un compte » on the account screen opens the sign-up tab (owner, 2026-12-22).
+  const asked = useLocalSearchParams<{ mode?: string }>().mode;
+  const [mode, setMode] = useState<'signIn' | 'register' | 'guest'>(
+    asked === 'register' ? 'register' : 'signIn',
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [accepted, setAccepted] = useState(false);

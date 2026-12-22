@@ -12,12 +12,12 @@ import { PhotoGallery } from '@/components/photo-gallery';
 import { StockAlertCard } from '@/components/stock-alert';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
-import { VerifiedBadge } from '@/components/verified-badge';
 import { RatingLine, RatingSummary, PublicReviewItem } from '@/components/reviews';
 import { SummaryCard } from '@/components/product-card';
 import { Stepper } from '@/components/stepper';
 import { Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
+import { ShopPanel } from '@/components/shop-mark';
 import { useCart } from '@/lib/cart';
 import { OptionChips } from '@/components/option-chips';
 import { defaultVariant, offersFor, summarize } from '@/lib/collections';
@@ -129,6 +129,12 @@ export default function ProductScreen() {
   const [othersOpen, setOthersOpen] = useState(false);
   const [fullText, setFullText] = useState(false);
   const offer = shown.find((o) => o.id === chosen) ?? barOffer ?? shown[0];
+  const shopSlug = offer?.seller.slug ?? null;
+  const shopRating = useRequest(shopSlug ? `shop-rating:${shopSlug}` : null, () =>
+    api<{ average: number | null; count: number }>(
+      `/api/v1/catalog/sellers/${encodeURIComponent(shopSlug ?? '')}/rating`,
+    ),
+  );
   const choices = offer ? packChoices(offer) : [];
   const choice = choices.find((c) => c.size === (offer && packs[offer.id])) ?? choices[0];
   const packSize = choice?.size ?? 1;
@@ -413,19 +419,9 @@ export default function ProductScreen() {
               </Card>
             ) : null}
             {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+            {offer ? <ShopPanel shop={offer.seller} rating={shopRating.data} /> : null}
             {offer ? (
               <View style={styles.chips}>
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => router.push(`/store/${offer.seller.slug}`)}
-                  style={styles.chip}
-                >
-                  <Ionicons name="storefront-outline" size={16} color={colors.ink} />
-                  <Text style={styles.chipText}>
-                    {fill(t.product.soldBy, { seller: offer.seller.name })}
-                  </Text>
-                  <VerifiedBadge verifiedAt={offer.seller.verifiedAt} />
-                </Pressable>
                 {buying ? (
                   // Ask the shop before ordering (owner, 2026-12-18).
                   <Pressable

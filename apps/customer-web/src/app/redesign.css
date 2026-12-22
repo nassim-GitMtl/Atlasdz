@@ -5532,3 +5532,77 @@ a.auth-hint {
   color: #555;
   font-size: 14px;
 }
+
+/* The shop on product cards and the product page (owner, 2026-12-22). */
+.shop-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.shop-mark:hover .shop-mark__name {
+  text-decoration: underline;
+}
+.shop-mark__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-mark__logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #e3e7ef;
+  border-radius: 50%;
+  background: #eaf0ff;
+  color: #1f40ce;
+  font-size: 10px;
+  font-weight: 800;
+}
+.shop-mark__logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shop-mark__tick {
+  flex: none;
+  color: #1f40ce;
+}
+.shop-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+}
+.shop-panel .shop-mark__logo {
+  font-size: 16px;
+}
+.shop-panel__text {
+  flex: 1;
+  min-width: 0;
+}
+.shop-panel__text p {
+  margin: 0;
+}
+.shop-panel__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+.shop-panel__rating {
+  color: var(--muted);
+  font-size: 13px;
+}
+.shop-panel__go {
+  flex: none;
+}

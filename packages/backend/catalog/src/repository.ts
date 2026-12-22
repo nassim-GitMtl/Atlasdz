@@ -165,7 +165,8 @@ const publicProducts = (offerLimit = 50, similarParameter?: string) => `
   JOIN LATERAL (
     SELECT jsonb_agg(jsonb_build_object(
       'id', o.id, 'seller', jsonb_strip_nulls(jsonb_build_object('id', o.seller_id, 'slug', o.seller_slug,
-        'name', o.seller_name, 'verifiedAt', o.seller_verified_at, 'whatsapp', o.seller_whatsapp)),
+        'name', o.seller_name, 'verifiedAt', o.seller_verified_at, 'whatsapp', o.seller_whatsapp,
+        'logoUrl', o.seller_logo)),
       'priceMinor', o.effective_price, 'currency', o.currency,
       'availableQuantity', o.available_quantity, 'handlingDays', o.handling_days,
       'deliveryFeeMinor', o.delivery_fee_minor,
@@ -202,6 +203,7 @@ const publicProducts = (offerLimit = 50, similarParameter?: string) => `
     FROM (
       SELECT offer.*, s.slug AS seller_slug, s.name AS seller_name, pv.label AS variant_label,
         s.whatsapp_phone AS seller_whatsapp,
+        s.logo_url AS seller_logo,
         ${VERIFIED_AT('s')} AS seller_verified_at,
         ${PROMO_ACTIVE('offer')} AS promo_active,
         CASE WHEN ${PROMO_ACTIVE('offer')} THEN offer.promo_price_minor ELSE offer.price_minor END

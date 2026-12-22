@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useNotificationCenter } from '@/components/notification-center';
 import { Text } from '@/components/text';
 
-import { Badge, Button, Card, Empty, ListRow, Notice, Screen, text } from '@/components/ui';
+import { Badge, Button, Card, ListRow, Notice, Screen, text } from '@/components/ui';
 import { SpaceRow } from '@/components/space-row';
 import { errorCode } from '@/lib/api';
 import { webPage } from '@/lib/config';
@@ -107,11 +108,55 @@ export default function AccountScreen() {
   return (
     <Screen>
       {!signedIn ? (
-        <Empty
-          icon="person-circle-outline"
-          text={t.account.signedOut}
-          action={<Button label={t.account.signIn} onPress={() => router.push('/login')} />}
-        />
+        // Welcome card (owner, 2026-12-22): what an account really gives, then sign in or up.
+        <View style={styles.welcome}>
+          <View style={styles.welcomeHead}>
+            <Ionicons name="person-circle-outline" size={44} color={colors.card} />
+            <Text style={styles.welcomeTitle}>
+              {say(locale, [
+                'Bienvenue sur atlas dz',
+                'مرحبًا بك في atlas dz',
+                'Welcome to atlas dz',
+              ])}
+            </Text>
+          </View>
+          {[
+            say(locale, [
+              'Commandez et payez à la livraison',
+              'اطلب وادفع عند الاستلام',
+              'Order and pay on delivery',
+            ]),
+            say(locale, ['Suivez vos commandes', 'تابع طلباتك', 'Follow your orders']),
+            say(locale, [
+              'Gardez vos favoris sur tous vos appareils',
+              'احتفظ بمفضلاتك على كل أجهزتك',
+              'Keep your favourites on all your devices',
+            ]),
+          ].map((line) => (
+            <View key={line} style={styles.welcomeLine}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.amber} />
+              <Text style={styles.welcomeText}>{line}</Text>
+            </View>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/login')}
+            style={({ pressed }) => [styles.welcomePrimary, pressed && styles.pressed]}
+          >
+            <Text style={styles.welcomePrimaryText}>
+              {say(locale, ['Se connecter', 'تسجيل الدخول', 'Sign in'])}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/login?mode=register')}
+            style={({ pressed }) => [styles.welcomeSecondary, pressed && styles.pressed]}
+          >
+            <Text style={styles.welcomeSecondaryText}>
+              {say(locale, ['Créer un compte', 'إنشاء حساب', 'Create an account'])}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {signedIn && session.account?.guest ? (
@@ -308,34 +353,31 @@ export default function AccountScreen() {
         </Card>
       ) : (
         <Card>
-          <Text style={text.heading}>{t.account.sell}</Text>
-          <Text style={text.muted}>{t.account.sellHint}</Text>
-          <Button
-            label={t.login.sellerRegister}
-            variant="secondary"
+          <ListRow
+            icon="storefront-outline"
+            label={t.account.sell}
+            detail={say(locale, ['Créez votre boutique', 'أنشئ متجرك', 'Create your shop'])}
             onPress={() => router.push('/seller-register')}
           />
         </Card>
       )}
       <Card>
-        <Text style={text.heading}>{t.account.language}</Text>
-        <View style={styles.languages}>
-          {languages.map(([code, label]) => (
-            <Pressable
-              key={code}
-              accessibilityRole="button"
-              accessibilityState={{ selected: locale === code }}
-              onPress={() => void setLocale(code)}
-              style={[styles.language, locale === code && styles.languageActive]}
-            >
-              <Text style={[text.link, locale === code && styles.languageTextActive]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text style={text.muted}>{t.account.restartNote}</Text>
-      </Card>
-      <Card>
-        <Text style={text.heading}>{t.account.legal}</Text>
+        {signedIn ? <Text style={text.heading}>{t.account.legal}</Text> : null}
+        <ListRow
+          icon="globe-outline"
+          label={t.account.language}
+          detail={languages.find(([code]) => code === locale)?.[1] ?? ''}
+          onPress={() =>
+            // The app restarts to change the reading direction.
+            Alert.alert(t.account.language, t.account.restartNote, [
+              ...languages.map(([code, label]) => ({
+                text: label,
+                onPress: () => void setLocale(code),
+              })),
+              { text: t.common.cancel, style: 'cancel' as const },
+            ])
+          }
+        />
         {!signedIn && (
           <ListRow
             icon="help-circle-outline"
@@ -385,15 +427,28 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  languages: { flexDirection: 'row', gap: 10 },
-  language: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: 10,
+  welcome: { gap: 12, padding: 20, borderRadius: 16, backgroundColor: colors.navy },
+  welcomeHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  welcomeTitle: { flex: 1, color: colors.card, fontSize: 22, fontWeight: '800' },
+  welcomeLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  welcomeText: { flex: 1, color: colors.card, fontSize: 15 },
+  welcomePrimary: {
+    minHeight: 50,
+    marginTop: 4,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.soft,
+    backgroundColor: colors.amber,
   },
-  languageActive: { backgroundColor: colors.olive },
-  languageTextActive: { color: colors.card },
+  welcomePrimaryText: { color: colors.navy, fontSize: 16, fontWeight: '800' },
+  welcomeSecondary: {
+    minHeight: 50,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  welcomeSecondaryText: { color: colors.card, fontSize: 16, fontWeight: '700' },
+  pressed: { opacity: 0.85 },
 });

@@ -4,6 +4,7 @@ import { Text } from '@/components/text';
 
 import { FavoriteButton } from '@/components/favorite-button';
 import { Photo } from '@/components/photo';
+import { ShopMark } from '@/components/shop-mark';
 import { summarize, type ProductSummary } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { fill, formatMoney, localized } from '@/lib/format';
@@ -41,10 +42,12 @@ function VisibleProductCard({
   const { t } = useI18n();
   const inStock = product.offers.some(offerAvailable);
   const sellers = new Set(product.offers.map((offer) => offer.seller.id)).size;
+  // One shop in stock: its logo and name stand out (owner, 2026-12-22).
+  const shop = inStock && sellers === 1 ? product.offers[0]?.seller : undefined;
   const meta = !inStock
     ? t.home.outOfStock
-    : sellers === 1
-      ? product.offers[0]?.seller.name
+    : shop
+      ? undefined
       : fill(t.home.sellers, { n: sellers });
   const item = summarize(product);
   // A running promotion on the cheapest offer shows with the seller's real regular price.
@@ -59,6 +62,7 @@ function VisibleProductCard({
     <SummaryCard
       item={item}
       meta={meta}
+      shop={shop}
       from={product.offers.length > 1}
       regularPriceMinor={promoted?.regularPriceMinor ?? null}
       promotionEndsAt={promoted?.promotionEndsAt ?? null}
@@ -73,6 +77,7 @@ function VisibleProductCard({
 export function SummaryCard({
   item,
   meta,
+  shop,
   compact = false,
   from = true,
   regularPriceMinor = null,
@@ -82,6 +87,7 @@ export function SummaryCard({
 }: {
   readonly item: ProductSummary;
   readonly meta?: string | undefined;
+  readonly shop?: Parameters<typeof ShopMark>[0]['shop'] | undefined;
   readonly compact?: boolean;
   /** Several offers: the price shown is the lowest one. */
   readonly from?: boolean;
@@ -109,6 +115,7 @@ export function SummaryCard({
           <Text style={styles.title} numberOfLines={2}>
             {title}
           </Text>
+          {shop ? <ShopMark shop={shop} /> : null}
           {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           {importWindow ? (
             <Text style={styles.importBadge}>

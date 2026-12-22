@@ -300,16 +300,6 @@ export default function HomeScreen() {
         </View>
       ) : null}
       <View style={styles.body}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Ionicons name="cash-outline" size={20} color={colors.ink} accessible={false} />
-          <Text style={[text.muted, { flex: 1 }]}>
-            {say(locale, [
-              'Paiement en espèces à la livraison',
-              'الدفع نقدًا عند الاستلام',
-              'Pay cash on delivery',
-            ])}
-          </Text>
-        </View>
         <View style={styles.kinds} accessibilityRole="tablist">
           {(
             [

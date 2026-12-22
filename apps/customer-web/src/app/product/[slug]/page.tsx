@@ -1,3 +1,4 @@
+import { ShopPanel } from '@/components/shop-mark';
 import { ProductGallery } from '@/components/product-gallery';
 import Link from 'next/link';
 import { breadcrumbJsonLd, jsonForScript, productJsonLd } from '@/lib/structured-data';
@@ -287,6 +288,7 @@ export default async function ProductPage({
                 waiting={waiting}
               />
             )}
+            {shop && <ShopPanel shop={shop} rating={shopRating} locale={locale} />}
           </aside>
           <div className="product-detail__content product-detail__details">
             <h2 className="product-about__title">
