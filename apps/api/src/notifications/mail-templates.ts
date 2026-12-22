@@ -757,3 +757,29 @@ export function teamTicketReplyMail(
         text: `Bonjour,\n\nL’équipe Atlas DZ vous a écrit au sujet de « ${subject} ».\nLisez et répondez dans l’Espace vendeur › Aide Atlas :\n${link}\n\nAtlas DZ`,
       };
 }
+
+/** « Contactez-nous » (owner, 2026-12-22): the team answered a customer; the text stays on the site. */
+export function contactReplyMail(
+  to: string,
+  locale: Locale,
+  subject: string,
+  link: string,
+): MailMessage {
+  if (locale === 'en')
+    return {
+      to,
+      subject: 'Atlas DZ — The team replied to your message',
+      text: `Hello,\n\nThe Atlas DZ team replied to your message "${subject}".\nRead and answer it here:\n${link}\n\nAtlas DZ`,
+    };
+  return locale === 'ar'
+    ? {
+        to,
+        subject: 'أطلس دي زد — ردّ الفريق على رسالتك',
+        text: `مرحبًا،\n\nردّ فريق أطلس دي زد على رسالتك «${subject}».\nاقرأ الردّ وأجب هنا:\n${link}\n\nأطلس دي زد`,
+      }
+    : {
+        to,
+        subject: 'Atlas DZ — L’équipe a répondu à votre message',
+        text: `Bonjour,\n\nL’équipe Atlas DZ a répondu à votre message « ${subject} ».\nLisez et répondez ici :\n${link}\n\nAtlas DZ`,
+      };
+}

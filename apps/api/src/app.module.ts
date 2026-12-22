@@ -14,6 +14,7 @@ import { SharedWishlistController, WishlistsController } from './commerce/wishli
 import { ShopChatController } from './commerce/shop-chat.js';
 import {
   AdminTeamTicketsController,
+  CustomerContactController,
   SellerTeamTicketsController,
   TEAM_TICKETS,
   teamTicketsFactory,
@@ -440,6 +441,7 @@ export class AppModule {
         ShopChatController,
         SellerTeamTicketsController,
         AdminTeamTicketsController,
+        CustomerContactController,
         WishlistsController,
         SharedWishlistController,
         ShopFollowsController,

@@ -26,6 +26,7 @@ import {
   lowStockMail,
   sellerInvitationMail,
   teamTicketReplyMail,
+  contactReplyMail,
 } from './mail-templates.js';
 import { deliver, type Mailer } from './mailer.js';
 
@@ -159,6 +160,22 @@ export class MarketplaceNotifier {
       this.mailer,
       this.logger,
       teamTicketReplyMail(contact.email, contact.locale, subject, link),
+    );
+  }
+
+  /** The team answered a customer's « Contactez-nous » message: a link to read it. */
+  public async contactReply(customerId: string, ticketId: string, subject: string) {
+    const contact = await this.identity.mailAddressForUser(customerId);
+    if (contact === null) return;
+    deliver(
+      this.mailer,
+      this.logger,
+      contactReplyMail(
+        contact.email,
+        contact.locale,
+        subject,
+        this.shopLink(`/contact/${ticketId}`, contact.locale),
+      ),
     );
   }
 

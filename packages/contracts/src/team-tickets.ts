@@ -12,11 +12,18 @@ export const TeamTicketTopicSchema = z.enum([
   'PAYMENTS',
   'PROBLEM',
   'OTHER',
+  // A customer's « Contactez-nous » (owner, 2026-12-22).
+  'ORDER',
+  'SHOP',
+  'SELL',
 ]);
 export type TeamTicketTopic = z.infer<typeof TeamTicketTopicSchema>;
 export const TeamTicketStatusSchema = z.enum(['OPEN', 'ANSWERED', 'CLOSED']);
 export type TeamTicketStatus = z.infer<typeof TeamTicketStatusSchema>;
-export const TeamTicketAuthorSchema = z.enum(['SELLER', 'STAFF']);
+export const TeamTicketAuthorSchema = z.enum(['SELLER', 'STAFF', 'CUSTOMER']);
+/** What a customer may write about. */
+export const ContactTopicSchema = z.enum(['ORDER', 'SHOP', 'SELL', 'OTHER']);
+export type ContactTopic = z.infer<typeof ContactTopicSchema>;
 
 const TeamMediaUrlSchema = z
   .string()
@@ -26,7 +33,15 @@ const MessageText = z.string().trim().min(1).max(2000);
 export const TeamTicketSchema = z
   .object({
     id: UuidSchema,
-    shop: z.object({ id: UuidSchema, name: z.string(), slug: z.string() }).strict(),
+    /** The shop's request; null for a customer's. */
+    shop: z.object({ id: UuidSchema, name: z.string(), slug: z.string() }).strict().nullable(),
+    /** The customer's request (« Contactez-nous »): email or phone, and their order count. */
+    customer: z
+      .object({ id: UuidSchema, label: z.string(), orders: z.number().int().min(0) })
+      .strict()
+      .nullable(),
+    /** The customer's order the request is about, if any. */
+    sellerOrderId: UuidSchema.nullable(),
     topic: TeamTicketTopicSchema,
     subject: z.string(),
     status: TeamTicketStatusSchema,
@@ -89,3 +104,13 @@ export const StaffCreateTeamTicketInputSchema = CreateTeamTicketInputSchema.exte
 export type StaffCreateTeamTicketInput = z.infer<typeof StaffCreateTeamTicketInputSchema>;
 export const TeamTicketMessageInputSchema = z.object({ body: MessageText }).strict();
 export type TeamTicketMessageInput = z.infer<typeof TeamTicketMessageInputSchema>;
+
+/** A customer writes to the team: the subject is the first words of the message. */
+export const CreateContactInputSchema = z
+  .object({
+    topic: ContactTopicSchema,
+    body: z.string().trim().min(5).max(2000),
+    sellerOrderId: UuidSchema.optional(),
+  })
+  .strict();
+export type CreateContactInput = z.infer<typeof CreateContactInputSchema>;

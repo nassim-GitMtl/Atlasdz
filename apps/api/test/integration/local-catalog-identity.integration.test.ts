@@ -1158,6 +1158,89 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     }).expect(404);
     await team(sellerAuth, false, `/${randomUUID()}`).expect(404);
 
+    // « Contactez-nous » (owner, 2026-12-22): a customer writes to the team, who answers.
+    const contact = (auth: string, path: string, body?: object) =>
+      body === undefined
+        ? http().get(`/api/v1/contact${path}`).set('Authorization', auth)
+        : http().post(`/api/v1/contact${path}`).set('Authorization', auth).send(body);
+    type Contact = Omit<Ticket, 'shop'> & {
+      customer: { id: string; label: string; orders: number } | null;
+      shop: null;
+      subject: string;
+      sellerOrderId: string | null;
+    };
+    await contact(sellerAuth, '').expect(403);
+    await contact(customerAuth, '', { topic: 'PAYMENTS', body: 'Bonjour à tous' }).expect(422);
+    await contact(customerAuth, '', {
+      topic: 'ORDER',
+      body: 'Ma commande est en retard',
+      sellerOrderId: randomUUID(),
+    }).expect(404);
+    const asked = (
+      await contact(customerAuth, '', {
+        topic: 'SELL',
+        body: 'Bonjour, je vends des vêtements à Oran. Puis-je ouvrir une boutique ?',
+      }).expect(201)
+    ).body as Contact;
+    assert.equal(asked.status, 'OPEN');
+    assert.equal(asked.shop, null);
+    const placed = await pool.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM commerce.orders WHERE customer_id = $1',
+      [asked.customer?.id],
+    );
+    assert.equal(asked.customer?.orders, placed.rows[0]?.n);
+    assert.match(asked.subject, /^Bonjour, je vends/);
+    assert.deepEqual(
+      asked.messages.map((m) => [m.author, m.mine]),
+      [['CUSTOMER', true]],
+    );
+    // The shop cannot see it; the team sees it among customers, not among shops.
+    await team(sellerAuth, false, `/${asked.id}`).expect(404);
+    const customersOnly = (await team(staffAuth, true, '?kind=CUSTOMER').expect(200)).body as {
+      items: Contact[];
+    };
+    assert.equal(customersOnly.items.find((t) => t.id === asked.id)?.unread, true);
+    assert.ok(customersOnly.items.every((t) => t.customer !== null && t.shop === null));
+    const shopsOnly = (await team(staffAuth, true, '?kind=SELLER').expect(200)).body as {
+      items: Contact[];
+    };
+    assert.equal(
+      shopsOnly.items.some((t) => t.id === asked.id),
+      false,
+    );
+    const replied = (
+      await team(staffAuth, true, `/${asked.id}/messages`, { body: 'Oui, bienvenue !' }).expect(200)
+    ).body as Contact;
+    assert.equal(replied.status, 'ANSWERED');
+    const notice = await pool.query<{ path: string }>(
+      "SELECT path FROM commerce.customer_inbox WHERE customer_id = $1 AND kind = 'MESSAGE'",
+      [asked.customer?.id],
+    );
+    assert.ok(notice.rows.some((r) => r.path === `/contact/${asked.id}`));
+    assert.equal(
+      ((await contact(customerAuth, '').expect(200)).body as { unread: number }).unread,
+      1,
+    );
+    const seen = (await contact(customerAuth, `/${asked.id}`).expect(200)).body as Contact;
+    assert.deepEqual(
+      seen.messages.map((m) => [m.author, m.mine]),
+      [
+        ['CUSTOMER', true],
+        ['STAFF', false],
+      ],
+    );
+    assert.equal(
+      (
+        (await contact(customerAuth, `/${asked.id}/messages`, { body: 'Merci !' }).expect(200))
+          .body as Contact
+      ).status,
+      'OPEN',
+    );
+    // A guest account must finish its account before writing.
+    await pool.query('UPDATE identity.users SET guest = true WHERE id = $1', [asked.customer?.id]);
+    await contact(customerAuth, '', { topic: 'OTHER', body: 'Une autre question' }).expect(403);
+    await pool.query('UPDATE identity.users SET guest = false WHERE id = $1', [asked.customer?.id]);
+
     // Wishlists on the account, one shared by a link (owner, 2026-12-18).
     type List = { id: string; name: string; shareToken: string | null; slugs: string[] };
     const lists = (method: 'get' | 'post' | 'delete', path: string, body?: object) => {
