@@ -36,3 +36,16 @@ export function orderTone(
   if (status === 'DELIVERED') return 'green';
   return 'grey';
 }
+
+const TODO_PAGES: Record<TodoTile['key'], [path: string, tab?: string]> = {
+  accept: ['/orders', 'accept'],
+  ship: ['/orders', 'ship'],
+  messages: ['/messages'],
+  stock: ['/offers'],
+};
+
+/** Where a card leads, in the chosen language (`?lang=` first, as every Seller Center link). */
+export function todoHref(key: TodoTile['key'], locale: 'fr' | 'ar' | 'en'): string {
+  const [path, tab] = TODO_PAGES[key];
+  return `${path}?lang=${locale}${tab ? `&tab=${tab}` : ''}`;
+}

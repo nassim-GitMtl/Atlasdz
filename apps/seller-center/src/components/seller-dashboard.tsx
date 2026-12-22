@@ -1,5 +1,5 @@
 import { Plus, Warning } from '@phosphor-icons/react/dist/ssr';
-import { orderTone, todoTiles } from '@/lib/dashboard-todo';
+import { orderTone, todoHref, todoTiles } from '@/lib/dashboard-todo';
 import { orderCopy } from '@/lib/orders-copy';
 import Link from 'next/link';
 import type { SellerOrder } from '@atlas/contracts';
@@ -127,15 +127,13 @@ export async function SellerDashboard({
       first
         ? fill(t.acceptBefore, { time: time(first.acceptanceDeadline, locale) })
         : t.nothingToAccept,
-      '/orders?tab=accept',
     ],
-    ship: [lang(locale, 'À expédier', 'للشحن', 'To ship'), t.preparingBody, '/orders?tab=ship'],
+    ship: [lang(locale, 'À expédier', 'للشحن', 'To ship'), t.preparingBody],
     messages: [
       lang(locale, 'Messages clients', 'رسائل العملاء', 'Customer messages'),
       lang(locale, 'Sans réponse', 'دون رد', 'Unanswered'),
-      '/messages',
     ],
-    stock: [t.lowStock, '', '/offers'],
+    stock: [t.lowStock, ''],
   } as const;
   const latest = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
   const shortcuts = [
@@ -193,12 +191,12 @@ export async function SellerDashboard({
         </h2>
         <div className="todo-tiles">
           {tiles.map((tile) => {
-            const [label, sub, path] = tileText[tile.key];
+            const [label, sub] = tileText[tile.key];
             return (
               <Link
                 key={tile.key}
                 className={tile.warn ? 'todo-tile todo-tile--warn' : 'todo-tile'}
-                href={href(path, locale)}
+                href={todoHref(tile.key, locale)}
               >
                 <strong>{tile.count}</strong>
                 <span>{label}</span>

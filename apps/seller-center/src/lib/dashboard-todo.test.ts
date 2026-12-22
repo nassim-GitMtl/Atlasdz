@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { orderTone, todoTiles } from './dashboard-todo.ts';
+import { orderTone, todoHref, todoTiles } from './dashboard-todo.ts';
 
 test('the four « À faire maintenant » cards come from real counts', () => {
   const tiles = todoTiles({
@@ -35,4 +35,11 @@ test('each order status has a colour family', () => {
   assert.equal(orderTone('SHIPPED'), 'violet');
   assert.equal(orderTone('DELIVERED'), 'green');
   assert.equal(orderTone('REJECTED'), 'grey');
+});
+
+test('each card opens its page in the chosen language, tab included', () => {
+  assert.equal(todoHref('accept', 'ar'), '/orders?lang=ar&tab=accept');
+  assert.equal(todoHref('ship', 'fr'), '/orders?lang=fr&tab=ship');
+  assert.equal(todoHref('messages', 'en'), '/messages?lang=en');
+  assert.equal(todoHref('stock', 'fr'), '/offers?lang=fr');
 });
