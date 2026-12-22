@@ -157,9 +157,14 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
     return { promise, settle };
   });
 
-  const forget = useCallback(async () => {
+  // Only the token that was refused ends the session: a request sent with the previous token
+  // (« Changer d'espace » closes it) must not sign out the space just opened.
+  const forget = useCallback(async (refused?: string | null) => {
+    if (refused !== undefined && refused !== token.current) return;
     token.current = null;
     await removeValue(TOKEN_KEY);
+    // A new session was kept meanwhile: it stays.
+    if (token.current !== null) return;
     setStored(null);
     setAccount(null);
     setSeller(null);
@@ -175,7 +180,8 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
           setAccount(await api<Account>('/api/v1/account', { token: current.token }));
         }
       } catch (error) {
-        if (error instanceof ApiError && SESSION_ENDED.has(error.code)) await forget();
+        if (error instanceof ApiError && SESSION_ENDED.has(error.code))
+          await forget(current.token);
       }
     },
     [forget],
@@ -183,8 +189,9 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
 
   const keep = useCallback(
     async (next: Stored) => {
-      await writeValue(TOKEN_KEY, JSON.stringify(next));
+      // The new token is used at once, before it is saved on the phone.
       token.current = next.token;
+      await writeValue(TOKEN_KEY, JSON.stringify(next));
       setAccount(null);
       setSeller(null);
       setStored(next);
@@ -237,7 +244,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
           error instanceof ApiError &&
           SESSION_ENDED.has(error.code)
         ) {
-          await forget();
+          await forget(sent);
         }
         throw error;
       }
