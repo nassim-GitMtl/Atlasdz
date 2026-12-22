@@ -268,7 +268,7 @@ export async function getProductPage(
 }
 
 /** Categories that have products on sale (the browsing filters). */
-export async function getCategories(query?: string) {
+async function loadCategories(query?: string) {
   const params = query ? `?${new URLSearchParams({ query })}` : '';
   return (
     await requestJson(
@@ -278,6 +278,21 @@ export async function getCategories(query?: string) {
       query ? 0 : 60,
     )
   ).items;
+}
+
+// Share unfiltered navigation data across metadata, header and page renders on a warm worker.
+// Return separate arrays because the category directory sorts its result in place.
+let navigation: { expires: number; value: ReturnType<typeof loadCategories> } | undefined;
+export async function getCategories(query?: string) {
+  if (query) return loadCategories(query);
+  if (!navigation || Date.now() >= navigation.expires) {
+    const value = loadCategories();
+    navigation = { expires: Date.now() + 10_000, value };
+    void value.catch(() => {
+      if (navigation?.value === value) navigation = undefined;
+    });
+  }
+  return [...(await navigation.value)];
 }
 
 /** Each seller's delivery fee to one commune, or that it does not deliver there. */
@@ -316,6 +331,25 @@ export async function getCourierDesks(accountId: string, destinationId: string) 
   ).items;
 }
 
+// Successful empty slots only. A non-empty response increments paid views in the API,
+// so never replay or coalesce it. Keep search terms out of the process cache.
+const emptySlots = new Map<string, number>();
+async function sponsoredSlot(params: URLSearchParams) {
+  const key = params.toString();
+  const cacheable = !params.has('q') && key.length <= 256;
+  if (cacheable && (emptySlots.get(key) ?? 0) > Date.now()) return { items: [] };
+  const result = await requestJson(
+    `/api/v1/catalog/sponsored?${key}`,
+    SponsoredListSchema,
+    'sponsored',
+  );
+  if (cacheable && result.items.length === 0) {
+    if (emptySlots.size >= 256) emptySlots.clear();
+    emptySlots.set(key, Date.now() + 30_000);
+  }
+  return result;
+}
+
 /**
  * Paid placements, shown first and always marked "Sponsorisé" (never an error for the page:
  * without them the page simply shows its usual results).
@@ -332,11 +366,7 @@ export async function getSponsoredProducts(
   if (filter.query) params.set('q', filter.query);
   if (filter.category) params.set('category', filter.category);
   if (filter.except) params.set('except', filter.except);
-  const list = await requestJson(
-    `/api/v1/catalog/sponsored?${params.toString()}`,
-    SponsoredListSchema,
-    'sponsored',
-  ).catch(() => ({ items: [] }));
+  const list = await sponsoredSlot(params).catch(() => ({ items: [] }));
   const found = await Promise.all(
     list.items.map((item) =>
       getProduct(item.productSlug)
@@ -354,11 +384,9 @@ export async function getFeaturedShops() {
 }
 
 export async function getCategoryBanner(category: string) {
-  const list = await requestJson(
-    `/api/v1/catalog/sponsored?placement=BANNER&category=${encodeURIComponent(category)}`,
-    SponsoredListSchema,
-    'category banner',
-  ).catch(() => ({ items: [] }));
+  const list = await sponsoredSlot(new URLSearchParams({ placement: 'BANNER', category })).catch(
+    () => ({ items: [] }),
+  );
   return list.items.find((item) => item.headline && item.shopName) ?? null;
 }
 
