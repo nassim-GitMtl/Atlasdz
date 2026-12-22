@@ -79,3 +79,20 @@ test('counts the stock an edit gives back or takes, in pieces', () => {
   );
   assert.equal(cleanPhone('0555 12-34.56'), '0555123456');
 });
+
+test('reads the office the customer picked (livraison simple)', async () => {
+  const { customerDesk } = await import('./shop-order.ts');
+  const desk = {
+    id: '160101',
+    name: 'Agence Bab Ezzouar',
+    address: 'Cité 5 juillet',
+    communeName: 'Bab Ezzouar',
+    provider: 'yalidine' as const,
+  };
+  assert.deepEqual(customerDesk({ deliveryRate: { mode: 'STOP_DESK', desk } }), {
+    name: 'Agence Bab Ezzouar',
+    address: 'Cité 5 juillet',
+  });
+  assert.equal(customerDesk({ deliveryRate: { mode: 'STOP_DESK' } }), null);
+  assert.equal(customerDesk({}), null);
+});

@@ -168,3 +168,16 @@ export const contactEditable = (order: SellerOrder) =>
 
 /** A typed phone as the API takes it: digits with an optional leading +. */
 export const cleanPhone = (value: string) => value.replace(/[\s.()-]/g, '');
+
+/** The office the customer picked at checkout (livraison simple, 2026-12-22); null: none. */
+export function customerDesk(snapshot: {
+  readonly deliveryRate?:
+    | {
+        readonly mode?: 'STOP_DESK' | undefined;
+        readonly desk?: { readonly name: string; readonly address: string | null } | undefined;
+      }
+    | undefined;
+}): { name: string; address: string | null } | null {
+  const desk = snapshot.deliveryRate?.mode === 'STOP_DESK' ? snapshot.deliveryRate.desk : undefined;
+  return desk ? { name: desk.name, address: desk.address } : null;
+}

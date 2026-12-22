@@ -1,5 +1,5 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import {
   COURIER_STAGE_LABELS,
   type CourierAccount,
@@ -15,6 +15,10 @@ import {
 } from '@/app/delivery/actions';
 import { copy, href, intlLocale, lang, money, type Locale } from '@/lib/i18n';
 import { courierLabel, courierProblem } from '@/lib/courier-copy';
+import { customerDesk } from '@/lib/shop-order';
+
+/** Anderson parcels go through EcoTrack at this address (owner, 2026-12-22; untested key). */
+const ANDERSON_HOST = 'anderson.ecotrack.dz';
 
 function Problem({ state, locale }: { readonly state: CourierState; readonly locale: Locale }) {
   if (!state.error) return null;
@@ -63,6 +67,7 @@ function ConnectCourier({
   readonly locale: Locale;
 }) {
   const [state, action, pending] = useActionState(connectCourierAction, {});
+  const [preset, setPreset] = useState<'anderson' | 'other'>('other');
   const id = (field: string) => `courier-${provider}-${field}`;
   return (
     <form action={action} className="order-reject-form" key={state.done ?? 0}>
@@ -97,23 +102,51 @@ function ConnectCourier({
         </>
       ) : (
         <>
-          <label htmlFor={id('host')}>
-            {lang(
-              locale,
-              'Adresse de votre transporteur (ex. dhd.ecotrack.dz)',
-              'عنوان شركة التوصيل (مثل dhd.ecotrack.dz)',
-              'Your courier’s address (e.g. dhd.ecotrack.dz)',
-            )}
-          </label>
-          <input
-            id={id('host')}
-            name="host"
-            required
-            minLength={2}
-            maxLength={60}
-            autoComplete="off"
-            dir="ltr"
-          />
+          {/* Anderson runs on EcoTrack (livraison simple, 2026-12-22): its address prefilled. */}
+          <fieldset className="courier-preset">
+            <legend>{lang(locale, 'Transporteur', 'شركة التوصيل', 'Courier')}</legend>
+            <label>
+              <input
+                type="radio"
+                name="preset"
+                checked={preset === 'anderson'}
+                onChange={() => setPreset('anderson')}
+              />{' '}
+              Anderson
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="preset"
+                checked={preset === 'other'}
+                onChange={() => setPreset('other')}
+              />{' '}
+              {lang(locale, 'Autre (EcoTrack)', 'أخرى (EcoTrack)', 'Other (EcoTrack)')}
+            </label>
+          </fieldset>
+          {preset === 'anderson' ? (
+            <input type="hidden" name="host" value={ANDERSON_HOST} />
+          ) : (
+            <>
+              <label htmlFor={id('host')}>
+                {lang(
+                  locale,
+                  'Adresse de votre transporteur (ex. dhd.ecotrack.dz)',
+                  'عنوان شركة التوصيل (مثل dhd.ecotrack.dz)',
+                  'Your courier’s address (e.g. dhd.ecotrack.dz)',
+                )}
+              </label>
+              <input
+                id={id('host')}
+                name="host"
+                required
+                minLength={2}
+                maxLength={60}
+                autoComplete="off"
+                dir="ltr"
+              />
+            </>
+          )}
         </>
       )}
       <label htmlFor={id('token')}>
@@ -219,6 +252,10 @@ export function OrderParcel({
   const [state, action, pending] = useActionState(createParcelAction, {});
   const open = order.status === 'ACCEPTED' || order.status === 'PREPARING';
   const chosenStopDesk = order.snapshot.deliveryRate?.mode === 'STOP_DESK';
+  // The office the customer picked at checkout, with the shop's own Yalidine.
+  const picked = customerDesk(order.snapshot);
+  const pickedId = order.snapshot.deliveryRate?.desk?.id ?? '';
+  const yalidine = accounts.some((account) => account.provider === 'yalidine');
   // The courier the customer chose at checkout (the shop's own account, 2026-12-10).
   const chosen = order.snapshot.courier ?? null;
   const chosenAccount = chosen
@@ -375,7 +412,43 @@ export function OrderParcel({
             )}
           </p>
         )}
-        {!chosen && chosenStopDesk && (
+        {!chosen && picked && yalidine && (
+          // One tap: the office the customer picked at checkout (livraison simple, 2026-12-22).
+          <div className="parcel-chosen">
+            <p>
+              <strong>
+                {lang(
+                  locale,
+                  'Bureau choisi par le client',
+                  'المكتب الذي اختاره الزبون',
+                  'Office picked by the customer',
+                )}{' '}
+                :
+              </strong>{' '}
+              <bdi>{picked.name}</bdi>
+              {picked.address && (
+                <>
+                  {' '}
+                  · <bdi>{picked.address}</bdi>
+                </>
+              )}
+            </p>
+            <input type="hidden" name="stopDeskId" value={pickedId} />
+            <input type="hidden" name="stopDeskAgreed" value="yes" />
+            <button
+              className="button"
+              name="provider"
+              value="yalidine"
+              type="submit"
+              disabled={pending}
+            >
+              {pending
+                ? lang(locale, 'Création…', 'جارٍ الإنشاء…', 'Creating…')
+                : lang(locale, 'Expédier avec Yalidine', 'الشحن مع Yalidine', 'Ship with Yalidine')}
+            </button>
+          </div>
+        )}
+        {!chosen && !(picked && yalidine) && chosenStopDesk && (
           // The customer chose (and was charged for) collection at the courier's office.
           <p role="status">
             {accounts.some((account) => account.provider === 'yalidine')

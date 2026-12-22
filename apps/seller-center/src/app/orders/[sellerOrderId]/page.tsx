@@ -39,7 +39,7 @@ import { liveCheckoutEnabled, orderDate, orderText } from '@/lib/orders-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 import { orderNextStep } from '@/lib/order-next-step';
-import { contactEditable, itemsEditable } from '@/lib/shop-order';
+import { contactEditable, customerDesk, itemsEditable } from '@/lib/shop-order';
 export default async function OrderDetail({
   params,
   searchParams,
@@ -76,7 +76,10 @@ export default async function OrderDetail({
     getSellerCarriers(token).catch(() => null),
   ]);
   // The shop's offices, for an order collected at an office (owner, 2026-12-19).
+  // The office the customer picked at checkout (livraison simple): no shop office to choose.
+  const picked = result.order ? customerDesk(result.order.snapshot) : null;
   const pickupOrder =
+    !picked &&
     result.order?.snapshot.deliveryRate?.mode === 'STOP_DESK' &&
     ['ACCEPTED', 'PREPARING', 'SHIPPED', 'DELIVERY_FAILED'].includes(result.order.status);
   const offices = pickupOrder
@@ -324,6 +327,19 @@ export default async function OrderDetail({
                         'The customer chose to collect at the courier office (stop desk) in their wilaya.',
                       )}
                     </strong>
+                    {picked && (
+                      <>
+                        {' '}
+                        {lang(locale, 'Bureau choisi :', 'المكتب المختار:', 'Office picked:')}{' '}
+                        <bdi>{picked.name}</bdi>
+                        {picked.address && (
+                          <>
+                            {' · '}
+                            <bdi>{picked.address}</bdi>
+                          </>
+                        )}
+                      </>
+                    )}
                   </p>
                 )}
               <p>

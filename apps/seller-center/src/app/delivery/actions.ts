@@ -19,6 +19,7 @@ import {
   createOrderParcel,
   removeCourier,
   setDeliveryRate,
+  setAllWilayaRates,
   setPickup,
   setFreeShipping,
   setDefaultCarrier,
@@ -70,6 +71,30 @@ export async function saveBulkDeliveryAction(
   }
   revalidatePath('/delivery');
   return { updated, failed };
+}
+export interface SamePriceState extends ActionState {
+  readonly done?: number;
+}
+/** « Même prix partout » (livraison simple, 2026-12-22): home fee, office fee (empty: none). */
+export async function samePriceAction(
+  _state: SamePriceState,
+  form: FormData,
+): Promise<SamePriceState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const home = moneyToMinor(String(form.get('home') ?? ''));
+  const deskText = String(form.get('desk') ?? '').trim();
+  const desk = deskText === '' ? null : moneyToMinor(deskText);
+  if (home === undefined || desk === undefined) return { error: 'invalid' };
+  try {
+    await setAllWilayaRates(token, { homeFeeMinor: home, deskFeeMinor: desk });
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/delivery');
+  return { done: Date.now() };
 }
 export interface DeliveryState extends ActionState {
   readonly saved?: boolean;

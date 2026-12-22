@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { FreeShippingForm } from '@/components/free-shipping-form';
 import { DefaultCarrierForm } from '@/components/default-carrier-form';
-import { ShippingOfficesForm } from '@/components/shipping-offices-form';
+import { SamePriceForm } from '@/components/same-price-form';
 import { ServiceState } from '@/components/states';
 import { DeliveryRateForm } from '@/components/delivery-rate-form';
 import { DeliveryCoverage } from '@/components/delivery-coverage';
@@ -17,7 +17,6 @@ import {
   getFreeShipping,
   getSellerCarriers,
   getPickup,
-  listShippingOffices,
 } from '@/lib/api';
 import { CourierAccounts } from '@/components/courier-forms';
 import { CourierRates } from '@/components/courier-rates';
@@ -55,10 +54,6 @@ export default async function Delivery({
   // Optional: the free-shipping card hides when it cannot be read.
   const freeShipping = await getFreeShipping(token).catch(() => null);
   const carriers = await getSellerCarriers(token).catch(() => null);
-  // Optional: the offices card hides when it cannot be read.
-  const offices = await listShippingOffices(token)
-    .then((data) => data.items)
-    .catch(() => null);
   const wilayas = [
     ...new Map(
       (result.destinations ?? []).flatMap((d) =>
@@ -125,7 +120,8 @@ export default async function Delivery({
         )}
       </p>
       {carriers && <DefaultCarrierForm locale={locale} carriers={carriers} />}
-      {offices && <ShippingOfficesForm locale={locale} offices={offices} />}
+      {/* Manual offices hidden (livraison simple, 2026-12-22): customers pick the courier's. */}
+      {result.rates && <SamePriceForm locale={locale} rates={result.rates} />}
       {freeShipping && (
         <FreeShippingForm
           locale={locale}

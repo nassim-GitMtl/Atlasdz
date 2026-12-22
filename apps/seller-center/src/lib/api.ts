@@ -34,6 +34,7 @@ import {
   NotificationReadResultSchema,
   type NotificationReadInput,
   type SetSellerDeliveryRateInput,
+  type SetAllWilayaRatesInput,
   type CreateOfferInput,
   type UpdateOfferInput,
   SupportDetailSchema,
@@ -233,6 +234,14 @@ export const setDeliveryRate = (token: string, id: string, input: SetSellerDeliv
   request(
     `/api/v1/seller/delivery/${encodeURIComponent(id)}`,
     SellerDeliveryRateSchema,
+    token,
+    input,
+  );
+/** « Même prix partout » (livraison simple): both fees for every wilaya. */
+export const setAllWilayaRates = (token: string, input: SetAllWilayaRatesInput) =>
+  request(
+    '/api/v1/seller/delivery/all',
+    z.object({ items: SellerDeliveryRateSchema.array() }),
     token,
     input,
   );
