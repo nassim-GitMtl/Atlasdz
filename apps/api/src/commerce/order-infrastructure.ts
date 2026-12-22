@@ -33,6 +33,8 @@ export type OrderRepositoryPort = Pick<
   | 'expireDue'
   | 'confirmDueDeliveries'
   | 'processSellerOrder'
+  | 'createShopOrder'
+  | 'editSellerOrder'
   | 'confirmDelivery'
   | 'confirmForCustomer'
   | 'getFreeShipping'

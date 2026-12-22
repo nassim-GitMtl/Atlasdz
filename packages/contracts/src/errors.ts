@@ -36,6 +36,9 @@ export const SafeErrorCodeSchema = z.enum([
   'CUSTOMER_CONFIRMATION_REQUIRED',
   'DEPOSIT_REQUIRED',
   'PREORDER_NOT_ARRIVED',
+  'ORDER_STOCK_INSUFFICIENT',
+  'ORDER_OFFER_UNAVAILABLE',
+  'ORDER_EDIT_CLOSED',
   'DELIVERY_UNAVAILABLE',
   'DELIVERY_CONFLICT',
   'METHOD_NOT_ALLOWED',
@@ -98,6 +101,19 @@ export const SAFE_ERROR_DEFINITIONS: Readonly<
   DEPOSIT_REQUIRED: {
     status: 422,
     message: 'A pre-order is accepted with the deposit received (at most the order total).',
+  },
+  ORDER_STOCK_INSUFFICIENT: {
+    status: 409,
+    message: 'Not enough stock for one of the products of this order.',
+  },
+  ORDER_OFFER_UNAVAILABLE: {
+    status: 422,
+    message: 'One of the products is not one of this shop’s offers, or that pack is not offered.',
+  },
+  ORDER_EDIT_CLOSED: {
+    status: 409,
+    message:
+      'This order can no longer change: products and prices only until it ships (and before a courier parcel is sent), the address until delivery.',
   },
   PREORDER_NOT_ARRIVED: {
     status: 409,

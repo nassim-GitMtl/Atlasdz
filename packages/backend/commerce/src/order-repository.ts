@@ -7,6 +7,12 @@ import {
   DeliveryModeSchema,
   EventEnvelopeSchema,
   SellerOrderSchema,
+  SellerOrderSnapshotSchema,
+  CreateShopOrderInputSchema,
+  EditSellerOrderInputSchema,
+  type CreateShopOrderInput,
+  type EditSellerOrderInput,
+  type ShopDiscountInput,
   SellerLegalSchema,
   SellerRejectionReasonSchema,
   ProcessSellerOrderInputSchema,
@@ -55,7 +61,10 @@ export class OrderWriteError extends Error {
       | 'ORDER_STATE_CONFLICT'
       | 'CUSTOMER_CONFIRMATION_REQUIRED'
       | 'DEPOSIT_REQUIRED'
-      | 'PREORDER_NOT_ARRIVED',
+      | 'PREORDER_NOT_ARRIVED'
+      | 'ORDER_STOCK_INSUFFICIENT'
+      | 'ORDER_OFFER_UNAVAILABLE'
+      | 'ORDER_EDIT_CLOSED',
     // Shipping coverage is evaluated before any order or reservation is written.
   ) {
     super(code);
@@ -133,8 +142,9 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
   'dataClass',(SELECT CASE po.payment_state WHEN 'CASH_ON_DELIVERY' THEN 'live' ELSE 'synthetic' END
     FROM commerce.orders po WHERE po.id=so.order_id),
   'paymentState',(SELECT po.payment_state FROM commerce.orders po WHERE po.id=so.order_id),
-  'deliveryContact',(SELECT cq.snapshot->'deliveryContact' FROM commerce.orders co
-    JOIN commerce.checkout_quotes cq ON cq.id=co.quote_id WHERE co.id=so.order_id),
+  -- The address and phone the shop corrected, else those given with the order (000120).
+  'deliveryContact',COALESCE(so.delivery_contact,(SELECT cq.snapshot->'deliveryContact'
+    FROM commerce.orders co JOIN commerce.checkout_quotes cq ON cq.id=co.quote_id WHERE co.id=so.order_id)),
   'delivery',(SELECT CASE po.payment_state WHEN 'CASH_ON_DELIVERY' THEN 'SELLER_DELIVERY'
     ELSE 'LOCAL_TEST_NO_SHIPMENT' END FROM commerce.orders po WHERE po.id=so.order_id),
   'shipment',so.shipment,'rejectionReason',so.rejection_reason,
@@ -190,6 +200,16 @@ const SELLER_JSON = `(jsonb_build_object('id', so.id, 'orderId', so.order_id, 's
       'boughtAt',to_char(pi.bought_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
       'arrivedAt',to_char(pi.arrived_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
     FROM commerce.preorder_imports pi WHERE pi.seller_order_id=so.id),'{}'::jsonb)
+  -- An order the shop created, and its edits with what changed (owner, 2026-12-22).
+  || CASE WHEN so.source <> 'ONLINE' THEN jsonb_build_object('source',so.source) ELSE '{}'::jsonb END
+  || COALESCE((SELECT jsonb_build_object('edits',jsonb_agg(jsonb_build_object('revision',e.revision,
+      'editedAt',to_char(e.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+      'reason',e.reason,'previousTotalMinor',e.previous_snapshot->'totalMinor',
+      'totalMinor',e.next_total,'previousItems',e.previous_snapshot->'items') ORDER BY e.revision))
+    FROM (SELECT r.*,COALESCE(lead(r.previous_snapshot->'totalMinor') OVER (ORDER BY r.revision),
+        so.snapshot->'totalMinor') AS next_total
+      FROM commerce.seller_order_revisions r WHERE r.seller_order_id=so.id) e
+    HAVING count(*) > 0),'{}'::jsonb)
   -- The courier office the shop chose for a pickup order (owner, 2026-12-19).
   || COALESCE((SELECT jsonb_build_object('pickupOffice',jsonb_build_object('name',oo.name,
       'address',oo.address,'mapsUrl',oo.maps_url))
@@ -516,11 +536,15 @@ async function evidence(
     eventType:
       reason === 'PLACED'
         ? 'seller_order.routed'
-        : ['REJECTED', 'CANCELLED', 'EXPIRED', 'DELIVERED', 'DELIVERY_FAILED'].includes(
-              order.status,
-            )
-          ? 'seller_order.closed'
-          : 'seller_order.progressed',
+        : reason === 'SHOP_CREATED'
+          ? 'seller_order.shop_created'
+          : reason === 'EDITED'
+            ? 'seller_order.edited'
+            : ['REJECTED', 'CANCELLED', 'EXPIRED', 'DELIVERED', 'DELIVERY_FAILED'].includes(
+                  order.status,
+                )
+              ? 'seller_order.closed'
+              : 'seller_order.progressed',
     eventVersion: 1,
     occurredAt,
     producer: 'atlas-api',
@@ -576,6 +600,109 @@ async function evidence(
       occurredAt,
     ],
   );
+}
+type ShopItems = SellerOrderSnapshot['items'];
+/**
+ * The shop's own order lines (owner, 2026-12-22): its offers, locked, at the price it chose. An
+ * offer already on the order stays usable even if it went offline since.
+ */
+async function shopItems(
+  client: PoolClient,
+  sellerId: string,
+  lines: CreateShopOrderInput['items'],
+  live: boolean,
+  keep: ReadonlySet<string> = new Set(),
+): Promise<ShopItems> {
+  const rows = await client.query<{
+    id: string;
+    row_version: number;
+    status: string;
+    handling_days: number;
+    packs: { size: number }[];
+    synthetic: boolean;
+    any_synthetic: boolean;
+    product_id: string;
+    title: ShopItems[number]['title'];
+    image_url: ShopItems[number]['imageUrl'];
+    preorder: ShopItems[number]['preorder'];
+    variant_label: string | null;
+  }>(
+    `SELECT o.id,o.row_version,o.status,o.handling_days,o.packs,
+       (s.is_synthetic AND p.is_synthetic AND c.is_synthetic) AS synthetic,
+       (s.is_synthetic OR p.is_synthetic OR c.is_synthetic) AS any_synthetic,
+       p.id AS product_id,
+       jsonb_strip_nulls(jsonb_build_object('fr',p.title_fr,'ar',p.title_ar,'en',p.title_en)) AS title,
+       p.image_url,
+       CASE WHEN o.preorder THEN jsonb_build_object('minDays',o.preorder_min_days,
+         'maxDays',o.preorder_max_days,'origin',o.preorder_origin)
+         || CASE WHEN o.preorder_deposit_percent IS NULL THEN '{}'::jsonb
+            ELSE jsonb_build_object('depositPercent',o.preorder_deposit_percent) END END AS preorder,
+       (SELECT v.label FROM catalog.product_variants v WHERE v.id=o.variant_id) AS variant_label
+     FROM offers.offers o JOIN sellers.sellers s ON s.id=o.seller_id
+     JOIN catalog.products p ON p.id=o.product_id JOIN catalog.categories c ON c.id=p.category_id
+     WHERE o.id=ANY($1::uuid[]) AND o.seller_id=$2 ORDER BY o.id FOR UPDATE OF o`,
+    [lines.map((line) => line.offerId), sellerId],
+  );
+  return lines
+    .map((line) => {
+      const row = rows.rows.find((found) => found.id === line.offerId);
+      if (!row || (row.status !== 'APPROVED' && !keep.has(row.id)))
+        throw new OrderWriteError('ORDER_OFFER_UNAVAILABLE');
+      if (live ? row.any_synthetic : !row.synthetic) throw new OrderWriteError('CHECKOUT_DISABLED');
+      if (line.packSize && !row.packs.some((pack) => pack.size === line.packSize))
+        throw new OrderWriteError('ORDER_OFFER_UNAVAILABLE');
+      return {
+        offerId: row.id,
+        productId: row.product_id,
+        title: row.title,
+        imageUrl: row.image_url,
+        quantity: line.quantity,
+        unitPriceMinor: line.unitPriceMinor,
+        offerVersion: row.row_version,
+        handlingDays: row.handling_days,
+        preorder: row.preorder ?? null,
+        variantLabel: row.variant_label,
+        ...(line.packSize ? { packSize: line.packSize } : {}),
+      };
+    })
+    .sort((a, b) => a.offerId.localeCompare(b.offerId));
+}
+/** Takes each item's pieces from stock, recorded under this revision of the order. */
+async function reserveItems(
+  client: PoolClient,
+  sellerOrderId: string,
+  sellerId: string,
+  items: ShopItems,
+  revision: number,
+) {
+  for (const item of items) {
+    const pieces = item.quantity * (item.packSize ?? 1);
+    const reserved = await client.query(
+      `UPDATE offers.offers SET available_quantity=available_quantity-$2,row_version=row_version+1
+       WHERE id=$1 AND available_quantity >= $2`,
+      [item.offerId, pieces],
+    );
+    if (reserved.rowCount !== 1) throw new OrderWriteError('ORDER_STOCK_INSUFFICIENT');
+    await client.query(
+      `INSERT INTO commerce.stock_reservations(seller_order_id,offer_id,seller_id,quantity,revision)
+       VALUES($1,$2,$3,$4,$5)`,
+      [sellerOrderId, item.offerId, sellerId, pieces, revision],
+    );
+  }
+}
+type ShopDiscount = { percentOff: number | null; amountMinor: number };
+const discountInput = (input: ShopDiscountInput): ShopDiscount =>
+  input.kind === 'PERCENT'
+    ? { percentOff: input.percentOff, amountMinor: 0 }
+    : { percentOff: null, amountMinor: input.amountMinor };
+/** The shop's discount on these items: a percentage or an amount, never more than they cost. */
+function shopDiscountOn(discount: ShopDiscount | undefined, itemsMinor: number) {
+  if (!discount) return undefined;
+  const amountMinor =
+    discount.percentOff === null
+      ? Math.min(discount.amountMinor, itemsMinor)
+      : Math.floor((itemsMinor * discount.percentOff) / 100);
+  return amountMinor >= 1 ? { percentOff: discount.percentOff, amountMinor } : undefined;
 }
 
 export class PostgresOrderRepository {
@@ -894,6 +1021,336 @@ export class PostgresOrderRepository {
       const order = await readOrder(client, customerId, id);
       if (!order) throw new Error('Order snapshot missing');
       return order;
+    });
+  }
+  /**
+   * An order the shop records itself (owner, 2026-12-22): a sale it received by phone, WhatsApp,
+   * Instagram, Facebook or in its shop, for a guest client, at the prices it chose. Its stock is
+   * reserved; the API then accepts it (pre-orders wait for the deposit like any other).
+   */
+  async createShopOrder(input: {
+    sellerId: string;
+    actorId: string;
+    order: CreateShopOrderInput;
+    correlationId: string;
+  }): Promise<SellerOrder> {
+    if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
+    const policy = this.policy;
+    const live = policy.environment === 'live';
+    const sellerId = UuidSchema.parse(input.sellerId);
+    const actorId = UuidSchema.parse(input.actorId);
+    CorrelationIdSchema.parse(input.correlationId);
+    const order = CreateShopOrderInputSchema.parse(input.order);
+    return transaction(this.pool, async (client) => {
+      const shop = await client.query<{ name: string; status: string }>(
+        'SELECT name,status FROM sellers.sellers WHERE id=$1 FOR UPDATE',
+        [sellerId],
+      );
+      const shopRow = shop.rows[0];
+      if (shopRow?.status !== 'APPROVED') throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      const items = await shopItems(client, sellerId, order.items, realInventory(policy));
+      const stopDesk = order.deliveryMode === 'STOP_DESK';
+      const rate = stopDesk
+        ? await resolveSellerStopDesk(client, sellerId, order.destinationId)
+        : await resolveSellerDeliveryRate(client, sellerId, order.destinationId);
+      if (!rate?.enabled) throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
+      const itemsSubtotalMinor = items.reduce(
+        (sum, item) => sum + item.unitPriceMinor * item.quantity,
+        0,
+      );
+      const shippingFeeMinor = order.shippingFeeMinor ?? rate.shippingFeeMinor;
+      const shopDiscount = shopDiscountOn(
+        order.discount && discountInput(order.discount),
+        itemsSubtotalMinor,
+      );
+      const legal = await client.query<{ legal: SellerOrderSnapshot['sellerLegal'] }>(
+        `SELECT CASE WHEN legal_name IS NOT NULL AND register_kind IS NOT NULL
+            AND register_number IS NOT NULL AND tax_id IS NOT NULL AND legal_address IS NOT NULL
+            AND contact_phone IS NOT NULL AND contact_email IS NOT NULL
+            THEN jsonb_build_object('legalName', legal_name, 'registerKind', register_kind,
+              'registerNumber', register_number, 'taxId', tax_id, 'address', legal_address,
+              'phone', contact_phone, 'email', contact_email) END AS legal
+         FROM sellers.sellers WHERE id = $1`,
+        [sellerId],
+      );
+      const snapshot = SellerOrderSnapshotSchema.parse({
+        sellerId,
+        sellerName: shopRow.name,
+        items,
+        itemsSubtotalMinor,
+        shippingFeeMinor,
+        totalMinor: itemsSubtotalMinor - (shopDiscount?.amountMinor ?? 0) + shippingFeeMinor,
+        deliveryRate: {
+          id: rate.id,
+          version: rate.version,
+          destination: rate.destination,
+          codCollector: rate.codCollector,
+          deliveryDays: rate.deliveryDays ?? null,
+          ...(stopDesk ? { mode: 'STOP_DESK' as const } : {}),
+        },
+        sellerLegal: legal.rows[0]?.legal ?? null,
+        discount: null,
+        ...(shopDiscount ? { shopDiscount } : {}),
+      });
+      // The client is a guest (their orders move to their account once they verify this
+      // phone, 000106); local tests keep their one fixture customer.
+      const customerId =
+        policy.environment === 'local' || policy.environment === 'test'
+          ? policy.customerId
+          : randomUUID();
+      if (policy.environment !== 'local' && policy.environment !== 'test')
+        await client.query(
+          "INSERT INTO identity.users(id,status,preferred_locale,guest) VALUES($1,'ACTIVE','fr',true)",
+          [customerId],
+        );
+      const now = await clock(client);
+      const preorder = items.some((item) => item.preorder);
+      const quote = CheckoutQuoteSchema.parse({
+        id: randomUUID(),
+        ...(preorder ? { preorderAccepted: true } : {}),
+        cartVersion: 1,
+        createdAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + 1000).toISOString(),
+        currency: 'DZD',
+        totalMinor: snapshot.totalMinor,
+        dataClass: live ? 'live' : 'synthetic',
+        paymentArrangement: live ? 'CASH_ON_DELIVERY' : 'TEST_ONLY_NO_PAYMENT',
+        delivery: live ? 'SELLER_DELIVERY' : 'LOCAL_TEST_NO_SHIPMENT',
+        destination: rate.destination,
+        deliveryContact: order.contact,
+        policy: {
+          revision: live ? 'live-destination-cod-v1' : 'local-destination-cod-v2',
+          shippingRule: 'ONE_SELLER_CHARGE_PER_ORDER_DESTINATION',
+          codModel: 'SELLER_OR_COURIER_COLLECTS',
+          acceptanceWindowSeconds: policy.acceptanceWindowSeconds,
+        },
+        sellers: [snapshot],
+      });
+      await client.query(
+        'INSERT INTO commerce.checkout_quotes(id,customer_id,cart_version,snapshot,created_at,expires_at) VALUES($1,$2,1,$3,$4,$5)',
+        [quote.id, customerId, JSON.stringify(quote), quote.createdAt, quote.expiresAt],
+      );
+      const orderId = randomUUID();
+      await client.query(
+        'INSERT INTO commerce.orders(id,customer_id,quote_id,payment_state,confirmation_required) VALUES($1,$2,$3,$4,false)',
+        [orderId, customerId, quote.id, live ? 'CASH_ON_DELIVERY' : 'NOT_APPLICABLE_TEST'],
+      );
+      const sellerOrderId = randomUUID();
+      await client.query(
+        `INSERT INTO commerce.seller_orders(id,order_id,seller_id,snapshot,created_at,acceptance_deadline,source)
+         VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          sellerOrderId,
+          orderId,
+          sellerId,
+          JSON.stringify(snapshot),
+          now.toISOString(),
+          new Date(now.getTime() + policy.acceptanceWindowSeconds * 1000).toISOString(),
+          order.source,
+        ],
+      );
+      await reserveItems(client, sellerOrderId, sellerId, items, 0);
+      if (order.note)
+        await client.query(
+          "INSERT INTO commerce.seller_order_notes(seller_order_id,author_id,kind,body) VALUES($1,$2,'NOTE',$3)",
+          [sellerOrderId, actorId, order.note],
+        );
+      const created = await readSellerOrder(client, sellerId, sellerOrderId);
+      if (!created) throw new Error('Shop order missing');
+      await evidence(
+        client,
+        created,
+        { type: 'seller_user', id: actorId },
+        input.correlationId,
+        'SHOP_CREATED',
+      );
+      return created;
+    });
+  }
+
+  /**
+   * The shop changes an order (owner, 2026-12-22): its products, prices, packs, discount and
+   * delivery fee until it ships (and before a courier parcel is sent), its address and phone
+   * until delivery. The previous version is kept with the reason; the client is told.
+   */
+  async editSellerOrder(input: {
+    sellerOrderId: string;
+    sellerId: string;
+    actorId: string;
+    edit: EditSellerOrderInput;
+    correlationId: string;
+  }): Promise<SellerOrder> {
+    if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
+    const policy = this.policy;
+    const id = UuidSchema.parse(input.sellerOrderId);
+    const sellerId = UuidSchema.parse(input.sellerId);
+    const actorId = UuidSchema.parse(input.actorId);
+    CorrelationIdSchema.parse(input.correlationId);
+    const edit = EditSellerOrderInputSchema.parse(input.edit);
+    return transaction(this.pool, async (client) => {
+      const located = await client.query<{
+        order_id: string;
+        customer_id: string;
+        payment_state: string;
+      }>(
+        `SELECT so.order_id,o.customer_id,o.payment_state FROM commerce.seller_orders so
+         JOIN commerce.orders o ON o.id=so.order_id WHERE so.id=$1 AND so.seller_id=$2`,
+        [id, sellerId],
+      );
+      const owner = located.rows[0];
+      if (!owner || !this.owns(owner.customer_id, owner.payment_state))
+        throw new OrderWriteError('ORDER_NOT_FOUND');
+      await client.query('SELECT id FROM commerce.orders WHERE id=$1 FOR UPDATE', [owner.order_id]);
+      const shop = await client.query<{ status: string }>(
+        'SELECT status FROM sellers.sellers WHERE id=$1 FOR UPDATE',
+        [sellerId],
+      );
+      if (shop.rows[0]?.status !== 'APPROVED') throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      const locked = await client.query<{ revision: number; delivery_contact: unknown }>(
+        'SELECT revision,delivery_contact FROM commerce.seller_orders WHERE id=$1 FOR UPDATE',
+        [id],
+      );
+      const current = await readSellerOrder(client, sellerId, id);
+      const row = locked.rows[0];
+      if (!current || !row) throw new OrderWriteError('ORDER_NOT_FOUND');
+      if (current.version !== edit.expectedVersion)
+        throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      const changesItems =
+        edit.items !== undefined ||
+        edit.discount !== undefined ||
+        edit.shippingFeeMinor !== undefined;
+      const open = ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'].includes(current.status);
+      if ((!open && current.status !== 'SHIPPED') || (changesItems && !open))
+        throw new OrderWriteError('ORDER_EDIT_CLOSED');
+      const revision = row.revision + 1;
+      if (revision > 1000) throw new OrderWriteError('ORDER_EDIT_CLOSED');
+      // A courier parcel was sent with the old amount to collect.
+      if (changesItems) {
+        const parcel = await client.query(
+          'SELECT 1 FROM commerce.courier_parcels WHERE seller_order_id=$1',
+          [id],
+        );
+        if (parcel.rowCount) throw new OrderWriteError('ORDER_EDIT_CLOSED');
+      }
+      const old = current.snapshot;
+      let items = old.items;
+      if (edit.items) {
+        const before = new Map(old.items.map((item) => [item.offerId, item]));
+        const offerIds = [...new Set([...before.keys(), ...edit.items.map((l) => l.offerId)])];
+        await client.query(
+          'SELECT id FROM offers.offers WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+          [offerIds],
+        );
+        const fresh = await shopItems(
+          client,
+          sellerId,
+          edit.items,
+          realInventory(policy),
+          new Set(before.keys()),
+        );
+        // A product already on the order keeps what the client saw (title, photo, delay).
+        items = fresh.map((item) => {
+          const was = before.get(item.offerId);
+          if (!was) return item;
+          const kept = { ...was, quantity: item.quantity, unitPriceMinor: item.unitPriceMinor };
+          delete kept.packSize;
+          return item.packSize ? { ...kept, packSize: item.packSize } : kept;
+        });
+        const now = await clock(client);
+        const active = await client.query<{ offer_id: string; quantity: number }>(
+          `SELECT offer_id,quantity FROM commerce.stock_reservations
+           WHERE seller_order_id=$1 AND released_at IS NULL AND consumed_at IS NULL`,
+          [id],
+        );
+        for (const reservation of active.rows)
+          await client.query(
+            'UPDATE offers.offers SET available_quantity=available_quantity+$2,row_version=row_version+1 WHERE id=$1',
+            [reservation.offer_id, reservation.quantity],
+          );
+        await client.query(
+          `UPDATE commerce.stock_reservations SET released_at=$2
+           WHERE seller_order_id=$1 AND released_at IS NULL AND consumed_at IS NULL`,
+          [id, now],
+        );
+        await reserveItems(client, id, sellerId, items, revision);
+      }
+      const itemsSubtotalMinor = items.reduce(
+        (sum, item) => sum + item.unitPriceMinor * item.quantity,
+        0,
+      );
+      const shippingFeeMinor = edit.shippingFeeMinor ?? old.shippingFeeMinor;
+      // A discount code of the online order stays, worked out again on the new items.
+      const codeMinor = !old.discount
+        ? 0
+        : old.discount.percentOff === null
+          ? Math.min(old.discount.amountMinor, itemsSubtotalMinor)
+          : Math.floor((itemsSubtotalMinor * old.discount.percentOff) / 100);
+      const code =
+        old.discount && codeMinor >= 1 ? { ...old.discount, amountMinor: codeMinor } : null;
+      const wanted =
+        edit.discount === undefined
+          ? old.shopDiscount
+          : edit.discount === null
+            ? undefined
+            : discountInput(edit.discount);
+      const shopDiscount = shopDiscountOn(wanted, itemsSubtotalMinor - (code?.amountMinor ?? 0));
+      const rest = { ...old };
+      delete rest.shopDiscount;
+      delete rest.freeShipping;
+      delete rest.discount;
+      const snapshot = SellerOrderSnapshotSchema.parse({
+        ...rest,
+        items,
+        itemsSubtotalMinor,
+        shippingFeeMinor,
+        totalMinor:
+          itemsSubtotalMinor -
+          (code?.amountMinor ?? 0) -
+          (shopDiscount?.amountMinor ?? 0) +
+          shippingFeeMinor,
+        ...(old.discount !== undefined ? { discount: code } : {}),
+        ...(old.freeShipping && shippingFeeMinor === 0 ? { freeShipping: true } : {}),
+        ...(shopDiscount ? { shopDiscount } : {}),
+      });
+      // A pre-order's deposit never exceeds what the client owes.
+      if (
+        changesItems &&
+        current.preorderImport &&
+        snapshot.totalMinor < current.preorderImport.depositMinor
+      )
+        throw new OrderWriteError('DEPOSIT_REQUIRED');
+      const next = changesItems ? snapshot : old;
+      const contact = edit.contact
+        ? DeliveryContactSchema.parse(edit.contact)
+        : row.delivery_contact;
+      await client.query(
+        `INSERT INTO commerce.seller_order_revisions
+           (seller_order_id,revision,previous_snapshot,previous_contact,reason,actor_id)
+         VALUES($1,$2,$3,$4,$5,$6)`,
+        [
+          id,
+          revision,
+          JSON.stringify(old),
+          row.delivery_contact === null ? null : JSON.stringify(row.delivery_contact),
+          edit.reason,
+          actorId,
+        ],
+      );
+      await client.query(
+        `UPDATE commerce.seller_orders SET snapshot=$2,revision=$3,row_version=row_version+1,
+           delivery_contact=$4 WHERE id=$1`,
+        [id, JSON.stringify(next), revision, contact === null ? null : JSON.stringify(contact)],
+      );
+      const updated = await readSellerOrder(client, sellerId, id);
+      if (!updated) throw new Error('Edited order missing');
+      await evidence(
+        client,
+        updated,
+        { type: 'seller_user', id: actorId },
+        input.correlationId,
+        'EDITED',
+      );
+      return (await readSellerOrder(client, sellerId, id)) as SellerOrder;
     });
   }
   async getCustomerOrder(customerId: string, id: string) {

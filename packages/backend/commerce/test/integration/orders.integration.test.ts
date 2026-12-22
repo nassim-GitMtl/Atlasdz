@@ -1390,6 +1390,159 @@ describe('transactional synthetic order routing', () => {
     }
   });
 
+  it('lets a shop create and edit its own orders until shipping (owner, 2026-12-22)', async () => {
+    const { repo } = await fixture();
+    const sellerId = (
+      await pool.query<{ seller_id: string }>('SELECT seller_id FROM offers.offers WHERE id=$1', [
+        offer,
+      ])
+    ).rows[0]?.seller_id as string;
+    const foreign = (
+      await pool.query<{ id: string }>(
+        `SELECT id FROM offers.offers WHERE seller_id<>$1 AND status='APPROVED' LIMIT 1`,
+        [sellerId],
+      )
+    ).rows[0]?.id as string;
+    const actor = { sellerId, actorId: ids.adminUserId, correlationId: randomUUID() };
+    // Stock of its own, given back at the end: later tests buy this offer.
+    const original = await stock();
+    await pool.query(
+      'UPDATE offers.offers SET available_quantity=20,row_version=row_version+1 WHERE id=$1',
+      [offer],
+    );
+    const before = await stock();
+    await assert.rejects(
+      repo.createShopOrder({
+        ...actor,
+        order: {
+          source: 'PHONE',
+          contact,
+          destinationId: destination,
+          deliveryMode: 'HOME',
+          items: [{ offerId: foreign, quantity: 1, unitPriceMinor: 1000 }],
+        },
+      }),
+      failure('ORDER_OFFER_UNAVAILABLE'),
+    );
+    await assert.rejects(
+      repo.createShopOrder({
+        ...actor,
+        order: {
+          source: 'PHONE',
+          contact,
+          destinationId: destination,
+          deliveryMode: 'HOME',
+          items: [{ offerId: offer, quantity: 99, unitPriceMinor: 1000 }],
+        },
+      }),
+      failure('ORDER_STOCK_INSUFFICIENT'),
+    );
+    const created = await repo.createShopOrder({
+      ...actor,
+      order: {
+        source: 'WHATSAPP',
+        contact,
+        destinationId: destination,
+        deliveryMode: 'HOME',
+        items: [{ offerId: offer, quantity: 2, unitPriceMinor: 150000 }],
+        discount: { kind: 'AMOUNT', amountMinor: 20000 },
+        note: 'Commande reçue sur WhatsApp',
+      },
+    });
+    assert.equal(created.source, 'WHATSAPP');
+    assert.equal(created.status, 'AWAITING_SELLER');
+    assert.equal(created.snapshot.totalMinor, 300000 - 20000 + 50000);
+    assert.deepEqual(created.snapshot.shopDiscount, { percentOff: null, amountMinor: 20000 });
+    assert.equal(created.edits, undefined);
+    assert.equal(await stock(), before - 2);
+    const accepted = await processOrder(repo, created, { action: 'ACCEPT', expectedVersion: 1 });
+    assert.equal(accepted.status, 'ACCEPTED');
+    // Price, quantity, discount, fee and address change at once; the stock follows.
+    const moved = { ...contact, addressLine: '12 TEST Avenue' };
+    const edited = await repo.editSellerOrder({
+      ...actor,
+      sellerOrderId: created.id,
+      edit: {
+        expectedVersion: 2,
+        reason: 'CUSTOMER_REQUEST',
+        items: [{ offerId: offer, quantity: 3, unitPriceMinor: 140000 }],
+        discount: { kind: 'PERCENT', percentOff: 10 },
+        shippingFeeMinor: 0,
+        contact: moved,
+      },
+    });
+    assert.equal(edited.status, 'ACCEPTED');
+    assert.equal(edited.version, 3);
+    assert.equal(edited.snapshot.itemsSubtotalMinor, 420000);
+    assert.equal(edited.snapshot.totalMinor, 420000 - 42000);
+    assert.equal(edited.deliveryContact?.addressLine, '12 TEST Avenue');
+    assert.equal(edited.edits?.length, 1);
+    assert.equal(edited.edits?.[0]?.previousTotalMinor, 330000);
+    assert.equal(edited.edits?.[0]?.totalMinor, 378000);
+    assert.equal(edited.edits?.[0]?.previousItems[0]?.quantity, 2);
+    assert.equal(edited.history.at(-1)?.reason, 'EDITED');
+    assert.equal(await stock(), before - 3);
+    await assert.rejects(
+      repo.editSellerOrder({
+        ...actor,
+        sellerOrderId: created.id,
+        edit: { expectedVersion: 2, reason: 'OTHER', shippingFeeMinor: 100 },
+      }),
+      failure('ORDER_STATE_CONFLICT'),
+    );
+    await assert.rejects(
+      repo.editSellerOrder({
+        ...actor,
+        sellerId: randomUUID(),
+        sellerOrderId: created.id,
+        edit: { expectedVersion: 3, reason: 'OTHER', shippingFeeMinor: 100 },
+      }),
+      failure('ORDER_NOT_FOUND'),
+    );
+    const prepared = await processOrder(repo, edited, { action: 'PREPARE', expectedVersion: 3 });
+    const shipped = await processOrder(repo, prepared, {
+      action: 'SHIP',
+      expectedVersion: 4,
+      shipment,
+    });
+    assert.equal(shipped.status, 'SHIPPED');
+    // After shipping: the address may change, the products may not.
+    await assert.rejects(
+      repo.editSellerOrder({
+        ...actor,
+        sellerOrderId: created.id,
+        edit: { expectedVersion: 5, reason: 'OTHER', shippingFeeMinor: 100 },
+      }),
+      failure('ORDER_EDIT_CLOSED'),
+    );
+    const readdressed = await repo.editSellerOrder({
+      ...actor,
+      sellerOrderId: created.id,
+      edit: { expectedVersion: 5, reason: 'CORRECTION', contact: { ...moved, city: 'TEST Town' } },
+    });
+    assert.equal(readdressed.deliveryContact?.city, 'TEST Town');
+    assert.equal(readdressed.snapshot.totalMinor, 378000);
+    assert.equal(readdressed.edits?.length, 2);
+    assert.equal(await stock(), before - 3);
+    // The previous versions cannot be rewritten, nor an edit made without one.
+    await assert.rejects(
+      pool.query(
+        "UPDATE commerce.seller_order_revisions SET reason='OTHER' WHERE seller_order_id=$1",
+        [created.id],
+      ),
+    );
+    await assert.rejects(
+      pool.query(
+        'UPDATE commerce.seller_orders SET snapshot=snapshot||\'{"totalMinor":1}\',row_version=row_version+1,revision=revision+1 WHERE id=$1',
+        [created.id],
+      ),
+    );
+    await pool.query(
+      'UPDATE offers.offers SET available_quantity=$2,row_version=row_version+1 WHERE id=$1',
+      [offer, original],
+    );
+  });
+
   it('revalidates changed packs and reserves the maximum pack size in pieces', async () => {
     const stockBefore = await stock();
     await pool.query(

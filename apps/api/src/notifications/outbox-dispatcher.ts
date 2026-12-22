@@ -288,6 +288,20 @@ export class OutboxDispatcher {
       });
       return;
     }
+    // The shop changed the order (owner, 2026-12-22): the client is told by email and push.
+    if (claim.eventType === 'seller_order.edited') {
+      const edited = await this.orders.getSellerOrder(sellerId, sellerOrderId);
+      if (!edited) return;
+      await this.deliver(claim, {
+        customerEmail: async () => {
+          await this.notifier?.customerOrderStatus(edited, 'EDITED');
+        },
+        customerPush: async () => {
+          await this.push?.customerOrderStatus(sellerOrderId, 'EDITED');
+        },
+      });
+      return;
+    }
     if (claim.eventType !== 'seller_order.progressed' && claim.eventType !== 'seller_order.closed')
       return;
     if (typeof status !== 'string') return;

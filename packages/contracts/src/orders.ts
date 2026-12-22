@@ -279,6 +279,14 @@ export const SellerOrderSnapshotSchema = z
       .optional(),
     /** The shop's free shipping applied (owner, 2026-12-12): shippingFeeMinor is 0. */
     freeShipping: z.literal(true).optional(),
+    /** A discount the shop set on its own order or edit (owner, 2026-12-22), taken off totalMinor. */
+    shopDiscount: z
+      .object({
+        percentOff: z.number().int().min(1).max(90).nullable(),
+        amountMinor: z.number().int().min(1).max(2_000_000_000),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export const CheckoutQuoteSchema = z
@@ -429,8 +437,122 @@ export const SellerOrderOfficeSchema = z
   .object({ name: z.string(), address: z.string().nullable(), mapsUrl: z.string().nullable() })
   .strict();
 export const ChooseOrderOfficeInputSchema = z.object({ officeId: UuidSchema }).strict();
+/**
+ * Orders the shop creates or edits (owner, 2026-12-22): where the sale came from, and why the
+ * shop changed an order.
+ */
+export const ShopOrderSourceSchema = z.enum([
+  'PHONE',
+  'WHATSAPP',
+  'INSTAGRAM',
+  'FACEBOOK',
+  'STORE',
+]);
+export type ShopOrderSource = z.infer<typeof ShopOrderSourceSchema>;
+export const OrderEditReasonSchema = z.enum([
+  'CUSTOMER_REQUEST',
+  'OUT_OF_STOCK',
+  'GOODWILL',
+  'CORRECTION',
+  'OTHER',
+]);
+export type OrderEditReason = z.infer<typeof OrderEditReasonSchema>;
+/** One line the shop sets: its own offer, how many, single piece or pack, at the price it chose. */
+export const ShopOrderLineSchema = z
+  .object({
+    offerId: UuidSchema,
+    quantity: z.number().int().min(1).max(99),
+    packSize: z.number().int().min(2).max(MAX_PACK_SIZE).optional(),
+    unitPriceMinor: z.number().int().min(100).max(2_000_000_000),
+  })
+  .strict();
+export const ShopDiscountInputSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('AMOUNT'),
+      amountMinor: z.number().int().min(100).max(2_000_000_000),
+    })
+    .strict(),
+  z.object({ kind: z.literal('PERCENT'), percentOff: z.number().int().min(1).max(90) }).strict(),
+]);
+export type ShopDiscountInput = z.infer<typeof ShopDiscountInputSchema>;
+const shopLines = z
+  .array(ShopOrderLineSchema)
+  .min(1)
+  .max(50)
+  .refine((lines) => new Set(lines.map((line) => line.offerId)).size === lines.length, {
+    message: 'Each product once',
+  });
+export const CreateShopOrderInputSchema = z
+  .object({
+    source: ShopOrderSourceSchema,
+    contact: DeliveryContactSchema,
+    /** The client's commune (or wilaya) from the delivery destinations. */
+    destinationId: UuidSchema,
+    deliveryMode: z.enum(['HOME', 'STOP_DESK']).default('HOME'),
+    items: shopLines,
+    discount: ShopDiscountInputSchema.optional(),
+    /** Absent: the shop's own rate for this destination. */
+    shippingFeeMinor: z.number().int().min(0).max(2_000_000_000).optional(),
+    /** Kept as the shop's private note on the order. */
+    note: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
+export type CreateShopOrderInput = z.infer<typeof CreateShopOrderInputSchema>;
+/** An edit: items/prices/discount/fee until shipping (absent: unchanged); the contact any time before delivery. */
+export const EditSellerOrderInputSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1),
+    reason: OrderEditReasonSchema,
+    items: shopLines.optional(),
+    discount: ShopDiscountInputSchema.nullable().optional(),
+    shippingFeeMinor: z.number().int().min(0).max(2_000_000_000).optional(),
+    contact: DeliveryContactSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (input) =>
+      input.items !== undefined ||
+      input.discount !== undefined ||
+      input.shippingFeeMinor !== undefined ||
+      input.contact !== undefined,
+    {
+      message: 'Nothing to change',
+    },
+  );
+export type EditSellerOrderInput = z.infer<typeof EditSellerOrderInputSchema>;
+export const SellerOrderEditSchema = z
+  .object({
+    revision: z.number().int().min(1).max(1000),
+    editedAt: IsoTimestampSchema,
+    reason: OrderEditReasonSchema,
+    previousTotalMinor: TotalSchema,
+    totalMinor: TotalSchema,
+    /** The items before this edit, to show what was added or removed. */
+    previousItems: z
+      .array(
+        z
+          .object({
+            offerId: UuidSchema,
+            title: CatalogLocalizedTextSchema,
+            quantity: z.number().int().min(1).max(99),
+            unitPriceMinor: z.number().int().min(1).max(2_000_000_000),
+            packSize: z.number().int().min(2).max(MAX_PACK_SIZE).optional(),
+            variantLabel: z.string().min(1).max(40).nullish(),
+          })
+          .strip(),
+      )
+      .max(50),
+  })
+  .strict();
+export type SellerOrderEdit = z.infer<typeof SellerOrderEditSchema>;
+
 export const SellerOrderSchema = z
   .object({
+    /** Created by the shop (absent: placed on Atlas DZ). */
+    source: ShopOrderSourceSchema.optional(),
+    /** The shop's edits, oldest first (absent: never edited). */
+    edits: z.array(SellerOrderEditSchema).max(1000).optional(),
     /** The courier office the shop chose for a pickup order (owner, 2026-12-19). */
     pickupOffice: SellerOrderOfficeSchema.optional(),
     id: UuidSchema,
@@ -504,7 +626,7 @@ export const SellerOrderSchema = z
         'LEGACY_TEST_REJECTION',
       ])
       .nullable(),
-    history: SellerOrderHistorySchema.array().max(20),
+    history: SellerOrderHistorySchema.array().max(1100),
     /** An accepted pre-order: its deposit and where it is on the import list. */
     preorderImport: PreorderImportSchema.optional(),
   })

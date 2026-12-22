@@ -393,3 +393,17 @@ Decisions: import requests go to the owner's own shop (API env ATLAS_IMPORT_SHOP
 - [x] P4 deployed with c620cf8; Android APK installed; iPhone still needs Apple signing
 - [x] Pre-order payment: deposit shown in cart/checkout (site + app); seller views, slips and
       courier COD amount collect only the balance after the recorded deposit
+
+## Shop-made and edited orders (owner, 2026-12-22, canvas WtQkxBs8XARXud9ALwRAL2 approved)
+
+Decisions: no commission on shop-made orders; edits notify the client (no client approval);
+products/prices/discount editable until shipped, after that only address/phone/notes.
+
+- [x] O1 Migration 000120: seller_orders.source/revision/delivery_contact, seller_order_revisions
+      history, trigger allows a same-status edit with revision+1 before SHIPPED
+- [x] O2 API: POST seller/orders (manual, guest client, ACCEPTED, stock reserved), PUT
+      seller/orders/:id/edit (lines, prices, packs, discount, fee, contact, reason; stock delta),
+      client notification, billing skips source<>'ONLINE'; integration tests
+- [ ] O3 Seller Center: « Nouvelle commande » + « Modifier » pages, history
+- [ ] O4 App: seller new/edit screens; client order shows « Modifiée » + before/after
+- [ ] O5 Web client order page notice; verify, deploy, EAS Android build

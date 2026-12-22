@@ -185,4 +185,76 @@ describe('preorder deposits on courier parcels', () => {
       );
     });
   }
+
+  it('sends a shop-made, edited order with its new amount and address (owner, 2026-12-22)', async () => {
+    await pool.query(
+      'UPDATE offers.offers SET preorder=false, preorder_min_days=NULL, preorder_max_days=NULL, preorder_deposit_percent=NULL, row_version=row_version+1 WHERE id=$1',
+      [offerId],
+    );
+    const orders = new PostgresOrderRepository(pool, {
+      environment: 'live',
+      quoteLifetimeSeconds: 900,
+      acceptanceWindowSeconds: 172800,
+    });
+    const actor = { sellerId, actorId: ids.adminUserId, correlationId: randomUUID() };
+    const created = await orders.createShopOrder({
+      ...actor,
+      order: {
+        source: 'PHONE',
+        contact: { recipientName: 'TEST Shop Client', phone: '+213555000001' },
+        destinationId: destination,
+        deliveryMode: 'HOME',
+        items: [{ offerId, quantity: 1, unitPriceMinor: 90000 }],
+      },
+    });
+    assert.equal(created.dataClass, 'live');
+    assert.equal(created.source, 'PHONE');
+    // The client is a guest: their orders join their account once they verify this phone.
+    const guest = await pool.query<{ guest: boolean }>(
+      `SELECT u.guest FROM commerce.seller_orders so JOIN commerce.orders o ON o.id=so.order_id
+       JOIN identity.users u ON u.id=o.customer_id WHERE so.id=$1`,
+      [created.id],
+    );
+    assert.equal(guest.rows[0]?.guest, true);
+    const process = (current: SellerOrder, command: ProcessSellerOrderInput) =>
+      orders.processSellerOrder({
+        sellerOrderId: current.id,
+        sellerId,
+        actorId: ids.adminUserId,
+        correlationId: randomUUID(),
+        command,
+      });
+    let order = await process(created, { action: 'ACCEPT', expectedVersion: 1 });
+    order = await orders.editSellerOrder({
+      ...actor,
+      sellerOrderId: order.id,
+      edit: {
+        expectedVersion: order.version,
+        reason: 'GOODWILL',
+        items: [{ offerId, quantity: 2, unitPriceMinor: 90000 }],
+        discount: { kind: 'AMOUNT', amountMinor: 10000 },
+        contact: { recipientName: 'TEST Shop Client', phone: '+213555000002' },
+      },
+    });
+    assert.equal(order.snapshot.totalMinor, 180000 - 10000 + order.snapshot.shippingFeeMinor);
+    const event = await pool.query<{ event_type: string }>(
+      `SELECT event_type FROM platform.outbox_events WHERE aggregate_id=$1 ORDER BY occurred_at DESC LIMIT 1`,
+      [order.id],
+    );
+    assert.equal(event.rows[0]?.event_type, 'seller_order.edited');
+    order = await process(order, { action: 'PREPARE', expectedVersion: order.version });
+    await courier.createParcel(order, ids.adminUserId, 'yalidine', randomUUID());
+    assert.equal(sent.at(-1)?.amountDzd, order.snapshot.totalMinor / 100);
+    assert.equal(sent.at(-1)?.phone, '+213555000002');
+    // Once the parcel is sent, its amount is fixed: products and prices no longer change.
+    await assert.rejects(
+      orders.editSellerOrder({
+        ...actor,
+        sellerOrderId: order.id,
+        edit: { expectedVersion: order.version, reason: 'OTHER', shippingFeeMinor: 0 },
+      }),
+      (error: unknown) =>
+        error instanceof Error && 'code' in error && error.code === 'ORDER_EDIT_CLOSED',
+    );
+  });
 });

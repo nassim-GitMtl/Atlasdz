@@ -234,6 +234,9 @@ const statusText = {
     // Pre-order import stages (owner, 2026-12-20).
     BOUGHT: 'a acheté votre précommande',
     ARRIVED: 'a reçu votre précommande en Algérie ; elle sera bientôt expédiée',
+    // The shop changed the order (owner, 2026-12-22).
+    EDITED:
+      'a modifié votre commande (produits, prix ou adresse). Voyez le détail ; vous pouvez lui écrire ou annuler avant l’expédition',
   },
   en: {
     ACCEPTED: 'accepted your order',
@@ -245,6 +248,8 @@ const statusText = {
     EXPIRED: 'did not answer in time; the order is cancelled (nothing is owed)',
     BOUGHT: 'bought your pre-order',
     ARRIVED: 'received your pre-order in Algeria; it will ship soon',
+    EDITED:
+      'changed your order (products, prices or address). See the details; you can write to them or cancel before it ships',
   },
   ar: {
     ACCEPTED: 'قبل طلبك',
@@ -255,6 +260,8 @@ const statusText = {
     EXPIRED: 'لم يرد في الوقت المحدد؛ أُلغي الطلب (لا يُستحق أي دفع)',
     BOUGHT: 'اشترى طلبك المسبق',
     ARRIVED: 'استلم طلبك المسبق في الجزائر؛ سيُشحن قريبًا',
+    EDITED:
+      'عدّل طلبك (المنتجات أو الأسعار أو العنوان). اطّلع على التفاصيل؛ يمكنك مراسلته أو الإلغاء قبل الشحن',
   },
 } as const;
 export type NotifiedStatus = keyof (typeof statusText)['fr'];

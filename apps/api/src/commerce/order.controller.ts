@@ -5,6 +5,8 @@ import {
   CheckoutQuoteSchema,
   CloseSellerOrderInputSchema,
   CreateCheckoutQuoteInputSchema,
+  CreateShopOrderInputSchema,
+  EditSellerOrderInputSchema,
   CustomerOrderSchema,
   OrderFollowLinkSchema,
   SafeApplicationError,
@@ -336,6 +338,62 @@ export class SellerOrdersController {
           correlationId: req.correlationId,
           channel: input.data.channel,
           ...(input.data.note ? { note: input.data.note } : {}),
+        }),
+      ),
+    );
+  }
+  /**
+   * An order the shop records itself (owner, 2026-12-22): accepted at once with the shop's usual
+   * courier, its stock reserved. A pre-order waits for the deposit, as any other.
+   */
+  @Post()
+  @RequirePermission('order.process', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_order.create')
+  async create(@Req() req: OrderRequest, @Body() body: unknown) {
+    const actor = seller(req);
+    const input = CreateShopOrderInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () => {
+      const created = await this.orders.createShopOrder({
+        sellerId: actor.sellerId,
+        actorId: actor.userId,
+        order: input.data,
+        correlationId: req.correlationId,
+      });
+      if (created.snapshot.items.some((item) => item.preorder))
+        return SellerOrderSchema.parse(created);
+      return SellerOrderSchema.parse(
+        await this.orders.processSellerOrder({
+          sellerOrderId: created.id,
+          sellerId: actor.sellerId,
+          actorId: actor.userId,
+          command: { action: 'ACCEPT', expectedVersion: created.version },
+          correlationId: req.correlationId,
+        }),
+      );
+    });
+  }
+  /** The shop changes an order; the client is told (owner, 2026-12-22). */
+  @Post(':sellerOrderId/edit')
+  @HttpCode(200)
+  @RequirePermission('order.process', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_order.edit')
+  async edit(
+    @Req() req: OrderRequest,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = seller(req);
+    const input = EditSellerOrderInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      SellerOrderSchema.parse(
+        await this.orders.editSellerOrder({
+          sellerOrderId: id(sellerOrderId),
+          sellerId: actor.sellerId,
+          actorId: actor.userId,
+          edit: input.data,
+          correlationId: req.correlationId,
         }),
       ),
     );

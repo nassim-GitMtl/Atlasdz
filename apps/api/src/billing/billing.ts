@@ -246,16 +246,21 @@ export class BillingService {
       `WITH sales AS (
          SELECT so.seller_id, count(DISTINCT so.id) AS delivered,
            sum((i->>'unitPriceMinor')::bigint * (i->>'quantity')::int) AS sales,
-           sum(floor((i->>'unitPriceMinor')::bigint * (i->>'quantity')::int
+           -- No commission on the orders a shop records itself (owner, 2026-12-22).
+           sum(CASE WHEN so.source = 'ONLINE' THEN floor((i->>'unitPriceMinor')::bigint * (i->>'quantity')::int
              -- The shop's discount: a percentage, or (2026-12-18) a fixed amount spread over its items.
              * (1 - COALESCE((so.snapshot->'discount'->>'percentOff')::numeric / 100,
                  (so.snapshot->'discount'->>'amountMinor')::numeric / NULLIF((
                    SELECT sum((x->>'unitPriceMinor')::bigint * (x->>'quantity')::int)
                    FROM jsonb_array_elements(so.snapshot->'items') x), 0),
-                 0))
+                 0)
+               -- A discount the shop gave when it changed the order, spread the same way.
+               - COALESCE((so.snapshot->'shopDiscount'->>'amountMinor')::numeric / NULLIF((
+                   SELECT sum((x->>'unitPriceMinor')::bigint * (x->>'quantity')::int)
+                   FROM jsonb_array_elements(so.snapshot->'items') x), 0), 0))
              * COALESCE(s.commission_bps, cc.commission_bps,
                  CASE WHEN s.plan = 'PRO' THEN b.pro_commission_bps ELSE b.commission_bps END)
-             / 10000)) AS commission
+             / 10000) ELSE 0 END) AS commission
          FROM commerce.seller_orders so
          JOIN commerce.orders o ON o.id = so.order_id
          JOIN sellers.sellers s ON s.id = so.seller_id
