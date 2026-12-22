@@ -24,6 +24,7 @@ import {
   type CustomerOrder,
   type DeliveryContact,
   type DeliveryMode,
+  type Desk,
   type SellerOrder,
   type SellerOrderSnapshot,
   type ProcessSellerOrderInput,
@@ -278,6 +279,13 @@ interface DeliveryPlan {
   readonly sellerModes?: ReadonlyMap<string, DeliveryMode>;
   readonly couriers: readonly CourierChoice[];
   readonly pricer: CourierPricer | null;
+  /** Offices the customer picked, already checked against the shop's courier by the API. */
+  readonly desks?: readonly ChosenDesk[];
+}
+/** One shop's office picked by the customer (livraison simple, 2026-12-22). */
+export interface ChosenDesk {
+  readonly sellerId: string;
+  readonly desk: Desk;
 }
 
 async function lockedTerms(
@@ -368,8 +376,17 @@ async function lockedTerms(
   }
   const couriers = new Map<string, NonNullable<SellerOrderSnapshot['courier']>>();
   let destination: DeliveryDestination | undefined;
+  // One office per shop of this cart, never twice.
+  const desks = plan.desks ?? [];
+  if (
+    new Set(desks.map((d) => d.sellerId)).size !== desks.length ||
+    desks.some((d) => !groups.has(d.sellerId))
+  )
+    throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
   for (const group of groups.values()) {
     const choice = plan.couriers.find((c) => c.sellerId === group.sellerId);
+    const chosenDesk = desks.find((d) => d.sellerId === group.sellerId)?.desk;
+    if (choice && chosenDesk) throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
     if (choice) {
       // Priced by the API now (Atlas DZ's courier price + fee), never by the browser.
       const priced = plan.pricer
@@ -406,6 +423,8 @@ async function lockedTerms(
       continue;
     }
     const mode = plan.sellerModes?.get(group.sellerId) ?? plan.mode;
+    // An office goes with collection at the office only.
+    if (chosenDesk && mode !== 'STOP_DESK') throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
     // Stop desk only if every seller of the cart offers it in the buyer's wilaya.
     const rate =
       mode === 'STOP_DESK'
@@ -439,6 +458,7 @@ async function lockedTerms(
       deliveryDays: rate.deliveryDays ?? null,
       // Last, as in the snapshot schema (quotes compare as JSON); absent for home delivery.
       ...(mode === 'STOP_DESK' ? { mode: 'STOP_DESK' as const } : {}),
+      ...(chosenDesk ? { desk: { ...chosenDesk, provider: 'yalidine' as const } } : {}),
     };
     if (freeShipping) group.freeShipping = true;
   }
@@ -802,6 +822,7 @@ export class PostgresOrderRepository {
     deliveryMode: DeliveryMode = 'HOME',
     courierChoices: readonly CourierChoice[] = [],
     onlyOfferIds: readonly string[] = [],
+    desks: readonly ChosenDesk[] = [],
   ): Promise<CheckoutQuote> {
     const policy = this.enabled(customerId);
     for (const offerId of onlyOfferIds) UuidSchema.parse(offerId);
@@ -821,6 +842,7 @@ export class PostgresOrderRepository {
           mode: DeliveryModeSchema.parse(deliveryMode),
           couriers: courierChoices,
           pricer: this.courierPricer,
+          desks,
         },
         onlyOfferIds,
       );
@@ -928,6 +950,13 @@ export class PostgresOrderRepository {
               : [],
           ),
           pricer: this.courierPricer,
+          // The offices picked at quote time (checked then), kept as quoted.
+          desks: quote.sellers.flatMap((seller) => {
+            const desk = seller.deliveryRate?.desk;
+            if (!desk) return [];
+            const { provider: _provider, ...rest } = desk;
+            return [{ sellerId: seller.sellerId, desk: rest }];
+          }),
         },
         quote.onlyOfferIds ?? [],
       );

@@ -4698,6 +4698,83 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const latestImport = await http().get(pricesPath).set(bearer(seller)).expect(200);
     assert.equal(latestImport.body.item.id, importId);
 
+    // Livraison simple (2026-12-22): the customer picks one of the shop's Yalidine offices.
+    {
+      const alger = idOf('ons2021-1601');
+      const list = await http()
+        .get(`/api/v1/delivery/desks?sellerId=${sellerId}&destinationId=${alger}`)
+        .expect(200);
+      assert.equal(list.body.connected, true);
+      assert.deepEqual(
+        list.body.items.map((d: { id: string }) => d.id),
+        ['160101'],
+      );
+      await http().get('/api/v1/delivery/desks?sellerId=x&destinationId=y').expect(422);
+      // The offer is suspended here in the journey: on sale again for this block only.
+      const before = await pool.query<{ status: string; available_quantity: number }>(
+        'SELECT status, available_quantity FROM offers.offers WHERE id = $1',
+        [offer.body.id],
+      );
+      await pool.query(
+        `UPDATE offers.offers SET status = 'APPROVED', available_quantity = 5 WHERE id = $1`,
+        [offer.body.id],
+      );
+      const basket = await http().get('/api/v1/cart').set(bearer(customer)).expect(200);
+      const put = await http()
+        .put(`/api/v1/cart/items/${offer.body.id}`)
+        .set(bearer(customer))
+        .send({ quantity: 1, expectedVersion: basket.body.version })
+        .expect(200);
+      const ask = (extra: object) =>
+        http()
+          .post('/api/v1/checkout/quotes')
+          .set(bearer(customer))
+          .send({
+            expectedCartVersion: put.body.version,
+            destinationId: alger,
+            deliveryContact: { recipientName: 'Amina B.', phone: '+213555000000' },
+            ...extra,
+          });
+      const office = { sellerId, deskId: '160101' };
+      const refused = async (extra: object) =>
+        assert.equal((await ask(extra).expect(409)).body.code, 'DELIVERY_UNAVAILABLE');
+      await refused({ deliveryMode: 'HOME', deskChoices: [office] });
+      await refused({ deliveryMode: 'STOP_DESK', deskChoices: [{ sellerId, deskId: '999' }] });
+      await refused({
+        deliveryMode: 'STOP_DESK',
+        deskChoices: [{ sellerId: '00000000-0000-4000-8000-000000000001', deskId: '160101' }],
+      });
+      await refused({ deliveryMode: 'STOP_DESK', deskChoices: [office, office] });
+      const plain = await ask({ deliveryMode: 'STOP_DESK' }).expect(201);
+      assert.equal(plain.body.sellers[0].deliveryRate.desk, undefined);
+      const picked = await ask({ deliveryMode: 'STOP_DESK', deskChoices: [office] }).expect(201);
+      const chosen = {
+        id: '160101',
+        name: 'Agence Bab Ezzouar',
+        address: 'Cité 5 juillet',
+        communeName: 'Bab Ezzouar',
+        provider: 'yalidine',
+      };
+      assert.deepEqual(picked.body.sellers[0].deliveryRate.desk, chosen);
+      const placed = await http()
+        .post(`/api/v1/checkout/quotes/${picked.body.id}/place`)
+        .set(bearer(customer))
+        .set('Idempotency-Key', picked.body.id)
+        .send({})
+        .expect(200);
+      const part = placed.body.sellerOrders[0];
+      assert.deepEqual(part.snapshot.deliveryRate.desk, chosen);
+      await http()
+        .post(`/api/v1/orders/seller-orders/${part.id}/cancel`)
+        .set(bearer(customer))
+        .send({ expectedVersion: part.version })
+        .expect(200);
+      await pool.query(
+        'UPDATE offers.offers SET status = $2, available_quantity = $3 WHERE id = $1',
+        [offer.body.id, before.rows[0]?.status, before.rows[0]?.available_quantity],
+      );
+    }
+
     // A reported listing removed by staff leaves the public catalogue.
     await http()
       .post(`/api/v1/catalog/products/${productSlug}/reports`)

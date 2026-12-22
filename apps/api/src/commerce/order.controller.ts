@@ -17,6 +17,7 @@ import {
   ProcessSellerOrderInputSchema,
   ShopConfirmationInputSchema,
   UuidSchema,
+  type DeskChoice,
 } from '@atlas/contracts';
 import {
   Body,
@@ -39,6 +40,7 @@ import {
 import type { CorrelatedRequest } from '../http-types.js';
 import { SharedDatabasePool } from '../shared-database-pool.js';
 import { rememberAddress } from './customer-addresses.js';
+import { SHOP_DESKS, type ShopDeskService } from '../couriers/shop-desks.js';
 import { RateLimited } from '../rate-limit/index.js';
 import {
   LOCAL_CHECKOUT_POLICY,
@@ -89,7 +91,22 @@ export class CheckoutController {
     @Optional()
     @Inject(SharedDatabasePool)
     private readonly database: SharedDatabasePool | null = null,
+    @Optional()
+    @Inject(SHOP_DESKS)
+    private readonly desks: ShopDeskService | null = null,
   ) {}
+  /** The offices the customer picked, each checked against the shop's courier now. */
+  private async chosenDesks(destinationId: string, choices: readonly DeskChoice[]) {
+    const desks = [];
+    for (const choice of choices) {
+      const desk = this.desks
+        ? await this.desks.find(choice.sellerId, destinationId, choice.deskId)
+        : null;
+      if (!desk) throw new SafeApplicationError('DELIVERY_UNAVAILABLE');
+      desks.push({ sellerId: choice.sellerId, desk });
+    }
+    return desks;
+  }
   @Post()
   @RequirePermission('order.create')
   @RateLimited('authenticated', 'commerce.quote.create')
@@ -109,6 +126,7 @@ export class CheckoutController {
           input.data.deliveryMode ?? 'HOME',
           input.data.courierChoices ?? [],
           input.data.onlyOfferIds ?? [],
+          await this.chosenDesks(input.data.destinationId, input.data.deskChoices ?? []),
         ),
       ),
     );
