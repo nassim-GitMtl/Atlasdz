@@ -30,6 +30,7 @@ import {
   type ProcessSellerOrderInput,
   type SellerRejectionReason,
   type SetSellerDeliveryRateInput,
+  type SetAllWilayaRatesInput,
   CUSTOMER_CONFIRMATION_HOURS,
   FreeShippingSchema,
   type FreeShipping,
@@ -792,6 +793,14 @@ export class PostgresOrderRepository {
       correlationId,
       actorType,
     );
+  }
+  setAllWilayaRates(
+    sellerId: string,
+    actorId: string,
+    input: SetAllWilayaRatesInput,
+    correlationId: string,
+  ) {
+    return this.delivery.setAllWilayaRates(sellerId, actorId, input, correlationId);
   }
   applySellerRatePlan(
     sellerId: string,

@@ -4775,6 +4775,73 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       );
     }
 
+    // « Même prix partout »: both fees for every wilaya; a wilaya switched off stays off.
+    {
+      type Rate = {
+        id: string;
+        version: number;
+        enabled: boolean;
+        shippingFeeMinor: number;
+        codCollector: string;
+        stopDeskFeeMinor?: number | null;
+        destination: { id: string; kind?: string; code: string };
+      };
+      const rates = async (): Promise<Rate[]> =>
+        (await http().get('/api/v1/seller/delivery').set(bearer(seller)).expect(200)).body.items;
+      const wilayaRates = async () =>
+        (await rates()).filter((r) => r.destination.kind === 'WILAYA');
+      const off = (await wilayaRates())[0];
+      assert.ok(off);
+      await http()
+        .post(`/api/v1/seller/delivery/${off.destination.id}`)
+        .set(bearer(seller))
+        .send({
+          expectedVersion: off.version,
+          enabled: false,
+          shippingFeeMinor: off.shippingFeeMinor,
+          codCollector: off.codCollector,
+        })
+        .expect(200);
+      const communesBefore = (await rates()).filter((r) => r.destination.kind !== 'WILAYA');
+      await http()
+        .post('/api/v1/seller/delivery/all')
+        .set(bearer(customer))
+        .send({ homeFeeMinor: 60000, deskFeeMinor: 40000 })
+        .expect(403);
+      await http()
+        .post('/api/v1/seller/delivery/all')
+        .set(bearer(seller))
+        .send({ homeFeeMinor: -1, deskFeeMinor: 40000 })
+        .expect(422);
+      await http()
+        .post('/api/v1/seller/delivery/all')
+        .set(bearer(seller))
+        .send({ homeFeeMinor: 60000, deskFeeMinor: 40000 })
+        .expect(200);
+      const wilayaCount = new Set(
+        importDestinations.body.items
+          .map((d: { wilaya?: { id: string } }) => d.wilaya?.id)
+          .filter(Boolean),
+      ).size;
+      const all = await wilayaRates();
+      assert.equal(all.length, wilayaCount);
+      assert.ok(all.every((r) => r.shippingFeeMinor === 60000 && r.stopDeskFeeMinor === 40000));
+      assert.equal(all.find((r) => r.id === off.id)?.enabled, false, 'switched off stays off');
+      assert.deepEqual(
+        (await rates())
+          .filter((r) => r.destination.kind !== 'WILAYA')
+          .map((r) => [r.id, r.version]),
+        communesBefore.map((r) => [r.id, r.version]),
+        'commune prices untouched',
+      );
+      await http()
+        .post('/api/v1/seller/delivery/all')
+        .set(bearer(seller))
+        .send({ homeFeeMinor: 60000, deskFeeMinor: null })
+        .expect(200);
+      assert.ok((await wilayaRates()).every((r) => r.stopDeskFeeMinor === undefined));
+    }
+
     // A reported listing removed by staff leaves the public catalogue.
     await http()
       .post(`/api/v1/catalog/products/${productSlug}/reports`)

@@ -47,6 +47,7 @@ export type OrderRepositoryPort = Pick<
   | 'deliveryCoverage'
   | 'listSellerRates'
   | 'setSellerRate'
+  | 'setAllWilayaRates'
   | 'applySellerRatePlan'
 >;
 @Injectable()

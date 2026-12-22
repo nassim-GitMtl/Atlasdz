@@ -5,6 +5,8 @@ import {
   EventEnvelopeSchema,
   SellerDeliveryRateSchema,
   SetSellerDeliveryRateInputSchema,
+  SetAllWilayaRatesInputSchema,
+  type SetAllWilayaRatesInput,
   UuidSchema,
   type DeliveryDays,
   type DeliveryDestination,
@@ -387,6 +389,49 @@ export class PostgresDeliveryRepository {
     enabled(this.environment);
     sellerIds?.forEach((id) => UuidSchema.parse(id));
     return readDeliveryCoverage(this.pool, sellerIds);
+  }
+  /**
+   * « Même prix partout » (livraison simple, 2026-12-22): both fees for every wilaya, written
+   * as the shop's own per-wilaya changes (checked and audited one by one). A wilaya switched off
+   * stays off and keeps its cash collector; a new one is switched on with the shop collecting.
+   * Commune prices are not touched. Unchanged wilayas are skipped, so a retry finishes the rest.
+   */
+  async setAllWilayaRates(
+    sellerId: string,
+    actorId: string,
+    raw: SetAllWilayaRatesInput,
+    correlationId: string,
+  ) {
+    enabled(this.environment);
+    UuidSchema.parse(sellerId);
+    const input = SetAllWilayaRatesInputSchema.parse(raw);
+    const wilayas = (await readReferenceDeliveryTargets(this.pool)).filter(
+      (d) => d.kind === 'WILAYA',
+    );
+    const current = await readSellerDeliveryRates(this.pool, sellerId);
+    for (const wilaya of wilayas) {
+      const previous = current.find((r) => r.destination.id === wilaya.id);
+      if (
+        previous &&
+        previous.shippingFeeMinor === input.homeFeeMinor &&
+        (previous.stopDeskFeeMinor ?? null) === input.deskFeeMinor
+      )
+        continue;
+      await this.setSellerRate(
+        sellerId,
+        actorId,
+        wilaya.id,
+        {
+          expectedVersion: previous?.version ?? 0,
+          enabled: previous?.enabled ?? true,
+          shippingFeeMinor: input.homeFeeMinor,
+          codCollector: previous?.codCollector ?? 'SELLER',
+          stopDeskFeeMinor: input.deskFeeMinor,
+        },
+        correlationId,
+      );
+    }
+    return readSellerDeliveryRates(this.pool, sellerId);
   }
   async setSellerRate(
     sellerId: string,

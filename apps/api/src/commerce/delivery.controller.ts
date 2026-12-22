@@ -6,6 +6,7 @@ import {
   SafeApplicationError,
   SellerDeliveryRateSchema,
   SetSellerDeliveryRateInputSchema,
+  SetAllWilayaRatesInputSchema,
   UuidSchema,
   FreeShippingSchema,
   CarrierChoiceSchema,
@@ -168,6 +169,26 @@ export class SellerDeliveryController {
         req.correlationId,
       ),
     );
+  }
+  /** « Même prix partout »: both fees for every wilaya (before :destinationId, which matches). */
+  @Post('all')
+  @HttpCode(200)
+  @RequirePermission('delivery.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_delivery.write')
+  async setAll(@Req() req: Request, @Body() body: unknown) {
+    const actor = seller(req);
+    const input = SetAllWilayaRatesInputSchema.safeParse(body);
+    if (!input.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () => ({
+      items: SellerDeliveryRateSchema.array().parse(
+        await this.orders.setAllWilayaRates(
+          actor.sellerId,
+          actor.actorId,
+          input.data,
+          req.correlationId,
+        ),
+      ),
+    }));
   }
   @Post(':destinationId')
   @HttpCode(200)
