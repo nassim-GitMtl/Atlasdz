@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
-import { Button, Card, Field, Notice, Screen, text } from '@/components/ui';
+import { Button, Card, Field, Notice, SaveBar, Screen, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { photoBytes, pickPhoto } from '@/lib/photo';
@@ -57,7 +57,19 @@ export default function NewHelpScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={say('Envoyer', 'إرسال', 'Send')}
+            busy={busy}
+            disabled={missing !== null}
+            why={missing}
+            onPress={() => void send()}
+          />
+        </SaveBar>
+      }
+    >
       <Card>
         <Text style={text.heading}>{say('Sujet', 'الموضوع', 'Topic')}</Text>
         <View style={styles.wrap}>
@@ -108,13 +120,6 @@ export default function NewHelpScreen() {
         }
       />
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
-      <Button
-        label={say('Envoyer', 'إرسال', 'Send')}
-        busy={busy}
-        disabled={missing !== null}
-        why={missing}
-        onPress={() => void send()}
-      />
     </Screen>
   );
 }

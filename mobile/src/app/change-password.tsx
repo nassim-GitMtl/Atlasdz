@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text } from '@/components/text';
-import { Button, Field, Notice, Screen, text } from '@/components/ui';
+import { Button, Field, Notice, SaveBar, Screen, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -50,7 +50,37 @@ export default function ChangePasswordScreen() {
       </Screen>
     );
   return (
-    <Screen>
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={t.changePassword.submit}
+            busy={busy}
+            disabled={!current || next.length < 6 || !confirm}
+            why={
+              !current
+                ? words(
+                    'Saisissez votre mot de passe actuel.',
+                    'أدخل كلمة المرور الحالية.',
+                    'Enter your current password.',
+                  )
+                : next.length < 6
+                  ? words(
+                      'Le nouveau mot de passe : 6 caractères au moins.',
+                      'كلمة المرور الجديدة: 6 أحرف على الأقل.',
+                      'New password: at least 6 characters.',
+                    )
+                  : words(
+                      'Confirmez le nouveau mot de passe.',
+                      'أكّد كلمة المرور الجديدة.',
+                      'Confirm the new password.',
+                    )
+            }
+            onPress={() => void change()}
+          />
+        </SaveBar>
+      }
+    >
       <Text style={text.body}>{t.changePassword.intro}</Text>
       <Field
         label={t.changePassword.current}
@@ -81,31 +111,6 @@ export default function ChangePasswordScreen() {
         maxLength={128}
       />
       {failure ? <Notice tone="error">{failure}</Notice> : null}
-      <Button
-        label={t.changePassword.submit}
-        busy={busy}
-        disabled={!current || next.length < 6 || !confirm}
-        why={
-          !current
-            ? words(
-                'Saisissez votre mot de passe actuel.',
-                'أدخل كلمة المرور الحالية.',
-                'Enter your current password.',
-              )
-            : next.length < 6
-              ? words(
-                  'Le nouveau mot de passe : 6 caractères au moins.',
-                  'كلمة المرور الجديدة: 6 أحرف على الأقل.',
-                  'New password: at least 6 characters.',
-                )
-              : words(
-                  'Confirmez le nouveau mot de passe.',
-                  'أكّد كلمة المرور الجديدة.',
-                  'Confirm the new password.',
-                )
-        }
-        onPress={() => void change()}
-      />
     </Screen>
   );
 }

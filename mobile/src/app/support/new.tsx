@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text } from '@/components/text';
 
-import { Button, Field, Notice, Screen, Segmented, text } from '@/components/ui';
+import { Button, Field, Notice, SaveBar, Screen, Segmented, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -39,7 +39,18 @@ export default function NewSupportScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <SaveBar>
+          <Button
+            label={t.support.send}
+            busy={busy}
+            disabled={body.trim().length < 5}
+            onPress={() => void send()}
+          />
+        </SaveBar>
+      }
+    >
       <Text style={text.body}>{t.support.intro}</Text>
       <Text style={text.heading}>{t.support.category}</Text>
       <Segmented<Category>
@@ -61,12 +72,6 @@ export default function NewSupportScreen() {
         style={{ minHeight: 140, textAlignVertical: 'top', paddingTop: 12 }}
       />
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
-      <Button
-        label={t.support.send}
-        busy={busy}
-        disabled={body.trim().length < 5}
-        onPress={() => void send()}
-      />
     </Screen>
   );
 }

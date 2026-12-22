@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
-import { Badge, Button, Card, Empty, LoadState, Screen, text } from '@/components/ui';
+import { Badge, Button, Card, Empty, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -27,13 +27,13 @@ export default function HelpScreen() {
   );
   return (
     <Screen refreshing={list.loading && !!list.data} onRefresh={() => void reload()}>
-      <Text style={text.muted}>
-        {say(
+      <ScreenHeader
+        subtitle={say(
           'Une question, un problème ? Écrivez à l’équipe Atlas : elle vous répond ici et par email.',
           'سؤال أو مشكلة؟ راسل فريق أطلس: يردّ عليك هنا وبالبريد الإلكتروني.',
           'A question or a problem? Write to the Atlas team: it answers here and by email.',
         )}
-      </Text>
+      />
       <Button
         label={`+ ${say('Nouvelle demande', 'طلب جديد', 'New request')}`}
         onPress={() => router.push('/seller/help/new')}
