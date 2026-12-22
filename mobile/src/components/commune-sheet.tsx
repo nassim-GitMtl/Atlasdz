@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,10 +10,16 @@ import { api } from '@/lib/api';
 import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/library';
+import { readJson, writeJson } from '@/lib/local-store';
 import { say } from '@/lib/notification-copy';
 import { colors } from '@/lib/theme';
 import type { DeliveryDestination } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+
+/** Times the sheet opened by itself (at most twice: « Plus tard » once). */
+const ASKED = 'atlas.communeAsked';
+/** Once per app launch. */
+let shownThisLaunch = false;
 
 /** The register's communes grouped by wilaya, sorted for the pickers. */
 export function usePlaces() {
@@ -40,7 +46,8 @@ export function usePlaces() {
 }
 
 /**
- * Opens on request from the location control. Saved on the phone and the account.
+ * The commune asked once at first opening (owner, 2026-12-19) when neither the phone nor the
+ * account has one; `forced` opens it from « Livrer à ». Saved on the phone and the account.
  */
 export function CommuneSheet({
   forced = false,
@@ -52,6 +59,7 @@ export function CommuneSheet({
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
   const library = useLibrary();
+  const [auto, setAuto] = useState(false);
   // null = not touched yet: the pickers show the commune already chosen (owner, 2026-12-19).
   const [picked, setPicked] = useState<{ wilaya: Place | null; commune: Place | null } | null>(
     null,
@@ -71,6 +79,17 @@ export function CommuneSheet({
   const setWilaya = (next: Place | null) => setPicked({ wilaya: next, commune: null });
   const setCommune = (next: Place | null) => setPicked({ wilaya, commune: next });
 
+  const needed = library.deliveryKnown && library.delivery === null;
+  useEffect(() => {
+    if (!needed || shownThisLaunch) return;
+    shownThisLaunch = true;
+    void readJson<number>(ASKED, 0).then((asked) => {
+      if (asked >= 2) return;
+      void writeJson(ASKED, asked + 1);
+      setAuto(true);
+    });
+  }, [needed]);
+
   const communes = useMemo(
     () =>
       items
@@ -80,6 +99,7 @@ export function CommuneSheet({
     [items, wilaya, locale],
   );
   const close = () => {
+    setAuto(false);
     setPicked(null);
     onClose?.();
   };
@@ -90,11 +110,12 @@ export function CommuneSheet({
       wilayaId: wilaya?.id ?? null,
       mode: library.delivery?.mode ?? 'HOME',
     });
+    void writeJson(ASKED, 2);
     close();
   };
 
   return (
-    <Modal visible={forced} transparent animationType="slide" onRequestClose={close}>
+    <Modal visible={forced || auto} transparent animationType="slide" onRequestClose={close}>
       <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="close">
         <Pressable
           style={[styles.sheet, { paddingBottom: 18 + insets.bottom }]}
