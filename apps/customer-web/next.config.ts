@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  // A photo in « Contactez-nous » (5 MB at most) goes through a server action.
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
   // Same headers as the VPS proxy (Caddy), so hosts without it (e.g. Vercel) send them too.
   // The page Content Security Policy, with its per-request nonce, comes from proxy.ts.
   // Links that open the app (2026-12-20): the files Android and iPhone look for.

@@ -553,6 +553,9 @@ export function SiteChrome({
           <nav className="footer-links" aria-label={nav.services}>
             <strong>{lang(locale, 'Besoin d’aide ?', 'تحتاج مساعدة؟', 'Need help?')}</strong>
             <Link href={localizedHref('/support', locale)}>{nav.help}</Link>
+            <Link href={localizedHref('/contact', locale)}>
+              {lang(locale, 'Contactez-nous', 'اتصل بنا', 'Contact us')}
+            </Link>
             <Link href={localizedHref('/orders', locale)}>
               {lang(locale, 'Suivre une commande', 'تتبع طلبًا', 'Track an order')}
             </Link>

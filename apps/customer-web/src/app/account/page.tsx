@@ -83,6 +83,15 @@ export default async function Account({
                 'Open a request about an order, follow your cases',
               ],
               [
+                '/contact',
+                'Contactez-nous',
+                'اتصل بنا',
+                'Contact us',
+                'Écrire à l’équipe Atlas DZ',
+                'راسل فريق أطلس',
+                'Write to the Atlas DZ team',
+              ],
+              [
                 '/messages',
                 'Messages',
                 'الرسائل',

@@ -5617,3 +5617,109 @@ a.auth-hint {
   font-size: 14px;
   line-height: 1.45;
 }
+
+/* « Contactez-nous » (owner, 2026-12-22). */
+.contact-page {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+.contact-intro,
+.contact-note {
+  margin: 0;
+  color: var(--muted);
+}
+.contact-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.contact-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.contact-form,
+.contact-form label {
+  display: grid;
+  gap: 8px;
+}
+.contact-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.contact-topics legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.contact-topic input {
+  position: absolute;
+  opacity: 0;
+}
+.contact-topic span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.contact-topic input:checked + span {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+.contact-topic input:focus-visible + span {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.contact-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contact-row {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.contact-row span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.contact-row.is-unread {
+  border-color: var(--blue);
+}
+.contact-badge {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff !important;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.contact-photo input {
+  max-width: 140px;
+}
+
+.chat__photo {
+  display: block;
+  max-width: 220px;
+  border-radius: 10px;
+}

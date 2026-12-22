@@ -22,7 +22,7 @@ export interface AuthActionState {
   readonly done?: boolean;
 }
 
-const SAFE_NEXT = /^\/(?:cart|checkout|orders|support|notifications)(?:\/[A-Za-z0-9-]*)*$/;
+const SAFE_NEXT = /^\/(?:cart|checkout|orders|support|notifications|contact)(?:\/[A-Za-z0-9-]*)*$/;
 
 function fields(form: FormData) {
   const email = String(form.get('email') ?? '').trim();

@@ -104,6 +104,10 @@ export async function createApiApplication(
     // Staff adding a product's photo from Admin (owner, 2026-12-11).
     '/api/v1/admin/products/:productId/image',
     '/api/v1/admin/products/:productId/gallery',
+    // A photo in « Aide Atlas » / « Contactez-nous » (owner, 2026-12-22).
+    '/api/v1/seller/team-tickets/:ticketId/photo',
+    '/api/v1/admin/team-tickets/:ticketId/photo',
+    '/api/v1/contact/:ticketId/photo',
   ]) {
     app.use(
       path,

@@ -60,7 +60,11 @@ export async function createTicketAction(
   } catch {
     return { error: 'unavailable' };
   }
-  if (photo) await sendTeamTicketPhoto(token, id, await photo.arrayBuffer(), photo.type, staff);
+  // The request exists: a photo that fails does not turn into an error page.
+  if (photo)
+    await sendTeamTicketPhoto(token, id, await photo.arrayBuffer(), photo.type, staff).catch(
+      () => undefined,
+    );
   revalidatePath(pathFor(staff));
   redirect(href(pathFor(staff, id), localeFrom(String(form.get('lang') ?? ''))));
 }
