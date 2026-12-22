@@ -20,7 +20,7 @@ export class SharedDatabasePool implements OnModuleDestroy {
       ssl: config.databaseSsl
         ? { rejectUnauthorized: true, ...(config.databaseCa ? { ca: config.databaseCa } : {}) }
         : false,
-      max: 16,
+      max: config.databasePoolMax,
       // Room for a TLS handshake to a hosted database; the VPS database is local.
       connectionTimeoutMillis: 3_000,
       query_timeout: 5_000,

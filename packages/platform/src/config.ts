@@ -53,6 +53,9 @@ const environmentSchema = z
     MAIL_FROM: z.string().min(3).max(200).optional(),
     // Optional PEM certificate(s) trusted for the database TLS connection (a managed database
     // whose CA is not in Node's store, e.g. Supabase); the system store is used otherwise.
+    // Connections the API may hold. A pooler in session mode caps them (Supabase: 15 per
+    // user), and a request that cannot get one fails; keep this below that cap.
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(16),
     DATABASE_CA: z
       .string()
       .max(20_000)
@@ -81,6 +84,7 @@ const environmentSchema = z
     smtpUrl: value.SMTP_URL ?? null,
     mailFrom: value.MAIL_FROM ?? 'Atlas DZ <no-reply@localhost>',
     databaseCa: value.DATABASE_CA ?? null,
+    databasePoolMax: value.DATABASE_POOL_MAX,
   }));
 
 export type RuntimeConfig = z.infer<typeof environmentSchema>;
@@ -109,6 +113,7 @@ export function loadRuntimeConfig(source: NodeJS.ProcessEnv): RuntimeConfig {
     SMTP_URL: source['SMTP_URL'],
     MAIL_FROM: source['MAIL_FROM'],
     DATABASE_CA: source['DATABASE_CA'],
+    DATABASE_POOL_MAX: source['DATABASE_POOL_MAX'],
   };
   const result = environmentSchema.safeParse(knownSource);
 

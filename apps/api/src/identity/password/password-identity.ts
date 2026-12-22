@@ -1,6 +1,7 @@
 import {
   ONBOARDING_SHOP_DESCRIPTION_MIN,
   phoneAccountEmail,
+  SafeApplicationError,
   type SellerLegal,
   type SellerSocials,
 } from '@atlas/contracts';
@@ -1217,7 +1218,9 @@ export class PasswordIdentityRepository {
         };
         return { ok: true, claims };
       } catch {
-        return rejected;
+        // The database could not be asked (e.g. no free connection): the session may well be
+        // valid, so this is not « signed out » — the app keeps the session and can retry.
+        throw new SafeApplicationError('SERVICE_UNAVAILABLE');
       }
     },
   };

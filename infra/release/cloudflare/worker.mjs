@@ -22,7 +22,13 @@ export class AtlasService extends DurableObject {
         // basic: 1/4 vCPU, 1 GiB (Vercel ran the API in 1 GiB). Raise in wrangler vars if needed.
         instance: this.env.CONTAINER_INSTANCE || 'basic',
         enableInternet: true,
-        env: { ...env, NODE_ENV: 'production', HOSTNAME: '0.0.0.0', PORT: '3000' },
+        env: {
+          ...env,
+          ...(this.env.DATABASE_POOL_MAX ? { DATABASE_POOL_MAX: this.env.DATABASE_POOL_MAX } : {}),
+          NODE_ENV: 'production',
+          HOSTNAME: '0.0.0.0',
+          PORT: '3000',
+        },
       });
       this.ready = undefined;
       container

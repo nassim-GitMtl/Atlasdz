@@ -5,7 +5,9 @@
   "workers_dev": true,
   "preview_urls": false,
   "routes": [{ "pattern": "api.atlasdz.shop", "custom_domain": true }],
-  "vars": { "CONTAINER_INSTANCE": "basic" },
+  // Supabase's session pooler allows 15 connections for atlas_app; 10 here + 2 for the health
+  // check leaves room (2026-12-22: 16 caused random « signed out » on the shop app).
+  "vars": { "CONTAINER_INSTANCE": "basic", "DATABASE_POOL_MAX": "10" },
   "version_metadata": { "binding": "VERSION" },
   "containers": [
     {
