@@ -71,6 +71,16 @@ export function SellerSummary({
                     `Delivered to your door by ${snapshot.courier.name}.`,
                   )}
             </p>
+          ) : snapshot.deliveryRate.desk ? (
+            // The office the customer picked (livraison simple, 2026-12-22).
+            <p className="stop-desk-mode">
+              {lang(
+                locale,
+                `À retirer au bureau : ${snapshot.deliveryRate.desk.name}${snapshot.deliveryRate.desk.address ? `, ${snapshot.deliveryRate.desk.address}` : ''}.`,
+                `الاستلام من المكتب: ${snapshot.deliveryRate.desk.name}${snapshot.deliveryRate.desk.address ? `، ${snapshot.deliveryRate.desk.address}` : ''}.`,
+                `To collect at the office: ${snapshot.deliveryRate.desk.name}${snapshot.deliveryRate.desk.address ? `, ${snapshot.deliveryRate.desk.address}` : ''}.`,
+              )}
+            </p>
           ) : (
             snapshot.deliveryRate.mode === 'STOP_DESK' && (
               <p className="stop-desk-mode">

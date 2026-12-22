@@ -1,17 +1,18 @@
 import { UuidSchema } from '@atlas/contracts';
 import { NextResponse, type NextRequest } from 'next/server';
-import { getCourierDesks } from '@/lib/catalog-api';
+import { getShopDesks } from '@/lib/catalog-api';
 
-/** A courier's offices near the customer's commune (checkout). */
+/** The shop's Yalidine offices for the customer's commune (livraison simple, no account). */
 export async function GET(request: NextRequest) {
-  const accountId = UuidSchema.safeParse(request.nextUrl.searchParams.get('accountId'));
+  const sellerId = UuidSchema.safeParse(request.nextUrl.searchParams.get('sellerId'));
   const destinationId = UuidSchema.safeParse(request.nextUrl.searchParams.get('destinationId'));
-  if (!accountId.success || !destinationId.success)
+  if (!sellerId.success || !destinationId.success)
     return NextResponse.json({ error: 'invalid' }, { status: 400 });
   try {
-    const items = await getCourierDesks(accountId.data, destinationId.data);
-    return NextResponse.json({ items }, { headers: { 'cache-control': 'no-store' } });
+    return NextResponse.json(await getShopDesks(sellerId.data, destinationId.data), {
+      headers: { 'cache-control': 'no-store' },
+    });
   } catch {
-    return NextResponse.json({ error: 'unavailable' }, { status: 503 });
+    return NextResponse.json({ connected: false, scope: 'NONE', items: [] });
   }
 }

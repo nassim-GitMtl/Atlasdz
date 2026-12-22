@@ -5606,3 +5606,14 @@ a.auth-hint {
 .shop-panel__go {
   flex: none;
 }
+/* Livraison simple (2026-12-22): the customer picks the shop's office. */
+.shop-desks__notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #f3d28a;
+  border-radius: 12px;
+  background: #fff5df;
+  color: #6b4500;
+  font-size: 14px;
+  line-height: 1.45;
+}

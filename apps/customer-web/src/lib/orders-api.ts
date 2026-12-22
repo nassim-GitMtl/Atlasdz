@@ -1,5 +1,6 @@
 import {
   type CourierChoice,
+  type DeskChoice,
   CheckoutQuoteSchema,
   CustomerOrderSchema,
   SellerOrderSchema,
@@ -121,6 +122,7 @@ export const createQuote = (
   deliveryMode: 'HOME' | 'STOP_DESK' = 'HOME',
   courierChoices: readonly CourierChoice[] = [],
   onlyOfferIds: readonly string[] = [],
+  deskChoices: readonly DeskChoice[] = [],
 ) =>
   request('/api/v1/checkout/quotes', CheckoutQuoteSchema, token, {
     expectedCartVersion,
@@ -131,6 +133,7 @@ export const createQuote = (
     ...(deliveryMode === 'STOP_DESK' ? { deliveryMode } : {}),
     ...(courierChoices.length > 0 ? { courierChoices } : {}),
     ...(onlyOfferIds.length > 0 ? { onlyOfferIds } : {}),
+    ...(deliveryMode === 'STOP_DESK' && deskChoices.length > 0 ? { deskChoices } : {}),
   });
 export const getQuote = (token: string, id: string) =>
   request(`/api/v1/checkout/quotes/${encodeURIComponent(id)}`, CheckoutQuoteSchema, token);

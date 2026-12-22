@@ -1,7 +1,8 @@
 'use client';
 import type { ParcelChoice } from './courier-picker';
 import { useActionState, useEffect, useState } from 'react';
-import type { DeliveryContact, DeliveryDestination } from '@atlas/contracts';
+import type { DeliveryContact, DeliveryDestination, ShopDesks } from '@atlas/contracts';
+import { noDeskText, ShopDeskList } from './shop-desks';
 import {
   cancelAction,
   placeAction,
@@ -188,8 +189,15 @@ export function OrderForm({
     Array.isArray(fees) &&
     sellers.length > 0 &&
     sellers.every((seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor === 'number');
+  // The shop's own Yalidine offices (livraison simple, 2026-12-22), read per shop and commune.
+  const [deskRead, setDeskRead] = useState<Readonly<Record<string, ShopDesks>>>({});
+  // A shop on Yalidine without any office in the wilaya: home delivery only.
+  const noDesk = sellers.some((seller) => {
+    const desks = deskRead[`${seller.id}:${destinationId}`];
+    return desks?.connected === true && desks.scope === 'NONE';
+  });
   const chosenMode =
-    stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
+    stopDeskOffered && !noDesk && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
   // Each shop's parcel: its own delivery (home or office mode above) or an Atlas DZ courier.
   // Clients only pick home or office (owner, 2026-12-12); no Atlas DZ courier per parcel.
   const parcels: Readonly<Record<string, ParcelChoice>> = {};
@@ -405,14 +413,43 @@ export function OrderForm({
                   name="deliveryMode"
                   value="STOP_DESK"
                   checked={chosenMode === 'STOP_DESK'}
+                  disabled={noDesk}
                   onChange={() => setMode('STOP_DESK')}
                 />
                 <span className="mode-card__name">{c.stopDesk}</span>
-                <bdi className="mode-card__price">{priceOrFree(modeTotal('STOP_DESK'))}</bdi>
-                <small className="mode-card__hint">{c.stopDeskHint}</small>
+                {noDesk ? (
+                  <small className="mode-card__hint">{noDeskText(locale)}</small>
+                ) : (
+                  <>
+                    <bdi className="mode-card__price">{priceOrFree(modeTotal('STOP_DESK'))}</bdi>
+                    {sellers.some(
+                      (seller) => !deskRead[`${seller.id}:${destinationId}`]?.connected,
+                    ) && <small className="mode-card__hint">{c.stopDeskHint}</small>}
+                  </>
+                )}
               </label>
             </fieldset>
           )}
+          {stopDeskOffered &&
+            destinationId &&
+            sellers.map((seller) => {
+              const place = destinations.find((d) => d.id === destinationId);
+              return (
+                <ShopDeskList
+                  key={`${seller.id}:${destinationId}`}
+                  sellerId={seller.id}
+                  title={sellers.length > 1 ? seller.name : null}
+                  destinationId={destinationId}
+                  commune={place?.name[contentLocale(locale)] ?? ''}
+                  wilaya={place?.wilaya?.name[contentLocale(locale)] ?? ''}
+                  locale={locale}
+                  hidden={chosenMode !== 'STOP_DESK'}
+                  onLoaded={(found) =>
+                    setDeskRead((all) => ({ ...all, [`${seller.id}:${destinationId}`]: found }))
+                  }
+                />
+              );
+            })}
           {/* Home delivery alone, still shown (owner, 2026-12-19). */}
           {!stopDeskOffered && Array.isArray(fees) && fees.length > 0 && !homeBlocked && (
             <fieldset className="delivery-mode">

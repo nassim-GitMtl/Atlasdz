@@ -3,6 +3,7 @@ import {
   SponsoredClickSchema,
   SponsoredListSchema,
   DeliveryFeesSchema,
+  ShopDesksSchema,
   DeliveryOptionsSchema,
   CourierDeskListSchema,
   CatalogProductListSchema,
@@ -315,6 +316,12 @@ export async function getDeliveryFees(destinationId: string, sellerIds: readonly
       'delivery fees',
     )
   ).items;
+}
+
+/** The shop's Yalidine offices for one commune (livraison simple, 2026-12-22). */
+export async function getShopDesks(sellerId: string, destinationId: string) {
+  const params = new URLSearchParams({ sellerId, destinationId });
+  return requestJson(`/api/v1/delivery/desks?${params.toString()}`, ShopDesksSchema, 'shop desks');
 }
 
 /** Atlas DZ's couriers that reach the commune, per shop (price includes the Atlas DZ fee). */

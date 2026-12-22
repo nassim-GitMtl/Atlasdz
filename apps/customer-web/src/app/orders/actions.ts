@@ -3,7 +3,9 @@ import {
   CloseSellerOrderInputSchema,
   CreateCheckoutQuoteInputSchema,
   CourierChoiceSchema,
+  DeskChoiceSchema,
   type CourierChoice,
+  type DeskChoice,
   UuidSchema,
   WriteReviewInputSchema,
 } from '@atlas/contracts';
@@ -117,6 +119,14 @@ export async function quoteAction(
     if (!choice.success) return { error: 'invalid' };
     couriers.push(choice.data);
   }
+  // The office picked per shop (livraison simple): fields desk-<sellerId>, checked by the API.
+  const desks: DeskChoice[] = [];
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith('desk-') || value === '') continue;
+    const choice = DeskChoiceSchema.safeParse({ sellerId: key.slice(5), deskId: String(value) });
+    if (!choice.success) return { error: 'invalid' };
+    desks.push(choice.data);
+  }
   // « Acheter »: only this cart item is ordered.
   const only = UuidSchema.safeParse(form.get('only'));
   if (form.get('only') && !only.success) return { error: 'invalid' };
@@ -151,6 +161,7 @@ export async function quoteAction(
         form.get('deliveryMode') === 'STOP_DESK' ? 'STOP_DESK' : 'HOME',
         couriers,
         only.success ? [only.data] : [],
+        desks,
       )
     ).id;
   } catch (error) {
