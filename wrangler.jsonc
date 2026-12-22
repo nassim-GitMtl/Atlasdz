@@ -1,18 +1,17 @@
 {
-  "name": "atlas-dz-shop",
-  "main": "worker.mjs",
+  "name": "atlasdz",
+  "main": "./infra/release/cloudflare/worker.mjs",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "atlasdz.shop", "custom_domain": true }],
   "containers": [
     {
       "class_name": "AtlasService",
       "scheduling_policy": "durable_object",
       "images": {
         "base": {
-          "dockerfile": "../Dockerfile",
-          "build_context": "../../..",
+          "dockerfile": "./infra/release/Dockerfile",
+          "build_context": ".",
           "build_vars": {
             "RELEASE_TARGET": "cloud-shop",
           },

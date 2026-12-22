@@ -1,7 +1,7 @@
 # Atlas Cloudflare deployment
 
 Use Wrangler 4.176.2 with Docker running and Workers Paid enabled. Run from the
-repository root. Each configuration builds a separate Linux image from the shared
+repository root. The existing atlasdz Worker uses wrangler.jsonc at the repository root for the shop. Add the atlasdz.shop custom domain after staging checks. Seller and API use seller.jsonc and api.jsonc in this directory. Each configuration builds a separate Linux image from the shared
 release Dockerfile. Run this check for api, shop and seller before deploying.
 
 ```sh
