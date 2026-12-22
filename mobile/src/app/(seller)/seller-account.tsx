@@ -1,249 +1,248 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ComponentProps } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { HolidayCard } from '@/components/holiday-card';
 import { LogoCard } from '@/components/logo-card';
-import { SpaceRow } from '@/components/space-row';
 import { PushCard } from '@/components/push-notifications';
-import { Badge, Button, Card, ListRow, Screen, text, Notice } from '@/components/ui';
-import { webPage } from '@/lib/config';
+import { ShopHeader } from '@/components/shop-header';
+import { SpaceRow } from '@/components/space-row';
+import { Button, Card, ListRow, Notice, Screen, Section, Tile, TileGrid } from '@/components/ui';
+import { SELLER_CENTER_URL, webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
+import { hubTiles, type HubTileKey, type NextStep } from '@/lib/seller-hub';
 import { useSession } from '@/lib/session';
-import { useRequest } from '@/lib/use-request';
 import { colors } from '@/lib/theme';
-import type { Locale } from '@/lib/types';
+import type { Locale, ShopProfile } from '@/lib/types';
+import { useRequest } from '@/lib/use-request';
 
+type Icon = ComponentProps<typeof Tile>['icon'];
+
+const NEXT_ROUTE: Record<NextStep, string> = {
+  PROFILE: '/seller/profile',
+  PHONE: '/seller/phones',
+  DELIVERY: '/seller/delivery',
+  PRODUCTS: '/seller/product/new',
+  DETAILS: '/seller/product/new',
+};
+
+/** Seller « Compte » hub (redesign approved 2026-12-22): shop header, tiles, then rows. */
 export default function SellerAccountScreen() {
   const { t, locale, setLocale } = useI18n();
   const session = useSession();
-  const status = session.seller?.status;
-  // Which set-up steps are left: shown next to the profile and legal rows.
-  const progress = useRequest(session.seller?.role === 'STAFF' ? null : 'seller-onboarding', () =>
+  const seller = session.seller;
+  const owner = seller?.role !== 'STAFF';
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  // Which set-up steps are left (owner only, as before).
+  const progress = useRequest(owner ? 'seller-onboarding' : null, () =>
     session.request<{ steps: { key: string; done: boolean }[] }>('/api/v1/seller/onboarding'),
   );
-  const todo = (key: string) =>
-    progress.data?.steps.some((step) => step.key === key && !step.done)
-      ? locale === 'ar'
-        ? 'يحتاج إكمالًا'
-        : locale === 'en'
-          ? 'To complete'
-          : 'À compléter'
-      : undefined;
+  // The shop's name, as on « Présentation de la boutique » (same request, shared cache).
+  const profile = useRequest(owner ? 'seller-profile' : null, () =>
+    session.request<ShopProfile>('/api/v1/seller/profile'),
+  );
   // Team answers not read yet, on « Aide Atlas » (owner, 2026-12-22).
   const help = useRequest('team-tickets-unread', () =>
     session.request<{ unread: number }>('/api/v1/seller/team-tickets'),
   );
+  const steps = progress.data?.steps ?? null;
+  const todo = (key: string) =>
+    steps?.some((step) => step.key === key && !step.done)
+      ? words('À compléter', 'يحتاج إكمالًا', 'To complete')
+      : undefined;
   const open = (path: string) => void WebBrowser.openBrowserAsync(webPage(path, locale));
   const languages: [Locale, string][] = [
     ['fr', 'Français'],
     ['ar', 'العربية'],
     ['en', 'English'],
   ];
+  const tiles = seller ? hubTiles({ role: seller.role ?? 'OWNER', status: seller.status }) : [];
+  const approved = seller?.status === 'APPROVED';
+  const tile: Partial<
+    Record<HubTileKey, { icon: Icon; label: string; todo?: string; onPress: () => void }>
+  > = {
+    profile: {
+      icon: 'storefront-outline',
+      label: words('Présentation', 'تقديم المتجر', 'Presentation'),
+      todo: todo('PROFILE'),
+      onPress: () => router.push('/seller/profile'),
+    },
+    phones: {
+      icon: 'call-outline',
+      label: words('Téléphones et WhatsApp', 'الهواتف وواتساب', 'Phones & WhatsApp'),
+      todo: todo('PHONE'),
+      onPress: () => router.push('/seller/phones'),
+    },
+    delivery: {
+      icon: 'car-outline',
+      label: words('Livraison et bureaux', 'التوصيل والمكاتب', 'Delivery & offices'),
+      todo: todo('DELIVERY'),
+      onPress: () => router.push('/seller/delivery'),
+    },
+    coupons: {
+      icon: 'pricetag-outline',
+      label: t.coupons.title,
+      onPress: () => router.push('/seller/coupons'),
+    },
+    preorders: {
+      icon: 'airplane-outline',
+      label: t.seller.preorders,
+      onPress: () => router.push('/seller/preorders'),
+    },
+    ...(SELLER_CENTER_URL
+      ? {
+          promote: {
+            icon: 'megaphone-outline' as const,
+            label: words('Mise en avant', 'الترويج', 'Promotion'),
+            onPress: () =>
+              void WebBrowser.openBrowserAsync(`${SELLER_CENTER_URL}/promote?lang=${locale}`),
+          },
+        }
+      : {}),
+    team: {
+      icon: 'people-outline',
+      label: t.team.title,
+      onPress: () => router.push('/seller/team'),
+    },
+  };
+  const grid = (keys: readonly HubTileKey[]) => {
+    const shown = keys.filter((key) => tiles.includes(key) && tile[key]);
+    if (shown.length === 0) return null;
+    return (
+      <TileGrid>
+        {shown.map((key) => {
+          const item = tile[key]!;
+          return (
+            <Tile
+              key={key}
+              icon={item.icon}
+              label={item.label}
+              todo={item.todo}
+              onPress={item.onPress}
+            />
+          );
+        })}
+      </TileGrid>
+    );
+  };
+  // « Vendre plus » is for an approved shop; before that, pre-orders stay under « Ma boutique ».
+  const shopKeys: HubTileKey[] = approved
+    ? ['profile', 'phones', 'delivery']
+    : ['profile', 'phones', 'delivery', 'preorders'];
+  const sellMore = approved ? grid(['coupons', 'preorders', 'promote', 'team']) : null;
   return (
     <Screen>
-      <SpaceRow />
-      <PushCard />
-      {status ? (
-        <Card>
-          <Badge
-            label={t.seller[status]}
-            tone={status === 'APPROVED' ? 'good' : status === 'PENDING_REVIEW' ? 'wait' : 'bad'}
-          />
-          {status === 'PENDING_REVIEW' ? (
-            <Text style={text.muted}>{t.seller.pendingNote}</Text>
-          ) : null}
-        </Card>
+      {seller ? (
+        <ShopHeader
+          seller={seller}
+          name={owner ? (profile.data?.current.name ?? null) : null}
+          steps={owner ? steps : null}
+          onNext={(step) => router.push(NEXT_ROUTE[step] as never)}
+        />
       ) : null}
-      <Card>
-        <ListRow
-          icon="chatbubbles-outline"
-          label={locale === 'ar' ? 'مساعدة أطلس' : locale === 'en' ? 'Atlas help' : 'Aide Atlas'}
-          detail={
-            locale === 'ar'
-              ? 'راسل فريق أطلس'
-              : locale === 'en'
-                ? 'Write to the Atlas team'
-                : 'Écrire à l’équipe Atlas'
-          }
-          badge={help.data?.unread || undefined}
-          onPress={() => router.push('/seller/help')}
-        />
-      </Card>
-      {/* Shop settings are the owner's; team members handle orders, delivery and support. */}
-      {session.seller?.role === 'STAFF' ? (
-        <Notice tone="info">{t.seller.teamMember}</Notice>
-      ) : (
-        <>
-          <Card>
-            {session.seller?.status === 'APPROVED' && session.seller.slug ? (
-              <ListRow
-                icon="open-outline"
-                label={
-                  locale === 'ar'
-                    ? 'عرض متجري'
-                    : locale === 'en'
-                      ? 'View my shop'
-                      : 'Voir ma boutique'
-                }
-                onPress={() => open(`/store/${session.seller?.slug ?? ''}`)}
-              />
-            ) : null}
-            <ListRow
-              icon="storefront-outline"
-              label={
-                locale === 'ar'
-                  ? 'تقديم المتجر'
-                  : locale === 'en'
-                    ? 'Shop presentation'
-                    : 'Présentation de la boutique'
-              }
-              detail={todo('PROFILE')}
-              onPress={() => router.push('/seller/profile')}
-            />
-            {/* Legal details are no longer asked (owner, 2026-12-12); the phones took their place. */}
-            <ListRow
-              icon="call-outline"
-              label={
-                locale === 'ar'
-                  ? 'هواتف المتجر'
-                  : locale === 'en'
-                    ? 'Shop phones'
-                    : 'Téléphones de la boutique'
-              }
-              detail={todo('PHONE')}
-              onPress={() => router.push('/seller/phones')}
-            />
-            <ListRow
-              icon="logo-whatsapp"
-              label={
-                locale === 'ar'
-                  ? 'واتساب المتجر'
-                  : locale === 'en'
-                    ? 'Shop WhatsApp'
-                    : 'WhatsApp de la boutique'
-              }
-              onPress={() => router.push('/seller/whatsapp')}
-            />
-          </Card>
-          <HolidayCard />
-          {session.seller?.status === 'APPROVED' || session.seller?.status === 'PENDING_REVIEW' ? (
-            <LogoCard />
-          ) : null}
-        </>
-      )}
-      <Card>
-        <ListRow
-          icon="airplane-outline"
-          label={t.seller.preorders}
-          onPress={() => router.push('/seller/preorders')}
-        />
-        <ListRow
-          icon="car-outline"
-          label={t.seller.delivery}
-          onPress={() => router.push('/seller/delivery')}
-        />
-        <ListRow
-          icon="business-outline"
-          label={
-            locale === 'ar'
-              ? 'مكاتب الشحن'
-              : locale === 'en'
-                ? 'Shipping offices'
-                : 'Bureaux d’expédition'
-          }
-          onPress={() => router.push('/seller/offices')}
-        />
-        {/* Discount codes change the shop's prices: the owner's, once the shop is approved. */}
-        {session.seller?.role !== 'STAFF' && session.seller?.status === 'APPROVED' ? (
+      {!owner ? <Notice tone="info">{t.seller.teamMember}</Notice> : null}
+      <Section title={words('Ma boutique', 'متجري', 'My shop')}>
+        {grid(shopKeys)}
+        {tiles.includes('holiday') ? <HolidayCard /> : null}
+        {tiles.includes('logo') ? <LogoCard /> : null}
+      </Section>
+      {sellMore ? (
+        <Section title={words('Vendre plus', 'بيع المزيد', 'Sell more')}>{sellMore}</Section>
+      ) : null}
+      <Section title={words('Aide et messages', 'المساعدة والرسائل', 'Help & messages')}>
+        <Card>
           <ListRow
-            icon="pricetag-outline"
-            label={t.coupons.title}
-            onPress={() => router.push('/seller/coupons')}
+            icon="chatbubbles-outline"
+            label={words('Aide Atlas', 'مساعدة أطلس', 'Atlas help')}
+            detail={words('Écrire à l’équipe Atlas', 'راسل فريق أطلس', 'Write to the Atlas team')}
+            badge={help.data?.unread || undefined}
+            onPress={() => router.push('/seller/help')}
           />
-        ) : null}
-        {session.seller?.role !== 'STAFF' && session.seller?.status === 'APPROVED' ? (
           <ListRow
-            icon="people-outline"
-            label={t.team.title}
-            onPress={() => router.push('/seller/team')}
+            icon="chatbubble-ellipses-outline"
+            label={words('Messages clients', 'رسائل العملاء', 'Customer messages')}
+            onPress={() => router.push('/messages')}
           />
-        ) : null}
-        <ListRow
-          icon="notifications-outline"
-          label={t.account.notifications}
-          onPress={() => router.push('/notifications')}
-        />
-        <ListRow
-          icon="chatbubble-ellipses-outline"
-          label={locale === 'ar' ? 'الرسائل' : 'Messages'}
-          onPress={() => router.push('/messages')}
-        />
-        <ListRow
-          icon="chatbubbles-outline"
-          label={t.account.help}
-          onPress={() => router.push('/support')}
-        />
-        <ListRow
-          icon="phone-portrait-outline"
-          label={t.account.devices}
-          onPress={() => router.push('/sessions')}
-        />
-        <ListRow
-          icon="key-outline"
-          label={t.changePassword.title}
-          onPress={() => router.push('/change-password')}
-        />
-      </Card>
-      <Card>
-        <Text style={text.heading}>{t.account.language}</Text>
-        <View style={styles.languages}>
-          {languages.map(([code, label]) => (
-            <Pressable
-              key={code}
-              accessibilityRole="button"
-              accessibilityState={{ selected: locale === code }}
-              onPress={() => void setLocale(code)}
-              style={[styles.language, locale === code && styles.languageActive]}
-            >
-              <Text style={[text.link, locale === code && styles.languageTextActive]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Card>
-      <Card>
-        <Text style={text.heading}>{t.account.legal}</Text>
-        <ListRow
-          icon="reader-outline"
-          label={t.account.terms}
-          onPress={() => open('/legal/conditions')}
-        />
-        <ListRow
-          icon="shield-checkmark-outline"
-          label={t.account.privacy}
-          onPress={() => open('/legal/confidentialite')}
-        />
-      </Card>
+          <ListRow
+            icon="notifications-outline"
+            label={t.account.notifications}
+            onPress={() => router.push('/notifications')}
+          />
+          <ListRow
+            icon="help-buoy-outline"
+            label={t.account.help}
+            onPress={() => router.push('/support')}
+          />
+        </Card>
+      </Section>
+      <Section title={words('Réglages', 'الإعدادات', 'Settings')}>
+        <PushCard />
+        <Card>
+          <ListRow
+            icon="globe-outline"
+            label={t.account.language}
+            detail={languages.find(([code]) => code === locale)?.[1] ?? ''}
+            onPress={() =>
+              // The app restarts to change the reading direction.
+              Alert.alert(t.account.language, t.account.restartNote, [
+                ...languages.map(([code, label]) => ({
+                  text: label,
+                  onPress: () => void setLocale(code),
+                })),
+                { text: t.common.cancel, style: 'cancel' as const },
+              ])
+            }
+          />
+          <ListRow
+            icon="phone-portrait-outline"
+            label={t.account.devices}
+            onPress={() => router.push('/sessions')}
+          />
+          <ListRow
+            icon="key-outline"
+            label={t.changePassword.title}
+            onPress={() => router.push('/change-password')}
+          />
+        </Card>
+        <SpaceRow />
+      </Section>
       <Button
         label={t.account.signOut}
         variant="secondary"
         onPress={() => void session.signOut()}
       />
+      <View style={styles.legal}>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.legalHit}
+          onPress={() => open('/legal/conditions')}
+        >
+          <Text style={styles.legalLink}>{t.account.terms}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.legalHit}
+          onPress={() => open('/legal/confidentialite')}
+        >
+          <Text style={styles.legalLink}>{t.account.privacy}</Text>
+        </Pressable>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  languages: { flexDirection: 'row', gap: 10 },
-  language: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: 10,
-    alignItems: 'center',
+  legal: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    backgroundColor: colors.soft,
+    columnGap: 16,
+    rowGap: 8,
+    marginBottom: 8,
   },
-  languageActive: { backgroundColor: colors.olive },
-  languageTextActive: { color: colors.card },
+  legalHit: { minHeight: 44, justifyContent: 'center' },
+  legalLink: { color: colors.muted, fontSize: 12 },
 });

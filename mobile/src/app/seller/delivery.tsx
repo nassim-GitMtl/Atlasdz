@@ -4,12 +4,14 @@ import { FreeShippingCard } from '@/components/free-shipping-card';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
+import { router } from 'expo-router';
 import { PlacePicker, type Place } from '@/components/place-picker';
 import {
   Button,
   Card,
   Checkbox,
   Field,
+  ListRow,
   LoadState,
   Notice,
   Screen,
@@ -113,6 +115,20 @@ export default function DeliveryScreen() {
             : null}
         </>
       ) : null}
+      {/* The offices live next to delivery in the new Compte (redesign 2026-12-22). */}
+      <Card>
+        <ListRow
+          icon="business-outline"
+          label={
+            locale === 'ar'
+              ? 'مكاتب الشحن'
+              : locale === 'en'
+                ? 'Shipping offices'
+                : 'Bureaux d’expédition'
+          }
+          onPress={() => router.push('/seller/offices')}
+        />
+      </Card>
     </Screen>
   );
 }

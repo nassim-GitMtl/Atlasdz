@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 
 import { Text } from '@/components/text';
-import { Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
+import { router } from 'expo-router';
+import { Button, Card, Field, ListRow, LoadState, Notice, Screen, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -113,6 +114,14 @@ export default function SellerPhonesScreen() {
         )}
         onPress={() => void save()}
       />
+      {/* WhatsApp lives next to the phones in the new Compte (redesign 2026-12-22). */}
+      <Card>
+        <ListRow
+          icon="logo-whatsapp"
+          label={words('WhatsApp de la boutique', 'واتساب المتجر', 'Shop WhatsApp')}
+          onPress={() => router.push('/seller/whatsapp')}
+        />
+      </Card>
     </Screen>
   );
 }
