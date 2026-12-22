@@ -97,6 +97,20 @@ function rateImportView(row: RateImportRow): RateImportView {
  * with a key derived from the identity key (never the key itself), checked with the courier
  * before they are kept, and never returned or logged.
  */
+/**
+ * The office a parcel goes to: the one the seller names, else the one the customer picked at
+ * checkout (livraison simple, Yalidine only); none for home delivery.
+ */
+export function parcelDeskId(
+  provider: CourierProvider,
+  stopDeskId: string | undefined,
+  snapshot: SellerOrder['snapshot'],
+): string | undefined {
+  if (stopDeskId !== undefined) return stopDeskId;
+  const rate = snapshot.deliveryRate;
+  return provider === 'yalidine' && rate?.mode === 'STOP_DESK' ? rate.desk?.id : undefined;
+}
+
 export class CourierService {
   private readonly key: Buffer;
 
@@ -216,6 +230,7 @@ export class CourierService {
     if (!contact || !destination?.wilaya) throw new ParcelError('DESTINATION_MISSING');
     const account = await this.account(sellerId, provider);
     let stopDesk: StopDesk | null = null;
+    stopDeskId = parcelDeskId(provider, stopDeskId, order.snapshot);
     if (stopDeskId !== undefined) {
       // The office must be one the courier lists for the order's wilaya, read now.
       stopDesk =

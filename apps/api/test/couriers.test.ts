@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { SellerOrder } from '@atlas/contracts';
 import type { Pool } from 'pg';
 
-import { CourierService, ParcelError } from '../src/couriers/courier-service.js';
+import { CourierService, ParcelError, parcelDeskId } from '../src/couriers/courier-service.js';
 import {
   CourierError,
   ecotrack,
@@ -294,5 +294,27 @@ describe('Parcels', () => {
       (error: unknown) => error instanceof ParcelError && error.code === 'ORDER_STATE',
     );
     assert.deepEqual(courierCalls, []);
+  });
+});
+
+describe('The customer office (livraison simple)', () => {
+  const snapshot = {
+    deliveryRate: {
+      mode: 'STOP_DESK',
+      desk: { id: '160101', name: 'A', address: null, communeName: 'B', provider: 'yalidine' },
+    },
+  } as unknown as SellerOrder['snapshot'];
+  it('ships to the office the customer picked when the seller names none', () => {
+    assert.equal(parcelDeskId('yalidine', undefined, snapshot), '160101');
+  });
+  it('lets the seller name another office', () => {
+    assert.equal(parcelDeskId('yalidine', '160202', snapshot), '160202');
+  });
+  it('never sends a Yalidine office to another courier', () => {
+    assert.equal(parcelDeskId('ecotrack', undefined, snapshot), undefined);
+  });
+  it('sends no office for home delivery', () => {
+    const home = { deliveryRate: { mode: undefined } } as unknown as SellerOrder['snapshot'];
+    assert.equal(parcelDeskId('yalidine', undefined, home), undefined);
   });
 });
