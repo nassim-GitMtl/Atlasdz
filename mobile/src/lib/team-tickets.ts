@@ -20,7 +20,31 @@ const TOPICS: Record<TeamTicketTopic, readonly [string, string, string]> = {
   PAYMENTS: ['Paiement et factures', 'الدفع والفواتير', 'Payment and bills'],
   PROBLEM: ['Signaler un problème', 'الإبلاغ عن مشكلة', 'Report a problem'],
   OTHER: ['Autre', 'أخرى', 'Other'],
+  // A customer's « Contactez-nous » (owner, 2026-12-22).
+  ORDER: ['Une commande', 'طلب', 'An order'],
+  SHOP: ['Une boutique', 'متجر', 'A shop'],
+  SELL: ['Vendre sur Atlas DZ', 'البيع على أطلس', 'Selling on Atlas DZ'],
 };
+
+/** What a customer may write to the team about (« Contactez-nous »). */
+export const CONTACT_TOPICS: readonly TeamTicketTopic[] = ['ORDER', 'SHOP', 'SELL', 'OTHER'];
+
+/** Why « Envoyer » is greyed on « Contactez-nous », or null when the message can go. */
+export function contactMissing(
+  locale: Locale,
+  topic: TeamTicketTopic | null,
+  body: string,
+): string | null {
+  if (!topic) return pick(locale, 'Choisissez un sujet', 'اختر موضوعًا', 'Choose a topic');
+  if (body.trim().length < 5)
+    return pick(
+      locale,
+      'Écrivez au moins 5 caractères',
+      'اكتب 5 أحرف على الأقل',
+      'Write at least 5 characters',
+    );
+  return null;
+}
 
 export const topicLabel = (locale: Locale, topic: TeamTicketTopic) =>
   pick(locale, ...TOPICS[topic]);

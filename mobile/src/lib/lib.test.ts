@@ -182,6 +182,9 @@ it('a notification opens only an order screen', () => {
   assert.equal(notificationPath({ path: `/order/${id}` }), `/order/${id}`);
   assert.equal(notificationPath({ path: `/seller/order/${id}` }), `/seller/order/${id}`);
   assert.equal(notificationPath({ path: '/admin-home' }), null);
+  // « Contactez-nous »: the team's answer opens the conversation (owner, 2026-12-22).
+  assert.equal(notificationPath({ path: `/contact/${id}` }), `/contact/${id}`);
+  assert.equal(notificationPath({ path: '/contact/nope' }), null);
   assert.equal(notificationPath({ path: '/cart' }), '/cart');
   assert.equal(notificationPath({ path: '/product/robe-kabyle-2' }), '/product/robe-kabyle-2');
   assert.equal(notificationPath({ path: '/product/../admin' }), null);

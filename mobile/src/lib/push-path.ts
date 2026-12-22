@@ -3,6 +3,8 @@ const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
 /** Messages, a shop and the flash sales, from the in-app notifications (owner, 2026-12-18). */
 const INBOX_PATHS = [
   new RegExp(`^/messages/${UUID}$`),
+  // « Contactez-nous »: the Atlas team answered (owner, 2026-12-22).
+  new RegExp(`^/contact/${UUID}$`),
   new RegExp(`^/messages/chat\\?thread=${UUID}$`),
   new RegExp(`^/store/${SLUG}$`),
   /^\/flash$/,

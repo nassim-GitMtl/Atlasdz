@@ -237,6 +237,36 @@ function Navigator() {
               <Stack.Screen name="support/index" options={{ title: t.support.title }} />
               <Stack.Screen name="support/new" options={{ title: t.support.newTitle }} />
               <Stack.Screen name="support/[caseId]" options={{ title: t.support.title }} />
+              {/* « Contactez-nous » (owner, 2026-12-22). */}
+              <Stack.Screen
+                name="contact/index"
+                options={{
+                  title:
+                    locale === 'ar'
+                      ? 'اتصل بنا'
+                      : locale === 'en'
+                        ? 'Contact us'
+                        : 'Contactez-nous',
+                }}
+              />
+              <Stack.Screen
+                name="contact/new"
+                options={{
+                  title:
+                    locale === 'ar'
+                      ? 'رسالة جديدة'
+                      : locale === 'en'
+                        ? 'New message'
+                        : 'Nouveau message',
+                }}
+              />
+              <Stack.Screen
+                name="contact/[id]"
+                options={{
+                  title:
+                    locale === 'ar' ? 'فريق أطلس' : locale === 'en' ? 'Atlas team' : 'Équipe Atlas',
+                }}
+              />
               <Stack.Screen name="sessions" options={{ title: t.sessions.title }} />
               <Stack.Screen name="blocked" options={{ title: t.moderation.listTitle }} />
               <Stack.Screen name="change-password" options={{ title: t.changePassword.title }} />

@@ -79,7 +79,7 @@ export default function HelpTicketScreen() {
                     ? say('Vous', 'أنت', 'You')
                     : message.author === 'STAFF'
                       ? say('Équipe Atlas', 'فريق أطلس', 'Atlas team')
-                      : data.shop.name}
+                      : (data.shop?.name ?? '')}
                 </Text>
                 {message.body ? <Text style={styles.body}>{message.body}</Text> : null}
                 {message.imageUrl ? (

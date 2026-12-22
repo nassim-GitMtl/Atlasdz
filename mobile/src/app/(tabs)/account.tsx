@@ -63,6 +63,10 @@ export default function AccountScreen() {
     }>('/api/v1/account/phone/delivery-history'),
   );
   // Deals list (owner, 2026-12-20): on unless the customer turns it off.
+  // « Contactez-nous » (owner, 2026-12-22): unread answers from the team, for the badge.
+  const contact = useRequest(signedIn && !session.account?.guest ? 'contact' : null, () =>
+    session.request<{ unread: number }>('/api/v1/contact'),
+  );
   const deals = useRequest(signedIn ? 'deals' : null, () =>
     session.request<{ enabled: boolean }>('/api/v1/account/deals'),
   );
@@ -336,6 +340,17 @@ export default function AccountScreen() {
             onPress={() => router.push('/support')}
           />
           <ListRow
+            icon="mail-outline"
+            label={say(locale, ['Contactez-nous', 'اتصل بنا', 'Contact us'])}
+            detail={say(locale, [
+              'Écrire à l’équipe Atlas DZ',
+              'راسل فريق أطلس',
+              'Write to the Atlas DZ team',
+            ])}
+            {...(contact.data?.unread ? { badge: contact.data.unread } : {})}
+            onPress={() => router.push('/contact')}
+          />
+          <ListRow
             icon="eye-off-outline"
             label={t.moderation.listTitle}
             onPress={() => router.push('/blocked')}
@@ -383,6 +398,13 @@ export default function AccountScreen() {
             icon="help-circle-outline"
             label={t.account.help}
             onPress={() => open('/support')}
+          />
+        )}
+        {!signedIn && (
+          <ListRow
+            icon="mail-outline"
+            label={say(locale, ['Contactez-nous', 'اتصل بنا', 'Contact us'])}
+            onPress={() => router.push('/contact')}
           />
         )}
         {signedIn ? (
