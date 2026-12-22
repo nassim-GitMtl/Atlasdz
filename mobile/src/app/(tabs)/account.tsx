@@ -385,21 +385,6 @@ export default function AccountScreen() {
             onPress={() => open('/support')}
           />
         )}
-        <ListRow
-          icon="document-text-outline"
-          label={t.account.notice}
-          onPress={() => open('/legal/mentions-legales')}
-        />
-        <ListRow
-          icon="reader-outline"
-          label={t.account.terms}
-          onPress={() => open('/legal/conditions')}
-        />
-        <ListRow
-          icon="shield-checkmark-outline"
-          label={t.account.privacy}
-          onPress={() => open('/legal/confidentialite')}
-        />
         {signedIn ? (
           <ListRow
             icon="download-outline"
@@ -409,18 +394,36 @@ export default function AccountScreen() {
         ) : null}
       </Card>
       {signedIn ? (
-        <>
-          <Button
-            label={t.account.signOut}
-            variant="secondary"
-            onPress={() => void session.signOut()}
-          />
-          <Button
-            label={t.account.delete}
-            variant="secondary"
-            onPress={() => router.push('/delete-account')}
-          />
-        </>
+        <Button
+          label={t.account.signOut}
+          variant="secondary"
+          onPress={() => void session.signOut()}
+        />
+      ) : null}
+      {/* Legal pages and account deletion stay reachable but small, so they are not
+          touched by mistake (owner, 2026-12-22). */}
+      <View style={styles.legal}>
+        {(
+          [
+            [t.account.notice, '/legal/mentions-legales'],
+            [t.account.terms, '/legal/conditions'],
+            [t.account.privacy, '/legal/confidentialite'],
+          ] as const
+        ).map(([label, path]) => (
+          <Pressable key={path} accessibilityRole="link" hitSlop={8} onPress={() => open(path)}>
+            <Text style={styles.legalLink}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {signedIn ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          style={styles.delete}
+          onPress={() => router.push('/delete-account')}
+        >
+          <Text style={styles.legalLink}>{t.account.delete}</Text>
+        </Pressable>
       ) : null}
     </Screen>
   );
@@ -451,4 +454,14 @@ const styles = StyleSheet.create({
   },
   welcomeSecondaryText: { color: colors.card, fontSize: 16, fontWeight: '700' },
   pressed: { opacity: 0.85 },
+  legal: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: 16,
+    rowGap: 8,
+    marginTop: 8,
+  },
+  legalLink: { color: colors.muted, fontSize: 12 },
+  delete: { alignSelf: 'center', marginTop: 12, marginBottom: 8 },
 });
