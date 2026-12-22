@@ -3,7 +3,19 @@ import { DurableObject } from 'cloudflare:workers';
 export class AtlasService extends DurableObject {
   async fetch(request) {
     const container = this.ctx.container;
+    // A container keeps running across deploys and secret changes (each makes a new Worker
+    // version): one started by an older version is replaced, so new code and secrets apply.
+    const version = this.env.VERSION?.id ?? 'unknown';
+    if (this.version !== version) {
+      const started = await this.ctx.storage.get('version');
+      if (container.running && started !== version) {
+        await container.destroy().catch(() => {});
+        this.ready = undefined;
+      }
+      this.version = version;
+    }
     if (!container.running) {
+      await this.ctx.storage.put('version', version);
       const env = JSON.parse(this.env.RUNTIME_JSON);
       container.start({
         image: container.images.base,
@@ -25,6 +37,12 @@ export class AtlasService extends DurableObject {
     this.ready ??= this.waitForServer(port);
     if (!(await this.ready)) {
       this.ready = undefined;
+      // The API explains a failed start (names and messages only) in the Worker's log.
+      const check = await port
+        .fetch('http://container/__startup-check', { signal: AbortSignal.timeout(8000) })
+        .then((r) => (r.ok ? r.text() : `HTTP ${r.status}`))
+        .catch((error) => `unreachable: ${error}`);
+      console.log(`container not ready: ${check.slice(0, 500)}`);
       return new Response('Starting service', { status: 503, headers: { 'Retry-After': '5' } });
     }
     // The container speaks plain HTTP inside Cloudflare (HTTPS to it is refused); the public
@@ -57,12 +75,30 @@ export class AtlasService extends DurableObject {
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === '/__startup-check') return new Response(null, { status: 404 });
     if (!env.RUNTIME_JSON) return new Response('Service unconfigured', { status: 503 });
+    // Product photos never change: Cloudflare's cache keeps them as their s-maxage says, so
+    // the container is not woken for each one (no effect on workers.dev, only on own domains).
+    const photo = request.method === 'GET' && url.pathname.startsWith('/media/');
+    if (photo) {
+      const cached = await caches.default.match(request);
+      if (cached) return cached;
+    }
     const headers = new Headers(request.headers);
-    headers.set('x-forwarded-host', new URL(request.url).host);
+    headers.set('x-forwarded-host', url.host);
     headers.set('x-forwarded-proto', 'https');
     headers.set('x-forwarded-for', request.headers.get('cf-connecting-ip') ?? '');
-    return env.SERVICE.getByName('primary').fetch(new Request(request, { headers }));
+    const response = await env.SERVICE.getByName('primary').fetch(
+      new Request(request, { headers }),
+    );
+    if (
+      photo &&
+      response.status === 200 &&
+      /s-maxage=\d+/.test(response.headers.get('cache-control') ?? '')
+    )
+      ctx.waitUntil(caches.default.put(request, response.clone()));
+    return response;
   },
 };

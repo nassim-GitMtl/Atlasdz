@@ -5,6 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": { "CONTAINER_INSTANCE": "basic" },
+  "version_metadata": { "binding": "VERSION" },
   "containers": [
     {
       "class_name": "AtlasService",
