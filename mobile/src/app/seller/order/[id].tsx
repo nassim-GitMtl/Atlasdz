@@ -13,6 +13,7 @@ import {
   LoadState,
   Notice,
   Screen,
+  Section,
   Segmented,
   text,
 } from '@/components/ui';
@@ -256,6 +257,7 @@ export default function SellerOrderScreen() {
       {data ? (
         <>
           <Card>
+            <Text style={styles.ref}>#{data.id.slice(0, 8).toUpperCase()}</Text>
             <View style={styles.row}>
               <Text style={[text.heading, styles.grow]}>
                 {formatDate(data.createdAt, locale, true)}
@@ -271,6 +273,500 @@ export default function SellerOrderScreen() {
               locale={locale}
               detail={t.status[data.status]}
             />
+            {data.status === 'AWAITING_SELLER' ? (
+              <Text style={text.muted}>
+                {fill(t.seller.deadline, {
+                  date: formatDate(data.acceptanceDeadline, locale, true),
+                })}
+              </Text>
+            ) : null}
+          </Card>
+          {pending || next ? (
+            <Section title={words('À faire', 'المطلوب الآن', 'To do')}>
+              {pending ? (
+                <Card>
+                  {pending === 'SHIP' ? (
+                    <>
+                      <Field
+                        label={t.seller.carrier}
+                        placeholder={data ? defaultCarrier(data, locale) : undefined}
+                        value={carrier}
+                        onChangeText={setCarrier}
+                        maxLength={80}
+                      />
+                      <Field
+                        label={t.seller.tracking}
+                        hint={
+                          locale === 'ar'
+                            ? 'اختياري: وإلا مرجع الطلب'
+                            : locale === 'en'
+                              ? 'Optional: else the order reference'
+                              : 'Facultatif : sinon la référence de la commande'
+                        }
+                        value={tracking}
+                        onChangeText={setTracking}
+                        autoCapitalize="characters"
+                        maxLength={80}
+                      />
+                    </>
+                  ) : null}
+                  {pending === 'CONFIRM_DELIVERY' ? (
+                    <>
+                      <Text style={text.muted}>
+                        {fill(
+                          locale === 'ar'
+                            ? 'يؤكد الزبون الاستلام، وإلا يُؤكَّد تلقائيًا في {date}.'
+                            : locale === 'en'
+                              ? 'The customer confirms receipt; otherwise it is confirmed automatically on {date}.'
+                              : 'Le client confirme la réception ; sinon elle est confirmée automatiquement le {date}.',
+                          { date: autoConfirmOn(data, locale) },
+                        )}
+                      </Text>
+                      <Checkbox
+                        checked={verified}
+                        label={
+                          locale === 'ar'
+                            ? 'تحققت: سُلّم الطرد ودُفع ثمنه (حالة الناقل «سُلّم» أو استلام المال).'
+                            : locale === 'en'
+                              ? 'I have checked: parcel handed over and paid (courier status “delivered” or cash received).'
+                              : 'J’ai vérifié : colis remis et payé (statut transporteur « livré » ou argent reçu).'
+                        }
+                        onToggle={() => setVerified((now) => !now)}
+                      />
+                    </>
+                  ) : null}
+                  {pending === 'REJECT' ? (
+                    <>
+                      <Text style={text.heading}>{t.seller.rejectReason}</Text>
+                      {risky ? (
+                        // Free cancel (owner, 2026-12-20): not counted against the shop.
+                        <Checkbox
+                          checked={reason === 'RISKY_CUSTOMER'}
+                          label={say(locale, [
+                            'Client à risque (colis refusés) — non compté contre vous',
+                            'زبون غير موثوق (طرود مرفوضة) — لا يُحتسب ضدك',
+                            'Risky customer (refused parcels) — not counted against you',
+                          ])}
+                          onToggle={() =>
+                            setReason((now) =>
+                              now === 'RISKY_CUSTOMER' ? 'OUT_OF_STOCK' : 'RISKY_CUSTOMER',
+                            )
+                          }
+                        />
+                      ) : null}
+                      {reason === 'RISKY_CUSTOMER' ? null : (
+                        <Segmented<Reason>
+                          options={[
+                            ['OUT_OF_STOCK', t.seller.OUT_OF_STOCK],
+                            ['DELIVERY_UNAVAILABLE', t.seller.DELIVERY_UNAVAILABLE],
+                            ['UNABLE_TO_FULFILL', t.seller.UNABLE_TO_FULFILL],
+                          ]}
+                          value={reason}
+                          onChange={setReason}
+                        />
+                      )}
+                    </>
+                  ) : null}
+                  {pending === 'ACCEPT' && carriers.data ? (
+                    <>
+                      <Text style={text.heading}>
+                        {words(
+                          'Transporteur pour cette commande',
+                          'شركة التوصيل لهذا الطلب',
+                          'Courier for this order',
+                        )}
+                      </Text>
+                      {[
+                        ...carriers.data.options.map((option) => ({
+                          value: carrierKey(option.choice),
+                          label:
+                            option.choice.kind === 'SHOP'
+                              ? words('Livraison par la boutique', 'توصيل المتجر', 'Shop delivery')
+                              : option.label,
+                        })),
+                        {
+                          value: 'OTHER',
+                          label: words('Autre transporteur', 'شركة أخرى', 'Another courier'),
+                        },
+                      ].map((option) => (
+                        <Checkbox
+                          key={option.value}
+                          checked={currentCarrier() === option.value}
+                          label={option.label}
+                          onToggle={() => setCarrierPick(option.value)}
+                        />
+                      ))}
+                      {currentCarrier() === 'OTHER' ? (
+                        <Field
+                          label={words('Nom du transporteur', 'اسم شركة التوصيل', 'Courier name')}
+                          value={otherName}
+                          onChangeText={setOtherName}
+                          placeholder="ZR Express, Maystro…"
+                          maxLength={60}
+                        />
+                      ) : null}
+                      <Checkbox
+                        checked={rememberCarrier}
+                        label={words(
+                          'Garder comme transporteur par défaut',
+                          'الاحتفاظ بها كشركة افتراضية',
+                          'Keep as default courier',
+                        )}
+                        onToggle={() => setRememberCarrier((now) => !now)}
+                      />
+                    </>
+                  ) : null}
+                  {pending === 'ACCEPT' && isPreorderOrder(data) ? (
+                    <Field
+                      label={t.seller.depositReceived}
+                      value={depositText(data)}
+                      onChangeText={setDeposit}
+                      keyboardType="decimal-pad"
+                      error={depositMinor(data) === null}
+                      hint={
+                        askedDeposit(data) === null
+                          ? t.seller.depositHintFree
+                          : fill(t.seller.depositHint, {
+                              amount: formatMoney(askedDeposit(data) ?? 0, locale),
+                            })
+                      }
+                    />
+                  ) : null}
+                  <Notice>{pending === 'REJECT' ? t.seller.reject : t.seller[pending]}</Notice>
+                  <Button
+                    label={t.common.confirm}
+                    variant={
+                      pending === 'REJECT' || pending === 'REPORT_DELIVERY_FAILED'
+                        ? 'danger'
+                        : 'primary'
+                    }
+                    busy={busy}
+                    disabled={
+                      (pending === 'ACCEPT' &&
+                        isPreorderOrder(data) &&
+                        depositMinor(data) === null) ||
+                      (pending === 'ACCEPT' &&
+                        currentCarrier() === 'OTHER' &&
+                        chosenCarrier().kind === 'OTHER' &&
+                        (chosenCarrier() as { name: string }).name.length < 2) ||
+                      (pending === 'SHIP' && !shipReady) ||
+                      (pending === 'CONFIRM_DELIVERY' && !verified)
+                    }
+                    onPress={() => void confirm(data, pending)}
+                  />
+                  <Button
+                    label={t.common.cancel}
+                    variant="secondary"
+                    onPress={() => setPending(null)}
+                  />
+                </Card>
+              ) : (
+                <>
+                  {next === 'ACCEPT' &&
+                  data.customerConfirmation &&
+                  (!data.customerConfirmation.shopConfirmedAt ||
+                    data.customerConfirmation.disowned) ? (
+                    // The shop calls or writes, then records it; only then « Accepter » (2026-12-18).
+                    <Card>
+                      {data.customerConfirmation.disowned ? (
+                        <Notice tone="error">
+                          {words(
+                            'Le client a répondu « Ce n’est pas moi » : cette commande ne peut pas être acceptée. Refusez-la.',
+                            'أجاب الزبون «لست أنا»: لا يمكن قبول هذا الطلب. ارفضه.',
+                            'The client answered “This is not me”: this order cannot be accepted. Refuse it.',
+                          )}
+                        </Notice>
+                      ) : (
+                        <>
+                          <Notice>
+                            {words(
+                              'Confirmez la commande avec le client (appel ou WhatsApp ci-dessous) avant de l’accepter.',
+                              'أكّد الطلب مع الزبون (اتصال أو واتساب أدناه) قبل قبوله.',
+                              'Confirm the order with the client (call or WhatsApp below) before accepting it.',
+                            )}
+                            {data.customerConfirmation.confirmedAt
+                              ? ' ' +
+                                words(
+                                  'Le client a cliqué « Oui » sur le site : appelez-le pour vérifier.',
+                                  'نقر الزبون «نعم» على الموقع: اتصل به للتحقق.',
+                                  'The client clicked “Yes” on the site: call them to check.',
+                                )
+                              : ''}
+                          </Notice>
+                          <Button
+                            label={words(
+                              'Confirmée par téléphone',
+                              'مؤكَّد هاتفيًا',
+                              'Confirmed by phone',
+                            )}
+                            busy={busy}
+                            onPress={() => void recordClientConfirmation(data, 'PHONE')}
+                          />
+                          <Button
+                            label={words(
+                              'Confirmée par WhatsApp',
+                              'مؤكَّد عبر واتساب',
+                              'Confirmed on WhatsApp',
+                            )}
+                            busy={busy}
+                            onPress={() => void recordClientConfirmation(data, 'WHATSAPP')}
+                          />
+                          <Button
+                            label={words(
+                              '🔒 Accepter — après confirmation',
+                              '🔒 قبول — بعد التأكيد',
+                              '🔒 Accept — after confirmation',
+                            )}
+                            variant="secondary"
+                            disabled
+                            onPress={() => undefined}
+                          />
+                          <Text style={styles.muted}>
+                            {words(
+                              `Annulée automatiquement le ${formatDate(data.acceptanceDeadline, locale)} sans confirmation.`,
+                              `يُلغى تلقائيًا في ${formatDate(data.acceptanceDeadline, locale)} دون تأكيد.`,
+                              `Cancelled automatically on ${formatDate(data.acceptanceDeadline, locale)} without confirmation.`,
+                            )}
+                          </Text>
+                        </>
+                      )}
+                    </Card>
+                  ) : next ? (
+                    <Button
+                      variant="strong"
+                      label={t.seller[next]}
+                      onPress={() => setPending(next)}
+                    />
+                  ) : null}
+                </>
+              )}
+            </Section>
+          ) : null}
+          <Section title={words('Articles et paiement', 'المنتجات والدفع', 'Items and payment')}>
+            <Card>
+              {data.snapshot.items.map((item) => (
+                <Fragment key={item.offerId}>
+                  <View style={styles.row}>
+                    <Text style={[text.body, styles.grow]}>
+                      {withPack(
+                        withVariant(localized(item.title, locale), item.variantLabel),
+                        item.packSize,
+                        locale,
+                      )}{' '}
+                      × {item.quantity}
+                    </Text>
+                    <Text style={text.body}>
+                      {formatMoney(item.unitPriceMinor * item.quantity, locale)}
+                    </Text>
+                  </View>
+                  {item.preorder ? (
+                    <PreorderNote preorder={item.preorder} placedAt={data.createdAt} />
+                  ) : null}
+                </Fragment>
+              ))}
+              <View style={styles.row}>
+                <Text style={[text.muted, styles.grow]}>{t.order.shipping}</Text>
+                <Text style={text.muted}>
+                  {formatMoney(data.snapshot.shippingFeeMinor, locale)}
+                </Text>
+              </View>
+              <DiscountRow discount={data.snapshot.discount} />
+              <View style={styles.row}>
+                <Text style={[text.heading, styles.grow]}>{t.order.total}</Text>
+                <Text style={text.price}>{formatMoney(data.snapshot.totalMinor, locale)}</Text>
+              </View>
+              <Text style={text.muted}>
+                {data.paymentState === 'CASH_ON_DELIVERY' ? t.order.cod : t.order.test}
+              </Text>
+              {contact ? (
+                <Button
+                  label={t.slip.share}
+                  variant="secondary"
+                  onPress={() => void Share.share({ message: deliverySlip(data, t.slip, locale) })}
+                />
+              ) : null}
+            </Card>
+          </Section>
+          <Section title={words('Client et livraison', 'الزبون والتوصيل', 'Customer and delivery')}>
+            {contact ? (
+              <Card>
+                <Text style={text.muted}>{t.seller.customer}</Text>
+                <Text style={text.heading}>{contact.recipientName}</Text>
+                <Text style={text.body}>
+                  {/* Only the parts the client gave (no « , — » when the street is empty). */}
+                  {[
+                    contact.addressLine?.trim(),
+                    contact.city?.trim(),
+                    destination ? localized(destination.name, locale) : '',
+                    destination?.wilaya ? localized(destination.wilaya.name, locale) : '',
+                  ]
+                    .filter((part, index, all) => part && all.indexOf(part) === index)
+                    .join(', ')}
+                </Text>
+                {contact.note ? (
+                  <Text style={text.muted}>
+                    {t.checkout.noteShown} : {contact.note}
+                  </Text>
+                ) : null}
+                <Button
+                  label={`${t.seller.call} · ${contact.phone}`}
+                  variant="secondary"
+                  onPress={() => void Linking.openURL(`tel:${contact.phone}`)}
+                />
+                {data
+                  ? (['fr', 'ar'] as const).map((language) => {
+                      // The seller's own WhatsApp, with the step's message they edit and send.
+                      // Greyed out when the number is not a mobile WhatsApp accepts (2026-12-20).
+                      if (stepMessage(data, language, SHOP_URL) === null) return null;
+                      const link = whatsappLink(data, language, SHOP_URL);
+                      const confirm = data.status === 'AWAITING_SELLER';
+                      return (
+                        <Button
+                          key={language}
+                          label={
+                            language === 'fr'
+                              ? confirm
+                                ? t.seller.whatsappFr
+                                : t.seller.tellFr
+                              : confirm
+                                ? t.seller.whatsappAr
+                                : t.seller.tellAr
+                          }
+                          variant="secondary"
+                          disabled={!link}
+                          onPress={() => {
+                            if (link) void Linking.openURL(link);
+                          }}
+                        />
+                      );
+                    })
+                  : null}
+                {data &&
+                stepMessage(data, 'fr', SHOP_URL) !== null &&
+                whatsappNumber(contact.phone) === null ? (
+                  <Text style={styles.badPhone}>{t.seller.whatsappBadPhone}</Text>
+                ) : null}
+              </Card>
+            ) : null}
+            {data && (pickupOpen || data.pickupOffice) ? (
+              <Card>
+                <Text style={text.muted}>
+                  {officeWords('Bureau de retrait', 'مكتب الاستلام', 'Pickup office')}
+                </Text>
+                {data.pickupOffice ? (
+                  <>
+                    <Text style={text.heading}>{data.pickupOffice.name}</Text>
+                    {data.pickupOffice.address ? (
+                      <Text style={text.body}>{data.pickupOffice.address}</Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <Text style={text.body}>
+                    {officeWords(
+                      'Choisissez le bureau où le client retirera son colis : il le verra avec le lien Google Maps, et il sera dans le message WhatsApp d’expédition.',
+                      'اختر المكتب الذي سيستلم منه الزبون طرده: سيراه مع رابط خرائط Google، وسيكون في رسالة واتساب الإرسال.',
+                      'Pick the office where the customer collects the parcel: they see it with its Google Maps link, and it is in the WhatsApp shipping message.',
+                    )}
+                  </Text>
+                )}
+                {pickupOpen
+                  ? (offices.data?.items ?? [])
+                      .filter((office) => office.name !== data.pickupOffice?.name)
+                      .map((office) => (
+                        <Button
+                          key={office.id}
+                          label={office.name}
+                          variant="secondary"
+                          busy={busy}
+                          onPress={() => void chooseOffice(office.id)}
+                        />
+                      ))
+                  : null}
+                {pickupOpen && offices.data && offices.data.items.length === 0 ? (
+                  <Button
+                    label={officeWords(
+                      'Ajouter mes bureaux d’expédition',
+                      'إضافة مكاتب الشحن',
+                      'Add my shipping offices',
+                    )}
+                    variant="secondary"
+                    onPress={() => router.push('/seller/offices')}
+                  />
+                ) : null}
+              </Card>
+            ) : null}
+            {signal.data ? (
+              <Card>
+                <Text style={text.heading}>{t.seller.signal}</Text>
+                <Badge
+                  label={signal.data.phoneVerified ? t.seller.signalPhone : t.seller.signalPhoneNo}
+                  tone={signal.data.phoneVerified ? 'good' : 'wait'}
+                />
+                {signal.data.emailVerified === false ? (
+                  <Badge label={t.seller.signalEmailNo} tone="wait" />
+                ) : null}
+                {signal.data.buyerConfirmation ? (
+                  <Badge
+                    label={
+                      signal.data.buyerConfirmation.answer === 'CONFIRMED'
+                        ? t.seller.buyerConfirmed
+                        : signal.data.buyerConfirmation.answer === 'DISOWNED'
+                          ? t.seller.buyerDisowned
+                          : t.seller.buyerWaiting
+                    }
+                    tone={
+                      signal.data.buyerConfirmation.answer === 'CONFIRMED'
+                        ? 'good'
+                        : signal.data.buyerConfirmation.answer === 'DISOWNED'
+                          ? 'bad'
+                          : 'wait'
+                    }
+                  />
+                ) : null}
+                {signal.data.deliveredOrders +
+                  signal.data.failedDeliveries +
+                  signal.data.cancelledOrders ===
+                0 ? (
+                  <Text style={text.body}>
+                    {say(locale, [
+                      'Nouveau client sur Atlas DZ',
+                      'زبون جديد في أطلس دي زد',
+                      'New customer on Atlas DZ',
+                    ])}
+                  </Text>
+                ) : null}
+                {risky ? (
+                  <Notice tone="error">
+                    {say(locale, [
+                      `⚠ ${signal.data.recentFailedDeliveries} colis refusés ou non livrés ces 90 derniers jours. Confirmez bien par téléphone avant d’accepter, ou refusez « Client à risque » (non compté contre vous).`,
+                      `⚠ ${signal.data.recentFailedDeliveries} طرود مرفوضة أو غير مُسلَّمة خلال 90 يومًا. تأكّد بالهاتف قبل القبول، أو ارفض « زبون غير موثوق » (لا يُحتسب ضدك).`,
+                      `⚠ ${signal.data.recentFailedDeliveries} parcels refused or not delivered in 90 days. Confirm by phone before accepting, or refuse « Risky customer » (not counted against you).`,
+                    ])}
+                  </Notice>
+                ) : null}
+                <Text style={text.muted}>
+                  {say(locale, [
+                    'Historique Atlas DZ (compte ou téléphone) :',
+                    'السجل في أطلس دي زد (الحساب أو الهاتف):',
+                    'Atlas DZ history (account or phone):',
+                  ])}
+                </Text>
+                <Text style={text.body}>
+                  {fill(t.seller.signalDelivered, { n: signal.data.deliveredOrders })}
+                </Text>
+                <Text style={[text.body, signal.data.failedDeliveries > 0 && styles.warn]}>
+                  {fill(t.seller.signalFailed, { n: signal.data.failedDeliveries })}
+                </Text>
+                <Text style={text.body}>
+                  {fill(t.seller.signalCancelled, { n: signal.data.cancelledOrders })}
+                </Text>
+                <Text style={text.muted}>
+                  {fill(t.seller.signalAge, { n: signal.data.accountAgeDays })}
+                </Text>
+              </Card>
+            ) : null}
+          </Section>
+          <Section title={words('Messages et notes', 'الرسائل والملاحظات', 'Messages and notes')}>
             <Button
               label={
                 locale === 'ar'
@@ -282,508 +778,43 @@ export default function SellerOrderScreen() {
               variant="secondary"
               onPress={() => router.push(`/messages/${data.id}`)}
             />
-            {contactEditable(data) ? (
-              <Button
-                label={
-                  locale === 'ar'
-                    ? 'تعديل الطلب'
-                    : locale === 'en'
-                      ? 'Edit the order'
-                      : 'Modifier la commande'
-                }
-                variant="secondary"
-                onPress={() => router.push(`/seller/order-edit/${data.id}`)}
-              />
-            ) : null}
-            {data.status === 'AWAITING_SELLER' ? (
-              <Text style={text.muted}>
-                {fill(t.seller.deadline, {
-                  date: formatDate(data.acceptanceDeadline, locale, true),
-                })}
-              </Text>
-            ) : null}
-            {data.snapshot.items.map((item) => (
-              <Fragment key={item.offerId}>
-                <View style={styles.row}>
-                  <Text style={[text.body, styles.grow]}>
-                    {withPack(
-                      withVariant(localized(item.title, locale), item.variantLabel),
-                      item.packSize,
-                      locale,
-                    )}{' '}
-                    × {item.quantity}
+            {/* Call notes right after « Appeler le client », before confirming (owner, 2026-12-20). */}
+            <OrderNotes sellerOrderId={data.id} />
+          </Section>
+          {data.shipment ? (
+            <Section title={words('Suivi', 'التتبع', 'Tracking')}>
+              {data.shipment ? (
+                <Card>
+                  <Text style={text.body}>
+                    {fill(t.order.carrier, { carrier: data.shipment.carrier })}
                   </Text>
                   <Text style={text.body}>
-                    {formatMoney(item.unitPriceMinor * item.quantity, locale)}
+                    {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
                   </Text>
-                </View>
-                {item.preorder ? (
-                  <PreorderNote preorder={item.preorder} placedAt={data.createdAt} />
-                ) : null}
-              </Fragment>
-            ))}
-            <View style={styles.row}>
-              <Text style={[text.muted, styles.grow]}>{t.order.shipping}</Text>
-              <Text style={text.muted}>{formatMoney(data.snapshot.shippingFeeMinor, locale)}</Text>
-            </View>
-            <DiscountRow discount={data.snapshot.discount} />
-            <View style={styles.row}>
-              <Text style={[text.heading, styles.grow]}>{t.order.total}</Text>
-              <Text style={text.price}>{formatMoney(data.snapshot.totalMinor, locale)}</Text>
-            </View>
-            <Text style={text.muted}>
-              {data.paymentState === 'CASH_ON_DELIVERY' ? t.order.cod : t.order.test}
-            </Text>
-            {contact ? (
-              <Button
-                label={t.slip.share}
-                variant="secondary"
-                onPress={() => void Share.share({ message: deliverySlip(data, t.slip, locale) })}
-              />
-            ) : null}
-          </Card>
-          {data && (pickupOpen || data.pickupOffice) ? (
-            <Card>
-              <Text style={text.muted}>
-                {officeWords('Bureau de retrait', 'مكتب الاستلام', 'Pickup office')}
-              </Text>
-              {data.pickupOffice ? (
-                <>
-                  <Text style={text.heading}>{data.pickupOffice.name}</Text>
-                  {data.pickupOffice.address ? (
-                    <Text style={text.body}>{data.pickupOffice.address}</Text>
+                  {data.courierPickup ? (
+                    <Text style={text.body}>{pickupLine(data.courierPickup, t)}</Text>
                   ) : null}
-                </>
-              ) : (
-                <Text style={text.body}>
-                  {officeWords(
-                    'Choisissez le bureau où le client retirera son colis : il le verra avec le lien Google Maps, et il sera dans le message WhatsApp d’expédition.',
-                    'اختر المكتب الذي سيستلم منه الزبون طرده: سيراه مع رابط خرائط Google، وسيكون في رسالة واتساب الإرسال.',
-                    'Pick the office where the customer collects the parcel: they see it with its Google Maps link, and it is in the WhatsApp shipping message.',
-                  )}
-                </Text>
-              )}
-              {pickupOpen
-                ? (offices.data?.items ?? [])
-                    .filter((office) => office.name !== data.pickupOffice?.name)
-                    .map((office) => (
-                      <Button
-                        key={office.id}
-                        label={office.name}
-                        variant="secondary"
-                        busy={busy}
-                        onPress={() => void chooseOffice(office.id)}
-                      />
-                    ))
-                : null}
-              {pickupOpen && offices.data && offices.data.items.length === 0 ? (
-                <Button
-                  label={officeWords(
-                    'Ajouter mes bureaux d’expédition',
-                    'إضافة مكاتب الشحن',
-                    'Add my shipping offices',
-                  )}
-                  variant="secondary"
-                  onPress={() => router.push('/seller/offices')}
-                />
-              ) : null}
-            </Card>
-          ) : null}
-          {contact ? (
-            <Card>
-              <Text style={text.muted}>{t.seller.customer}</Text>
-              <Text style={text.heading}>{contact.recipientName}</Text>
-              <Text style={text.body}>
-                {/* Only the parts the client gave (no « , — » when the street is empty). */}
-                {[
-                  contact.addressLine?.trim(),
-                  contact.city?.trim(),
-                  destination ? localized(destination.name, locale) : '',
-                  destination?.wilaya ? localized(destination.wilaya.name, locale) : '',
-                ]
-                  .filter((part, index, all) => part && all.indexOf(part) === index)
-                  .join(', ')}
-              </Text>
-              {contact.note ? (
-                <Text style={text.muted}>
-                  {t.checkout.noteShown} : {contact.note}
-                </Text>
-              ) : null}
-              <Button
-                label={`${t.seller.call} · ${contact.phone}`}
-                variant="secondary"
-                onPress={() => void Linking.openURL(`tel:${contact.phone}`)}
-              />
-              {data
-                ? (['fr', 'ar'] as const).map((language) => {
-                    // The seller's own WhatsApp, with the step's message they edit and send.
-                    // Greyed out when the number is not a mobile WhatsApp accepts (2026-12-20).
-                    if (stepMessage(data, language, SHOP_URL) === null) return null;
-                    const link = whatsappLink(data, language, SHOP_URL);
-                    const confirm = data.status === 'AWAITING_SELLER';
-                    return (
-                      <Button
-                        key={language}
-                        label={
-                          language === 'fr'
-                            ? confirm
-                              ? t.seller.whatsappFr
-                              : t.seller.tellFr
-                            : confirm
-                              ? t.seller.whatsappAr
-                              : t.seller.tellAr
-                        }
-                        variant="secondary"
-                        disabled={!link}
-                        onPress={() => {
-                          if (link) void Linking.openURL(link);
-                        }}
-                      />
-                    );
-                  })
-                : null}
-              {data &&
-              stepMessage(data, 'fr', SHOP_URL) !== null &&
-              whatsappNumber(contact.phone) === null ? (
-                <Text style={styles.badPhone}>{t.seller.whatsappBadPhone}</Text>
-              ) : null}
-            </Card>
-          ) : null}
-          {/* Call notes right after « Appeler le client », before confirming (owner, 2026-12-20). */}
-          <OrderNotes sellerOrderId={data.id} />
-          {signal.data ? (
-            <Card>
-              <Text style={text.heading}>{t.seller.signal}</Text>
-              <Badge
-                label={signal.data.phoneVerified ? t.seller.signalPhone : t.seller.signalPhoneNo}
-                tone={signal.data.phoneVerified ? 'good' : 'wait'}
-              />
-              {signal.data.emailVerified === false ? (
-                <Badge label={t.seller.signalEmailNo} tone="wait" />
-              ) : null}
-              {signal.data.buyerConfirmation ? (
-                <Badge
-                  label={
-                    signal.data.buyerConfirmation.answer === 'CONFIRMED'
-                      ? t.seller.buyerConfirmed
-                      : signal.data.buyerConfirmation.answer === 'DISOWNED'
-                        ? t.seller.buyerDisowned
-                        : t.seller.buyerWaiting
-                  }
-                  tone={
-                    signal.data.buyerConfirmation.answer === 'CONFIRMED'
-                      ? 'good'
-                      : signal.data.buyerConfirmation.answer === 'DISOWNED'
-                        ? 'bad'
-                        : 'wait'
-                  }
-                />
-              ) : null}
-              {signal.data.deliveredOrders +
-                signal.data.failedDeliveries +
-                signal.data.cancelledOrders ===
-              0 ? (
-                <Text style={text.body}>
-                  {say(locale, [
-                    'Nouveau client sur Atlas DZ',
-                    'زبون جديد في أطلس دي زد',
-                    'New customer on Atlas DZ',
-                  ])}
-                </Text>
-              ) : null}
-              {risky ? (
-                <Notice tone="error">
-                  {say(locale, [
-                    `⚠ ${signal.data.recentFailedDeliveries} colis refusés ou non livrés ces 90 derniers jours. Confirmez bien par téléphone avant d’accepter, ou refusez « Client à risque » (non compté contre vous).`,
-                    `⚠ ${signal.data.recentFailedDeliveries} طرود مرفوضة أو غير مُسلَّمة خلال 90 يومًا. تأكّد بالهاتف قبل القبول، أو ارفض « زبون غير موثوق » (لا يُحتسب ضدك).`,
-                    `⚠ ${signal.data.recentFailedDeliveries} parcels refused or not delivered in 90 days. Confirm by phone before accepting, or refuse « Risky customer » (not counted against you).`,
-                  ])}
-                </Notice>
-              ) : null}
-              <Text style={text.muted}>
-                {say(locale, [
-                  'Historique Atlas DZ (compte ou téléphone) :',
-                  'السجل في أطلس دي زد (الحساب أو الهاتف):',
-                  'Atlas DZ history (account or phone):',
-                ])}
-              </Text>
-              <Text style={text.body}>
-                {fill(t.seller.signalDelivered, { n: signal.data.deliveredOrders })}
-              </Text>
-              <Text style={[text.body, signal.data.failedDeliveries > 0 && styles.warn]}>
-                {fill(t.seller.signalFailed, { n: signal.data.failedDeliveries })}
-              </Text>
-              <Text style={text.body}>
-                {fill(t.seller.signalCancelled, { n: signal.data.cancelledOrders })}
-              </Text>
-              <Text style={text.muted}>
-                {fill(t.seller.signalAge, { n: signal.data.accountAgeDays })}
-              </Text>
-            </Card>
-          ) : null}
-          {data.shipment ? (
-            <Card>
-              <Text style={text.body}>
-                {fill(t.order.carrier, { carrier: data.shipment.carrier })}
-              </Text>
-              <Text style={text.body}>
-                {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
-              </Text>
-              {data.courierPickup ? (
-                <Text style={text.body}>{pickupLine(data.courierPickup, t)}</Text>
-              ) : null}
-              {data.courierStatus ? (
-                <Text style={text.body}>{courierLine(data.courierStatus, t, locale)}</Text>
-              ) : null}
-            </Card>
-          ) : null}
-          {pending ? (
-            <Card>
-              {pending === 'SHIP' ? (
-                <>
-                  <Field
-                    label={t.seller.carrier}
-                    placeholder={data ? defaultCarrier(data, locale) : undefined}
-                    value={carrier}
-                    onChangeText={setCarrier}
-                    maxLength={80}
-                  />
-                  <Field
-                    label={t.seller.tracking}
-                    hint={
-                      locale === 'ar'
-                        ? 'اختياري: وإلا مرجع الطلب'
-                        : locale === 'en'
-                          ? 'Optional: else the order reference'
-                          : 'Facultatif : sinon la référence de la commande'
-                    }
-                    value={tracking}
-                    onChangeText={setTracking}
-                    autoCapitalize="characters"
-                    maxLength={80}
-                  />
-                </>
-              ) : null}
-              {pending === 'CONFIRM_DELIVERY' ? (
-                <>
-                  <Text style={text.muted}>
-                    {fill(
-                      locale === 'ar'
-                        ? 'يؤكد الزبون الاستلام، وإلا يُؤكَّد تلقائيًا في {date}.'
-                        : locale === 'en'
-                          ? 'The customer confirms receipt; otherwise it is confirmed automatically on {date}.'
-                          : 'Le client confirme la réception ; sinon elle est confirmée automatiquement le {date}.',
-                      { date: autoConfirmOn(data, locale) },
-                    )}
-                  </Text>
-                  <Checkbox
-                    checked={verified}
-                    label={
-                      locale === 'ar'
-                        ? 'تحققت: سُلّم الطرد ودُفع ثمنه (حالة الناقل «سُلّم» أو استلام المال).'
-                        : locale === 'en'
-                          ? 'I have checked: parcel handed over and paid (courier status “delivered” or cash received).'
-                          : 'J’ai vérifié : colis remis et payé (statut transporteur « livré » ou argent reçu).'
-                    }
-                    onToggle={() => setVerified((now) => !now)}
-                  />
-                </>
-              ) : null}
-              {pending === 'REJECT' ? (
-                <>
-                  <Text style={text.heading}>{t.seller.rejectReason}</Text>
-                  {risky ? (
-                    // Free cancel (owner, 2026-12-20): not counted against the shop.
-                    <Checkbox
-                      checked={reason === 'RISKY_CUSTOMER'}
-                      label={say(locale, [
-                        'Client à risque (colis refusés) — non compté contre vous',
-                        'زبون غير موثوق (طرود مرفوضة) — لا يُحتسب ضدك',
-                        'Risky customer (refused parcels) — not counted against you',
-                      ])}
-                      onToggle={() =>
-                        setReason((now) =>
-                          now === 'RISKY_CUSTOMER' ? 'OUT_OF_STOCK' : 'RISKY_CUSTOMER',
-                        )
-                      }
-                    />
+                  {data.courierStatus ? (
+                    <Text style={text.body}>{courierLine(data.courierStatus, t, locale)}</Text>
                   ) : null}
-                  {reason === 'RISKY_CUSTOMER' ? null : (
-                    <Segmented<Reason>
-                      options={[
-                        ['OUT_OF_STOCK', t.seller.OUT_OF_STOCK],
-                        ['DELIVERY_UNAVAILABLE', t.seller.DELIVERY_UNAVAILABLE],
-                        ['UNABLE_TO_FULFILL', t.seller.UNABLE_TO_FULFILL],
-                      ]}
-                      value={reason}
-                      onChange={setReason}
-                    />
-                  )}
-                </>
-              ) : null}
-              {pending === 'ACCEPT' && carriers.data ? (
-                <>
-                  <Text style={text.heading}>
-                    {words(
-                      'Transporteur pour cette commande',
-                      'شركة التوصيل لهذا الطلب',
-                      'Courier for this order',
-                    )}
-                  </Text>
-                  {[
-                    ...carriers.data.options.map((option) => ({
-                      value: carrierKey(option.choice),
-                      label:
-                        option.choice.kind === 'SHOP'
-                          ? words('Livraison par la boutique', 'توصيل المتجر', 'Shop delivery')
-                          : option.label,
-                    })),
-                    {
-                      value: 'OTHER',
-                      label: words('Autre transporteur', 'شركة أخرى', 'Another courier'),
-                    },
-                  ].map((option) => (
-                    <Checkbox
-                      key={option.value}
-                      checked={currentCarrier() === option.value}
-                      label={option.label}
-                      onToggle={() => setCarrierPick(option.value)}
-                    />
-                  ))}
-                  {currentCarrier() === 'OTHER' ? (
-                    <Field
-                      label={words('Nom du transporteur', 'اسم شركة التوصيل', 'Courier name')}
-                      value={otherName}
-                      onChangeText={setOtherName}
-                      placeholder="ZR Express, Maystro…"
-                      maxLength={60}
-                    />
-                  ) : null}
-                  <Checkbox
-                    checked={rememberCarrier}
-                    label={words(
-                      'Garder comme transporteur par défaut',
-                      'الاحتفاظ بها كشركة افتراضية',
-                      'Keep as default courier',
-                    )}
-                    onToggle={() => setRememberCarrier((now) => !now)}
-                  />
-                </>
-              ) : null}
-              {pending === 'ACCEPT' && isPreorderOrder(data) ? (
-                <Field
-                  label={t.seller.depositReceived}
-                  value={depositText(data)}
-                  onChangeText={setDeposit}
-                  keyboardType="decimal-pad"
-                  error={depositMinor(data) === null}
-                  hint={
-                    askedDeposit(data) === null
-                      ? t.seller.depositHintFree
-                      : fill(t.seller.depositHint, {
-                          amount: formatMoney(askedDeposit(data) ?? 0, locale),
-                        })
-                  }
-                />
-              ) : null}
-              <Notice>{pending === 'REJECT' ? t.seller.reject : t.seller[pending]}</Notice>
-              <Button
-                label={t.common.confirm}
-                variant={
-                  pending === 'REJECT' || pending === 'REPORT_DELIVERY_FAILED'
-                    ? 'danger'
-                    : 'primary'
-                }
-                busy={busy}
-                disabled={
-                  (pending === 'ACCEPT' && isPreorderOrder(data) && depositMinor(data) === null) ||
-                  (pending === 'ACCEPT' &&
-                    currentCarrier() === 'OTHER' &&
-                    chosenCarrier().kind === 'OTHER' &&
-                    (chosenCarrier() as { name: string }).name.length < 2) ||
-                  (pending === 'SHIP' && !shipReady) ||
-                  (pending === 'CONFIRM_DELIVERY' && !verified)
-                }
-                onPress={() => void confirm(data, pending)}
-              />
-              <Button
-                label={t.common.cancel}
-                variant="secondary"
-                onPress={() => setPending(null)}
-              />
-            </Card>
-          ) : (
-            <>
-              {next === 'ACCEPT' &&
-              data.customerConfirmation &&
-              (!data.customerConfirmation.shopConfirmedAt || data.customerConfirmation.disowned) ? (
-                // The shop calls or writes, then records it; only then « Accepter » (2026-12-18).
-                <Card>
-                  {data.customerConfirmation.disowned ? (
-                    <Notice tone="error">
-                      {words(
-                        'Le client a répondu « Ce n’est pas moi » : cette commande ne peut pas être acceptée. Refusez-la.',
-                        'أجاب الزبون «لست أنا»: لا يمكن قبول هذا الطلب. ارفضه.',
-                        'The client answered “This is not me”: this order cannot be accepted. Refuse it.',
-                      )}
-                    </Notice>
-                  ) : (
-                    <>
-                      <Notice>
-                        {words(
-                          'Confirmez la commande avec le client (appel ou WhatsApp ci-dessus) avant de l’accepter.',
-                          'أكّد الطلب مع الزبون (اتصال أو واتساب أعلاه) قبل قبوله.',
-                          'Confirm the order with the client (call or WhatsApp above) before accepting it.',
-                        )}
-                        {data.customerConfirmation.confirmedAt
-                          ? ' ' +
-                            words(
-                              'Le client a cliqué « Oui » sur le site : appelez-le pour vérifier.',
-                              'نقر الزبون «نعم» على الموقع: اتصل به للتحقق.',
-                              'The client clicked “Yes” on the site: call them to check.',
-                            )
-                          : ''}
-                      </Notice>
-                      <Button
-                        label={words(
-                          'Confirmée par téléphone',
-                          'مؤكَّد هاتفيًا',
-                          'Confirmed by phone',
-                        )}
-                        busy={busy}
-                        onPress={() => void recordClientConfirmation(data, 'PHONE')}
-                      />
-                      <Button
-                        label={words(
-                          'Confirmée par WhatsApp',
-                          'مؤكَّد عبر واتساب',
-                          'Confirmed on WhatsApp',
-                        )}
-                        busy={busy}
-                        onPress={() => void recordClientConfirmation(data, 'WHATSAPP')}
-                      />
-                      <Button
-                        label={words(
-                          '🔒 Accepter — après confirmation',
-                          '🔒 قبول — بعد التأكيد',
-                          '🔒 Accept — after confirmation',
-                        )}
-                        variant="secondary"
-                        disabled
-                        onPress={() => undefined}
-                      />
-                      <Text style={styles.muted}>
-                        {words(
-                          `Annulée automatiquement le ${formatDate(data.acceptanceDeadline, locale)} sans confirmation.`,
-                          `يُلغى تلقائيًا في ${formatDate(data.acceptanceDeadline, locale)} دون تأكيد.`,
-                          `Cancelled automatically on ${formatDate(data.acceptanceDeadline, locale)} without confirmation.`,
-                        )}
-                      </Text>
-                    </>
-                  )}
                 </Card>
-              ) : next ? (
-                <Button label={t.seller[next]} onPress={() => setPending(next)} />
+              ) : null}
+            </Section>
+          ) : null}
+          {contactEditable(data) || canReportFailure(data.status) || canReject(data.status) ? (
+            <Section title={words('Plus d’actions', 'إجراءات أخرى', 'More actions')}>
+              {contactEditable(data) ? (
+                <Button
+                  label={
+                    locale === 'ar'
+                      ? 'تعديل الطلب'
+                      : locale === 'en'
+                        ? 'Edit the order'
+                        : 'Modifier la commande'
+                  }
+                  variant="secondary"
+                  onPress={() => router.push(`/seller/order-edit/${data.id}`)}
+                />
               ) : null}
               {canReportFailure(data.status) ? (
                 <Button
@@ -799,8 +830,8 @@ export default function SellerOrderScreen() {
                   onPress={() => setPending('REJECT')}
                 />
               ) : null}
-            </>
-          )}
+            </Section>
+          ) : null}
         </>
       ) : null}
     </Screen>
@@ -813,4 +844,5 @@ const styles = StyleSheet.create({
   warn: { color: colors.danger, fontWeight: '700' },
   badPhone: { color: colors.warning, fontWeight: '700' },
   muted: { color: colors.muted },
+  ref: { fontSize: 13, fontWeight: '700', color: colors.muted },
 });

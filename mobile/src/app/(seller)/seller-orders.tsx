@@ -17,8 +17,9 @@ import {
 } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { sellerOrderFilter, type SellerOrderFilter } from '@/lib/collections';
-import { fill, formatDate, formatMoney } from '@/lib/format';
+import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { colors } from '@/lib/theme';
 import { statusTone } from '@/lib/order-status';
 import {
   loadSellerOrders,
@@ -80,6 +81,15 @@ export default function SellerOrdersScreen() {
         void reload();
       }}
     >
+      <Segmented<SellerOrderFilter>
+        options={[
+          ['active', t.seller.filterActive],
+          ['shipping', t.seller.filterShipping],
+          ['done', t.seller.filterDone],
+        ]}
+        value={filter}
+        onChange={setFilter}
+      />
       {/* Sales received by phone, WhatsApp, social media or in the shop (owner, 2026-12-22). */}
       <Button
         label={
@@ -93,15 +103,6 @@ export default function SellerOrdersScreen() {
         onChangeText={setQuery}
         autoCorrect={false}
         returnKeyType="search"
-      />
-      <Segmented<SellerOrderFilter>
-        options={[
-          ['active', t.seller.filterActive],
-          ['shipping', t.seller.filterShipping],
-          ['done', t.seller.filterDone],
-        ]}
-        value={filter}
-        onChange={setFilter}
       />
       <LoadState
         loading={orders.loading && !orders.data}
@@ -123,15 +124,26 @@ export default function SellerOrdersScreen() {
         >
           <Card>
             <View style={styles.row}>
+              <Text style={styles.ref}>#{order.id.slice(0, 8).toUpperCase()}</Text>
+              <Badge label={t.status[order.status]} tone={statusTone(order.status)} />
+            </View>
+            <View style={styles.row}>
               <Text style={[text.heading, styles.grow]} numberOfLines={1}>
                 {order.deliveryContact?.recipientName ?? t.seller.customer}
               </Text>
               <Text style={text.price}>{formatMoney(order.snapshot.totalMinor, locale)}</Text>
             </View>
             <Text style={text.muted}>
-              {formatDate(order.createdAt, locale, true)} · {order.snapshot.items.length} ×
+              {[
+                order.snapshot.deliveryRate?.destination
+                  ? localized(order.snapshot.deliveryRate.destination.name, locale)
+                  : null,
+                formatDate(order.createdAt, locale, true),
+                `${order.snapshot.items.length} ×`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
-            <Badge label={t.status[order.status]} tone={statusTone(order.status)} />
             {order.status === 'AWAITING_SELLER' ? (
               <Text style={text.muted}>
                 {fill(t.seller.deadline, {
@@ -159,6 +171,7 @@ export default function SellerOrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  ref: { fontSize: 13, fontWeight: '700', color: colors.muted },
   grow: { flex: 1 },
 });
