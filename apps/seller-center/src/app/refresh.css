@@ -240,3 +240,16 @@
   border-color: #2957f5;
   color: #1e40c8;
 }
+
+/* Orders: step tabs (mockup « Vendeur · Commandes ») */
+.order-filters .category-chips a {
+  border-radius: 999px;
+}
+.order-filters .category-chips a.is-selected {
+  background: #0e1730;
+  border-color: #0e1730;
+  color: #fff;
+}
+.order-filters .category-chips a.is-selected .chip-count {
+  color: #ffb020;
+}

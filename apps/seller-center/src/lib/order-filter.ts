@@ -1,16 +1,22 @@
 import type { SellerOrder } from '@atlas/contracts';
 
-export const ORDER_TABS = ['todo', 'shipped', 'closed', 'all'] as const;
+/** Steps as in the app (owner, 2026-12-22): Toutes, À accepter, À expédier, En route, Terminées. */
+export const ORDER_TABS = ['all', 'accept', 'ship', 'shipped', 'closed'] as const;
 export type OrderTab = (typeof ORDER_TABS)[number];
 
 const TAB_STATUSES: Record<Exclude<OrderTab, 'all'>, readonly SellerOrder['status'][]> = {
-  todo: ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'],
+  accept: ['AWAITING_SELLER'],
+  ship: ['ACCEPTED', 'PREPARING'],
   shipped: ['SHIPPED', 'DELIVERY_REPORTED'],
   closed: ['DELIVERED', 'DELIVERY_FAILED', 'REJECTED', 'CANCELLED', 'EXPIRED'],
 };
 
 /** Orders still in progress: the inbox loads all of them, whatever their age. */
-export const OPEN_STATUSES = [...TAB_STATUSES.todo, ...TAB_STATUSES.shipped];
+export const OPEN_STATUSES = [
+  ...TAB_STATUSES.accept,
+  ...TAB_STATUSES.ship,
+  ...TAB_STATUSES.shipped,
+];
 
 /** History is read 100 orders at a time, at most 10 pages (1,000 orders) on one screen. */
 export const HISTORY_PAGE = 100;
@@ -22,8 +28,17 @@ export const parsePages = (value: unknown): number => {
   return Math.min(Math.max(pages, 1), MAX_HISTORY_PAGES);
 };
 
-export const parseTab = (value: unknown): OrderTab =>
-  ORDER_TABS.includes(value as OrderTab) ? (value as OrderTab) : 'todo';
+/** The tab named in the address; « todo » (before the split) opens « À accepter ». */
+export const parseTab = (value: unknown): OrderTab | undefined =>
+  value === 'todo'
+    ? 'accept'
+    : ORDER_TABS.includes(value as OrderTab)
+      ? (value as OrderTab)
+      : undefined;
+
+/** Without a tab in the address: the first step that has orders, else all of them. */
+export const defaultTab = (counts: Record<OrderTab, number>): OrderTab =>
+  counts.accept > 0 ? 'accept' : counts.ship > 0 ? 'ship' : 'all';
 
 const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -55,7 +70,7 @@ export function filterOrders(
   const inTab = (order: SellerOrder, which: OrderTab) =>
     which === 'all' || TAB_STATUSES[which].includes(order.status);
   const items = found.filter((order) => inTab(order, tab));
-  if (tab === 'todo')
+  if (tab === 'accept')
     items.sort((a, b) => {
       const awaiting =
         Number(b.status === 'AWAITING_SELLER') - Number(a.status === 'AWAITING_SELLER');
@@ -69,10 +84,11 @@ export function filterOrders(
   return {
     items,
     counts: {
-      todo: found.filter((order) => inTab(order, 'todo')).length,
+      all: found.length,
+      accept: found.filter((order) => inTab(order, 'accept')).length,
+      ship: found.filter((order) => inTab(order, 'ship')).length,
       shipped: found.filter((order) => inTab(order, 'shipped')).length,
       closed: found.filter((order) => inTab(order, 'closed')).length,
-      all: found.length,
     },
   };
 }

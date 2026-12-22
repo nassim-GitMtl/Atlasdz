@@ -2,7 +2,6 @@ import { simpleOrderStep } from '@atlas/contracts';
 import { stepLabel } from '@/components/order-steps';
 import Link from 'next/link';
 import Image from 'next/image';
-import { WorkspaceSummary } from '@/components/workspace-summary';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -25,6 +24,7 @@ import {
   HISTORY_PAGE,
   MAX_HISTORY_PAGES,
   OPEN_STATUSES,
+  defaultTab,
   ORDER_TABS,
   parsePages,
   parseTab,
@@ -123,15 +123,16 @@ export default async function Orders({
 }
 
 const tabLabels = {
-  todo: ['À traiter', 'قيد المعالجة', 'To handle'],
-  shipped: ['Expédiées', 'مشحونة', 'Shipped'],
+  accept: ['À accepter', 'للقبول', 'To accept'],
+  ship: ['À expédier', 'للشحن', 'To ship'],
+  shipped: ['En route', 'في الطريق', 'On the way'],
   closed: ['Terminées', 'منتهية', 'Closed'],
   all: ['Toutes', 'الكل', 'All'],
 } as const;
 
 function OrderList({
   orders,
-  tab,
+  tab: asked,
   query,
   pages,
   more,
@@ -140,7 +141,8 @@ function OrderList({
   t,
 }: {
   readonly orders: readonly SellerOrder[];
-  readonly tab: OrderTab;
+  /** The tab from the address; none: the first step that has orders. */
+  readonly tab: OrderTab | undefined;
   readonly query: string;
   /** History pages shown, and whether older orders remain past `lastId`. */
   readonly pages: number;
@@ -149,6 +151,8 @@ function OrderList({
   readonly locale: Locale;
   readonly t: ReturnType<typeof orderText>;
 }) {
+  const counted = filterOrders(orders, 'all', query).counts;
+  const tab = asked ?? defaultTab(counted);
   const { items, counts } = filterOrders(orders, tab, query);
   const index = locale === 'fr' ? 0 : locale === 'ar' ? 1 : 2;
   const tabHref = (which: OrderTab, pageCount = pages) =>
@@ -158,15 +162,6 @@ function OrderList({
   const historyShown = tab === 'closed' || tab === 'all' || query !== '';
   return (
     <>
-      <div className="order-summary">
-        <WorkspaceSummary
-          items={[
-            { label: tabLabels.todo[index], value: counts.todo, tone: 'wait' },
-            { label: tabLabels.shipped[index], value: counts.shipped },
-            { label: tabLabels.closed[index], value: counts.closed, tone: 'good' },
-          ]}
-        />
-      </div>
       <div className="order-filters">
         <nav
           className="category-chips"
@@ -210,7 +205,7 @@ function OrderList({
       </div>
       <p className="order-result-note" role="status">
         {items.length} {lang(locale, 'commande(s) affichée(s)', 'طلب معروض', 'order(s) shown')}
-        {tab === 'todo' &&
+        {tab === 'accept' &&
           ` · ${lang(locale, 'Réponses attendues en premier, par échéance', 'الطلبات التي تنتظر الرد أولاً حسب الموعد', 'Awaiting responses first, by deadline')}`}
       </p>
       {historyShown && more && (
@@ -313,14 +308,9 @@ function OrderList({
               href={href(`/orders/${order.id}`, locale)}
             >
               {order.status === 'AWAITING_SELLER'
-                ? lang(locale, 'Examiner et répondre', 'مراجعة والرد', 'Review and respond')
+                ? lang(locale, 'Accepter ou refuser', 'قبول أو رفض', 'Accept or refuse')
                 : order.status === 'ACCEPTED' || order.status === 'PREPARING'
-                  ? lang(
-                      locale,
-                      'Continuer la préparation',
-                      'متابعة التحضير',
-                      'Continue preparation',
-                    )
+                  ? lang(locale, 'Préparer et expédier', 'التحضير والشحن', 'Prepare and ship')
                   : lang(locale, 'Ouvrir le suivi', 'فتح المتابعة', 'Open tracking')}
             </Link>
           </article>
