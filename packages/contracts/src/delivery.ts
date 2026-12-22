@@ -21,6 +21,37 @@ export const DeliveryDestinationSchema = z
   })
   .strict();
 export const CodCollectorSchema = z.enum(['SELLER', 'SELLER_COURIER']);
+/** A courier office, as the courier lists it (name and address are never invented). */
+export const DeskSchema = z
+  .object({
+    id: z.string().regex(/^[0-9A-Za-z_-]{1,40}$/),
+    name: z.string().min(1).max(120),
+    address: z.string().max(300).nullable(),
+    communeName: z.string().min(1).max(120),
+  })
+  .strict();
+export type Desk = z.infer<typeof DeskSchema>;
+/**
+ * The shop's courier offices for the customer's commune (livraison simple, 2026-12-22):
+ * COMMUNE = desks in the commune, WILAYA = none there so the wilaya's, NONE = none at all.
+ * connected = the shop's Yalidine account answered (false: the shop tells the office).
+ */
+export const ShopDesksSchema = z
+  .object({
+    connected: z.boolean(),
+    scope: z.enum(['COMMUNE', 'WILAYA', 'NONE']),
+    items: z.array(DeskSchema).max(200),
+  })
+  .strict();
+export type ShopDesks = z.infer<typeof ShopDesksSchema>;
+/** « Même prix partout »: both fees for every wilaya; null stops office delivery. */
+export const SetAllWilayaRatesInputSchema = z
+  .object({
+    homeFeeMinor: z.number().int().min(0).max(2_000_000_000),
+    deskFeeMinor: z.number().int().min(0).max(2_000_000_000).nullable(),
+  })
+  .strict();
+export type SetAllWilayaRatesInput = z.infer<typeof SetAllWilayaRatesInputSchema>;
 /** Seller-declared delivery time (days after shipping), shown as the seller's own estimate. */
 export const DeliveryDaysSchema = z
   .object({ min: z.number().int().min(1).max(30), max: z.number().int().min(1).max(30) })

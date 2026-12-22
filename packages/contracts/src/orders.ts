@@ -13,6 +13,7 @@ import {
   DeliveryDaysSchema,
   DeliveryDestinationSchema,
   DeliveryModeSchema,
+  DeskSchema,
 } from './delivery.js';
 
 const TotalSchema = z.number().int().min(0).max(10_100_000_000_000);
@@ -65,6 +66,11 @@ export const CourierChoiceSchema = z
     message: 'An office needs a desk, home delivery none',
   });
 export type CourierChoice = z.infer<typeof CourierChoiceSchema>;
+/** One shop's courier office picked by the customer (the shop's own Yalidine account). */
+export const DeskChoiceSchema = z
+  .object({ sellerId: UuidSchema, deskId: z.string().regex(/^[0-9A-Za-z_-]{1,40}$/) })
+  .strict();
+export type DeskChoice = z.infer<typeof DeskChoiceSchema>;
 export const CreateCheckoutQuoteInputSchema = z
   .object({
     expectedCartVersion: z.number().int().min(1).max(2_147_483_646),
@@ -78,6 +84,8 @@ export const CreateCheckoutQuoteInputSchema = z
     deliveryMode: DeliveryModeSchema.optional(),
     /** Per shop: one of Atlas DZ's couriers instead of the shop's own delivery. */
     courierChoices: z.array(CourierChoiceSchema).max(20).optional(),
+    /** Per shop: the office the customer picked (STOP_DESK only, checked by the API). */
+    deskChoices: z.array(DeskChoiceSchema).max(20).optional(),
     /** « Acheter » (owner, 2026-12-17): order only these cart offers; the rest stays in the cart. */
     onlyOfferIds: z.array(UuidSchema).min(1).max(10).optional(),
   })
@@ -237,6 +245,10 @@ export const SellerOrderSnapshotSchema = z
         deliveryDays: DeliveryDaysSchema.nullish(),
         /** The buyer chose to collect at the courier's office (absent: home delivery). */
         mode: z.literal('STOP_DESK').optional(),
+        /** The office the customer picked, as the shop's courier lists it (last: JSON order). */
+        desk: DeskSchema.extend({ provider: z.literal('yalidine') })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),
