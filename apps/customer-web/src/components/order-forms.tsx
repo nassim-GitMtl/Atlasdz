@@ -479,7 +479,15 @@ export function OrderForm({
                 )}
               </label>
             ))}
-            {/* WhatsApp opt-in removed from checkout (owner, 2026-12-22). */}
+            {/* WhatsApp updates on for every order (owner, 2026-12-22): the customer is told here. */}
+            <p className="auth-hint checkout-whatsapp">
+              {lang(
+                locale,
+                'Suivi de la commande par WhatsApp à ce numéro.',
+                'متابعة الطلب عبر واتساب على هذا الرقم.',
+                'Order updates on WhatsApp at this number.',
+              )}
+            </p>
             {guest && (
               <label htmlFor="checkout-email">
                 {t.guestEmail}

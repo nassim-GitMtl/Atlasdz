@@ -23,6 +23,7 @@ import {
   OrderApiError,
   creditSponsoredClicks,
   placeOrder,
+  setWhatsApp,
   type OrderFailure,
 } from '@/lib/orders-api';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
@@ -157,6 +158,8 @@ export async function quoteAction(
   }
   // One-page checkout: the order is placed at once. A refusal is explained on the same page
   // (open-order limit, phone, delivery…); only a changed price opens this quote's review page.
+  // WhatsApp updates on for every order (owner, 2026-12-22); the form says so under the phone.
+  await setWhatsApp(token, true).catch(() => undefined);
   if (form.get('direct') === '1') {
     const placed = await placeOrder(token, id)
       .then((order) => ({ orderId: order.id, error: null }))

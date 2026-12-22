@@ -327,6 +327,10 @@ export default function CheckoutScreen() {
             : {}),
         },
       });
+      // WhatsApp updates on for every order (owner, 2026-12-22).
+      await session
+        .request('/api/v1/account/whatsapp', { method: 'POST', body: { optedIn: true } })
+        .catch(() => undefined);
       library.rememberAddress({
         contact: deliveryContact,
         destinationId: commune.id,
@@ -542,7 +546,14 @@ export default function CheckoutScreen() {
               <Text style={styles.noteToggleText}>+ {t.checkout.coupon}</Text>
             </Pressable>
           )}
-          {/* WhatsApp opt-in removed from checkout (owner, 2026-12-22). */}
+          {/* WhatsApp updates on for every order (owner, 2026-12-22): the customer is told here. */}
+          <Text style={text.muted}>
+            {locale === 'ar'
+              ? 'متابعة الطلب عبر واتساب على هذا الرقم.'
+              : locale === 'en'
+                ? 'Order updates on WhatsApp at this number.'
+                : 'Suivi de la commande par WhatsApp à ce numéro.'}
+          </Text>
           {noteOpen || contact.note ? (
             <Field
               label={t.checkout.note}
