@@ -14,6 +14,7 @@ import {
   MARKETPLACE_NOTIFIER,
   type MarketplaceNotifier,
 } from './notifications/marketplace-notifier.js';
+import { periodicScan } from './notifications/periodic-scan.js';
 import { OutboxDispatcher } from './notifications/outbox-dispatcher.js';
 import { pushNotifierFromEnv } from './notifications/push.js';
 import { InMemoryRateLimiter } from './rate-limit/in-memory-rate-limiter.js';
@@ -92,15 +93,19 @@ async function build(): Promise<Ready> {
     pushNotifierFromEnv(app.get(SharedDatabasePool).pool, logger),
     whatsAppFromEnv(app.get(SharedDatabasePool).pool, logger),
   );
+  // Scan for hour-scale reminders less often. Immediate events still drain on every tick.
+  const reminders = periodicScan(() => dispatcher.remind(), 5 * 60_000);
+  const carts = periodicScan(() => dispatcher.cartReminders(), 5 * 60_000);
+  const stock = periodicScan(() => dispatcher.lowStock(), 5 * 60_000);
   // Unanswered orders expire (48 h real, 24 h pilot).
   const couriers = app.get<CourierService>(COURIER_SERVICE);
   return {
     handle: app.getHttpAdapter().getInstance() as Handler,
     tick: async () => ({
       emails: await dispatcher.drain(),
-      reminders: await dispatcher.remind(),
-      cartReminders: await dispatcher.cartReminders(),
-      lowStock: await dispatcher.lowStock(),
+      reminders: await reminders(),
+      cartReminders: await carts(),
+      lowStock: await stock(),
       staffAlerts: await dispatcher.staffAlerts(),
       expired: live || pilot ? await orders.expireDue() : 0,
       // Reported deliveries nobody confirmed in 7 days (owner, 2026-12-11).

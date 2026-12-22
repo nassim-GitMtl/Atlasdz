@@ -28,6 +28,7 @@ export function ProductCard({
     <article className="product-card">
       <div className="product-card__visual">
         <Link
+          prefetch={false}
           className="product-card__image"
           href={localizedHref(`/product/${product.slug}`, locale)}
         >
@@ -47,13 +48,15 @@ export function ProductCard({
       </div>
       <div className="product-card__body">
         <h3>
-          <Link href={localizedHref(`/product/${product.slug}`, locale)}>{title}</Link>
+          <Link prefetch={false} href={localizedHref(`/product/${product.slug}`, locale)}>
+            {title}
+          </Link>
         </h3>
         <p className="product-card__seller">
           {sellers > 1 ? (
             `${sellers} ${lang(locale, 'vendeurs', 'بائعين', 'sellers')}`
           ) : (
-            <Link href={localizedHref(`/store/${offer.seller.slug}`, locale)}>
+            <Link prefetch={false} href={localizedHref(`/store/${offer.seller.slug}`, locale)}>
               {offer.seller.name}
             </Link>
           )}

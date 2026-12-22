@@ -50,12 +50,17 @@ function apiBaseUrl(): URL {
   return url;
 }
 
-async function requestJson<T>(path: string, schema: z.ZodType<T>, resource: string): Promise<T> {
+async function requestJson<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  resource: string,
+  revalidate = 0,
+): Promise<T> {
   const url = new URL(path, apiBaseUrl());
   let response: Response;
   try {
     response = await fetch(url, {
-      cache: 'no-store',
+      ...(revalidate ? { next: { revalidate } } : { cache: 'no-store' as const }),
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -155,6 +160,7 @@ export async function getDestinations() {
       '/api/v1/delivery/destinations',
       z.object({ items: DeliveryDestinationSchema.array().max(2000) }),
       'destinations',
+      3600,
     )
   ).items;
 }
@@ -217,6 +223,7 @@ export async function getProductPage(
     readonly page?: number;
     readonly limit?: number;
   } = {},
+  placement?: 'homepage',
 ): Promise<ProductPage> {
   const query = new URLSearchParams();
   if (filters.query) query.set('query', filters.query);
@@ -248,6 +255,7 @@ export async function getProductPage(
     `/api/v1/catalog/products?${query.toString()}`,
     CatalogProductListSchema,
     'product list',
+    placement === 'homepage' ? 30 : 0,
   );
   return {
     items: result.items,
@@ -267,6 +275,7 @@ export async function getCategories(query?: string) {
       `/api/v1/catalog/categories${params}`,
       CatalogCategoryListSchema,
       'categories',
+      query ? 0 : 60,
     )
   ).items;
 }

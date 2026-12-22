@@ -81,7 +81,7 @@ export default async function HomePage({
   const locale = resolveLocale(params.lang);
   const c = editorial[locale];
   const [page, categories, sponsored, shops, flash] = await Promise.all([
-    getProductPage({ limit: 12 }),
+    getProductPage({ limit: 12 }, 'homepage'),
     getCategories(),
     // Paid placements (approved canvas EDjqPJg5qiN7FN6SWesqmN), always marked "Sponsorisé".
     getSponsoredProducts('HOME'),
@@ -112,14 +112,14 @@ export default async function HomePage({
   const [tiles, newest] = await Promise.all([
     Promise.all(
       departments.map((category) =>
-        getProductPage({ category: category.slug, limit: 4 })
+        getProductPage({ category: category.slug, limit: 4 }, 'homepage')
           .then((result) => ({ category, products: result.items }))
           .catch(() => ({ category, products: [] })),
       ),
     ),
     Promise.all(
       departments.slice(0, 2).map((category) =>
-        getProductPage({ category: category.slug, sort: 'newest', limit: 6 })
+        getProductPage({ category: category.slug, sort: 'newest', limit: 6 }, 'homepage')
           .then((result) => ({ category, products: result.items }))
           .catch(() => ({ category, products: [] })),
       ),

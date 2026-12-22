@@ -89,4 +89,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/((?!api|_next|assets|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!media/|api|_next|assets|favicon.ico).*)'] };
