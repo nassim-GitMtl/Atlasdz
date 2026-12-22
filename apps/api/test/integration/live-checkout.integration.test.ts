@@ -478,7 +478,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         .get(phone(photo.body.imageUrl))
         .expect(200)
         .expect('content-type', 'image/webp')
-        .expect('cache-control', 'public, max-age=31536000, immutable');
+        .expect('cache-control', 'public, max-age=31536000, s-maxage=86400, immutable');
     await http().get(`/media/${randomUUID()}-1080.webp`).expect(404);
     // Thumbnails get a 320 px copy, smaller than the 640 px one.
     const thumb = await http()

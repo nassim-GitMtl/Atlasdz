@@ -29,9 +29,10 @@ export async function GET(_request: Request, context: { params: Promise<{ file: 
   return new Response(upstream.body, {
     headers: {
       'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream',
-      // Photos never change (immutable); preview copies are kept a day (see the API).
+      // Photos never change (immutable); the CDN keeps them a day, as preview copies (see the API).
       'cache-control':
-        upstream.headers.get('cache-control') ?? 'public, max-age=31536000, immutable',
+        upstream.headers.get('cache-control') ??
+        'public, max-age=31536000, s-maxage=86400, immutable',
       'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'; sandbox",
     },

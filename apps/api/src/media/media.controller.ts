@@ -415,8 +415,9 @@ export class MediaController {
       return;
     }
     response.setHeader('Content-Type', contentTypeFor(file));
-    // File names are random and never reused, so responses can be cached forever.
-    response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // File names are random and never reused, so browsers keep them forever. The CDN keeps them
+    // a day (s-maxage; without it Vercel caches no function answer), so a removed photo leaves.
+    response.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=86400, immutable');
     response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     response.status(200).end(bytes);
   }
@@ -436,7 +437,7 @@ export class MediaController {
     }
     response.setHeader('Content-Type', 'image/jpeg');
     // Derived from a file that never changes; a day lets a removed photo disappear from caches.
-    response.setHeader('Cache-Control', 'public, max-age=86400');
+    response.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
     response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     response.status(200).end(jpeg);
   }
