@@ -27,7 +27,11 @@ export class AtlasService extends DurableObject {
       this.ready = undefined;
       return new Response('Starting service', { status: 503, headers: { 'Retry-After': '5' } });
     }
-    return port.fetch(request);
+    // The container speaks plain HTTP inside Cloudflare (HTTPS to it is refused); the public
+    // scheme travels in x-forwarded-proto.
+    const url = new URL(request.url);
+    url.protocol = 'http:';
+    return port.fetch(new Request(url, request));
   }
 
   async waitForServer(port) {
