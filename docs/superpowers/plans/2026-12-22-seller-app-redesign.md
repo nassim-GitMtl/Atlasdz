@@ -34,9 +34,11 @@
 ### Task 1: Shared blocks
 
 **Files:**
+
 - Modify: `mobile/src/components/ui.tsx`
 
 **Interfaces:**
+
 - Produces (exported from `@/components/ui`):
   - `Button` gains `variant?: 'primary' | 'secondary' | 'danger' | 'strong'` (`strong` = amber `#ffb020` on `#101522`); height 50, radius 12.
   - `Card` radius 14, 1 px `colors.line` border, padding 16, gap 12.
@@ -56,10 +58,12 @@
 ### Task 2: Compte hub logic (tested)
 
 **Files:**
+
 - Create: `mobile/src/lib/seller-hub.ts`
 - Test: `mobile/src/lib/seller-hub.test.ts`
 
 **Interfaces:**
+
 - Consumes: onboarding steps `{ key: string; done: boolean }[]` from `/api/v1/seller/onboarding` (keys seen live: PROFILE, PHONE, APPROVED, DELIVERY, PRODUCTS, DETAILS, LEGAL when the switch is on).
 - Produces:
   - `setupProgress(steps): { done: number; total: number }` — counts steps except `APPROVED` and `LEGAL`.
@@ -78,10 +82,12 @@
 ### Task 3: Compte hub screen
 
 **Files:**
+
 - Modify: `mobile/src/app/(seller)/seller-account.tsx`
 - Create: `mobile/src/components/shop-header.tsx`
 
 **Interfaces:**
+
 - Consumes: Task 1 blocks; Task 2 `setupProgress`, `nextStep`, `hubTiles`; `shareLink('/store/<slug>', locale)` from `@/lib/config`; React Native `Share.share`.
 - Produces: `ShopHeader({ seller, steps, onNext })` — logo or initials (first letters of the 2 first words), name, status pill (APPROVED « Boutique en ligne », PENDING_REVIEW « En attente de validation », others from `t.seller[status]`); pending: progress bar + next-step text + amber « Compléter maintenant » (routes: PROFILE→`/seller/profile`, PHONE→`/seller/phones`, DELIVERY→`/seller/delivery`, PRODUCTS/DETAILS→`/seller/product/new`); approved: « Voir ma boutique » (web page as today) + « Partager le lien ».
 

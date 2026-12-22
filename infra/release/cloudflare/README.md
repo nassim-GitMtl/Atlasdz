@@ -54,6 +54,7 @@ Each Worker sets CONTAINER_INSTANCE in its vars (basic: 1/4 vCPU, 1 GiB). Local 
 
 Live since the switch (owner-approved 2026-12-22): each config claims its domain as a Worker
 custom domain (workers.dev stays on for checks). Domains:
+
 - api.jsonc: "routes": [{ "pattern": "api.atlasdz.shop", "custom_domain": true }]
 - seller.jsonc: "routes": [{ "pattern": "vendeur.atlasdz.shop", "custom_domain": true }]
 - wrangler.jsonc (shop): atlasdz.shop and www as custom domains.
