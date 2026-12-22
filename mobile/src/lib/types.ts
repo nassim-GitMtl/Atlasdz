@@ -21,6 +21,8 @@ export type {
   DeliveryDestination,
   DeliveryFees,
   SellerDeliveryRate,
+  ShopDesks,
+  Desk,
 } from '../../../packages/contracts/src/delivery';
 export type {
   CheckoutQuote,

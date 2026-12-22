@@ -26,10 +26,13 @@ import type {
   DeliveryContact,
   DeliveryDestination,
   Preorder,
+  ShopDesks,
 } from '@/lib/types';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
 import { courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
 import { useRequest } from '@/lib/use-request';
+import { ShopDeskPicker } from '@/components/shop-desk-picker';
+import { deskChoicesFor, deskNotice } from '@/lib/shop-desks';
 
 const TEST_GROUP = 'test';
 
@@ -191,8 +194,27 @@ export default function CheckoutScreen() {
     currentFees !== undefined &&
     sellerIds.length > 0 &&
     sellerIds.every((id) => typeof feeOf(id)?.stopDeskFeeMinor === 'number');
+  // The shop's own Yalidine offices (livraison simple, 2026-12-22): the customer picks one.
+  // Both kept per commune: another commune starts with no list read and no office picked.
+  const deskCommune = commune?.id ?? '';
+  const [deskRead, setDeskRead] = useState<Readonly<Record<string, ShopDesks>>>({});
+  const [deskPicks, setDeskPicks] = useState<{
+    commune: string;
+    desks: Readonly<Record<string, string>>;
+  }>({ commune: '', desks: {} });
+  const deskLists: Readonly<Record<string, ShopDesks | undefined>> = Object.fromEntries(
+    sellerIds.map((id) => [id, deskRead[`${id}:${deskCommune}`]]),
+  );
+  const pickedDesks = deskPicks.commune === deskCommune ? deskPicks.desks : {};
+  // A shop on Yalidine without any office in the wilaya: home delivery only.
+  const noDesk = sellerIds.some(
+    (id) => deskLists[id]?.connected === true && deskLists[id]?.scope === 'NONE',
+  );
   const chosenMode =
-    stopDeskOffered && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
+    stopDeskOffered && !noDesk && (homeBlocked || mode === 'STOP_DESK') ? 'STOP_DESK' : 'HOME';
+  const deskMissing =
+    chosenMode === 'STOP_DESK' &&
+    sellerIds.some((id) => deskLists[id]?.connected === true && !pickedDesks[id]);
   // Each shop's parcel: its own delivery (mode above) or one of Atlas DZ's couriers.
   // Clients only pick home or office (owner, 2026-12-12): the shop picks the courier.
   const parcels: Readonly<Record<string, ParcelChoice>> = {};
@@ -241,6 +263,7 @@ export default function CheckoutScreen() {
         return choice.option.mode === 'DESK' && choice.deskId === null;
       return shopFee(id) === null;
     });
+  const wilayaName = wilaya?.label.replace(/^\d+ — /, '') ?? '';
 
   // Only addresses whose commune still exists are offered.
   const saved = library.addresses.filter((address) =>
@@ -324,6 +347,10 @@ export default function CheckoutScreen() {
           // Atlas DZ's couriers, priced again by the API (office checked there too).
           ...(courierChoicesOf(parcels).length > 0
             ? { courierChoices: courierChoicesOf(parcels) }
+            : {}),
+          // The office picked per shop, checked again with the shop's courier by the API.
+          ...(chosenMode === 'STOP_DESK' && deskChoicesFor(pickedDesks, sellerIds).length > 0
+            ? { deskChoices: deskChoicesFor(pickedDesks, sellerIds) }
             : {}),
         },
       });
@@ -455,25 +482,63 @@ export default function CheckoutScreen() {
                         : (['HOME'] as const)
                     ).map((way) => {
                       const on = chosenMode === way;
+                      const off = way === 'STOP_DESK' && noDesk;
                       return (
                         <Pressable
                           key={way}
                           accessibilityRole="radio"
-                          accessibilityState={{ checked: on }}
+                          accessibilityState={{ checked: on, disabled: off }}
+                          disabled={off}
                           onPress={() => setMode(way)}
-                          style={[styles.modeCard, on && styles.modeCardOn]}
+                          style={[styles.modeCard, on && styles.modeCardOn, off && styles.modeOff]}
                         >
-                          <Text style={styles.modeName}>
+                          <Text style={[styles.modeName, off && styles.modeOffText]}>
                             {way === 'HOME' ? t.checkout.home : t.checkout.stopDesk}
                           </Text>
-                          <Text style={[styles.modePrice, modeTotal(way) === 0 && styles.free]}>
-                            {priceOrFree(modeTotal(way))}
-                          </Text>
+                          {off ? (
+                            <Text style={styles.modeOffText}>
+                              {deskNotice('NONE', '', wilayaName, locale)}
+                            </Text>
+                          ) : (
+                            <Text style={[styles.modePrice, modeTotal(way) === 0 && styles.free]}>
+                              {priceOrFree(modeTotal(way))}
+                            </Text>
+                          )}
                         </Pressable>
                       );
                     })}
                   </View>
-                  {stopDeskOffered ? (
+                  {stopDeskOffered && commune
+                    ? (sellerList.data ?? []).map((seller) => (
+                        <View
+                          key={seller.id}
+                          style={chosenMode === 'STOP_DESK' ? undefined : styles.hidden}
+                        >
+                          <ShopDeskPicker
+                            sellerId={seller.id}
+                            title={sellerIds.length > 1 ? seller.name : null}
+                            destinationId={commune.id}
+                            commune={commune.label}
+                            wilaya={wilayaName}
+                            locale={locale}
+                            value={pickedDesks[seller.id]}
+                            onChange={(deskId) =>
+                              setDeskPicks({
+                                commune: deskCommune,
+                                desks: { ...pickedDesks, [seller.id]: deskId },
+                              })
+                            }
+                            onLoaded={(found) =>
+                              setDeskRead((all) => ({
+                                ...all,
+                                [`${seller.id}:${commune.id}`]: found,
+                              }))
+                            }
+                          />
+                        </View>
+                      ))
+                    : null}
+                  {stopDeskOffered && sellerIds.some((id) => !deskLists[id]?.connected) ? (
                     <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
                   ) : null}
                 </>
@@ -603,7 +668,7 @@ export default function CheckoutScreen() {
           <Button
             label={t.checkout.continue}
             busy={submitting}
-            disabled={blocked}
+            disabled={blocked || deskMissing}
             onPress={() => void submit()}
           />
         </>
@@ -638,6 +703,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   modeCardOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.soft },
+  modeOff: { borderStyle: 'dashed', backgroundColor: colors.page },
+  modeOffText: { fontSize: 13, color: colors.muted },
+  hidden: { display: 'none' },
   modeName: { fontSize: 15, fontWeight: '700', color: colors.ink },
   modePrice: { fontSize: 15, fontWeight: '800', color: colors.ink },
   free: { color: colors.success },

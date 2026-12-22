@@ -252,6 +252,11 @@ export default function OrderScreen() {
                       ? `${t.couriers.office} : ${sellerOrder.snapshot.courier.desk.name}${sellerOrder.snapshot.courier.desk.address ? `, ${sellerOrder.snapshot.courier.desk.address}` : ''}`
                       : t.couriers.home}
                   </Text>
+                ) : sellerOrder.snapshot.deliveryRate?.desk ? (
+                  // The office the customer picked (livraison simple, 2026-12-22).
+                  <Text style={text.body}>
+                    {`${t.couriers.office} : ${sellerOrder.snapshot.deliveryRate.desk.name}${sellerOrder.snapshot.deliveryRate.desk.address ? `, ${sellerOrder.snapshot.deliveryRate.desk.address}` : ''}`}
+                  </Text>
                 ) : sellerOrder.snapshot.deliveryRate?.mode === 'STOP_DESK' ? (
                   <Text style={text.muted}>{t.checkout.stopDeskChosen}</Text>
                 ) : null}
