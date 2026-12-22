@@ -2,38 +2,36 @@
 
 ## Current improvement pass (2026-12-21)
 
-Owner authorized packs first, Claude review/section improvements, then release.
-UI UX Pro Max, Product Design and Playwright applied; existing work preserved.
+Owner authorized packs, Claude review/section improvements, release, then iPhone build
+and one imported/preorder test item. UI UX Pro Max, Product Design and Playwright used.
 
-- [x] Packs: native editor, 2–999 sizes, prices, cart transfer, reservations,
+- [x] Packs: editor, 2–999 sizes, prices, cart transfer, reservations,
       changed quotes, cancellation/reorder; save/reload/restore verified.
-- [x] Independent durable order alerts/retries; first seller reminder after 2 hours.
-      New-order default remains 48 hours; historical deadlines retained.
-- [x] Public help, current seller prices/onboarding, billing copy, optional location,
-      visible COD, typo/category search, autocomplete, RTL and mobile layout fixes.
-- [x] Hosted migrations 115–119 applied; all 119 checksums match. Counts unchanged:
-      22 orders / 51 offers. Private pre-115 backup restored locally, preserved in
-      `~/atlas-vercel/backups/`; Supabase-only metadata omitted only in local restore.
-- [x] API/shop/Seller Center deployed; eight public HTTP checks and FR/AR desktop/mobile
-      browser smoke pass, zero console errors. Source committed as `c620cf8`.
-- [x] Signed Android APK built; signature verification passes. Artifact:
-      `artifacts/atlas-dz-2026-12-21.apk`. EAS build `8a26ed45-4d9e-4ef0-850f-4386e10b3380`.
-- [x] Android app-link website redeploy/check; public association matches verified APK.
-      Release committed/pushed; GitHub foundation-ci and Vercel status pass.
-- [x] Emulator replacement explicitly approved; release APK installed and launched.
-      Live product deep link opens the app, Android verifies the shop domain,
-      process stable with zero fatal/JavaScript errors. Server data untouched.
-- [ ] [owner] Approved policies/contact facts, real provider/role/cron audits,
-      physical-device/iOS checks. Public identity remains “Atlas DZ — Algérie”.
+- [x] Durable independent order alerts/retries; 2-hour first seller reminder.
+      New-order default stays 48 hours; historical deadlines retained.
+- [x] Help, onboarding/current prices, billing copy, optional location, COD,
+      search, autocomplete, RTL and mobile fixes.
+- [x] Hosted migrations 115–119; all 119 checksums match. Counts unchanged at release:
+      22 orders / 51 offers. Backup restored locally, retained in `~/atlas-vercel/backups/`.
+- [x] API/shop/Seller Center deployed; public/browser smoke and CI pass. Source `c620cf8`;
+      release records pushed through `92c89bb`.
+- [x] Signed APK `artifacts/atlas-dz-2026-12-21.apk` installed after approved emulator
+      replacement; startup/product link stable, shop domain verified.
+- [x] Owner-requested demo live in Atlas Import: product
+      `47f0d10e-107e-4afc-a140-efbfd89c6a62`, offer `f2e855dc-3c63-4921-ace4-37d2e259b701`.
+      Clearly TEST IMPORT; 1,000 DA, quantity 10, France, 20–35 days, 30% deposit,
+      2-day handling, existing delivery rates. Public page/photo/import filter verified.
+      User will test ordering; no order placed by agent. Durable metadata:
+      `~/atlas-vercel/test-fixtures/`. Product URL ends `/product/p-47f0d10e-107e-4afc-a140-efbfd89c6a62`.
+- [ ] iPhone TestFlight build attempted; blocked before queue: no Apple signing credentials.
+      EAS buildNumber initialized to 1. Owner must complete local Apple Developer login via
+      `npx eas-cli@latest credentials:configure-build --platform ios --profile testflight` in `mobile/`.
+- [ ] [owner] Approved policies/contact facts, providers/roles/cron audits, physical-device checks.
+      Public identity: “Atlas DZ — Algérie”. Eight Expo SDK dependency updates remain.
 
-Passing: catalogue integration 25, commerce 57, API journey/billing 12, focused API 36,
-web 49, seller 61, mobile 86, contracts 18, catalogue unit 5. Production builds,
-bundle exports, relevant lint/typechecks, formatting and staged gitleaks pass.
-EAS Doctor 19/20: eight recommended SDK dependency updates remain for a separate build.
-
-Report: `docs/implementation/IMPROVEMENT-PASS-2026-12-21.md`.
-Private logs: `/private/tmp/atlas-improvement/`. Local synthetic sessions remain isolated;
-original API 3003 / Expo 8081 untouched. No real orders/messages/account deletions.
+Prior focused tests/builds/lint/typechecks and gitleaks pass; full evidence:
+`docs/implementation/IMPROVEMENT-PASS-2026-12-21.md`. Private logs:
+`/private/tmp/atlas-improvement/`. Original API 3003 / Expo 8081 untouched.
 
 ### Seller workflow polish (2026-12-03)
 
