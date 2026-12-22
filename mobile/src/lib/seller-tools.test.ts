@@ -106,6 +106,20 @@ describe('seller tools', () => {
     );
     assert.match(test, /rien à encaisser/u);
   });
+
+  it('deducts the received preorder deposit and omits missing street fields on the slip', () => {
+    const slip = deliverySlip(
+      order({
+        deliveryContact: { recipientName: 'TEST Import', phone: '0555000000' },
+        preorderImport: { depositMinor: 300000 } as SellerOrder['preorderImport'],
+      }),
+      strings.fr.slip,
+      'fr',
+    ).replace(/\s/g, '');
+    assert.match(slip, /Acomptedéjàreçu:3.?000/);
+    assert.match(slip, /Àencaisseràlalivraison:10.?000/);
+    assert.doesNotMatch(slip, /undefined|null/);
+  });
 });
 
 describe('seller order list', () => {

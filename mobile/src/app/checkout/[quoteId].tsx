@@ -15,6 +15,8 @@ import { errorMessage } from '@/lib/strings';
 import type { CheckoutQuote, CustomerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
+import { PreorderPayment } from '@/components/preorder-payment';
+import { requestedPreorderDepositMinor } from '@/lib/preorder';
 import { withPack, withVariant } from '@/lib/collections';
 import { useLibrary } from '@/lib/library';
 
@@ -103,6 +105,19 @@ export default function ReviewScreen() {
                 <Text style={text.muted}>{formatMoney(seller.shippingFeeMinor, locale)}</Text>
               </View>
               <DiscountRow discount={seller.discount} />
+              {seller.items.some((item) => !!item.preorder) && (
+                <PreorderPayment
+                  subtotalMinor={seller.totalMinor - seller.shippingFeeMinor}
+                  shippingFeeMinor={seller.shippingFeeMinor}
+                  depositMinor={requestedPreorderDepositMinor(
+                    seller.items.map((item) => ({
+                      lineSubtotalMinor: item.unitPriceMinor * item.quantity,
+                      preorder: item.preorder,
+                    })),
+                    seller.totalMinor,
+                  )}
+                />
+              )}
             </Card>
           ))}
           <Card>

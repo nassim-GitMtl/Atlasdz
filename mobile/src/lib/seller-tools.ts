@@ -107,10 +107,11 @@ export function deliverySlip(order: SellerOrder, t: Strings['slip'], locale: Loc
   if (contact) {
     const destination = order.snapshot.deliveryRate?.destination;
     const place = [
-      `${contact.addressLine}, ${contact.city}`,
+      contact.addressLine,
+      contact.city,
       destination ? localized(destination.name, locale) : null,
       destination?.wilaya ? localized(destination.wilaya.name, locale) : null,
-    ].filter((part): part is string => part !== null);
+    ].filter((part): part is string => typeof part === 'string' && part.length > 0);
     lines.push(
       `${t.recipient} : ${contact.recipientName}`,
       `${t.phone} : ${contact.phone}`,
@@ -123,9 +124,11 @@ export function deliverySlip(order: SellerOrder, t: Strings['slip'], locale: Loc
       `- ${localized(item.title, locale)}${item.variantLabel ? ` — ${item.variantLabel}` : ''} × ${item.quantity}${item.preorder ? ` (${t.preorder})` : ''}`,
     );
   }
+  const deposit = order.preorderImport?.depositMinor ?? 0;
+  if (deposit > 0) lines.push(`${t.deposit} : ${formatMoney(deposit, locale)}`);
   lines.push(
     order.paymentState === 'CASH_ON_DELIVERY'
-      ? `${t.collect} : ${formatMoney(order.snapshot.totalMinor, locale)}`
+      ? `${t.collect} : ${formatMoney(Math.max(0, order.snapshot.totalMinor - deposit), locale)}`
       : `${t.collect} : ${t.test}`,
   );
   if (order.shipment) {

@@ -5,14 +5,8 @@ import { redirectSystemPath } from '../app/+native-intent';
 const open = (path: string) => redirectSystemPath({ path, initial: true });
 
 test('shared shop links open the matching app screen', () => {
-  assert.equal(
-    open('https://atlasdz.shop/product/creme-nivea?lang=ar'),
-    '/product/creme-nivea',
-  );
-  assert.equal(
-    open('https://atlasdz.shop/store/nams-cosmetics/'),
-    '/store/nams-cosmetics',
-  );
+  assert.equal(open('https://atlasdz.shop/product/creme-nivea?lang=ar'), '/product/creme-nivea');
+  assert.equal(open('https://atlasdz.shop/store/nams-cosmetics/'), '/store/nams-cosmetics');
   assert.equal(
     open('https://atlasdz.shop/orders/0f8b6f0e-1111-4c2a-9f00-123456789abc?placed=1'),
     '/order/0f8b6f0e-1111-4c2a-9f00-123456789abc',

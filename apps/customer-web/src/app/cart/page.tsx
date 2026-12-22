@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requestedPreorderDepositMinor } from '@atlas/contracts';
 import { localeOf } from '@/lib/page-meta';
 import { PromoPrice } from '@/components/promo-price';
 import { ProductPhoto } from '@/components/product-photo';
@@ -47,7 +48,15 @@ function sellerGroups(lines: readonly CartLine[]) {
       group.subtotalMinor += line.lineSubtotalMinor ?? 0;
     groups.set(key, group);
   }
-  return [...groups.values()];
+  return [...groups.values()].map((group) => ({
+    ...group,
+    depositMinor: requestedPreorderDepositMinor(
+      group.lines.map((line) => ({
+        lineSubtotalMinor: line.lineSubtotalMinor,
+        preorder: line.offer?.preorder,
+      })),
+    ),
+  }));
 }
 
 export async function generateMetadata({
@@ -214,6 +223,31 @@ export default async function CartPage({
                               <bdi>{formatMoney(group.subtotalMinor, locale)}</bdi>
                             </strong>
                           </p>
+                          {(() => {
+                            if (!group.lines.some((line) => !!line.offer?.preorder)) return null;
+                            return (
+                              <p>
+                                <span>
+                                  {lang(
+                                    locale,
+                                    'Acompte à verser avant acceptation',
+                                    'العربون المطلوب قبل القبول',
+                                    'Deposit required before acceptance',
+                                  )}
+                                </span>
+                                <strong>
+                                  {group.depositMinor === null
+                                    ? lang(
+                                        locale,
+                                        'À confirmer avec la boutique',
+                                        'يُؤكَّد مع المتجر',
+                                        'Confirm with the shop',
+                                      )
+                                    : formatMoney(group.depositMinor, locale)}
+                                </strong>
+                              </p>
+                            );
+                          })()}
                           {(() => {
                             // The shop's automatic discount, applied at checkout without a code.
                             const discount = group.lines.find((line) => line.offer?.autoDiscount)

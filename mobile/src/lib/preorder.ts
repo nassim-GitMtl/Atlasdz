@@ -2,6 +2,25 @@ import { fill, formatDate } from './format';
 import type { Strings } from './strings';
 import type { Locale, Preorder, SellerOrder } from './types';
 
+/** Delivery may be free while the preorder deposit is still due. */
+export function requestedPreorderDepositMinor(
+  items: readonly {
+    readonly lineSubtotalMinor: number | null;
+    readonly preorder?: { readonly depositPercent?: number | null } | null;
+  }[],
+  totalMinor?: number,
+): number | null {
+  let deposit = 0;
+  for (const item of items) {
+    if (!item.preorder) continue;
+    const percent = item.preorder.depositPercent;
+    if (percent == null || item.lineSubtotalMinor === null) return null;
+    deposit += (item.lineSubtotalMinor * percent) / 100;
+  }
+  const rounded = Math.ceil(deposit / 100) * 100;
+  return totalMinor === undefined ? rounded : Math.min(rounded, totalMinor);
+}
+
 /** "Livraison estimée sous 20 à 35 jours · Provenance : Turquie". */
 export function preorderText(preorder: Preorder, t: Strings['preorder']): string {
   const window = fill(t.window, { min: preorder.minDays, max: preorder.maxDays });
@@ -73,7 +92,7 @@ export function askedDeposit(order: SellerOrder): number | null {
     any = true;
     asked += (item.unitPriceMinor * item.quantity * percent) / 100;
   }
-  return any ? Math.ceil(asked / 100) * 100 : null;
+  return any ? Math.min(Math.ceil(asked / 100) * 100, order.snapshot.totalMinor) : null;
 }
 
 /** The Précommandes tab: waiting for acceptance, on the import list, or arrived. */

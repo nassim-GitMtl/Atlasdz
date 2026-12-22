@@ -14,7 +14,7 @@ export function askedDeposit(order: SellerOrder): number | null {
     any = true;
     asked += (item.unitPriceMinor * item.quantity * percent) / 100;
   }
-  return any ? Math.ceil(asked / 100) * 100 : null;
+  return any ? Math.min(Math.ceil(asked / 100) * 100, order.snapshot.totalMinor) : null;
 }
 
 /** Waiting for acceptance, on the import list (to buy, bought) or arrived. */

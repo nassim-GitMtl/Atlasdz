@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   askedDeposit,
+  requestedPreorderDepositMinor,
   isPreorderOrder,
   parsePreorder,
   preorderDates,
@@ -17,6 +18,31 @@ const t = strings.fr.preorder;
 const terms = { minDays: 20, maxDays: 35, origin: 'Turquie' };
 
 describe('pre-orders', () => {
+  it('keeps the deposit due with free delivery and uses pack subtotals', () => {
+    assert.equal(
+      requestedPreorderDepositMinor([
+        { lineSubtotalMinor: 100000, preorder: { depositPercent: 30 } },
+      ]),
+      30000,
+    );
+    assert.equal(
+      requestedPreorderDepositMinor([
+        { lineSubtotalMinor: 240000, preorder: { depositPercent: 30 } },
+      ]),
+      72000,
+    );
+    assert.equal(
+      requestedPreorderDepositMinor(
+        [{ lineSubtotalMinor: 100000, preorder: { depositPercent: 100 } }],
+        80000,
+      ),
+      80000,
+    );
+    assert.equal(
+      requestedPreorderDepositMinor([{ lineSubtotalMinor: 100000, preorder: {} }]),
+      null,
+    );
+  });
   it('reads the terms as one line', () => {
     assert.equal(
       preorderText(terms, t),
@@ -62,6 +88,7 @@ describe('seller pre-orders', () => {
     ({
       status,
       snapshot: {
+        totalMinor: 1000000,
         items: [
           { unitPriceMinor: 333_300, quantity: 2, preorder: { depositPercent: 30 } },
           { unitPriceMinor: 100_000, quantity: 1, preorder: null },

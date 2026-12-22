@@ -1,4 +1,5 @@
 import type { CartLine, DeliveryDestination, DeliveryFees } from './types';
+import { requestedPreorderDepositMinor } from './preorder';
 
 export function sellerCartGroups(lines: readonly CartLine[]) {
   const groups = new Map<
@@ -21,7 +22,16 @@ export function sellerCartGroups(lines: readonly CartLine[]) {
       group.subtotalMinor += line.lineSubtotalMinor ?? 0;
     groups.set(id, group);
   }
-  return [...groups.values()];
+  return [...groups.values()].map((group) => ({
+    ...group,
+    hasPreorder: group.items.some((line) => !!line.offer?.preorder),
+    depositMinor: requestedPreorderDepositMinor(
+      group.items.map((line) => ({
+        lineSubtotalMinor: line.lineSubtotalMinor,
+        preorder: line.offer?.preorder,
+      })),
+    ),
+  }));
 }
 
 export type SellerCartGroup = ReturnType<typeof sellerCartGroups>[number];

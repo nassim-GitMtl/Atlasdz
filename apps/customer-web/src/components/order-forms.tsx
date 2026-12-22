@@ -105,6 +105,7 @@ export function OrderForm({
    * places the order at once (no separate review step).
    */
   readonly summary?: {
+    readonly depositMinor?: number | null;
     readonly lines: readonly {
       readonly key: string;
       readonly name: string;
@@ -620,7 +621,11 @@ export function OrderForm({
             </dd>
             {/* "Total" only once the delivery is priced: until then it is a subtotal. */}
             <dt className="checkout-summary__total">
-              {Array.isArray(fees) && !blocked ? t.payOnDelivery : t.subtotalNoDelivery}
+              {preorder
+                ? lang(locale, 'Total de la commande', 'إجمالي الطلب', 'Order total')
+                : Array.isArray(fees) && !blocked
+                  ? t.payOnDelivery
+                  : t.subtotalNoDelivery}
             </dt>
             <dd className="checkout-summary__total">
               <bdi>
@@ -631,6 +636,57 @@ export function OrderForm({
               </bdi>
             </dd>
           </dl>
+          {preorder && (
+            <div className="preorder-note">
+              <p>
+                <strong>
+                  {lang(
+                    locale,
+                    'Acompte à verser avant acceptation',
+                    'العربون المطلوب قبل القبول',
+                    'Deposit required before acceptance',
+                  )}{' '}
+                  :{' '}
+                </strong>
+                {summary.depositMinor == null
+                  ? lang(
+                      locale,
+                      'À confirmer avec la boutique',
+                      'يُؤكَّد مع المتجر',
+                      'Confirm with the shop',
+                    )
+                  : formatMoney(
+                      Math.min(summary.depositMinor, summary.subtotalMinor + chosenDelivery),
+                      locale,
+                    )}
+              </p>
+              {summary.depositMinor != null && Array.isArray(fees) && !blocked && (
+                <p>
+                  <strong>
+                    {lang(
+                      locale,
+                      'Solde à la livraison après acompte',
+                      'الباقي عند التسليم بعد العربون',
+                      'Balance on delivery after deposit',
+                    )}{' '}
+                    :{' '}
+                  </strong>
+                  {formatMoney(
+                    Math.max(0, summary.subtotalMinor + chosenDelivery - summary.depositMinor),
+                    locale,
+                  )}
+                </p>
+              )}
+              <p>
+                {lang(
+                  locale,
+                  'Versez l’acompte directement à la boutique. La livraison gratuite ne supprime pas l’acompte.',
+                  'ادفع العربون مباشرة للمتجر. التوصيل المجاني لا يلغي العربون.',
+                  'Pay the deposit directly to the shop. Free delivery does not remove the deposit.',
+                )}
+              </p>
+            </div>
+          )}
           <button
             className={`button ${kind === 'cancel' ? 'button--secondary' : 'button--primary'}`}
             disabled={
@@ -679,9 +735,9 @@ export function OrderForm({
             </p>
           )}
           <ul className="checkout-summary__promises">
-            <li>{t.promiseCash}</li>
+            {!preorder && <li>{t.promiseCash}</li>}
             <li>{t.promiseSellers}</li>
-            <li>{t.promiseCancel}</li>
+            {!preorder && <li>{t.promiseCancel}</li>}
           </ul>
         </aside>
       ) : null}
@@ -690,7 +746,11 @@ export function OrderForm({
         <div className="checkout-bar">
           <span>
             <small>
-              {Array.isArray(fees) && !blocked ? t.payOnDelivery : t.subtotalNoDelivery}
+              {preorder
+                ? lang(locale, 'Total de la commande', 'إجمالي الطلب', 'Order total')
+                : Array.isArray(fees) && !blocked
+                  ? t.payOnDelivery
+                  : t.subtotalNoDelivery}
             </small>
             <strong>
               <bdi>

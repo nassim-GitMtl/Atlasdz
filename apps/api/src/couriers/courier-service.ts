@@ -1,6 +1,7 @@
 import { hkdfSync } from 'node:crypto';
 
 import {
+  remainingToCollectMinor,
   CourierAccountSchema,
   CourierParcelSchema,
   type ConnectCourierInput,
@@ -233,7 +234,7 @@ export class CourierService {
       wilayaName: destination.wilaya.name.fr,
       communeName:
         destination.kind === 'WILAYA' ? (contact.city ?? destination.name.fr) : destination.name.fr,
-      amountDzd: Math.round(order.snapshot.totalMinor / 100),
+      amountDzd: Math.round(remainingToCollectMinor(order) / 100),
       products: order.snapshot.items
         .map(
           (item) =>

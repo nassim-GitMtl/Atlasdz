@@ -5,6 +5,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { PlacePicker, type Place } from '@/components/place-picker';
+import { PreorderPayment } from '@/components/preorder-payment';
+import { requestedPreorderDepositMinor } from '@/lib/preorder';
 import { Button, Card, Checkbox, Field, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -23,6 +25,7 @@ import type {
   CustomerCart,
   DeliveryContact,
   DeliveryDestination,
+  Preorder,
 } from '@/lib/types';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
 import { courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
@@ -85,14 +88,23 @@ export default function CheckoutScreen() {
       const found = new Map<string, string>();
       // Each shop's items total, for its free shipping « dès X DA » (as on the website).
       const subtotal = new Map<string, number>();
-      const count = (sellerId: string, amount: number) =>
+      const paymentItems = new Map<
+        string,
+        { lineSubtotalMinor: number; preorder?: Preorder | null }[]
+      >();
+      const count = (sellerId: string, amount: number, preorder?: Preorder | null) => {
         subtotal.set(sellerId, (subtotal.get(sellerId) ?? 0) + amount);
+        paymentItems.set(sellerId, [
+          ...(paymentItems.get(sellerId) ?? []),
+          { lineSubtotalMinor: amount, preorder },
+        ]);
+      };
       if (!guest) {
         const cart = await session.request<CustomerCart>('/api/v1/cart');
         for (const line of cart.items)
           if (line.offer && (!only || line.offerId === only)) {
             found.set(line.offer.seller.id, line.offer.seller.name);
-            count(line.offer.seller.id, line.lineSubtotalMinor ?? 0);
+            count(line.offer.seller.id, line.lineSubtotalMinor ?? 0, line.offer.preorder);
           }
       } else {
         const slugs = [...new Set(cartState.guestLines.map((line) => line.slug))];
@@ -108,10 +120,20 @@ export default function CheckoutScreen() {
             const line = cartState.guestLines.find((item) => item.offerId === offer.id);
             if (!line) continue;
             found.set(offer.seller.id, offer.seller.name);
-            count(offer.seller.id, (cartItemPrice(offer, line.packSize ?? 1) ?? 0) * line.quantity);
+            count(
+              offer.seller.id,
+              (cartItemPrice(offer, line.packSize ?? 1) ?? 0) * line.quantity,
+              offer.preorder,
+            );
           }
       }
-      return [...found].map(([id, name]) => ({ id, name, subtotalMinor: subtotal.get(id) ?? 0 }));
+      return [...found].map(([id, name]) => ({
+        id,
+        name,
+        subtotalMinor: subtotal.get(id) ?? 0,
+        hasPreorder: (paymentItems.get(id) ?? []).some((item) => !!item.preorder),
+        depositMinor: requestedPreorderDepositMinor(paymentItems.get(id) ?? []),
+      }));
     },
   );
 
@@ -397,16 +419,27 @@ export default function CheckoutScreen() {
               {(sellerList.data ?? []).map((seller) => {
                 const fee = currentFees.find((item) => item.sellerId === seller.id);
                 return (
-                  <View key={seller.id} style={styles.feeRow}>
-                    <Text style={styles.feeSeller}>{seller.name}</Text>
-                    <Text style={[styles.feeValue, shopFee(seller.id) === null && styles.feeNone]}>
-                      {shopFee(seller.id) !== null
-                        ? priceOrFree(shopFee(seller.id) ?? 0)
-                        : t.checkout.notDelivered}
-                      {fee?.available && fee.deliveryDays
-                        ? ` · ${formatDeliveryDays(fee.deliveryDays, locale)}`
-                        : ''}
-                    </Text>
+                  <View key={seller.id}>
+                    <View style={styles.feeRow}>
+                      <Text style={styles.feeSeller}>{seller.name}</Text>
+                      <Text
+                        style={[styles.feeValue, shopFee(seller.id) === null && styles.feeNone]}
+                      >
+                        {shopFee(seller.id) !== null
+                          ? `${seller.hasPreorder ? `${t.order.shipping}: ` : ''}${priceOrFree(shopFee(seller.id) ?? 0)}`
+                          : t.checkout.notDelivered}
+                        {fee?.available && fee.deliveryDays
+                          ? ` · ${formatDeliveryDays(fee.deliveryDays, locale)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    {seller.hasPreorder && (
+                      <PreorderPayment
+                        subtotalMinor={seller.subtotalMinor}
+                        shippingFeeMinor={shopFee(seller.id)}
+                        depositMinor={seller.depositMinor}
+                      />
+                    )}
                   </View>
                 );
               })}

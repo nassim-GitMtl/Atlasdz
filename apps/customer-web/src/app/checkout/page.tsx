@@ -1,4 +1,4 @@
-import { UuidSchema } from '@atlas/contracts';
+import { requestedPreorderDepositMinor, UuidSchema } from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { OrderForm } from '@/components/order-forms';
@@ -79,6 +79,14 @@ export default async function CheckoutPage({
                   subtotalMinor: lines
                     .filter((other) => other.offer?.seller.id === line.offer?.seller.id)
                     .reduce((sum, other) => sum + (other.lineSubtotalMinor ?? 0), 0),
+                  depositMinor: requestedPreorderDepositMinor(
+                    lines
+                      .filter((other) => other.offer?.seller.id === line.offer?.seller.id)
+                      .map((other) => ({
+                        lineSubtotalMinor: other.lineSubtotalMinor,
+                        preorder: other.offer?.preorder,
+                      })),
+                  ),
                 },
               ] as const,
             ]
@@ -135,6 +143,9 @@ export default async function CheckoutPage({
             sellers={sellers}
             preorder={preorderSpan(lines.map((line) => ({ preorder: line.offer?.preorder })))}
             summary={{
+              depositMinor: sellers.some((seller) => seller.depositMinor === null)
+                ? null
+                : sellers.reduce((sum, seller) => sum + (seller.depositMinor ?? 0), 0),
               lines: lines.map((line) => ({
                 key: line.offerId,
                 name: line.product

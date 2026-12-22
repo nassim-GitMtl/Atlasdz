@@ -4,7 +4,11 @@ import type { SellerOrder } from '@atlas/contracts';
 import { askedDeposit, isPreorder, preorderTab } from './preorders.ts';
 
 const order = (items: unknown[], extra: Record<string, unknown> = {}) =>
-  ({ status: 'AWAITING_SELLER', snapshot: { items }, ...extra }) as unknown as SellerOrder;
+  ({
+    status: 'AWAITING_SELLER',
+    snapshot: { items, totalMinor: 1_000_000 },
+    ...extra,
+  }) as unknown as SellerOrder;
 const item = (unitPriceMinor: number, quantity: number, depositPercent?: number) => ({
   unitPriceMinor,
   quantity,
@@ -15,6 +19,13 @@ test('asks the offer deposit, rounded up to a whole dinar', () => {
   assert.equal(askedDeposit(order([item(650000, 1, 30)])), 195000);
   assert.equal(askedDeposit(order([item(420050, 2, 30)])), 252100);
   assert.equal(askedDeposit(order([item(650000, 1)])), null);
+  assert.equal(
+    askedDeposit({
+      ...order([]),
+      snapshot: { items: [item(650000, 1, 30)], totalMinor: 100000 },
+    } as unknown as SellerOrder),
+    100000,
+  );
   assert.equal(isPreorder(order([{ unitPriceMinor: 1, quantity: 1, preorder: null }])), false);
 });
 

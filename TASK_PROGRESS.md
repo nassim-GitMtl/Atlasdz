@@ -1,37 +1,24 @@
 # Task progress — Algeria growth features
 
-## Current improvement pass (2026-12-21)
+## Current work — 2026-12-22
 
-Owner authorized packs, Claude review/section improvements, release, then iPhone build
-and one imported/preorder test item. UI UX Pro Max, Product Design and Playwright used.
+Vercel hosts atlasdz.shop, vendeur.atlasdz.shop and api.atlasdz.shop. Cloudflare Free
+DNS only. Mobile URLs pushed in 1937506, installed APK still uses Vercel URLs.
+Performance changes 36e6c65 and 6e553e7 deployed. Homepage public listing cache,
+shared categories, empty ad slots, no product-card prefetch, media proxy exclusions,
+three-minute seller refresh, five-minute warm-instance reminder scans. Verified shop
+checkout without submission, product photos, category, seller login page and API
+health. No plan changes. Check monthly usage separately.
 
-- [x] Packs: editor, 2–999 sizes, prices, cart transfer, reservations,
-      changed quotes, cancellation/reorder; save/reload/restore verified.
-- [x] Durable independent order alerts/retries; 2-hour first seller reminder.
-      New-order default stays 48 hours; historical deadlines retained.
-- [x] Help, onboarding/current prices, billing copy, optional location, COD,
-      search, autocomplete, RTL and mobile fixes.
-- [x] Hosted migrations 115–119; all 119 checksums match. Counts unchanged at release:
-      22 orders / 51 offers. Backup restored locally, retained in `~/atlas-vercel/backups/`.
-- [x] API/shop/Seller Center deployed; public/browser smoke and CI pass. Source `c620cf8`;
-      release records pushed through `92c89bb`.
-- [x] Signed APK `artifacts/atlas-dz-2026-12-21.apk` installed after approved emulator
-      replacement; startup/product link stable, shop domain verified.
-- [x] Owner-requested demo live in Atlas Import: product
-      `47f0d10e-107e-4afc-a140-efbfd89c6a62`, offer `f2e855dc-3c63-4921-ace4-37d2e259b701`.
-      Clearly TEST IMPORT; 1,000 DA, quantity 10, France, 20–35 days, 30% deposit,
-      2-day handling, existing delivery rates. Public page/photo/import filter verified.
-      User will test ordering; no order placed by agent. Durable metadata:
-      `~/atlas-vercel/test-fixtures/`. Product URL ends `/product/p-47f0d10e-107e-4afc-a140-efbfd89c6a62`.
-- [ ] iPhone TestFlight build attempted; blocked before queue: no Apple signing credentials.
-      EAS buildNumber initialized to 1. Owner must complete local Apple Developer login via
-      `npx eas-cli@latest credentials:configure-build --platform ios --profile testflight` in `mobile/`.
-- [ ] [owner] Approved policies/contact facts, providers/roles/cron audits, physical-device checks.
-      Public identity: “Atlas DZ — Algérie”. Eight Expo SDK dependency updates remain.
+Hosted schema through 119. Demo recorded in 152f0bf. Import flow tested locally
+through delivery and cancellation. Uncommitted preorder UI and collection fixes
+still need release. Seller manual orders and edits before dispatch, corrections
+afterward still pending. Physical iPhone build needs signing.
 
-Prior focused tests/builds/lint/typechecks and gitleaks pass; full evidence:
-`docs/implementation/IMPROVEMENT-PASS-2026-12-21.md`. Private logs:
-`/private/tmp/atlas-improvement/`. Original API 3003 / Expo 8081 untouched.
+Private evidence/scripts: `/private/tmp/atlas-improvement/`; local fixture metadata
+`import-flow-local.json`, synthetic sessions `import-flow-sessions.json` (never print tokens).
+Disposable DB `atlas_improve_1797857941476`; API 3004 (import shop maison-plus), websites
+3001/3002, app preview 8082. Original API 3003 / Expo 8081 untouched.
 
 ### Seller workflow polish (2026-12-03)
 
@@ -402,7 +389,7 @@ Decisions: import requests go to the owner's own shop (API env ATLAS_IMPORT_SHOP
 
 - [x] P1 Filter « ✈️ Import sur commande » (API importOnly, web chips + home chip, app chips)
 - [x] P2 « Demander une importation » form (web + app) → shop chat with ATLAS_IMPORT_SHOP (text: link, description, qty, budget; no photo). Shipped baa8f75, API env set + deployed
-- [ ] P3 Packs: offer packs (≤3) + sellsUnit, product page choice, cart/checkout/stock × pack size (migration)
-      Design: offers.packs jsonb [{size 2..999, priceMinor}] ≤3 + offers.sells_unit (default true); cart_items.pack_size (default 1, one line per offer); quote unitPriceMinor = pack price, quantity = packs, snapshot item packSize; stock/reservation = packs × size; promo only on unit price; displays show « Pack de N ».
-- [ ] P4 verify, deploy API/web/SC, rebuild apps
-      Local test data: po-setup.mjs in scratchpad/browser (restore with `restore`).
+- [x] P3 Packs shipped in c620cf8 (sizes 2–999, pack-only offers priced by their packs)
+- [x] P4 deployed with c620cf8; Android APK installed; iPhone still needs Apple signing
+- [x] Pre-order payment: deposit shown in cart/checkout (site + app); seller views, slips and
+      courier COD amount collect only the balance after the recorded deposit

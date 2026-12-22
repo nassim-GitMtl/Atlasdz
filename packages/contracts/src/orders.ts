@@ -529,6 +529,33 @@ export const OrderRoutingV1PayloadSchema = z
 export type CheckoutQuote = z.infer<typeof CheckoutQuoteSchema>;
 export type CustomerOrder = z.infer<typeof CustomerOrderSchema>;
 export type SellerOrder = z.infer<typeof SellerOrderSchema>;
+
+/** Estimated deposit on preorder items; delivery charges never determine the deposit. */
+export function requestedPreorderDepositMinor(
+  items: readonly {
+    readonly lineSubtotalMinor: number | null;
+    readonly preorder?: { readonly depositPercent?: number | null | undefined } | null | undefined;
+  }[],
+  totalMinor?: number,
+): number | null {
+  let deposit = 0;
+  for (const item of items) {
+    if (!item.preorder) continue;
+    const percent = item.preorder.depositPercent;
+    if (percent == null || item.lineSubtotalMinor === null) return null;
+    deposit += (item.lineSubtotalMinor * percent) / 100;
+  }
+  const rounded = Math.ceil(deposit / 100) * 100;
+  return totalMinor === undefined ? rounded : Math.min(rounded, totalMinor);
+}
+
+/** Recorded deposits are already paid; collect only the balance on delivery. */
+export function remainingToCollectMinor(order: {
+  readonly snapshot: { readonly totalMinor: number };
+  readonly preorderImport?: { readonly depositMinor: number } | undefined;
+}): number {
+  return Math.max(0, order.snapshot.totalMinor - (order.preorderImport?.depositMinor ?? 0));
+}
 export type SellerOrderSnapshot = z.infer<typeof SellerOrderSnapshotSchema>;
 export type ProcessSellerOrderInput = z.infer<typeof ProcessSellerOrderInputSchema>;
 export type SellerRejectionReason = z.infer<typeof SellerRejectionReasonSchema>;

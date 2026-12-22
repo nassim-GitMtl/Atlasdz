@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { UuidSchema } from '@atlas/contracts';
+import { remainingToCollectMinor, UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -147,7 +147,17 @@ export default async function OrderDetail({
           </nav>
           <section id="order-next" className="order-action-panel">
             <h2>{lang(locale, 'Prochaine étape', 'الخطوة التالية', 'Next step')}</h2>
-            <strong>{money(result.order.snapshot.totalMinor, locale)}</strong>
+            {result.order.preorderImport && (
+              <p>
+                {lang(
+                  locale,
+                  'Reste à encaisser après acompte',
+                  'المبلغ المتبقي بعد العربون',
+                  'Balance after deposit',
+                )}
+              </p>
+            )}
+            <strong>{money(remainingToCollectMinor(result.order), locale)}</strong>
             {result.order.status === 'AWAITING_SELLER' && (
               <p>
                 {t.deadline}:{' '}

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Photo } from '@/components/photo';
+import { PreorderPayment } from '@/components/preorder-payment';
 import { CartDestination } from '@/components/cart-destination';
 import { cartDeliveryKey, cartDeliveryTotal, sellerCartGroups } from '@/lib/cart-delivery';
 import { cartDeliveryCopy } from '@/lib/cart-delivery-copy';
@@ -272,18 +273,33 @@ export default function CartScreen() {
                 </Text>
               </View>
             )}
+            {group.hasPreorder && (
+              <PreorderPayment
+                subtotalMinor={group.subtotalMinor}
+                shippingFeeMinor={fee?.available ? fee.shippingFeeMinor : null}
+                depositMinor={group.depositMinor}
+              />
+            )}
           </Card>
         );
       })}
       {data && data.items.length > 0 ? (
         <Card>
           <View style={styles.total}>
-            <Text style={text.heading}>{deliveryCopy.total}</Text>
+            <Text style={text.heading}>
+              {groups.some((group) => group.hasPreorder)
+                ? t.preorder.orderTotal
+                : deliveryCopy.total}
+            </Text>
             <Text testID="cart-estimated-total" style={text.price}>
               {totalMinor === null ? deliveryCopy.unknown : formatMoney(totalMinor, locale)}
             </Text>
           </View>
-          <Text style={text.muted}>{deliveryCopy.estimate}</Text>
+          <Text style={text.muted}>
+            {groups.some((group) => group.hasPreorder)
+              ? t.preorder.paymentHelp
+              : deliveryCopy.estimate}
+          </Text>
           {!valid && <Notice tone="error">{deliveryCopy.incomplete}</Notice>}
           <Button
             label={t.cart.checkout}

@@ -1,4 +1,4 @@
-import type { SellerOrder } from '@atlas/contracts';
+import { remainingToCollectMinor, type SellerOrder } from '@atlas/contracts';
 import { lang, localized, money, type Locale, withPack, withVariant } from '@/lib/i18n';
 import { orderDate } from '@/lib/orders-copy';
 
@@ -36,6 +36,7 @@ export function OrderDocument({
   readonly locale: Locale;
 }) {
   const snapshot = sellerOrder.snapshot;
+  const deposit = sellerOrder.preorderImport?.depositMinor ?? 0;
   const legal = snapshot.sellerLegal ?? null;
   const contact = sellerOrder.deliveryContact ?? null;
   const destination = snapshot.deliveryRate?.destination ?? null;
@@ -240,6 +241,21 @@ export function OrderDocument({
               <bdi>{money(snapshot.shippingFeeMinor, locale)}</bdi>
             </td>
           </tr>
+          {deposit > 0 && (
+            <tr>
+              <th scope="row" colSpan={3}>
+                {lang(
+                  locale,
+                  'Acompte déjà reçu',
+                  'العربون المستلم مسبقًا',
+                  'Deposit already received',
+                )}
+              </th>
+              <td>
+                <bdi>−{money(deposit, locale)}</bdi>
+              </td>
+            </tr>
+          )}
           <tr className="order-document__total">
             <th scope="row" colSpan={3}>
               {live
@@ -257,7 +273,7 @@ export function OrderDocument({
                   )}
             </th>
             <td>
-              <bdi>{money(snapshot.totalMinor, locale)}</bdi>
+              <bdi>{money(remainingToCollectMinor(sellerOrder), locale)}</bdi>
             </td>
           </tr>
         </tfoot>
