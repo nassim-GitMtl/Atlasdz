@@ -479,16 +479,7 @@ export function OrderForm({
                 )}
               </label>
             ))}
-            {/* WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default. */}
-            <label className="check-inline checkout-whatsapp">
-              <input type="checkbox" name="whatsapp" value="yes" />
-              {lang(
-                locale,
-                'Recevoir le suivi et les messages de la boutique sur WhatsApp (à ce numéro)',
-                'استلام المتابعة ورسائل المتجر عبر واتساب (على هذا الرقم)',
-                'Get order updates and shop messages on WhatsApp (this number)',
-              )}
-            </label>
+            {/* WhatsApp opt-in removed from checkout (owner, 2026-12-22). */}
             {guest && (
               <label htmlFor="checkout-email">
                 {t.guestEmail}

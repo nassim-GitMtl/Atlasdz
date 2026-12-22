@@ -230,7 +230,6 @@ export default function CheckoutScreen() {
     sellerIds.reduce((sum, id) => sum + (shopFeeFor(id, way) ?? 0), 0);
   const freeWord = locale === 'ar' ? 'مجاني' : locale === 'en' ? 'Free' : 'Gratuite';
   const priceOrFree = (amount: number) => (amount === 0 ? freeWord : formatMoney(amount, locale));
-  const [whatsapp, setWhatsapp] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [couponOpen, setCouponOpen] = useState(false);
   // Blocked: a parcel with no way to travel, or an office chosen without a desk.
@@ -328,11 +327,6 @@ export default function CheckoutScreen() {
             : {}),
         },
       });
-      // The customer asked for WhatsApp updates: saved before the order is placed.
-      if (whatsapp)
-        await session
-          .request('/api/v1/account/whatsapp', { method: 'POST', body: { optedIn: true } })
-          .catch(() => undefined);
       library.rememberAddress({
         contact: deliveryContact,
         destinationId: commune.id,
@@ -548,18 +542,7 @@ export default function CheckoutScreen() {
               <Text style={styles.noteToggleText}>+ {t.checkout.coupon}</Text>
             </Pressable>
           )}
-          {/* WhatsApp updates (owner, 2026-12-10): the customer's choice, off by default. */}
-          <Checkbox
-            checked={whatsapp}
-            label={
-              locale === 'ar'
-                ? 'استلام المتابعة ورسائل المتجر عبر واتساب (على هذا الرقم)'
-                : locale === 'en'
-                  ? 'Get order updates and shop messages on WhatsApp (this number)'
-                  : 'Recevoir le suivi et les messages de la boutique sur WhatsApp (à ce numéro)'
-            }
-            onToggle={() => setWhatsapp((value) => !value)}
-          />
+          {/* WhatsApp opt-in removed from checkout (owner, 2026-12-22). */}
           {noteOpen || contact.note ? (
             <Field
               label={t.checkout.note}
