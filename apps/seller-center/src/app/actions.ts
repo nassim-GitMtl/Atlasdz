@@ -1,5 +1,7 @@
 'use server';
 
+import { RETURN_COOKIE, SUPPORT_COOKIE } from '@/lib/support-mode';
+import { endActAs } from '@/lib/auth';
 import {
   AddSellerOrderNoteInputSchema,
   CreateSellerCouponInputSchema,
@@ -112,6 +114,11 @@ export async function loginAction(_state: ActionState, form: FormData): Promise<
 export async function logoutAction(_state: ActionState, form: FormData): Promise<ActionState> {
   if (!(await validOrigin())) return { error: 'csrf' };
   const token = await accessToken();
+  const jarBefore = await cookies();
+  // Signing out in admin mode (« Agir comme cette boutique »): end it, and sign the admin out too.
+  const staffToken = jarBefore.get(RETURN_COOKIE)?.value;
+  if (token && jarBefore.get(SUPPORT_COOKIE)) await endActAs(token).catch(() => undefined);
+  if (staffToken) await revokeSellerSession(staffToken).catch(() => undefined);
   if (token) {
     try {
       await revokeSellerSession(token);
@@ -125,6 +132,8 @@ export async function logoutAction(_state: ActionState, form: FormData): Promise
   const jar = await cookies();
   jar.delete(SESSION_COOKIE);
   jar.delete(KIND_COOKIE);
+  jar.delete(RETURN_COOKIE);
+  jar.delete(SUPPORT_COOKIE);
   jar.delete(ADMIN_COOKIE);
   jar.delete(OTHER_SPACE_COOKIE);
   const locale = localeFrom(String(form.get('lang')));

@@ -143,6 +143,18 @@ export const registerSeller = (
     clientIp,
   });
 
+/** « Agir comme cette boutique » (owner, 2026-12-22): a one-hour seller session for staff. */
+export const actAsShop = (token: string, sellerId: string) =>
+  call(
+    `/api/v1/admin/sellers/${encodeURIComponent(sellerId)}/act-as`,
+    z.object({ accessToken: z.string().min(1), endsAt: z.string() }),
+    { token, body: {} },
+  );
+
+/** « Quitter le mode »: ends the admin's session as the shop at once. */
+export const endActAs = (token: string) =>
+  call('/api/v1/seller/act-as/end', z.object({ ended: z.boolean() }), { token, body: {} });
+
 export const sellerAccount = (token: string) =>
   call(
     '/api/v1/seller/account',

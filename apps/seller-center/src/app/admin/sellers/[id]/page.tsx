@@ -41,6 +41,7 @@ import { accountsCopy } from '@/lib/accounts-copy';
 import { href, lang, localeFrom, money, type SearchParams, localized } from '@/lib/i18n';
 import { orderDate, orderText } from '@/lib/orders-copy';
 import { accessToken, accountKind, isAdministrator } from '@/lib/session';
+import { startActAsAction } from '../../act-as-actions';
 
 const TABS = [
   'overview',
@@ -190,7 +191,33 @@ export default async function AdminSeller({
             >
               {lang(locale, 'Écrire à cette boutique', 'راسل هذا المتجر', 'Write to this shop')}
             </Link>
+            {/* Everything the shop can do, as the shop, for one hour (owner, 2026-12-22). */}
+            {!closed && d.seller.status !== 'REJECTED' ? (
+              <form action={startActAsAction}>
+                <input type="hidden" name="sellerId" value={id} />
+                <input type="hidden" name="name" value={d.seller.name} />
+                <input type="hidden" name="lang" value={locale} />
+                <button className="button" type="submit">
+                  {lang(
+                    locale,
+                    'Agir comme cette boutique',
+                    'العمل باسم هذا المتجر',
+                    'Act as this shop',
+                  )}
+                </button>
+              </form>
+            ) : null}
           </header>
+          {query['actAs'] === 'failed' ? (
+            <p className="notice error" role="alert">
+              {lang(
+                locale,
+                'Impossible d’ouvrir la boutique en mode admin. Vérifiez que votre rôle a « Agir comme une boutique », puis réessayez.',
+                'تعذّر فتح المتجر في وضع المسؤول. تحقّق من أن دورك يتضمن «العمل باسم متجر» ثم أعد المحاولة.',
+                'Could not open the shop in admin mode. Check that your role has “Act as a shop”, then try again.',
+              )}
+            </p>
+          ) : null}
 
           <div className="shop-admin">
             <nav

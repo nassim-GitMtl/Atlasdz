@@ -1805,3 +1805,20 @@ a.chip {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* « Agir comme cette boutique » (owner, 2026-12-22): red band while an admin acts as a shop. */
+.support-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #b42318;
+  color: #fff;
+}
+.support-band strong {
+  font-weight: 800;
+}

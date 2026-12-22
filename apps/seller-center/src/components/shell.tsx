@@ -55,6 +55,9 @@ import { LogoutForm } from './logout-form';
 import { InstallApp } from './pwa';
 import { authCopy } from '@/lib/auth-copy';
 import { accessToken, accountKind, isAdministrator, otherSpace } from '@/lib/session';
+import { minutesLeft, parseSupport, SUPPORT_COOKIE, supportBand } from '@/lib/support-mode';
+import { exitActAsAction } from '@/app/admin/act-as-actions';
+import { cookies } from 'next/headers';
 import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
 import {
@@ -318,6 +321,8 @@ export async function Shell({
   // Older sessions have no hint: show both menus; the API still decides what each can do.
   const kind = signedIn ? await accountKind() : undefined;
   const switchTo = signedIn ? await otherSpace() : undefined;
+  // « Agir comme cette boutique »: the red band while an admin works as a shop (display only).
+  const support = signedIn ? parseSupport((await cookies()).get(SUPPORT_COOKIE)?.value) : null;
   const shop: NavItem[] = [
     { path: '/', label: g.dashboard, Icon: SquaresFour },
     // Shop set-up steps and progress (owner, 2026-12-11).
@@ -792,6 +797,17 @@ export async function Shell({
           sending={locale === 'ar' ? 'جارٍ الإرسال…' : locale === 'en' ? 'Sending…' : 'Envoi…'}
         />
         <main id="content">
+          {support && kind === 'seller' ? (
+            <div className="support-band" role="status">
+              <strong>{supportBand(locale, support.name, minutesLeft(support.endsAt))}</strong>
+              <form action={exitActAsAction}>
+                <input type="hidden" name="lang" value={locale} />
+                <button className="button button--secondary" type="submit">
+                  {lang(locale, 'Quitter le mode', 'الخروج من الوضع', 'Leave admin mode')}
+                </button>
+              </form>
+            </div>
+          ) : null}
           {bill && <BillBanner bill={bill} locale={locale} />}
           {children}
         </main>
