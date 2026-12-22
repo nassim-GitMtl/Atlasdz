@@ -1,4 +1,8 @@
 import {
+  TeamTicketDetailSchema,
+  TeamTicketListSchema,
+  type CreateTeamTicketInput,
+  type StaffCreateTeamTicketInput,
   SellerOrderOfficeSchema,
   ShippingOfficeSchema,
   type ShippingOfficeInput,
@@ -738,3 +742,48 @@ export const getShopChat = (token: string, id: string) =>
   request(`/api/v1/shop-chat/${encodeURIComponent(id)}`, ShopChatSchema, token);
 export const answerShopChat = (token: string, id: string, body: string) =>
   request(`/api/v1/shop-chat/${encodeURIComponent(id)}`, ShopChatSchema, token, { body });
+
+/** « Aide Atlas » (owner, 2026-12-22): the shop's requests, or every shop's for the team. */
+const teamBase = (staff: boolean) =>
+  staff ? '/api/v1/admin/team-tickets' : '/api/v1/seller/team-tickets';
+export const listTeamTickets = (token: string, staff = false, status?: 'OPEN') =>
+  request(`${teamBase(staff)}${status ? `?status=${status}` : ''}`, TeamTicketListSchema, token);
+export const getTeamTicket = (token: string, id: string, staff = false) =>
+  request(`${teamBase(staff)}/${encodeURIComponent(id)}`, TeamTicketDetailSchema, token);
+export const createTeamTicket = (
+  token: string,
+  input: CreateTeamTicketInput | StaffCreateTeamTicketInput,
+  staff = false,
+) => request(teamBase(staff), TeamTicketDetailSchema, token, input);
+export const sendTeamTicket = (token: string, id: string, body: string, staff = false) =>
+  request(`${teamBase(staff)}/${encodeURIComponent(id)}/messages`, TeamTicketDetailSchema, token, {
+    body,
+  });
+export const closeTeamTicket = (token: string, id: string, staff = false) =>
+  request(`${teamBase(staff)}/${encodeURIComponent(id)}/close`, TeamTicketDetailSchema, token, {});
+/** A photo in a request (raw JPEG, PNG or WebP up to 5 MiB). */
+export async function sendTeamTicketPhoto(
+  token: string,
+  id: string,
+  bytes: ArrayBuffer,
+  contentType: string,
+  staff = false,
+): Promise<'ok' | 'invalid' | 'unavailable'> {
+  try {
+    const response = await fetch(
+      new URL(`${teamBase(staff)}/${encodeURIComponent(id)}/photo`, apiOrigin(process.env)),
+      {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+        headers: { authorization: `Bearer ${token}`, 'content-type': contentType },
+        body: bytes,
+      },
+    );
+    if (response.ok) return 'ok';
+    return [413, 415, 422].includes(response.status) ? 'invalid' : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}

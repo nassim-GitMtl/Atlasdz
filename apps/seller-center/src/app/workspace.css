@@ -4835,3 +4835,71 @@ label:has(> .label-hint) {
     grid-column: 1 / -1;
   }
 }
+
+/* « Aide Atlas »: shop ↔ team requests (owner, 2026-12-22). */
+.team-tickets {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-ticket {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.team-ticket:hover {
+  border-color: #2957f5;
+}
+.team-ticket.is-unread {
+  border-color: #2957f5;
+  background: #f5f8ff;
+}
+.team-ticket__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.team-ticket__top strong {
+  flex: 1;
+  min-width: 0;
+}
+.team-ticket__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2957f5;
+}
+.team-ticket__last {
+  overflow: hidden;
+  color: #465163;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-ticket-form {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin-bottom: 20px;
+}
+.team-ticket-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.chat__photo {
+  display: block;
+  max-width: 240px;
+  max-height: 240px;
+  border-radius: 10px;
+}
+.chat__attach {
+  cursor: pointer;
+}

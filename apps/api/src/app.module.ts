@@ -13,6 +13,12 @@ import {
 import { SharedWishlistController, WishlistsController } from './commerce/wishlists.js';
 import { ShopChatController } from './commerce/shop-chat.js';
 import {
+  AdminTeamTicketsController,
+  SellerTeamTicketsController,
+  TEAM_TICKETS,
+  teamTicketsFactory,
+} from './support/team-tickets.js';
+import {
   PUSH_NOTIFIER,
   PushNotifier,
   pushNotifierFromEnv,
@@ -429,6 +435,8 @@ export class AppModule {
         ShopRatingController,
         PublicShopRatingController,
         ShopChatController,
+        SellerTeamTicketsController,
+        AdminTeamTicketsController,
         WishlistsController,
         SharedWishlistController,
         ShopFollowsController,
@@ -632,6 +640,16 @@ export class AppModule {
         },
         // Shop set-up progress (owner, 2026-12-11).
         OnboardingService,
+        // Shop ↔ Atlas team requests (owner, 2026-12-22): photos and email when configured.
+        {
+          provide: TEAM_TICKETS,
+          inject: [
+            SharedDatabasePool,
+            { token: MEDIA_SERVICE, optional: true },
+            { token: MARKETPLACE_NOTIFIER, optional: true },
+          ],
+          useFactory: teamTicketsFactory,
+        },
         // Shop profile changes (logo uploads go there too); photo storage when configured.
         {
           provide: SHOP_PROFILE,

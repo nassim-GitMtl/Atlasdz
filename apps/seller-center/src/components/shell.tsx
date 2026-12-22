@@ -1,6 +1,7 @@
 import {
   Bell,
   ChatCircleText,
+  ChatsCircle,
   ClockCounterClockwise,
   Flag,
   FolderSimple,
@@ -62,6 +63,7 @@ import {
   listNotifications,
   listSellerOrders,
   listShopChats,
+  listTeamTickets,
 } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 import { AccountMenu, LanguageLinks } from './account-menu';
@@ -86,6 +88,7 @@ const SHOP_ACCESS: Record<string, string> = {
   '/questions': 'shop.reviews.view',
   '/support': 'support.manage',
   '/messages': 'support.manage',
+  '/help': 'support.manage',
   '/team': 'seller.team.manage',
 };
 const STAFF_ACCESS: Record<string, string> = {
@@ -96,6 +99,7 @@ const STAFF_ACCESS: Record<string, string> = {
   '/moderation': 'admin.offers.view',
   '/admin/orders': 'admin.orders.view',
   '/support': 'admin.support.view',
+  '/admin/help': 'admin.support.view',
   '/admin/reports': 'admin.moderation.view',
   '/admin/content-reports': 'admin.moderation.view',
   '/admin/questions': 'admin.moderation.view',
@@ -361,6 +365,13 @@ export async function Shell({
     { path: '/reviews', label: g.reviews, Icon: Star },
     { path: '/questions', label: g.questions, Icon: ChatCircleText },
     { path: '/support', label: supportCopy[locale].title, Icon: Lifebuoy },
+    // Shop ↔ Atlas team requests (owner, 2026-12-22).
+    {
+      path: '/help',
+      label: lang(locale, 'Aide Atlas', 'مساعدة أطلس', 'Atlas help'),
+      Icon: ChatsCircle,
+      prefix: true,
+    },
     { path: '/team', label: g.team, Icon: UsersThree },
   ];
   // Each member sees what their role allows (custom roles); when the permissions cannot be read,
@@ -388,6 +399,12 @@ export async function Shell({
         { path: '/admin/orders', label: g.orders, Icon: Receipt, prefix: true },
         // Sellers already reach support from their own menu.
         ...(kind === 'staff' ? [{ path: '/support', label: g.escalations, Icon: Lifebuoy }] : []),
+        {
+          path: '/admin/help',
+          label: lang(locale, 'Demandes des boutiques', 'طلبات المتاجر', 'Shop requests'),
+          Icon: ChatsCircle,
+          prefix: true,
+        },
         { path: '/admin/reports', label: g.reports, Icon: Flag },
         {
           path: '/admin/content-reports',
@@ -462,7 +479,7 @@ export async function Shell({
     const token = await accessToken();
     // Order conversations and clients writing before an order (owner, 2026-12-18).
     // With the orders still to accept, prepare or ship, on Commandes (owner, 2026-12-20).
-    const [threads, chats, waiting] = token
+    const [threads, chats, waiting, help] = token
       ? await Promise.all([
           getMessages(token)
             .then((inbox) => inbox.unread)
@@ -476,10 +493,18 @@ export async function Shell({
           })
             .then((page) => page.items.length)
             .catch(() => 0),
+          // Team answers not read yet, on « Aide Atlas » (owner, 2026-12-22).
+          listTeamTickets(token)
+            .then((list) => list.unread)
+            .catch(() => 0),
         ])
-      : [0, 0, 0];
+      : [0, 0, 0, 0];
     const unread = threads + chats;
-    const counts: Record<string, number> = { '/messages': unread, '/orders': waiting };
+    const counts: Record<string, number> = {
+      '/messages': unread,
+      '/orders': waiting,
+      '/help': help,
+    };
     shop.splice(
       0,
       shop.length,
@@ -492,7 +517,14 @@ export async function Shell({
   // What waits for staff, shown on the menu (left out if the counts cannot be read).
   if (kind === 'staff') {
     const token = await accessToken();
-    const queues = token ? await getQueues(token).catch(() => null) : null;
+    const [queues, shopRequests] = token
+      ? await Promise.all([
+          getQueues(token).catch(() => null),
+          listTeamTickets(token, true, 'OPEN')
+            .then((list) => list.items.length)
+            .catch(() => 0),
+        ])
+      : [null, 0];
     if (queues) {
       const counts: Record<string, number> = {
         '/moderation': queues.offers,
@@ -502,6 +534,7 @@ export async function Shell({
         '/admin/orders': queues.lateOrders,
         '/support': queues.escalations,
         '/admin/profiles': queues.profiles ?? 0,
+        '/admin/help': shopRequests,
       };
       for (const group of staffGroups)
         group.items = group.items.map((item) => {

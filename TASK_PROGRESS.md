@@ -411,4 +411,19 @@ products/prices/discount editable until shipped, after that only address/phone/n
 - [ ] O6 EAS Android build once O4b is done
 - [x] Store header with socials (mockup QYEpA5EKA5b5BuHSmGPcxy approved): migration 000121, Seller Center « Réseaux sociaux », web shop header (app shop screen not done)
 - [x] Commune asked at first visit restored (web + app; c620cf8 had removed it) — 393da40
-- Not pushed yet: 035250f (API), c73ba16 (Seller Center), 393da40. Before API deploy: apply migrations 120 AND 121 (the shop page reads the new columns).
+
+- [x] Shops more visible (7e8feb4, approved): card shop chip, product-page shop card, app welcome account card. NOT deployed: Vercel team blocked 2026-12-22 (Hobby Active CPU 5.37 h / 4 h; all sites 402) — owner to decide Pro or wait.
+
+## Shop ↔ Atlas team channel (owner, 2026-12-22, approved: tickets + chat, 6 topics, badge + email)
+
+Topics: ACCOUNT, PRODUCTS, ORDERS, PAYMENTS, PROBLEM, OTHER. Status OPEN (waits for team) /
+ANSWERED (waits for shop) / CLOSED. Staff may start a ticket to a shop. Optional photo (/media/).
+Shop: support.manage seller_user; staff: support.escalations. Template: shop-chat.ts + 000097.
+
+- [x] T1 Migration 000123 sellers.team_tickets + team_ticket_messages; contracts
+- [x] T2 API controller (shop + staff), staff inbox type SHOP_TICKET, email to shop on team reply
+- [x] T3 Seller Center: « Aide Atlas » (list, new, chat, badge) + admin « Boutiques » tab, « Écrire à une boutique »
+- [x] T4 App shop mode screens (not seen on a device)
+- [~] T5 API integration 58/58, verify OK; 000123 NOT applied live; release blocked by Vercel
+
+## Cloudflare migration (owner brief 2026-12-22): branch cloudflare-migration only; ask before spend/deploy/DNS. Phase 1 audit first, then wait.

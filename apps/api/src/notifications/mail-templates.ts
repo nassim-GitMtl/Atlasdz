@@ -731,3 +731,29 @@ export function billMail(
       return null;
   }
 }
+
+/** « Aide Atlas » (owner, 2026-12-22): the team answered; the text itself stays in Seller Center. */
+export function teamTicketReplyMail(
+  to: string,
+  locale: Locale,
+  subject: string,
+  link: string,
+): MailMessage {
+  if (locale === 'en')
+    return {
+      to,
+      subject: `Atlas DZ — The team answered: ${subject}`,
+      text: `Hello,\n\nThe Atlas DZ team wrote to you about "${subject}".\nRead and answer in Seller Center › Atlas help:\n${link}\n\nAtlas DZ`,
+    };
+  return locale === 'ar'
+    ? {
+        to,
+        subject: `أطلس دي زد — ردّ الفريق: ${subject}`,
+        text: `مرحبًا،\n\nكتب لك فريق أطلس دي زد بخصوص «${subject}».\nاقرأ الرسالة وردّ عليها في فضاء البائع › مساعدة أطلس:\n${link}\n\nأطلس دي زد`,
+      }
+    : {
+        to,
+        subject: `Atlas DZ — L’équipe vous a répondu : ${subject}`,
+        text: `Bonjour,\n\nL’équipe Atlas DZ vous a écrit au sujet de « ${subject} ».\nLisez et répondez dans l’Espace vendeur › Aide Atlas :\n${link}\n\nAtlas DZ`,
+      };
+}

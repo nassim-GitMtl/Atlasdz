@@ -137,3 +137,10 @@ export interface SessionSummary {
   readonly lastSeenAt: string | null;
   readonly current: boolean;
 }
+export type {
+  TeamTicket,
+  TeamTicketDetail,
+  TeamTicketList,
+  TeamTicketStatus,
+  TeamTicketTopic,
+} from '../../../packages/contracts/src/team-tickets';

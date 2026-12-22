@@ -1061,6 +1061,103 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
     assert.equal(((await chat(customerAuth, '').expect(200)).body as { unread: number }).unread, 1);
     await chat(customerAuth, `/${randomUUID()}`).expect(404);
 
+    // Shop ↔ Atlas team requests (owner, 2026-12-22): the shop opens one, the team answers.
+    type Ticket = {
+      id: string;
+      status: string;
+      unread: boolean;
+      shop: { id: string };
+      messages: { mine: boolean; author: string; body: string | null }[];
+    };
+    const team = (auth: string, staffSide: boolean, path: string, body?: object) => {
+      const url = `/api/v1/${staffSide ? 'admin' : 'seller'}/team-tickets${path}`;
+      return body === undefined
+        ? http().get(url).set('Authorization', auth)
+        : http().post(url).set('Authorization', auth).send(body);
+    };
+    await team(customerAuth, false, '').expect(403);
+    await team(sellerAuth, false, '', {
+      topic: 'NOPE',
+      subject: 'Facture',
+      body: 'Bonjour',
+    }).expect(422);
+    const ticket = (
+      await team(sellerAuth, false, '', {
+        topic: 'PAYMENTS',
+        subject: 'Facture de décembre',
+        body: 'Bonjour, la facture semble fausse.',
+      }).expect(201)
+    ).body as Ticket;
+    assert.equal(ticket.status, 'OPEN');
+    assert.deepEqual(
+      ticket.messages.map((m) => [m.author, m.mine]),
+      [['SELLER', true]],
+    );
+    await team(sellerAuth, true, '').expect(403);
+    const waiting = (await team(staffAuth, true, '?status=OPEN').expect(200)).body as {
+      items: Ticket[];
+    };
+    assert.equal(waiting.items.find((t) => t.id === ticket.id)?.unread, true);
+    const teamAnswer = (
+      await team(staffAuth, true, `/${ticket.id}/messages`, {
+        body: 'C’est corrigé, merci.',
+      }).expect(200)
+    ).body as Ticket;
+    assert.equal(teamAnswer.status, 'ANSWERED');
+    assert.equal(
+      ((await team(sellerAuth, false, '').expect(200)).body as { unread: number }).unread,
+      1,
+    );
+    const read = (await team(sellerAuth, false, `/${ticket.id}`).expect(200)).body as Ticket;
+    assert.deepEqual(
+      read.messages.map((m) => [m.author, m.mine]),
+      [
+        ['SELLER', true],
+        ['STAFF', false],
+      ],
+    );
+    assert.equal(
+      ((await team(sellerAuth, false, '').expect(200)).body as { unread: number }).unread,
+      0,
+    );
+    // No photo store in this app: a photo is refused, nothing is written.
+    await http()
+      .post(`/api/v1/seller/team-tickets/${ticket.id}/photo`)
+      .set('Authorization', sellerAuth)
+      .set('content-type', 'image/png')
+      .send(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+      .expect(415);
+    const closed = (await team(sellerAuth, false, `/${ticket.id}/close`, {}).expect(200))
+      .body as Ticket;
+    assert.equal(closed.status, 'CLOSED');
+    // A new message reopens it; the team may start one to the shop too.
+    assert.equal(
+      (
+        (
+          await team(sellerAuth, false, `/${ticket.id}/messages`, {
+            body: 'Encore une question',
+          }).expect(200)
+        ).body as Ticket
+      ).status,
+      'OPEN',
+    );
+    const started = (
+      await team(staffAuth, true, '', {
+        sellerId: ticket.shop.id,
+        topic: 'PRODUCTS',
+        subject: 'Photos à refaire',
+        body: 'Bonjour, vos photos sont floues.',
+      }).expect(201)
+    ).body as Ticket;
+    assert.equal(started.status, 'ANSWERED');
+    await team(staffAuth, true, '', {
+      sellerId: randomUUID(),
+      topic: 'OTHER',
+      subject: 'Test',
+      body: 'Bonjour',
+    }).expect(404);
+    await team(sellerAuth, false, `/${randomUUID()}`).expect(404);
+
     // Wishlists on the account, one shared by a link (owner, 2026-12-18).
     type List = { id: string; name: string; shareToken: string | null; slugs: string[] };
     const lists = (method: 'get' | 'post' | 'delete', path: string, body?: object) => {

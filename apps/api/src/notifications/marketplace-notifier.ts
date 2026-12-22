@@ -25,6 +25,7 @@ import {
   dealsMail,
   lowStockMail,
   sellerInvitationMail,
+  teamTicketReplyMail,
 } from './mail-templates.js';
 import { deliver, type Mailer } from './mailer.js';
 
@@ -148,6 +149,18 @@ export class MarketplaceNotifier {
 
   // The methods below are awaited by the outbox dispatcher: a failure is retried there
   // (with backoff) instead of being lost, and stays visible until it succeeds.
+
+  /** The Atlas team answered or wrote to the shop (« Aide Atlas », owner 2026-12-22). */
+  public async teamTicketReply(sellerId: string, ticketId: string, subject: string) {
+    const contact = await this.sellerContact(sellerId);
+    if (!contact) return;
+    const link = `${this.links.sellerWebOrigin ?? ''}/help/${ticketId}?lang=${contact.locale}`;
+    deliver(
+      this.mailer,
+      this.logger,
+      teamTicketReplyMail(contact.email, contact.locale, subject, link),
+    );
+  }
 
   /** The seller learns about a new order and its acceptance deadline. */
   public async newSellerOrder(order: SellerOrder): Promise<void> {

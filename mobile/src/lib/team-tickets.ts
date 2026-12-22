@@ -1,0 +1,37 @@
+import type { Locale, TeamTicketStatus, TeamTicketTopic } from './types';
+
+/** « Aide Atlas » words in the shop's app (owner, 2026-12-22), as in Seller Center. */
+export const TEAM_TOPICS: readonly TeamTicketTopic[] = [
+  'ACCOUNT',
+  'PRODUCTS',
+  'ORDERS',
+  'PAYMENTS',
+  'PROBLEM',
+  'OTHER',
+];
+
+const pick = (locale: Locale, fr: string, ar: string, en: string) =>
+  locale === 'ar' ? ar : locale === 'en' ? en : fr;
+
+const TOPICS: Record<TeamTicketTopic, readonly [string, string, string]> = {
+  ACCOUNT: ['Compte et vérification', 'الحساب والتحقق', 'Account and verification'],
+  PRODUCTS: ['Produits et fiches', 'المنتجات والبطاقات', 'Products and listings'],
+  ORDERS: ['Commandes et livraison', 'الطلبات والتوصيل', 'Orders and delivery'],
+  PAYMENTS: ['Paiement et factures', 'الدفع والفواتير', 'Payment and bills'],
+  PROBLEM: ['Signaler un problème', 'الإبلاغ عن مشكلة', 'Report a problem'],
+  OTHER: ['Autre', 'أخرى', 'Other'],
+};
+
+export const topicLabel = (locale: Locale, topic: TeamTicketTopic) =>
+  pick(locale, ...TOPICS[topic]);
+
+/** The status as the shop reads it: who has to act next. */
+export const ticketStatus = (locale: Locale, status: TeamTicketStatus) =>
+  status === 'CLOSED'
+    ? pick(locale, 'Clôturée', 'مغلق', 'Closed')
+    : status === 'ANSWERED'
+      ? pick(locale, 'Réponse reçue', 'وصلك رد', 'Answer received')
+      : pick(locale, 'En attente de l’équipe', 'بانتظار الفريق', 'Waiting for the team');
+
+export const helpWords = (locale: Locale, fr: string, ar: string, en: string) =>
+  pick(locale, fr, ar, en);

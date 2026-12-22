@@ -31,6 +31,10 @@ export default function SellerAccountScreen() {
           ? 'To complete'
           : 'À compléter'
       : undefined;
+  // Team answers not read yet, on « Aide Atlas » (owner, 2026-12-22).
+  const help = useRequest('team-tickets-unread', () =>
+    session.request<{ unread: number }>('/api/v1/seller/team-tickets'),
+  );
   const open = (path: string) => void WebBrowser.openBrowserAsync(webPage(path, locale));
   const languages: [Locale, string][] = [
     ['fr', 'Français'],
@@ -52,6 +56,21 @@ export default function SellerAccountScreen() {
           ) : null}
         </Card>
       ) : null}
+      <Card>
+        <ListRow
+          icon="chatbubbles-outline"
+          label={locale === 'ar' ? 'مساعدة أطلس' : locale === 'en' ? 'Atlas help' : 'Aide Atlas'}
+          detail={
+            locale === 'ar'
+              ? 'راسل فريق أطلس'
+              : locale === 'en'
+                ? 'Write to the Atlas team'
+                : 'Écrire à l’équipe Atlas'
+          }
+          badge={help.data?.unread || undefined}
+          onPress={() => router.push('/seller/help')}
+        />
+      </Card>
       {/* Shop settings are the owner's; team members handle orders, delivery and support. */}
       {session.seller?.role === 'STAFF' ? (
         <Notice tone="info">{t.seller.teamMember}</Notice>

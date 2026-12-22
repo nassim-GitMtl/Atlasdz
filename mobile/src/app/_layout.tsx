@@ -90,6 +90,39 @@ function Navigator() {
                 <Stack.Screen name="(seller)" options={{ headerShown: false }} />
                 <Stack.Screen name="seller/order/[id]" options={{ title: t.order.title }} />
                 <Stack.Screen
+                  name="seller/help/index"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'مساعدة أطلس'
+                        : locale === 'en'
+                          ? 'Atlas help'
+                          : 'Aide Atlas',
+                  }}
+                />
+                <Stack.Screen
+                  name="seller/help/new"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'طلب جديد'
+                        : locale === 'en'
+                          ? 'New request'
+                          : 'Nouvelle demande',
+                  }}
+                />
+                <Stack.Screen
+                  name="seller/help/[id]"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'مساعدة أطلس'
+                        : locale === 'en'
+                          ? 'Atlas help'
+                          : 'Aide Atlas',
+                  }}
+                />
+                <Stack.Screen
                   name="seller/order/new"
                   options={{
                     title:

@@ -18,6 +18,7 @@ const TITLES: Record<StaffInboxType, Words> = {
     'طلب بلا رد منذ 6 ساعات',
     'Order unanswered for 6 h',
   ],
+  SHOP_TICKET: ['Demande d’une boutique', 'طلب من متجر', 'Request from a shop'],
 };
 const REASONS: Record<string, Words> = {
   // Product proposals the team has to complete (owner, 2026-12-11).
@@ -36,6 +37,12 @@ const REASONS: Record<string, Words> = {
   TO_FREE: ['Revenir au Gratuit', 'العودة إلى المجاني', 'Back to Free'],
   RETURN_REQUEST: ['Demande de retour', 'طلب إرجاع', 'Return request'],
   DELIVERY_ISSUE: ['Problème de livraison', 'مشكلة توصيل', 'Delivery issue'],
+  // « Aide Atlas » topics (owner, 2026-12-22).
+  ACCOUNT: ['Compte et vérification', 'الحساب والتحقق', 'Account and verification'],
+  PRODUCTS: ['Produits et fiches', 'المنتجات والبطاقات', 'Products and listings'],
+  ORDERS: ['Commandes et livraison', 'الطلبات والتوصيل', 'Orders and delivery'],
+  PAYMENTS: ['Paiement et factures', 'الدفع والفواتير', 'Payment and bills'],
+  PROBLEM: ['Signaler un problème', 'الإبلاغ عن مشكلة', 'Report a problem'],
 };
 
 export const inboxTitle = (item: StaffInboxItem, locale: Locale) =>
@@ -83,5 +90,7 @@ export function inboxPath(item: StaffInboxItem): string {
       return '/support';
     case 'LATE_ORDER':
       return `/admin/orders/${item.id}`;
+    case 'SHOP_TICKET':
+      return `/admin/help/${item.id}`;
   }
 }

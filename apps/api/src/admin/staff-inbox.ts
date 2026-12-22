@@ -68,6 +68,13 @@ const SOURCES: Record<StaffInboxType, { permission: string; sql: string }> = {
           FROM commerce.support_cases c JOIN commerce.seller_orders so ON so.id = c.seller_order_id
           WHERE c.status = 'ESCALATED'`,
   },
+  // A shop's request waiting for the team (owner, 2026-12-22).
+  SHOP_TICKET: {
+    permission: 'admin.support.view',
+    sql: `SELECT t.id, ${time('t.updated_at')}, s.name, NULL::jsonb, t.topic, NULL::int, NULL::float8
+          FROM sellers.team_tickets t JOIN sellers.sellers s ON s.id = t.seller_id
+          WHERE t.status = 'OPEN'`,
+  },
   LATE_ORDER: {
     permission: 'admin.orders.view',
     sql: `SELECT so.id, ${time('so.created_at')}, so.snapshot->>'sellerName', NULL::jsonb, NULL,

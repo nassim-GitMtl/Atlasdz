@@ -1,6 +1,7 @@
 import type { StaffInboxItem } from '@atlas/contracts';
 import {
   ChatCenteredText,
+  ChatsCircle,
   Crown,
   Flag,
   IdentificationCard,
@@ -25,6 +26,7 @@ const ICONS = {
   CONTENT: ChatCenteredText,
   ESCALATION: Lifebuoy,
   LATE_ORDER: Timer,
+  SHOP_TICKET: ChatsCircle,
 } as const;
 const TONE = {
   SELLER: 'new',
@@ -36,6 +38,7 @@ const TONE = {
   CONTENT: 'cancelled',
   ESCALATION: 'cancelled',
   LATE_ORDER: 'progress',
+  SHOP_TICKET: 'new',
 } as const;
 
 /** One waiting item of the team's feed (approved 2026-12-10); a click opens where it's handled. */

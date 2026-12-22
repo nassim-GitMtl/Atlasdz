@@ -180,6 +180,16 @@ export default async function AdminSeller({
             <span className={`badge badge--${closed ? 'bad' : tone(d.seller.status)}`}>
               {closed ? t.closed : statusLabel(d.seller.status, locale).label}
             </span>
+            {/* Shop ↔ team channel (owner, 2026-12-22). */}
+            <Link
+              className="button button--secondary"
+              href={href(
+                `/admin/help/new?seller=${id}&name=${encodeURIComponent(d.seller.name)}`,
+                locale,
+              )}
+            >
+              {lang(locale, 'Écrire à cette boutique', 'راسل هذا المتجر', 'Write to this shop')}
+            </Link>
           </header>
 
           <div className="shop-admin">
