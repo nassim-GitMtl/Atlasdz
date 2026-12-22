@@ -27,3 +27,25 @@ checkout, seller actions and mobile deep links. Move the authenticated
 /internal/tick schedule once. Keep Vercel available for rollback and old app
 versions until mobile URLs and links have migrated. Restore the previous
 routes and scheduler together if checks fail.
+
+## RUNTIME_JSON keys (names only; values stay in the private file)
+
+- API (atlas-dz-api): DATABASE_URL, DATABASE_SSL=true, DATABASE_CA, IDENTITY_SECRET_KEY,
+  CRON_SECRET, CORS_ALLOWED_ORIGINS, CUSTOMER_WEB_ORIGIN, SELLER_WEB_ORIGIN,
+  ATLAS_LIVE_CHECKOUT, ATLAS_PILOT_CHECKOUT, ATLAS_MFA_REQUIRED, ATLAS_IMPORT_SHOP,
+  ENABLE_ELECTRONIC_PAYMENTS, ENABLE_REAL_PAYOUTS, REQUEST_BODY_LIMIT_BYTES, SERVICE_NAME,
+  LOG_LEVEL, PUSH_GATEWAY_URL, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, SMTP_URL
+  (no email is sent without it), and TRUST_PROXY.
+- Shop (atlasdz): APP_ENV, ATLAS_LIVE_CHECKOUT, ATLAS_PILOT_CHECKOUT, CATALOG_API_BASE_URL,
+  CUSTOMER_WEB_ORIGIN, SELLER_CENTER_ORIGIN, ANDROID_CERT_SHA256,
+  NEXT_SERVER_ACTIONS_ENCRYPTION_KEY.
+- Seller Center (atlas-dz-seller): APP_ENV, ATLAS_LIVE_CHECKOUT, CUSTOMER_WEB_ORIGIN,
+  SELLER_API_BASE_URL, SELLER_WEB_ORIGIN, NEXT_SERVER_ACTIONS_ENCRYPTION_KEY.
+
+The API reads the client address from X-Forwarded-For, which worker.mjs sets from
+CF-Connecting-IP. TRUST_PROXY must be an Express "trust proxy" list such as
+`loopback, linklocal, uniquelocal`; the word `true` stops the API from starting (503).
+Production refuses DATABASE_SSL=false and non-HTTPS CORS origins.
+
+Each Worker sets CONTAINER_INSTANCE in its vars (basic: 1/4 vCPU, 1 GiB). Local test on
+2026-12-22: the three containers used 160–230 MiB each.
