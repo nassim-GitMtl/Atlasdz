@@ -1,4 +1,5 @@
 import type { Locale, TeamTicketStatus, TeamTicketTopic } from './types';
+import { formatDate } from './format';
 
 /** « Aide Atlas » words in the shop's app (owner, 2026-12-22), as in Seller Center. */
 export const TEAM_TOPICS: readonly TeamTicketTopic[] = [
@@ -59,3 +60,26 @@ export const ticketStatus = (locale: Locale, status: TeamTicketStatus) =>
 
 export const helpWords = (locale: Locale, fr: string, ar: string, en: string) =>
   pick(locale, fr, ar, en);
+
+interface OrderLike {
+  readonly sellerOrders: readonly {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly snapshot: { readonly sellerName: string };
+  }[];
+}
+
+/** « Quelle commande ? »: one line per shop parcel, « #REF · date · shop », newest first (as on the site). */
+export function orderChoices(orders: readonly OrderLike[], locale: Locale) {
+  return orders
+    .flatMap((order) => order.sellerOrders)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((sellerOrder) => ({
+      id: sellerOrder.id,
+      label: [
+        `#${sellerOrder.id.slice(0, 8).toUpperCase()}`,
+        formatDate(sellerOrder.createdAt, locale),
+        sellerOrder.snapshot.sellerName,
+      ].join(' · '),
+    }));
+}
