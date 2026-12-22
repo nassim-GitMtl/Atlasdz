@@ -15,7 +15,7 @@ import { Text, TextInput } from '@/components/text';
 
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/strings';
-import { colors, gap, radius } from '@/lib/theme';
+import { colors, gap } from '@/lib/theme';
 
 /** Scrollable page with pull-to-refresh when `onRefresh` is given. */
 export function Screen({
@@ -23,16 +23,23 @@ export function Screen({
   refreshing = false,
   onRefresh,
   direction,
+  footer,
 }: {
   readonly children: ReactNode;
   readonly refreshing?: boolean;
   readonly onRefresh?: () => void;
   readonly direction?: 'ltr' | 'rtl';
+  /** Fixed under the scrolling page (e.g. a SaveBar); the page leaves room for it. */
+  readonly footer?: ReactNode;
 }) {
-  return (
+  const page = (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.content, direction && { direction }]}
+      contentContainerStyle={[
+        styles.content,
+        footer ? styles.contentWithFooter : null,
+        direction && { direction },
+      ]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined
@@ -40,6 +47,96 @@ export function Screen({
     >
       {children}
     </ScrollView>
+  );
+  if (!footer) return page;
+  return (
+    <View style={[styles.screen, direction && { direction }]}>
+      {page}
+      {footer}
+    </View>
+  );
+}
+
+/** Navy page title block (seller space redesign, 2026-12-22). */
+export function ScreenHeader({
+  title,
+  subtitle,
+}: {
+  readonly title: string;
+  readonly subtitle?: string | null | undefined;
+}) {
+  return (
+    <View style={styles.header}>
+      <Text accessibilityRole="header" style={styles.headerTitle}>
+        {title}
+      </Text>
+      {subtitle ? <Text style={styles.headerSubtitle}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+/** A titled group of blocks. */
+export function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** White bar fixed at the bottom of a form, for its main button(s). Pass it as Screen `footer`. */
+export function SaveBar({ children }: { readonly children: ReactNode }) {
+  return <View style={styles.saveBar}>{children}</View>;
+}
+
+/** Two-column grid of Tiles. */
+export function TileGrid({ children }: { readonly children: ReactNode }) {
+  return <View style={styles.tileGrid}>{children}</View>;
+}
+
+/** A square-ish shortcut: icon, label, optional « to do » line or counter. */
+export function Tile({
+  icon,
+  label,
+  todo,
+  badge,
+  onPress,
+}: {
+  readonly icon: keyof typeof Ionicons.glyphMap;
+  readonly label: string;
+  readonly todo?: string | null | undefined;
+  readonly badge?: number;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[label, todo, badge ? String(badge) : null].filter(Boolean).join(', ')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+    >
+      <View style={styles.tileTop}>
+        <View style={styles.tileIcon}>
+          <Ionicons name={icon} size={22} color={colors.primary} />
+        </View>
+        {badge ? (
+          <View style={styles.countBadge}>
+            <Text style={styles.countText}>{badge > 99 ? '99+' : badge}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.tileLabel}>{label}</Text>
+      {todo ? <Text style={styles.tileTodo}>{todo}</Text> : null}
+    </Pressable>
   );
 }
 
@@ -54,7 +151,7 @@ export function Button({
 }: {
   readonly label: string;
   readonly onPress: () => void;
-  readonly variant?: 'primary' | 'secondary' | 'danger';
+  readonly variant?: 'primary' | 'secondary' | 'danger' | 'strong';
   readonly disabled?: boolean;
   readonly busy?: boolean;
   /** Shown under a greyed-out button: what is missing (owner, 2026-12-12: no silent buttons). */
@@ -79,6 +176,7 @@ export function Button({
         variant === 'primary' && styles.primary,
         variant === 'secondary' && styles.secondary,
         variant === 'danger' && styles.dangerButton,
+        variant === 'strong' && styles.strongButton,
         inactive && styles.inactive,
         done && styles.savedButton,
         pressed && styles.pressed,
@@ -87,13 +185,20 @@ export function Button({
       {busy ? (
         <ActivityIndicator
           aria-hidden
-          color={variant === 'secondary' ? colors.olive : colors.card}
+          color={
+            variant === 'secondary'
+              ? colors.olive
+              : variant === 'strong'
+                ? colors.amberInk
+                : colors.card
+          }
         />
       ) : (
         <Text
           style={[
             styles.buttonText,
             variant === 'secondary' && styles.secondaryText,
+            variant === 'strong' && styles.strongText,
             done && styles.savedText,
           ]}
         >
@@ -159,6 +264,20 @@ export function Notice({
         tone === 'success' && styles.noticeSuccess,
       ]}
     >
+      <Ionicons
+        aria-hidden
+        name={
+          tone === 'error'
+            ? 'alert-circle'
+            : tone === 'success'
+              ? 'checkmark-circle'
+              : 'information-circle'
+        }
+        size={20}
+        color={
+          tone === 'error' ? colors.danger : tone === 'success' ? colors.success : colors.primary
+        }
+      />
       <Text style={styles.noticeText}>{children}</Text>
     </View>
   );
@@ -193,20 +312,35 @@ export function LoadState({
   return null;
 }
 
+/** Nothing to show yet: icon in a soft circle, a title, a line and one clear action. */
 export function Empty({
   icon,
+  title,
   text,
   action,
 }: {
-  readonly icon: keyof typeof Ionicons.glyphMap;
-  readonly text: string;
-  readonly action?: ReactNode;
+  readonly icon?: keyof typeof Ionicons.glyphMap;
+  readonly title?: string;
+  readonly text?: string;
+  /** A ready button ({ label, onPress }) or any element, as before. */
+  readonly action?: ReactNode | { readonly label: string; readonly onPress: () => void };
 }) {
+  const button =
+    action && typeof action === 'object' && 'label' in action && 'onPress' in action ? (
+      <Button label={action.label} onPress={action.onPress} />
+    ) : (
+      (action as ReactNode)
+    );
   return (
     <View style={styles.center}>
-      <Ionicons name={icon} size={44} color={colors.muted} />
-      <Text style={styles.emptyText}>{text}</Text>
-      {action}
+      {icon ? (
+        <View style={styles.emptyIcon}>
+          <Ionicons name={icon} size={32} color={colors.primary} />
+        </View>
+      ) : null}
+      {title ? <Text style={styles.emptyTitle}>{title}</Text> : null}
+      {text ? <Text style={styles.emptyText}>{text}</Text> : null}
+      {button}
     </View>
   );
 }
@@ -355,11 +489,56 @@ export const text = StyleSheet.create({
 const styles = StyleSheet.create({
   withWhy: { gap: 6 },
   why: { fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
-  screen: { flex: 1, backgroundColor: colors.cream },
+  screen: { flex: 1, backgroundColor: colors.page },
   content: { padding: gap, gap, paddingBottom: 40 },
+  /** Room for the SaveBar (50 px button + 2 × 12 padding) so it never hides the last field. */
+  contentWithFooter: { paddingBottom: 40 + 74 },
+  header: {
+    backgroundColor: colors.navy,
+    borderRadius: 14,
+    paddingHorizontal: gap,
+    paddingVertical: 18,
+    gap: 4,
+  },
+  headerTitle: { fontSize: 24, fontWeight: '800', color: colors.card },
+  headerSubtitle: { fontSize: 14, lineHeight: 20, color: '#c9d3ee' },
+  section: { gap: 10 },
+  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  saveBar: {
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    paddingHorizontal: gap,
+    paddingTop: 12,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    minHeight: 96,
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+    gap: 6,
+  },
+  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.soft,
+  },
+  tileLabel: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  tileTodo: { fontSize: 13, fontWeight: '600', color: colors.warning },
   button: {
     minHeight: 50,
-    borderRadius: radius,
+    borderRadius: 12,
     paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
@@ -367,6 +546,8 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.olive },
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   dangerButton: { backgroundColor: colors.danger },
+  strongButton: { backgroundColor: colors.amber },
+  strongText: { color: colors.amberInk },
   inactive: { opacity: 0.5 },
   savedButton: { backgroundColor: colors.line, borderColor: colors.line, opacity: 1 },
   savedText: { color: colors.muted },
@@ -379,7 +560,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius,
+    borderRadius: 12,
     backgroundColor: colors.card,
     paddingHorizontal: 14,
     fontSize: 16,
@@ -388,11 +569,27 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 110, textAlignVertical: 'top', paddingTop: 12, paddingBottom: 12 },
   inputError: { borderColor: colors.danger, borderWidth: 2 },
   hint: { fontSize: 13, color: colors.muted },
-  notice: { borderRadius: 12, padding: 14, backgroundColor: colors.soft },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    borderRadius: 14,
+    padding: 14,
+    backgroundColor: colors.soft,
+  },
   noticeError: { backgroundColor: colors.dangerSoft },
   noticeSuccess: { backgroundColor: colors.successSoft },
-  noticeText: { fontSize: 15, lineHeight: 21, color: colors.ink },
+  noticeText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.ink },
   center: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.soft,
+  },
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' },
   emptyText: { fontSize: 16, color: colors.muted, textAlign: 'center' },
   badge: {
     alignSelf: 'flex-start',
@@ -401,7 +598,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     backgroundColor: colors.soft,
   },
-  badgeText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  badgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   checkLabel: { flex: 1, fontSize: 15, color: colors.ink },
   row: {
@@ -428,7 +625,7 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1,
     minHeight: 44,
-    borderRadius: radius,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
@@ -444,6 +641,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     padding: gap,
-    gap: 10,
+    gap: 12,
   },
 });
