@@ -665,17 +665,24 @@ export async function Shell({
       )}
       <div className="main-column">
         <header className="topbar">
-          {crumbGroup && crumb ? (
-            <ol
-              className="crumbs"
-              aria-label={lang(locale, 'Fil d’Ariane', 'مسار التنقل', 'Breadcrumb')}
-            >
-              <li>{crumbGroup.title || g.staff}</li>
-              <li aria-current="page">{crumb.label}</li>
-            </ol>
-          ) : (
-            <span className="section-label">{isStaff ? g.staff : t.workspace}</span>
-          )}
+          <div className="topbar-start">
+            {isStaff && signedIn && (
+              <span className="staff-pill">
+                {lang(locale, 'Administration', 'الإدارة', 'Administration')}
+              </span>
+            )}
+            {crumbGroup && crumb ? (
+              <ol
+                className="crumbs"
+                aria-label={lang(locale, 'Fil d’Ariane', 'مسار التنقل', 'Breadcrumb')}
+              >
+                <li>{crumbGroup.title || g.staff}</li>
+                <li aria-current="page">{crumb.label}</li>
+              </ol>
+            ) : (
+              <span className="section-label">{isStaff ? g.staff : t.workspace}</span>
+            )}
+          </div>
           <div className="top-actions">
             {signedIn && (
               <NotificationBell label={g.notifications} count={notificationCount}>

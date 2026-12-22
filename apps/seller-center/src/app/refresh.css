@@ -1,0 +1,105 @@
+/* Seller Center and admin refresh (owner, 2026-12-22, mockups approved): the app's look.
+   Loaded last; it only restyles the shell and shared blocks. */
+.main-column {
+  background: #eef1f6;
+}
+.workspace--staff .main-column {
+  background: #eef1f6;
+}
+
+/* Navy top bar */
+.topbar,
+.workspace--staff .topbar {
+  background: #0e1730;
+  border-bottom: 0;
+  color: #fff;
+  min-height: 60px;
+}
+.topbar .section-label,
+.topbar .crumbs,
+.topbar .crumbs [aria-current] {
+  color: #fff;
+}
+.topbar .crumbs li:first-child {
+  color: #b8c2dc;
+}
+.topbar .notification-bell,
+.topbar .account-menu__button,
+.topbar .language-menu summary {
+  background: transparent;
+  border: 1px solid #2c3b66;
+  color: #fff;
+}
+.topbar .notification-bell:hover,
+.topbar .account-menu__button:hover,
+.topbar .language-menu summary:hover,
+.topbar .language-menu[open] summary,
+.workspace--staff .topbar .language-menu summary:hover {
+  background: #1b2a52;
+  color: #fff;
+}
+.topbar .notification-bell__count {
+  background: #ffb020;
+  color: #101522;
+}
+.staff-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #b42318;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+}
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The brand sits in the same navy band above the menu (desktop). */
+@media (min-width: 761px) {
+  .sidebar {
+    padding-top: 0;
+  }
+  .sidebar > .wordmark {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 60px;
+    margin: 0 -14px;
+    padding: 0 22px;
+    background: #0e1730;
+    color: #fff;
+    flex-wrap: nowrap;
+  }
+  .sidebar > .wordmark small {
+    flex-basis: auto;
+    color: #b8c2dc;
+    font-weight: 600;
+  }
+}
+
+/* Menu */
+.nav-link {
+  min-height: 44px;
+  font-weight: 600;
+}
+.nav-link.active {
+  background: #eef2ff;
+  color: #1e40c8;
+}
+.workspace--staff .nav-link.active::before {
+  content: none;
+}
+.workspace--staff .nav-link > .nav-count {
+  background: #b42318;
+}
+
+/* Shared blocks */
+.panel {
+  background: #fff;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+}
