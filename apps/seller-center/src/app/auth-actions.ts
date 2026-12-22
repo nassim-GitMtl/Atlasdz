@@ -36,6 +36,7 @@ import { autoApproveProduct } from '@/lib/api';
 import type { AuthError } from '@/lib/auth-copy';
 import { href, localeFrom } from '@/lib/i18n';
 import { legalDraft, legalFromForm, type LegalDraft } from '@/lib/legal';
+import { reviewError } from '@/lib/review-error';
 import { sellerLegalRequired } from '@/lib/seller-legal';
 import { trustedMutationOrigin } from '@/lib/security';
 import { whatsappNumber } from '@/lib/whatsapp';
@@ -74,6 +75,7 @@ export interface ReviewState {
     | 'invalid'
     | 'checks'
     | 'legal'
+    | 'profile'
     | 'unauthorized'
     | 'forbidden'
     | 'conflict'
@@ -211,14 +213,7 @@ export async function reviewSellerAction(
     await reviewSeller(token, sellerId.data, decision, decision === 'REJECT' ? reason : undefined);
   } catch (error) {
     const code = error instanceof AuthApiError ? error.code : 'unavailable';
-    return {
-      error:
-        code === 'format' && decision === 'APPROVE'
-          ? 'legal'
-          : code === 'unauthorized' || code === 'forbidden' || code === 'conflict'
-            ? code
-            : 'unavailable',
-    };
+    return { error: reviewError(code, decision, sellerLegalRequired()) };
   }
   revalidatePath('/moderation/sellers');
   redirect(`${href('/moderation/sellers', localeFrom(str(form, 'lang')))}&reviewed=1`);

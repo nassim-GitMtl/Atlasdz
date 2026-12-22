@@ -298,7 +298,14 @@ export function SellerReviewForm({
                     'المتجر غير مكتمل: على البائع أولًا إدخال معلوماته القانونية وتقديم المتجر (40 حرفًا بالفرنسية والعربية) من «البداية».',
                     'Shop incomplete: the seller must first fill in the legal details and the shop presentation (40 characters in French and Arabic), from « Getting started ».',
                   )
-                : common[state.error]}
+                : state.error === 'profile'
+                  ? lang(
+                      locale,
+                      'Boutique incomplète : la présentation doit faire au moins 40 caractères en français et en arabe.',
+                      'المتجر غير مكتمل: يجب أن يتضمن تقديم المتجر 40 حرفًا على الأقل بالفرنسية والعربية.',
+                      'Shop incomplete: the presentation needs at least 40 characters in French and Arabic.',
+                    )
+                  : common[state.error]}
         </p>
       )}
       <div className="review-actions">
