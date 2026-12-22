@@ -80,6 +80,13 @@ export default function SellerOrdersScreen() {
         void reload();
       }}
     >
+      {/* Sales received by phone, WhatsApp, social media or in the shop (owner, 2026-12-22). */}
+      <Button
+        label={
+          locale === 'ar' ? '+ طلب جديد' : locale === 'en' ? '+ New order' : '+ Nouvelle commande'
+        }
+        onPress={() => router.push('/seller/order/new')}
+      />
       <Field
         label={t.seller.search}
         value={query}

@@ -31,6 +31,10 @@ export type {
   SellerCarriers,
   SellerOrder,
   SellerOrderNote,
+  ShopOrderSource,
+  OrderEditReason,
+  CreateShopOrderInput,
+  EditSellerOrderInput,
   ShippingOffice,
 } from '../../../packages/contracts/src/orders';
 export type {

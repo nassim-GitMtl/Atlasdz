@@ -89,6 +89,28 @@ function Navigator() {
               <Stack.Protected guard={seller}>
                 <Stack.Screen name="(seller)" options={{ headerShown: false }} />
                 <Stack.Screen name="seller/order/[id]" options={{ title: t.order.title }} />
+                <Stack.Screen
+                  name="seller/order/new"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'طلب جديد'
+                        : locale === 'en'
+                          ? 'New order'
+                          : 'Nouvelle commande',
+                  }}
+                />
+                <Stack.Screen
+                  name="seller/order-edit/[id]"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'تعديل الطلب'
+                        : locale === 'en'
+                          ? 'Edit the order'
+                          : 'Modifier la commande',
+                  }}
+                />
                 <Stack.Screen name="seller/product/new" options={{ title: t.catalog.newProduct }} />
                 <Stack.Screen name="seller/product/[id]" options={{ title: t.catalog.products }} />
                 <Stack.Screen name="seller/offer/[id]" options={{ title: t.catalog.offers }} />

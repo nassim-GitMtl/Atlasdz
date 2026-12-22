@@ -1,6 +1,6 @@
 import { OrderSteps, stepLabel } from '@/components/order-steps';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Fragment, useCallback, useRef, useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
@@ -45,6 +45,7 @@ import type {
   ShippingOffice,
 } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { contactEditable } from '@/lib/shop-order';
 import { askedDeposit, isPreorderOrder } from '@/lib/preorder';
 import { dinarsText, parseDinars } from '@/lib/collections';
 import { PreorderNote } from '@/components/preorder-note';
@@ -78,6 +79,15 @@ export default function SellerOrderScreen() {
   const session = useSession();
   const order = useRequest(`seller-order:${id}`, () =>
     session.request<SellerOrder>(`/api/v1/seller/orders/${encodeURIComponent(id)}`),
+  );
+  // Read again when coming back from « Modifier la commande ».
+  const shown = useRef(false);
+  const reloadOrder = order.reload;
+  useFocusEffect(
+    useCallback(() => {
+      if (shown.current) void reloadOrder();
+      shown.current = true;
+    }, [reloadOrder]),
   );
   const signal = useRequest(`signal:${id}`, () =>
     session.request<CustomerSignal>(
@@ -272,6 +282,19 @@ export default function SellerOrderScreen() {
               variant="secondary"
               onPress={() => router.push(`/messages/${data.id}`)}
             />
+            {contactEditable(data) ? (
+              <Button
+                label={
+                  locale === 'ar'
+                    ? 'تعديل الطلب'
+                    : locale === 'en'
+                      ? 'Edit the order'
+                      : 'Modifier la commande'
+                }
+                variant="secondary"
+                onPress={() => router.push(`/seller/order-edit/${data.id}`)}
+              />
+            ) : null}
             {data.status === 'AWAITING_SELLER' ? (
               <Text style={text.muted}>
                 {fill(t.seller.deadline, {
