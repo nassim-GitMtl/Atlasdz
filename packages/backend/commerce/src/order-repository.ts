@@ -954,8 +954,8 @@ export class PostgresOrderRepository {
           desks: quote.sellers.flatMap((seller) => {
             const desk = seller.deliveryRate?.desk;
             if (!desk) return [];
-            const { provider: _provider, ...rest } = desk;
-            return [{ sellerId: seller.sellerId, desk: rest }];
+            const { id, name, address, communeName } = desk;
+            return [{ sellerId: seller.sellerId, desk: { id, name, address, communeName } }];
           }),
         },
         quote.onlyOfferIds ?? [],
