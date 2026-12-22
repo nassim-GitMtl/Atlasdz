@@ -2,7 +2,7 @@
   "name": "atlasdz",
   "main": "./infra/release/cloudflare/worker.mjs",
   "compatibility_date": "2026-12-01",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "vars": { "CONTAINER_INSTANCE": "basic" },
   "containers": [

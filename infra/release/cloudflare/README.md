@@ -49,3 +49,11 @@ Production refuses DATABASE_SSL=false and non-HTTPS CORS origins.
 
 Each Worker sets CONTAINER_INSTANCE in its vars (basic: 1/4 vCPU, 1 GiB). Local test on
 2026-12-22: the three containers used 160–230 MiB each.
+
+## Test on workers.dev first (2026-12-22)
+
+The configs deploy to workers.dev only (workers_dev: true, no routes), so the live domains stay
+on Vercel. For the domain switch, add back, after approval:
+- api.jsonc: "routes": [{ "pattern": "api.atlasdz.shop", "custom_domain": true }]
+- seller.jsonc: "routes": [{ "pattern": "vendeur.atlasdz.shop", "custom_domain": true }]
+- wrangler.jsonc (shop): atlasdz.shop and www as custom domains.
