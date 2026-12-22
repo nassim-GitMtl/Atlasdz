@@ -5,12 +5,14 @@ import {
   CreateCourierParcelInputSchema,
   StartCourierRateImportInputSchema,
   SafeApplicationError,
+  ShopDesksSchema,
   UuidSchema,
 } from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 
 import {
   getRequestPrincipal,
+  Public,
   RequirePermission,
   type AuthenticatedRequest,
 } from '../auth/index.js';
@@ -20,6 +22,7 @@ import { RateLimited } from '../rate-limit/index.js';
 import { COURIER_SERVICE, CourierService, ParcelError } from './courier-service.js';
 import { planRates } from './courier-rates.js';
 import { CourierError } from './couriers.js';
+import { SHOP_DESKS, ShopDeskService } from './shop-desks.js';
 
 type Request = AuthenticatedRequest & CorrelatedRequest;
 
@@ -264,5 +267,24 @@ export class SellerOrderParcelController {
     const order = await this.orders.getSellerOrder(sellerId, sellerOrderId);
     if (!order) throw new SafeApplicationError('ORDER_NOT_FOUND');
     return { items: await mapped(() => this.couriers.stopDesks(order, parsed.data)) };
+  }
+}
+
+/** Checkout: the shop's courier offices for the customer's commune (livraison simple). */
+@Controller('api/v1/delivery/desks')
+export class ShopDesksController {
+  public constructor(@Inject(SHOP_DESKS) private readonly desks: ShopDeskService) {}
+
+  @Get()
+  @Public()
+  public async list(
+    @Query('sellerId') sellerId: unknown,
+    @Query('destinationId') destinationId: unknown,
+  ) {
+    const seller = UuidSchema.safeParse(sellerId);
+    const destination = UuidSchema.safeParse(destinationId);
+    if (!seller.success || !destination.success)
+      throw new SafeApplicationError('VALIDATION_FAILED');
+    return ShopDesksSchema.parse(await this.desks.list(seller.data, destination.data));
   }
 }

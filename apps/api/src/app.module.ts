@@ -173,6 +173,7 @@ import {
 import type { Pool } from 'pg';
 import { COURIER_SERVICE, CourierService } from './couriers/courier-service.js';
 import { PLATFORM_COURIERS, PlatformCourierService } from './couriers/platform-couriers.js';
+import { SHOP_DESKS, ShopDeskService, shopDeskPlace } from './couriers/shop-desks.js';
 import {
   AdminCourierAccountsController,
   DeliveryOptionsController,
@@ -184,6 +185,7 @@ import {
   SellerCourierRatesController,
   SellerCouriersController,
   SellerOrderParcelController,
+  ShopDesksController,
 } from './couriers/couriers.controller.js';
 import {
   DatabaseMediaStore,
@@ -492,6 +494,7 @@ export class AppModule {
                     SellerCouriersController,
                     SellerCourierRatesController,
                     SellerOrderParcelController,
+                    ShopDesksController,
                   ]),
               // Atlas DZ's own courier accounts: keys sealed with the identity key too.
               ...(options.config.identitySecretKey === null
@@ -717,6 +720,20 @@ export class AppModule {
                           ),
                       },
                     ]),
+              // The shop's own Yalidine offices offered at checkout (livraison simple).
+              ...(options.config.identitySecretKey === null && options.couriers === undefined
+                ? []
+                : [
+                    {
+                      provide: SHOP_DESKS,
+                      inject: [COURIER_SERVICE, SharedDatabasePool],
+                      useFactory: (couriers: CourierService, database: SharedDatabasePool) =>
+                        new ShopDeskService(
+                          (sellerId, wilayaCode) => couriers.connectedDesks(sellerId, wilayaCode),
+                          (destinationId) => shopDeskPlace(database, destinationId),
+                        ),
+                    },
+                  ]),
               ...(options.config.identitySecretKey === null
                 ? []
                 : [

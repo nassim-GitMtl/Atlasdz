@@ -281,6 +281,21 @@ export class CourierService {
     return this.desks(await this.account(order.snapshot.sellerId, provider), wilaya.code);
   }
 
+  /**
+   * The shop's Yalidine offices in a wilaya ("16"), for the customer's checkout; null when the
+   * shop has no Yalidine account (only Yalidine lists offices).
+   */
+  public async connectedDesks(sellerId: string, wilayaCode: string): Promise<StopDesk[] | null> {
+    let account: CourierAccount;
+    try {
+      account = await this.account(sellerId, 'yalidine');
+    } catch (error) {
+      if (error instanceof ParcelError && error.code === 'NOT_CONNECTED') return null;
+      throw error;
+    }
+    return this.desks(account, wilayaCode);
+  }
+
   private async desks(account: CourierAccount, wilayaCode: string): Promise<StopDesk[]> {
     if (account.provider !== 'yalidine') throw new ParcelError('STOP_DESK_UNAVAILABLE');
     return this.adapters(account.provider).stopDesks(account, wilayaCode);
