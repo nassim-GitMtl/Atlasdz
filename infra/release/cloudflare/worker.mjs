@@ -31,7 +31,12 @@ export class AtlasService extends DurableObject {
     // scheme travels in x-forwarded-proto.
     const url = new URL(request.url);
     url.protocol = 'http:';
-    return port.fetch(new Request(url, request));
+    return port.fetch(url.toString(), {
+      method: request.method,
+      headers: request.headers,
+      body: request.body,
+      redirect: 'manual',
+    });
   }
 
   async waitForServer(port) {
