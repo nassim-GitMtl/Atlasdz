@@ -93,9 +93,15 @@ export default async function Orders({
           <h1>{t.inbox}</h1>
           <p>{t.body}</p>
         </div>
-        <a className="button secondary" href="/orders/export" download>
-          {lang(locale, 'Exporter (CSV)', 'تصدير CSV', 'Export (CSV)')}
-        </a>
+        <div className="page-heading__actions">
+          {/* A sale by phone, WhatsApp or in the shop (owner, 2026-12-22). */}
+          <Link className="button" href={href('/orders/new', locale)}>
+            {lang(locale, '+ Nouvelle commande', '+ طلب جديد', '+ New order')}
+          </Link>
+          <a className="button secondary" href="/orders/export" download>
+            {lang(locale, 'Exporter (CSV)', 'تصدير CSV', 'Export (CSV)')}
+          </a>
+        </div>
       </div>
       <p className="notice order-mode-notice">{t.notice}</p>
       {result.items ? (

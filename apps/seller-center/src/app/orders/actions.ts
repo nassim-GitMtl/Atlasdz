@@ -1,11 +1,14 @@
 'use server';
 import {
+  CreateShopOrderInputSchema,
+  EditSellerOrderInputSchema,
   RejectSellerOrderInputSchema,
   ProcessSellerOrderInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import {
   SellerApiError,
   confirmForCustomer,
@@ -13,7 +16,10 @@ import {
   processSellerOrder,
   chooseOrderOffice,
   setPreorderStage,
+  createShopOrder,
+  editSellerOrder,
 } from '@/lib/api';
+import { href, localeFrom } from '@/lib/i18n';
 import { parseDinars } from '@/lib/quick-edit';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
@@ -183,4 +189,63 @@ export async function preorderStageAction(
   revalidatePath('/preorders');
   for (const id of ids) revalidatePath(`/orders/${id}`);
   return {};
+}
+
+/** What a shop order form shows after sending: the API's reason when it refused. */
+export interface ShopOrderState extends ActionState {
+  readonly reason?: string;
+}
+const failed = (error: unknown): ShopOrderState =>
+  error instanceof SellerApiError
+    ? { error: error.code, ...(error.reason ? { reason: error.reason } : {}) }
+    : { error: 'unavailable' };
+const payloadOf = (form: FormData): unknown => {
+  try {
+    return JSON.parse(String(form.get('payload') ?? ''));
+  } catch {
+    return null;
+  }
+};
+
+/** « Créer la commande » (owner, 2026-12-22): accepted at once, then its page. */
+export async function createShopOrderAction(
+  _state: ShopOrderState,
+  form: FormData,
+): Promise<ShopOrderState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const input = CreateShopOrderInputSchema.safeParse(payloadOf(form));
+  if (!input.success) return { error: 'invalid' };
+  let id: string;
+  try {
+    id = (await createShopOrder(token, input.data)).id;
+  } catch (error) {
+    return failed(error);
+  }
+  revalidatePath('/orders');
+  redirect(href(`/orders/${id}`, localeFrom(String(form.get('lang') ?? ''))));
+}
+
+/** « Enregistrer les modifications »: the client sees the change and is told. */
+export async function editShopOrderAction(
+  _state: ShopOrderState,
+  form: FormData,
+): Promise<ShopOrderState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const id = UuidSchema.safeParse(form.get('sellerOrderId'));
+  const input = EditSellerOrderInputSchema.safeParse(payloadOf(form));
+  if (!id.success || !input.success) return { error: 'invalid' };
+  try {
+    await editSellerOrder(token, id.data, input.data);
+  } catch (error) {
+    return failed(error);
+  }
+  revalidatePath('/orders');
+  revalidatePath(`/orders/${id.data}`);
+  redirect(href(`/orders/${id.data}`, localeFrom(String(form.get('lang') ?? ''))));
 }

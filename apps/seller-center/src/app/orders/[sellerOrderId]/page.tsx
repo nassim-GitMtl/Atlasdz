@@ -39,6 +39,7 @@ import { liveCheckoutEnabled, orderDate, orderText } from '@/lib/orders-copy';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 import { orderNextStep } from '@/lib/order-next-step';
+import { contactEditable, itemsEditable } from '@/lib/shop-order';
 export default async function OrderDetail({
   params,
   searchParams,
@@ -225,6 +226,36 @@ export default async function OrderDetail({
           <p>
             {t.id}: <bdi className="mono">{result.order.id}</bdi>
           </p>
+          {/* The shop's own order, and its edits (owner, 2026-12-22). */}
+          {(result.order.source || result.order.edits?.length) && (
+            <p className="shop-order__badges">
+              {result.order.source && (
+                <span className="shop-tag">
+                  {lang(locale, 'Créée par la boutique', 'أنشأه المتجر', 'Created by the shop')}
+                </span>
+              )}
+              {result.order.edits?.length ? (
+                <span className="shop-tag">
+                  {lang(locale, 'Modifiée', 'معدّل', 'Edited')} ({result.order.edits.length})
+                </span>
+              ) : null}
+            </p>
+          )}
+          {contactEditable(result.order) && (
+            <Link
+              className="button secondary small"
+              href={href(`/orders/${sellerOrderId}/edit`, locale)}
+            >
+              {itemsEditable(result.order, parcel !== null)
+                ? lang(locale, 'Modifier la commande', 'تعديل الطلب', 'Edit the order')
+                : lang(
+                    locale,
+                    'Modifier l’adresse ou le téléphone',
+                    'تعديل العنوان أو الهاتف',
+                    'Edit the address or phone',
+                  )}
+            </Link>
+          )}
           <Link
             className="button secondary small"
             href={href(`/orders/${sellerOrderId}/print`, locale)}

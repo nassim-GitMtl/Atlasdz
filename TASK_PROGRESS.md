@@ -404,6 +404,6 @@ products/prices/discount editable until shipped, after that only address/phone/n
 - [x] O2 API: POST seller/orders (manual, guest client, ACCEPTED, stock reserved), PUT
       seller/orders/:id/edit (lines, prices, packs, discount, fee, contact, reason; stock delta),
       client notification, billing skips source<>'ONLINE'; integration tests
-- [ ] O3 Seller Center: « Nouvelle commande » + « Modifier » pages, history
+- [~] O3 Seller Center (built, not yet seen in a browser): « Nouvelle commande » + « Modifier » pages, history
 - [ ] O4 App: seller new/edit screens; client order shows « Modifiée » + before/after
 - [ ] O5 Web client order page notice; verify, deploy, EAS Android build

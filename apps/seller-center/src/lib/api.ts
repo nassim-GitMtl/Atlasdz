@@ -54,6 +54,8 @@ import {
   type FreeShipping,
   SellerCarriersSchema,
   type CarrierChoice,
+  type CreateShopOrderInput,
+  type EditSellerOrderInput,
 } from '@atlas/contracts';
 import { z } from 'zod';
 import { apiOrigin } from './security.ts';
@@ -125,7 +127,8 @@ async function request<T>(
       };
       throw new SellerApiError(
         codes[response.status] ?? 'unavailable',
-        response.status === 422
+        // The API's own code for a refusal (e.g. ORDER_STOCK_INSUFFICIENT), when it says.
+        response.status === 422 || response.status === 409
           ? await fieldReason(response)
           : response.status === 503
             ? await disabledReason(response)
@@ -624,6 +627,11 @@ export const setPreorderStage = (
   stage: 'BOUGHT' | 'ARRIVED',
 ) =>
   request('/api/v1/seller/preorders/stage', PreorderListSchema, token, { sellerOrderIds, stage });
+/** An order the shop records itself, and its edits (owner, 2026-12-22). */
+export const createShopOrder = (token: string, input: CreateShopOrderInput) =>
+  request('/api/v1/seller/orders', SellerOrderSchema, token, input);
+export const editSellerOrder = (token: string, id: string, input: EditSellerOrderInput) =>
+  request(`/api/v1/seller/orders/${encodeURIComponent(id)}/edit`, SellerOrderSchema, token, input);
 export const processSellerOrder = (token: string, id: string, command: ProcessSellerOrderInput) =>
   request(
     `/api/v1/seller/orders/${encodeURIComponent(id)}/transition`,
