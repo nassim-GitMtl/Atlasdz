@@ -183,6 +183,7 @@ describe('route access inventory', () => {
       'SellerDeliveryController.freeShipping:permission-protected',
       'SellerDeliveryController.list:permission-protected',
       'SellerDeliveryController.set:permission-protected',
+      'SellerDeliveryController.setAll:permission-protected',
       'SellerDeliveryController.setDefaultCarrier:permission-protected',
       'SellerDeliveryController.setFreeShipping:permission-protected',
       'SellerOffersController.create:permission-protected',
