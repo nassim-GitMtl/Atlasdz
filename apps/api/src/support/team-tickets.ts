@@ -69,8 +69,10 @@ function customerSide(req: AuthenticatedRequest): Side {
 /** The subject of a customer's request: the first words of their message. */
 export function contactSubject(body: string): string {
   const flat = body.replace(/\s+/g, ' ').trim();
-  if (flat.length <= 80) return flat.length >= 3 ? flat : `${flat}…`.padEnd(3, '.');
-  const cut = flat.slice(0, 80);
+  const chars = [...flat];
+  if (chars.length <= 80) return flat.length >= 3 ? flat : `${flat}…`.padEnd(3, '.');
+  // By characters, so an emoji is never cut in half.
+  const cut = chars.slice(0, 80).join('');
   const space = cut.lastIndexOf(' ');
   return `${space >= 40 ? cut.slice(0, space) : cut}…`;
 }

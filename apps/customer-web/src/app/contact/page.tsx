@@ -48,7 +48,7 @@ export default async function Contact({
             'A question, a problem with an order, or want to sell on Atlas DZ? Write to the team: we answer by message, here and in the app.',
           )}
         </p>
-        {!token ? (
+        {!token || account === null ? (
           <div className="contact-card">
             <h2>
               {lang(

@@ -24,6 +24,9 @@ export default async function ContactThread({
     .then((ticket) => ({ ticket, error: undefined }))
     .catch((error: unknown) => ({ ticket: undefined, error }));
   if (result.error instanceof ContactApiError && result.error.reason === 'missing') notFound();
+  // An expired session signs in again, then comes back here.
+  if (result.error instanceof ContactApiError && result.error.reason === 'auth')
+    redirect(localizedHref('/login', locale, { next: `/contact/${ticketId}` }));
   return (
     <SiteChrome locale={locale} pathname="/contact" searchParams={query}>
       <section className="page-container contact-page">

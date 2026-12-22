@@ -89,9 +89,18 @@ export const TeamTicketListSchema = z
   .strict();
 export type TeamTicketList = z.infer<typeof TeamTicketListSchema>;
 
+/** A shop's or the team's request uses the shop topics only (not a customer's). */
+export const ShopTicketTopicSchema = z.enum([
+  'ACCOUNT',
+  'PRODUCTS',
+  'ORDERS',
+  'PAYMENTS',
+  'PROBLEM',
+  'OTHER',
+]);
 export const CreateTeamTicketInputSchema = z
   .object({
-    topic: TeamTicketTopicSchema,
+    topic: ShopTicketTopicSchema,
     subject: z.string().trim().min(3).max(120),
     body: MessageText,
   })

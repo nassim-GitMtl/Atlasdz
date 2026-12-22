@@ -1236,6 +1236,27 @@ describe('LOCAL/TEST synthetic identity with PostgreSQL and catalog HTTP', () =>
       ).status,
       'OPEN',
     );
+    // Another customer and a shop ticket id stay out of reach; shops keep their own topics.
+    // (The local identity has one customer: the ticket moves to another account, then back.)
+    const someoneElse = await pool.query<{ id: string }>(
+      'SELECT id FROM identity.users WHERE id <> $1 LIMIT 1',
+      [asked.customer?.id],
+    );
+    await pool.query('UPDATE sellers.team_tickets SET customer_id = $2 WHERE id = $1', [
+      asked.id,
+      someoneElse.rows[0]?.id,
+    ]);
+    await contact(customerAuth, `/${asked.id}`).expect(404);
+    await contact(customerAuth, `/${asked.id}/close`, {}).expect(404);
+    await pool.query('UPDATE sellers.team_tickets SET customer_id = $2 WHERE id = $1', [
+      asked.id,
+      asked.customer?.id,
+    ]);
+    await contact(customerAuth, `/${ticket.id}`).expect(404);
+    await contact(customerAuth, `/${ticket.id}/messages`, { body: 'Bonjour' }).expect(404);
+    await team(sellerAuth, false, '', { topic: 'SELL', subject: 'Vendre', body: 'Bonjour' }).expect(
+      422,
+    );
     // A guest account must finish its account before writing.
     await pool.query('UPDATE identity.users SET guest = true WHERE id = $1', [asked.customer?.id]);
     await contact(customerAuth, '', { topic: 'OTHER', body: 'Une autre question' }).expect(403);
