@@ -4,6 +4,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [{ "pattern": "vendeur.atlasdz.shop", "custom_domain": true }],
   "vars": { "CONTAINER_INSTANCE": "basic" },
   "version_metadata": { "binding": "VERSION" },
   "containers": [
