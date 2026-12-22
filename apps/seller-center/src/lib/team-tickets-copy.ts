@@ -1,4 +1,4 @@
-import type { TeamTicketStatus, TeamTicketTopic } from '@atlas/contracts';
+import type { TeamTicket, TeamTicketStatus, TeamTicketTopic } from '@atlas/contracts';
 import { lang, type Locale } from './i18n.ts';
 
 /** « Aide Atlas » words (owner, 2026-12-22). */
@@ -18,7 +18,24 @@ const TOPICS: Record<TeamTicketTopic, readonly [string, string, string]> = {
   PAYMENTS: ['Paiement et factures', 'الدفع والفواتير', 'Payment and bills'],
   PROBLEM: ['Signaler un problème', 'الإبلاغ عن مشكلة', 'Report a problem'],
   OTHER: ['Autre', 'أخرى', 'Other'],
+  // A customer's « Contactez-nous » (owner, 2026-12-22).
+  ORDER: ['Une commande', 'طلب', 'An order'],
+  SHOP: ['Une boutique', 'متجر', 'A shop'],
+  SELL: ['Vendre sur Atlas DZ', 'البيع على أطلس', 'Selling on Atlas DZ'],
 };
+
+/** Who wrote: the shop's name, or the customer (email or phone) with their order count. */
+export function requester(locale: Locale, ticket: Pick<TeamTicket, 'shop' | 'customer'>): string {
+  if (ticket.shop) return ticket.shop.name;
+  const customer = ticket.customer;
+  if (!customer) return '';
+  const n = customer.orders;
+  return [
+    lang(locale, 'Client', 'زبون', 'Customer'),
+    customer.label,
+    lang(locale, `${n} commande${n > 1 ? 's' : ''}`, `${n} طلب`, `${n} order${n === 1 ? '' : 's'}`),
+  ].join(' · ');
+}
 
 export const topicLabel = (locale: Locale, topic: TeamTicketTopic) => {
   const [fr, ar, en] = TOPICS[topic];

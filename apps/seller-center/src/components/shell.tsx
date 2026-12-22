@@ -406,7 +406,7 @@ export async function Shell({
         ...(kind === 'staff' ? [{ path: '/support', label: g.escalations, Icon: Lifebuoy }] : []),
         {
           path: '/admin/help',
-          label: lang(locale, 'Demandes des boutiques', 'طلبات المتاجر', 'Shop requests'),
+          label: lang(locale, 'Messages', 'الرسائل', 'Messages'),
           Icon: ChatsCircle,
           prefix: true,
         },

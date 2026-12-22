@@ -755,8 +755,19 @@ export const answerShopChat = (token: string, id: string, body: string) =>
 /** « Aide Atlas » (owner, 2026-12-22): the shop's requests, or every shop's for the team. */
 const teamBase = (staff: boolean) =>
   staff ? '/api/v1/admin/team-tickets' : '/api/v1/seller/team-tickets';
-export const listTeamTickets = (token: string, staff = false, status?: 'OPEN') =>
-  request(`${teamBase(staff)}${status ? `?status=${status}` : ''}`, TeamTicketListSchema, token);
+export const listTeamTickets = (
+  token: string,
+  staff = false,
+  status?: 'OPEN',
+  kind?: 'CUSTOMER' | 'SELLER',
+) => {
+  const query = new URLSearchParams({ ...(status ? { status } : {}), ...(kind ? { kind } : {}) });
+  return request(
+    `${teamBase(staff)}${query.size > 0 ? `?${query.toString()}` : ''}`,
+    TeamTicketListSchema,
+    token,
+  );
+};
 export const getTeamTicket = (token: string, id: string, staff = false) =>
   request(`${teamBase(staff)}/${encodeURIComponent(id)}`, TeamTicketDetailSchema, token);
 export const createTeamTicket = (

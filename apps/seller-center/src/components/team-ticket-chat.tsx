@@ -23,12 +23,13 @@ export function TeamTicketChat({
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [count]);
-  const who = (author: 'SELLER' | 'STAFF', mine: boolean) =>
+  const who = (author: 'SELLER' | 'STAFF' | 'CUSTOMER', mine: boolean) =>
     mine
       ? lang(locale, 'Vous', 'أنت', 'You')
       : author === 'STAFF'
         ? lang(locale, 'Équipe Atlas', 'فريق أطلس', 'Atlas team')
-        : ticket.shop.name;
+        : (ticket.shop?.name ??
+          (ticket.customer?.label || lang(locale, 'Client', 'زبون', 'Customer')));
   const error = state.error ?? closed.error;
   return (
     <div className="chat">

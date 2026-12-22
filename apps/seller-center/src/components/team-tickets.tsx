@@ -1,7 +1,13 @@
 import type { TeamTicket } from '@atlas/contracts';
 import Link from 'next/link';
 import { href, lang, type Locale } from '@/lib/i18n';
-import { statusLabel, statusTone, ticketWhen, topicLabel } from '@/lib/team-tickets-copy';
+import {
+  requester,
+  statusLabel,
+  statusTone,
+  ticketWhen,
+  topicLabel,
+} from '@/lib/team-tickets-copy';
 
 /** The requests list (shop: its own; team: every shop's), newest first. */
 export function TeamTicketList({
@@ -42,7 +48,7 @@ export function TeamTicketList({
                 />
               )}
               <strong>
-                {staff ? `${ticket.shop.name} · ` : ''}
+                {staff ? `${requester(locale, ticket)} · ` : ''}
                 {topicLabel(locale, ticket.topic)} · {ticket.subject}
               </strong>
               <span className={`badge badge--${statusTone(ticket.status, staff)}`}>
