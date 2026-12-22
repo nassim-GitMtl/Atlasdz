@@ -1,8 +1,13 @@
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { CatalogSeller } from '@atlas/contracts';
-import { Storefront } from '@phosphor-icons/react/dist/ssr';
+import { SOCIAL_NETWORKS, socialUrl, type CatalogSeller } from '@atlas/contracts';
+import {
+  FacebookLogo,
+  InstagramLogo,
+  Storefront,
+  TiktokLogo,
+} from '@phosphor-icons/react/dist/ssr';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { ProductGrid } from '@/components/product-card';
 import { ProductPhoto } from '@/components/product-photo';
@@ -28,6 +33,9 @@ import { shareImage, shareLocale, sharePath } from '@/lib/share-meta';
 import { StoreBlock } from '@/components/content-menu';
 import { ShareButton } from '@/components/share-button';
 import { VerifiedBadge } from '@/components/verified-badge';
+
+const SOCIAL_ICONS = { instagram: InstagramLogo, facebook: FacebookLogo, tiktok: TiktokLogo };
+const SOCIAL_NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 
 export async function generateMetadata({
   params,
@@ -120,6 +128,11 @@ export default async function StorePage({
       .values(),
   ];
   const shown = rayon ? products.filter((product) => product.category.slug === rayon) : products;
+  // Only the networks the shop filled in (owner, 2026-12-22).
+  const socials = SOCIAL_NETWORKS.flatMap((network) => {
+    const handle = seller.socials?.[network];
+    return handle ? [{ network, handle }] : [];
+  });
   return (
     <SiteChrome locale={locale} pathname={`/store/${slug}`} searchParams={query}>
       <div className="page-shell">
@@ -129,55 +142,116 @@ export default async function StorePage({
             <p>{seller.proBanner}</p>
           </aside>
         )}
-        <section className="store-hero">
-          <div className="store-avatar">
-            {seller.logoUrl ? (
-              <span className="store-avatar__logo">
-                <ProductPhoto src={seller.logoUrl} alt="" width={96} height={96} />
-              </span>
-            ) : (
-              <Storefront size={56} weight="duotone" aria-hidden="true" />
-            )}
-          </div>
-          <div>
-            <p className="eyebrow">{t.sellerStore}</p>
-            <h1>{seller.name}</h1>
-            <VerifiedBadge locale={locale} verifiedAt={seller.verifiedAt} detailed />
-            {/* Redesign R6 (canvas approved 2026-12-12): facts under the name. */}
-            <p className="store-meta">
-              {products.length} {lang(locale, 'produits', 'منتجات', 'products')}
-              {followers
-                ? ` · ${followers} ${lang(locale, followers > 1 ? 'abonnés' : 'abonné', 'متابع', followers > 1 ? 'followers' : 'follower')}`
-                : ''}
-              {/* The shop's own rating by its clients (owner, 2026-12-18), then its items'. */}
-              {shopRating && shopRating.average !== null
-                ? ` · ${lang(locale, 'Boutique', 'المتجر', 'Shop')} ${shopRating.average.toFixed(1)} ★ (${shopRating.count})`
-                : ''}
-              {reviews && reviews.summary.average !== null
-                ? ` · ${lang(locale, 'Articles', 'المنتجات', 'Items')} ${reviews.summary.average.toFixed(1)} ★ (${reviews.summary.count})`
-                : ''}
-            </p>
-            <ShareButton
-              title={seller.name}
-              locale={locale}
-              path={sharePath(`/store/${seller.slug}`, locale)}
-              origin={process.env['CUSTOMER_WEB_ORIGIN']}
-            />
-            <ShopWhatsapp number={seller.whatsapp} locale={locale} />
-            <FollowButton
-              shop={seller.slug}
-              following={following}
-              signedIn={Boolean(token)}
-              locale={locale}
-            />
-            {/* Ask before ordering (owner, 2026-12-18). */}
-            <Link
-              className="button button--secondary"
-              href={localizedHref(`/messages/shop/${seller.slug}`, locale)}
-            >
-              {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
-            </Link>
-            <StoreBlock sellerId={seller.id} name={seller.name} locale={locale} />
+        {/* Header with the shop's socials (owner, 2026-12-22, mockup QYEpA5EKA5b5BuHSmGPcxy). */}
+        <section className="store-card">
+          <div className="store-card__cover" aria-hidden="true" />
+          <div className="store-card__body">
+            <div className="store-card__top">
+              <div className="store-avatar">
+                {seller.logoUrl ? (
+                  <span className="store-avatar__logo">
+                    <ProductPhoto src={seller.logoUrl} alt="" width={96} height={96} />
+                  </span>
+                ) : (
+                  <Storefront size={56} weight="duotone" aria-hidden="true" />
+                )}
+              </div>
+              <div className="store-card__id">
+                <div>
+                  <p className="eyebrow">{t.sellerStore}</p>
+                  <h1>{seller.name}</h1>
+                  {/* Only real figures, each shown once there is one. */}
+                  <ul className="store-chips">
+                    <li>
+                      {products.length} {lang(locale, 'produits', 'منتجات', 'products')}
+                    </li>
+                    {shopRating && shopRating.average !== null && (
+                      <li className="is-star">
+                        ★ {shopRating.average.toFixed(1)}{' '}
+                        {lang(locale, 'boutique', 'المتجر', 'shop')} ({shopRating.count}{' '}
+                        {lang(locale, 'avis', 'تقييم', shopRating.count > 1 ? 'reviews' : 'review')}
+                        )
+                      </li>
+                    )}
+                    {reviews && reviews.summary.average !== null && (
+                      <li className="is-star">
+                        ★ {reviews.summary.average.toFixed(1)}{' '}
+                        {lang(locale, 'articles', 'المنتجات', 'items')} ({reviews.summary.count})
+                      </li>
+                    )}
+                    {seller.deliveryWilayas ? (
+                      <li>
+                        {lang(
+                          locale,
+                          `Livre dans ${seller.deliveryWilayas} wilaya${seller.deliveryWilayas > 1 ? 's' : ''}`,
+                          `يوصل إلى ${seller.deliveryWilayas} ولاية`,
+                          `Delivers to ${seller.deliveryWilayas} wilaya${seller.deliveryWilayas > 1 ? 's' : ''}`,
+                        )}
+                      </li>
+                    ) : null}
+                    {followers ? (
+                      <li>
+                        {followers}{' '}
+                        {lang(
+                          locale,
+                          followers > 1 ? 'abonnés' : 'abonné',
+                          'متابع',
+                          followers > 1 ? 'followers' : 'follower',
+                        )}
+                      </li>
+                    ) : null}
+                  </ul>
+                  <VerifiedBadge locale={locale} verifiedAt={seller.verifiedAt} detailed />
+                </div>
+                {socials.length > 0 && (
+                  <div className="store-socials">
+                    <p>
+                      {lang(locale, 'Retrouvez la boutique', 'تابع المتجر على', 'Find the shop on')}
+                    </p>
+                    <div className="store-socials__dock">
+                      {socials.map(({ network, handle }) => {
+                        const Icon = SOCIAL_ICONS[network];
+                        return (
+                          <a
+                            key={network}
+                            className={`store-social store-social--${network}`}
+                            href={socialUrl(network, handle)}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                          >
+                            <Icon aria-hidden="true" size={16} weight="fill" />
+                            {SOCIAL_NAMES[network]}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="store-card__actions">
+              <FollowButton
+                shop={seller.slug}
+                following={following}
+                signedIn={Boolean(token)}
+                locale={locale}
+              />
+              {/* Ask before ordering (owner, 2026-12-18). */}
+              <Link
+                className="button button--secondary"
+                href={localizedHref(`/messages/shop/${seller.slug}`, locale)}
+              >
+                {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
+              </Link>
+              <ShopWhatsapp number={seller.whatsapp} locale={locale} />
+              <ShareButton
+                title={seller.name}
+                locale={locale}
+                path={sharePath(`/store/${seller.slug}`, locale)}
+                origin={process.env['CUSTOMER_WEB_ORIGIN']}
+              />
+              <StoreBlock sellerId={seller.id} name={seller.name} locale={locale} />
+            </div>
             {/* Legal details are no longer asked (owner, 2026-12-12): only with the switch on. */}
             {process.env['ATLAS_SELLER_LEGAL_REQUIRED'] === 'true' && seller.legal && (
               <details className="seller-legal">
@@ -277,8 +351,19 @@ export default async function StorePage({
               </p>
             )}
           </div>
+          <nav className="store-tabs" aria-label={lang(locale, 'Sections', 'الأقسام', 'Sections')}>
+            <a href="#store-products" aria-current="true">
+              {lang(locale, 'Produits', 'المنتجات', 'Products')} ({products.length})
+            </a>
+            {text(seller.description, locale) && (
+              <a href="#store-about-title">{lang(locale, 'À propos', 'حول المتجر', 'About')}</a>
+            )}
+            {reviews && reviews.summary.count > 0 && (
+              <a href="#store-reviews">{lang(locale, 'Avis', 'التقييمات', 'Reviews')}</a>
+            )}
+          </nav>
         </section>
-        <div className="store-toolbar">
+        <div className="store-toolbar" id="store-products">
           <nav
             className="store-rayons"
             aria-label={lang(locale, 'Rayons de la boutique', 'أقسام المتجر', 'Shop departments')}
@@ -332,7 +417,11 @@ export default async function StorePage({
           </h2>
           <p>{text(seller.description, locale)}</p>
         </section>
-        {reviews && <ReviewsSection page={reviews} locale={locale} showProduct />}
+        {reviews && (
+          <div id="store-reviews">
+            <ReviewsSection page={reviews} locale={locale} showProduct />
+          </div>
+        )}
       </div>
     </SiteChrome>
   );

@@ -1,4 +1,10 @@
-import { BuyerConfirmationSchema, SellerLegalSchema, type SellerLegal } from '@atlas/contracts';
+import {
+  BuyerConfirmationSchema,
+  SellerLegalSchema,
+  SellerSocialsSchema,
+  type SellerLegal,
+  type SellerSocials,
+} from '@atlas/contracts';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import type { AuthError } from './auth-copy.ts';
@@ -156,6 +162,7 @@ export const sellerAccount = (token: string) =>
       logoUrl: z.string().nullable().optional(),
       /** The shop's WhatsApp (213XXXXXXXXX) customers write to; null when not set. */
       whatsapp: z.string().nullable().optional(),
+      socials: SellerSocialsSchema.optional(),
       /** The shop's phones (owner, 2026-12-12). */
       phones: z.object({ phone1: z.string().nullable(), phone2: z.string().nullable() }).optional(),
       /** OWNER manages the shop; STAFF (team member) handles orders, delivery and support. */
@@ -211,6 +218,12 @@ export const setSellerPhones = (token: string, phone1: string, phone2: string | 
     z.object({ phones: z.object({ phone1: z.string(), phone2: z.string().nullable() }) }),
     { token, body: { phone1, phone2 } },
   );
+/** Instagram, Facebook and TikTok account names on the shop's page (owner, 2026-12-22). */
+export const setSellerSocials = (token: string, socials: SellerSocials) =>
+  call('/api/v1/seller/account/socials', z.object({ socials: SellerSocialsSchema }), {
+    token,
+    body: socials,
+  });
 export const setSellerWhatsapp = (token: string, phone: string | null) =>
   call('/api/v1/seller/account/whatsapp', z.object({ whatsapp: z.string().nullable() }), {
     token,

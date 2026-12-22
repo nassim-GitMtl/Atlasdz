@@ -1435,7 +1435,22 @@ export class PostgresCatalogRepository {
             'phone', contact_phone, 'email', contact_email) END,
         'logoUrl', logo_url, 'proBanner', CASE WHEN plan='PRO' THEN pro_banner END,
         'whatsapp', whatsapp_phone)
-        || jsonb_strip_nulls(jsonb_build_object('verifiedAt', ${VERIFIED_AT('s')})) AS seller
+        || jsonb_strip_nulls(jsonb_build_object('verifiedAt', ${VERIFIED_AT('s')}))
+        -- The social accounts it filled in (owner, 2026-12-22).
+        || CASE WHEN COALESCE(instagram, facebook, tiktok) IS NULL THEN '{}'::jsonb
+          ELSE jsonb_build_object('socials', jsonb_strip_nulls(jsonb_build_object(
+            'instagram', instagram, 'facebook', facebook, 'tiktok', tiktok))) END
+        -- Wilayas it delivers to now, by the same rule as checkout (home or courier office).
+        || jsonb_build_object('deliveryWilayas', (SELECT count(DISTINCT x.wilaya_id) FROM (
+            SELECT c.wilaya_id FROM sellers.delivery_rates r
+              JOIN locations.communes c ON c.id = r.commune_id
+              LEFT JOIN sellers.wilaya_delivery_rates wr
+                ON wr.seller_id = r.seller_id AND wr.wilaya_id = c.wilaya_id
+             WHERE r.seller_id = s.id
+               AND ((NOT r.use_wilaya_rate AND r.enabled) OR (r.use_wilaya_rate AND wr.enabled))
+            UNION SELECT wr.wilaya_id FROM sellers.wilaya_delivery_rates wr
+             WHERE wr.seller_id = s.id AND wr.enabled AND wr.stop_desk_fee_minor IS NOT NULL
+          ) x)) AS seller
       FROM sellers.sellers s WHERE slug = $1 AND status = 'APPROVED'
     `,
       [CatalogSlugSchema.parse(slug)],

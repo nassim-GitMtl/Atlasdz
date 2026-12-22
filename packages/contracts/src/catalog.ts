@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SellerSocialsSchema } from './socials.js';
 
 import { IsoTimestampSchema, UuidSchema } from './primitives.js';
 
@@ -64,6 +65,10 @@ export const CatalogSellerSchema = z
      * Absent when never checked, or when the identity changed since (migration 000056).
      */
     verifiedAt: IsoTimestampSchema.nullish(),
+    /** The social accounts the shop filled in (owner, 2026-12-22); absent: none. */
+    socials: SellerSocialsSchema.partial().optional(),
+    /** Wilayas the shop delivers to now (its delivery rates), for « Livre dans N wilayas ». */
+    deliveryWilayas: z.number().int().min(0).max(100).optional(),
   })
   .strict();
 

@@ -1,6 +1,13 @@
 'use server';
 
-import { shopPhone, UuidSchema } from '@atlas/contracts';
+import {
+  shopPhone,
+  socialHandle,
+  SOCIAL_NETWORKS,
+  UuidSchema,
+  type SellerSocials,
+  type SocialNetwork,
+} from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -20,6 +27,7 @@ import {
   removeProposalPhoto,
   setSellerHoliday,
   setSellerWhatsapp,
+  setSellerSocials,
   setSellerPhones,
   setSellerLegal,
   uploadProductPhoto,
@@ -471,6 +479,35 @@ export async function whatsappAction(
   }
   try {
     await setSellerWhatsapp(token, phone);
+  } catch {
+    return { error: 'unavailable' };
+  }
+  revalidatePath('/account');
+  return { done: true };
+}
+
+export interface SocialsState {
+  readonly error?: 'invalid' | 'csrf' | 'unauthorized' | 'unavailable';
+  /** The networks whose name was refused. */
+  readonly refused?: readonly SocialNetwork[];
+  readonly done?: boolean;
+}
+
+/** The shop's social accounts (owner, 2026-12-22): only filled ones show on its page. */
+export async function socialsAction(_state: SocialsState, form: FormData): Promise<SocialsState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const socials: SellerSocials = { instagram: null, facebook: null, tiktok: null };
+  const refused: SocialNetwork[] = [];
+  for (const network of SOCIAL_NETWORKS) {
+    const handle = socialHandle(network, String(form.get(network) ?? '').slice(0, 200));
+    if (handle === undefined) refused.push(network);
+    else socials[network] = handle;
+  }
+  if (refused.length) return { error: 'invalid', refused };
+  try {
+    await setSellerSocials(token, socials);
   } catch {
     return { error: 'unavailable' };
   }

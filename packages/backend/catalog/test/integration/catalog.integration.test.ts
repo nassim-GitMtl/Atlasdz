@@ -355,6 +355,23 @@ describe('PostgreSQL seller catalog', () => {
     assert.equal(await repository.getProduct('missing-product'), null);
     assert.equal((await repository.getSeller('maison-plus'))?.id, SYNTHETIC_CATALOG_IDS.sellers[0]);
     assert.equal(await repository.getSeller('missing-seller'), null);
+    // Socials show only once filled in (owner, 2026-12-22); the stored names are checked.
+    assert.equal((await repository.getSeller('maison-plus'))?.socials, undefined);
+    await pool.query("UPDATE sellers.sellers SET instagram='maison.plus' WHERE id=$1", [
+      SYNTHETIC_CATALOG_IDS.sellers[0],
+    ]);
+    assert.deepEqual((await repository.getSeller('maison-plus'))?.socials, {
+      instagram: 'maison.plus',
+    });
+    assert.equal(typeof (await repository.getSeller('maison-plus'))?.deliveryWilayas, 'number');
+    await assert.rejects(
+      pool.query("UPDATE sellers.sellers SET facebook='https://x.example' WHERE id=$1", [
+        SYNTHETIC_CATALOG_IDS.sellers[0],
+      ]),
+    );
+    await pool.query('UPDATE sellers.sellers SET instagram=NULL WHERE id=$1', [
+      SYNTHETIC_CATALOG_IDS.sellers[0],
+    ]);
   });
 
   it('filters by brand, preparation days, promotion, pre-order, verified shop, delivery and stars', async () => {

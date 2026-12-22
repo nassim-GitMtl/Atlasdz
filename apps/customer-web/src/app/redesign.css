@@ -5345,3 +5345,152 @@ a.auth-hint {
   font-size: 12px;
   font-weight: 400;
 }
+
+/* Shop header with its socials (owner, 2026-12-22, mockup QYEpA5EKA5b5BuHSmGPcxy approved). */
+.store-card {
+  margin-bottom: 28px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.store-card__cover {
+  height: 96px;
+  background: #1d2a4a;
+}
+.store-card__body {
+  padding: 0 28px 20px;
+}
+.store-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-end;
+  margin-top: -44px;
+}
+.store-card .store-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgb(23 28 36 / 10%);
+}
+.store-card__id {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  justify-content: space-between;
+  min-width: 260px;
+  padding-top: 52px;
+}
+.store-card h1 {
+  margin: 2px 0 8px;
+  font-size: 28px;
+  line-height: 1.15;
+}
+.store-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.store-chips li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f0f2f6;
+  color: #333b48;
+  font-size: 12px;
+  font-weight: 600;
+}
+.store-chips li.is-star {
+  background: #fff7e6;
+  color: #8a5a00;
+}
+.store-socials p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.store-socials__dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.store-social {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.store-social:hover {
+  background: #f6f7fa;
+}
+.store-social--instagram svg {
+  color: #c13584;
+}
+.store-social--facebook svg {
+  color: #1877f2;
+}
+.store-social--tiktok svg {
+  color: #111;
+}
+.store-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.store-tabs {
+  display: flex;
+  gap: 22px;
+  padding: 0 28px;
+  border-top: 1px solid var(--line);
+}
+.store-tabs a {
+  padding: 11px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.store-tabs a[aria-current='true'] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+@media (max-width: 640px) {
+  .store-card__body {
+    padding: 0 18px 18px;
+  }
+  .store-card__top {
+    margin-top: -36px;
+  }
+  .store-card__id {
+    min-width: 0;
+    padding-top: 0;
+  }
+  .store-tabs {
+    padding: 0 18px;
+  }
+}

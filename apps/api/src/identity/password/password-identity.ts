@@ -2,6 +2,7 @@ import {
   ONBOARDING_SHOP_DESCRIPTION_MIN,
   phoneAccountEmail,
   type SellerLegal,
+  type SellerSocials,
 } from '@atlas/contracts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type {
@@ -1354,6 +1355,42 @@ export class PasswordIdentityRepository {
         actorType: context.actorType ?? 'seller_user',
         actorId: context.actorUserId,
         action: 'seller.whatsapp_set',
+        outcome: 'SUCCEEDED',
+        entityType: 'seller',
+        entityId: sellerId,
+        correlationId: context.correlationId,
+      });
+    });
+  }
+
+  /** The shop's social account names (owner, 2026-12-22), null when not filled in. */
+  public async sellerSocials(sellerId: string): Promise<SellerSocials> {
+    const result = await this.pool.query<SellerSocials>(
+      'SELECT instagram, facebook, tiktok FROM sellers.sellers WHERE id = $1',
+      [sellerId],
+    );
+    const row = result.rows[0];
+    return {
+      instagram: row?.instagram ?? null,
+      facebook: row?.facebook ?? null,
+      tiktok: row?.tiktok ?? null,
+    };
+  }
+
+  public async setSellerSocials(
+    sellerId: string,
+    socials: SellerSocials,
+    context: { actorUserId: string; correlationId: string },
+  ): Promise<void> {
+    await inTransaction(this.pool, async (client) => {
+      await client.query(
+        'UPDATE sellers.sellers SET instagram = $2, facebook = $3, tiktok = $4 WHERE id = $1',
+        [sellerId, socials.instagram, socials.facebook, socials.tiktok],
+      );
+      await audit(client, {
+        actorType: 'seller_user',
+        actorId: context.actorUserId,
+        action: 'seller.socials_set',
         outcome: 'SUCCEEDED',
         entityType: 'seller',
         entityId: sellerId,

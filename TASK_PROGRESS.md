@@ -407,6 +407,6 @@ products/prices/discount editable until shipped, after that only address/phone/n
 - [~] O3 Seller Center (built, not yet seen in a browser): « Nouvelle commande » + « Modifier » pages, history
 - [ ] O4 App: seller new/edit screens; client order shows « Modifiée » + before/after
 - [ ] O5 Web client order page notice; verify, deploy, EAS Android build
-- [ ] Store header with socials (owner suggestion 2026-12-22): mockup https://claude.ai/artifact/QYEpA5EKA5b5BuHSmGPcxy awaiting approval; needs sellers.instagram/facebook/tiktok + Seller Center fields
+- [x] Store header with socials (mockup QYEpA5EKA5b5BuHSmGPcxy approved): migration 000121, Seller Center « Réseaux sociaux », web shop header (app shop screen not done)
 - [x] Commune asked at first visit restored (web + app; c620cf8 had removed it) — 393da40
-- Not pushed yet: 035250f (API), c73ba16 (Seller Center), 393da40. Before API deploy: apply migration 120.
+- Not pushed yet: 035250f (API), c73ba16 (Seller Center), 393da40. Before API deploy: apply migrations 120 AND 121 (the shop page reads the new columns).

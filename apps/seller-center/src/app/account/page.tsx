@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { HolidayForm } from '@/components/holiday-form';
+import { SocialsForm } from '@/components/socials-form';
 import { WhatsappForm } from '@/components/whatsapp-form';
 import { PhonesForm } from '@/components/phones-form';
 import { LegalForm } from '@/components/legal-form';
@@ -99,6 +100,11 @@ export default async function Account({
             {account.role !== 'STAFF' && (
               <section className="panel panel--pad" id="whatsapp">
                 <WhatsappForm locale={locale} whatsapp={account.whatsapp} />
+              </section>
+            )}
+            {account.role !== 'STAFF' && (
+              <section className="panel panel--pad" id="socials">
+                <SocialsForm locale={locale} socials={account.socials} />
               </section>
             )}
             {account.status === 'APPROVED' && account.role !== 'STAFF' && (

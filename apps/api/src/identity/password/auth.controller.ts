@@ -10,6 +10,9 @@ import {
   accountPhone,
   phoneAccountEmail,
   shopPhone,
+  SOCIAL_NETWORKS,
+  socialHandle,
+  type SellerSocials,
 } from '@atlas/contracts';
 import type { SessionSelfService } from '@atlas/identity';
 import type { RuntimeConfig } from '@atlas/platform';
@@ -585,6 +588,7 @@ export class SellerAccountController {
       // « Voir ma boutique » in the Espace vendeur (owner, 2026-12-11).
       slug: await this.identity.sellerSlug(principal.scope.id),
       whatsapp: await this.identity.sellerWhatsapp(principal.scope.id),
+      socials: await this.identity.sellerSocials(principal.scope.id),
       phones: await this.identity.sellerPhones(principal.scope.id),
       holidayUntil: await this.identity.sellerHoliday(principal.scope.id),
       legal: await this.identity.sellerLegal(principal.scope.id),
@@ -699,6 +703,36 @@ export class SellerAccountController {
       correlationId: request.correlationId,
     });
     return { whatsapp: phone };
+  }
+
+  /** Instagram, Facebook and TikTok on the shop's page (owner, 2026-12-22); empty removes one. */
+  @Post('socials')
+  @HttpCode(200)
+  @RequirePermission('shop.profile.manage', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'seller.account.socials')
+  public async socials(
+    @Req() request: AuthenticatedRequest & CorrelatedRequest,
+    @Body() body: unknown,
+  ) {
+    const principal = getRequestPrincipal(request);
+    if (principal.actorType !== 'seller_user' || principal.scope.type !== 'SELLER') {
+      throw new SafeApplicationError('FORBIDDEN');
+    }
+    const input = object(body, [...SOCIAL_NETWORKS]);
+    const socials: SellerSocials = { instagram: null, facebook: null, tiktok: null };
+    for (const network of SOCIAL_NETWORKS) {
+      const raw = input[network] ?? null;
+      if (raw === null) continue;
+      if (typeof raw !== 'string' || raw.length > 200) invalid(network);
+      const handle = socialHandle(network, raw);
+      if (handle === undefined) invalid(network);
+      socials[network] = handle;
+    }
+    await this.identity.setSellerSocials(principal.scope.id, socials, {
+      actorUserId: principal.userId,
+      correlationId: request.correlationId,
+    });
+    return { socials };
   }
 }
 
