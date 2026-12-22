@@ -1,12 +1,16 @@
 import { Plus, Warning } from '@phosphor-icons/react/dist/ssr';
+import { orderTone, todoTiles } from '@/lib/dashboard-todo';
+import { orderCopy } from '@/lib/orders-copy';
 import Link from 'next/link';
 import type { SellerOrder } from '@atlas/contracts';
 import { OnboardingCard } from '@/components/onboarding';
 import { sellerAccount } from '@/lib/auth';
 import { shopPage } from '@/lib/shop-links';
 import {
+  getMessages,
   getOnboarding,
   listOfferProducts,
+  listShopChats,
   listOffers,
   listSellerOrders,
   listSellerQuestions,
@@ -63,24 +67,32 @@ export async function SellerDashboard({
 }) {
   const t = dashboardCopy[locale];
   // Each block degrades on its own: one failing call never hides the others.
-  const [orders, offers, products, support, questions, onboarding, account] = await Promise.all([
-    listSellerOrders(token)
-      .then((r) => r.items)
-      .catch(() => null),
-    listOffers(token)
-      .then((r) => r.items)
-      .catch(() => null),
-    listOfferProducts(token)
-      .then((r) => r.items)
-      .catch(() => []),
-    listSupport(token, false).catch(() => null),
-    // Optional: an outage only hides the question count.
-    listSellerQuestions(token).catch(() => null),
-    // Shop set-up progress; hidden when unavailable or complete.
-    getOnboarding(token).catch(() => null),
-    // « Voir ma boutique »: the shop's public page once approved.
-    sellerAccount(token).catch(() => null),
-  ]);
+  const [orders, offers, products, support, questions, onboarding, account, threads, chats] =
+    await Promise.all([
+      listSellerOrders(token)
+        .then((r) => r.items)
+        .catch(() => null),
+      listOffers(token)
+        .then((r) => r.items)
+        .catch(() => null),
+      listOfferProducts(token)
+        .then((r) => r.items)
+        .catch(() => []),
+      listSupport(token, false).catch(() => null),
+      // Optional: an outage only hides the question count.
+      listSellerQuestions(token).catch(() => null),
+      // Shop set-up progress; hidden when unavailable or complete.
+      getOnboarding(token).catch(() => null),
+      // « Voir ma boutique »: the shop's public page once approved.
+      sellerAccount(token).catch(() => null),
+      // Unread customer messages (order conversations and chats before an order), as on the menu.
+      getMessages(token)
+        .then((inbox) => inbox.unread)
+        .catch(() => null),
+      listShopChats(token)
+        .then((inbox) => inbox.unread)
+        .catch(() => null),
+    ]);
   const all = orders ?? [];
   const count = (...statuses: SellerOrder['status'][]) =>
     all.filter((o) => statuses.includes(o.status)).length;
@@ -99,15 +111,59 @@ export async function SellerDashboard({
   const sales = deliveredSince(all);
   const storeName = all[0]?.snapshot.sellerName;
 
+  const unread = threads === null || chats === null ? null : threads + chats;
+  const tiles = todoTiles({
+    toAccept: waiting.length,
+    toShip: count('ACCEPTED', 'PREPARING'),
+    unread,
+    lowStock: low.map((offer) => ({
+      title: withVariant(titleOf(offer.productId), offer.variantLabel),
+      left: offer.availableQuantity,
+    })),
+  });
+  const tileText = {
+    accept: [
+      t.toAccept,
+      first
+        ? fill(t.acceptBefore, { time: time(first.acceptanceDeadline, locale) })
+        : t.nothingToAccept,
+      '/orders?tab=accept',
+    ],
+    ship: [lang(locale, 'À expédier', 'للشحن', 'To ship'), t.preparingBody, '/orders?tab=ship'],
+    messages: [
+      lang(locale, 'Messages clients', 'رسائل العملاء', 'Customer messages'),
+      lang(locale, 'Sans réponse', 'دون رد', 'Unanswered'),
+      '/messages',
+    ],
+    stock: [t.lowStock, '', '/offers'],
+  } as const;
+  const latest = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
+  const shortcuts = [
+    [
+      '/orders/new',
+      lang(
+        locale,
+        '+ Nouvelle commande (WhatsApp, téléphone)',
+        '+ طلب جديد (واتساب، هاتف)',
+        '+ New order (WhatsApp, phone)',
+      ),
+    ],
+    ['/delivery', lang(locale, 'Prix de livraison', 'أسعار التوصيل', 'Delivery prices')],
+    ['/coupons', lang(locale, 'Codes promo', 'رموز التخفيض', 'Promo codes')],
+    [
+      '/help',
+      lang(locale, 'Écrire à l’équipe Atlas', 'مراسلة فريق أطلس', 'Write to the Atlas team'),
+    ],
+  ] as const;
+
   return (
     <div className="dashboard">
       <header className="dashboard-head">
         <div>
           <span className="dashboard-date">
-            {today(locale)}
-            {storeName ? ` · ${storeName}` : ''}
+            {storeName ? lang(locale, 'Bonjour,', 'مرحباً،', 'Hello,') : today(locale)}
           </span>
-          <h1>{t.title}</h1>
+          <h1>{storeName ?? t.title}</h1>
         </div>
         <div className="dashboard-head-actions">
           {account?.status === 'APPROVED' && account.slug && (
@@ -131,89 +187,84 @@ export async function SellerDashboard({
       )}
       {onboarding && <OnboardingCard onboarding={onboarding} locale={locale} />}
 
-      <div className="priority-grid">
-        <Link className="priority-card priority-card--main" href={href('/orders', locale)}>
-          <span>{t.toAccept}</span>
-          <strong>{waiting.length}</strong>
-          <small>
-            {first
-              ? fill(t.acceptBefore, { time: time(first.acceptanceDeadline, locale) })
-              : t.nothingToAccept}
-          </small>
-        </Link>
-        <Link className="priority-card" href={href('/orders', locale)}>
-          <span>{t.preparing}</span>
-          <strong>{count('ACCEPTED', 'PREPARING')}</strong>
-          <small>{t.preparingBody}</small>
-        </Link>
-        <Link className="priority-card" href={href('/orders', locale)}>
-          <span>{t.inDelivery}</span>
-          <strong>{count('SHIPPED', 'DELIVERY_REPORTED')}</strong>
-          <small>{t.inDeliveryBody}</small>
-        </Link>
-      </div>
+      <section aria-labelledby="todo-title">
+        <h2 id="todo-title" className="todo-heading">
+          {lang(locale, 'À faire maintenant', 'المهام الآن', 'To do now')}
+        </h2>
+        <div className="todo-tiles">
+          {tiles.map((tile) => {
+            const [label, sub, path] = tileText[tile.key];
+            return (
+              <Link
+                key={tile.key}
+                className={tile.warn ? 'todo-tile todo-tile--warn' : 'todo-tile'}
+                href={href(path, locale)}
+              >
+                <strong>{tile.count}</strong>
+                <span>{label}</span>
+                <small>{tile.detail ?? sub}</small>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="dashboard-grid">
-        <section className="panel" aria-labelledby="accept-title">
+        <section className="panel" aria-labelledby="latest-title">
           <div className="panel-head">
-            <h2 id="accept-title">{t.tableTitle}</h2>
-            <span>{t.sorted}</span>
+            <h2 id="latest-title">
+              {lang(locale, 'Dernières commandes', 'آخر الطلبات', 'Latest orders')}
+            </h2>
+            <Link href={href('/orders', locale)}>
+              {lang(locale, 'Tout voir', 'عرض الكل', 'See all')}
+            </Link>
           </div>
-          {waiting.length === 0 ? (
-            <p className="panel-empty">{t.nothingToAccept}</p>
+          {latest.length === 0 ? (
+            <p className="panel-empty">
+              {lang(locale, 'Pas encore de commande.', 'لا توجد طلبات بعد.', 'No orders yet.')}
+            </p>
           ) : (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t.received}</th>
-                    <th scope="col">{t.customer}</th>
-                    <th scope="col">{t.items}</th>
-                    <th scope="col" className="num">
-                      {t.total}
-                    </th>
-                    <th scope="col">{t.deadline}</th>
-                    <th scope="col">
-                      <span className="sr-only">{t.open}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {waiting.map((order, index) => (
-                    <tr key={order.id}>
-                      <td className="muted">{time(order.createdAt, locale)}</td>
-                      <td>{order.deliveryContact?.recipientName ?? '—'}</td>
-                      <td>
-                        {order.snapshot.items
-                          .map(
-                            (item) =>
-                              `${withPack(withVariant(localized(item.title, locale), item.variantLabel), item.packSize, locale)} × ${item.quantity}`,
-                          )
-                          .join(', ')}
-                      </td>
-                      <td className="num strong">
-                        <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
-                      </td>
-                      <td>
-                        <span className={index === 0 ? 'deadline deadline--soon' : 'deadline'}>
-                          {time(order.acceptanceDeadline, locale)}
-                        </span>
-                      </td>
-                      <td className="end">
-                        <Link className="button small" href={href(`/orders/${order.id}`, locale)}>
-                          {t.open}
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="latest-orders">
+              {latest.map((order) => (
+                <li key={order.id}>
+                  <Link className="mono" href={href(`/orders/${order.id}`, locale)}>
+                    #{order.id.slice(0, 6).toUpperCase()}
+                  </Link>
+                  <span className="latest-orders__items">
+                    {order.snapshot.items
+                      .map(
+                        (item) =>
+                          `${withPack(withVariant(localized(item.title, locale), item.variantLabel), item.packSize, locale)} × ${item.quantity}`,
+                      )
+                      .join(', ')}
+                    {order.deliveryContact ? ` — ${order.deliveryContact.recipientName}` : ''}
+                  </span>
+                  <strong>
+                    <bdi>{money(order.snapshot.totalMinor, locale)}</bdi>
+                  </strong>
+                  <span className={`status-pill status-pill--${orderTone(order.status)}`}>
+                    {orderCopy[locale][order.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           <p className="panel-note">{t.totalNote}</p>
         </section>
 
         <div className="side-panels">
+          <section className="panel panel--pad" aria-labelledby="shortcuts-title">
+            <h2 id="shortcuts-title" className="panel-title">
+              {lang(locale, 'Raccourcis', 'اختصارات', 'Shortcuts')}
+            </h2>
+            <div className="shortcut-list">
+              {shortcuts.map(([path, label]) => (
+                <Link key={path} href={href(path, locale)}>
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
           {low.length > 0 && (
             <section className="panel panel--pad" aria-labelledby="stock-title">
               <h2 id="stock-title" className="panel-title">

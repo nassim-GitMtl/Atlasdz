@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { orderTone, todoTiles } from './dashboard-todo.ts';
+
+test('the four « À faire maintenant » cards come from real counts', () => {
+  const tiles = todoTiles({
+    toAccept: 2,
+    toShip: 3,
+    unread: 1,
+    lowStock: [{ title: 'Sweat · Vert · XL', left: 1 }],
+  });
+  assert.deepEqual(
+    tiles.map((tile) => [tile.key, tile.count, tile.warn]),
+    [
+      ['accept', 2, false],
+      ['ship', 3, false],
+      ['messages', 1, false],
+      ['stock', 1, true],
+    ],
+  );
+  assert.equal(tiles[3]?.detail, 'Sweat · Vert · XL');
+});
+
+test('a count that could not be read is left out, never shown as 0', () => {
+  const tiles = todoTiles({ toAccept: 0, toShip: 0, unread: null, lowStock: [] });
+  assert.deepEqual(
+    tiles.map((tile) => tile.key),
+    ['accept', 'ship'],
+  );
+});
+
+test('each order status has a colour family', () => {
+  assert.equal(orderTone('AWAITING_SELLER'), 'blue');
+  assert.equal(orderTone('PREPARING'), 'amber');
+  assert.equal(orderTone('SHIPPED'), 'violet');
+  assert.equal(orderTone('DELIVERED'), 'green');
+  assert.equal(orderTone('REJECTED'), 'grey');
+});
