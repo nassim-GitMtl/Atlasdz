@@ -12,6 +12,7 @@ import {
 } from '@atlas/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import type { Logger } from 'pino';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -104,6 +105,7 @@ export class TeamTickets {
     private readonly database: SharedDatabasePool,
     private readonly media: ProductMediaService | null,
     private readonly notifier: MarketplaceNotifier | null,
+    private readonly logger: Logger | null = null,
   ) {}
 
   /** The requester's mark (shop or customer) or the team's. */
@@ -286,7 +288,7 @@ export class TeamTickets {
     if (row.seller_id !== null && this.notifier)
       await this.notifier
         .teamTicketReply(row.seller_id, ticket, row.subject)
-        .catch(() => undefined);
+        .catch(() => this.logger?.warn({ code: 'TEAM_TICKET_MAIL_FAILED', ticket }));
     if (row.customer_id !== null) {
       await this.database.pool
         .query(
@@ -303,11 +305,12 @@ export class TeamTickets {
             `/contact/${ticket}`,
           ],
         )
-        .catch(() => undefined);
+        // The reply is saved either way; the log shows the notice that was not.
+        .catch(() => this.logger?.warn({ code: 'INBOX_WRITE_FAILED', ticket }));
       if (this.notifier)
         await this.notifier
           .contactReply(row.customer_id, ticket, row.subject)
-          .catch(() => undefined);
+          .catch(() => this.logger?.warn({ code: 'TEAM_TICKET_MAIL_FAILED', ticket }));
     }
   }
 
@@ -607,6 +610,7 @@ export function teamTicketsFactory(
   database: SharedDatabasePool,
   media?: ProductMediaService | null,
   notifier?: MarketplaceNotifier | null,
+  logger?: Logger | null,
 ) {
-  return new TeamTickets(database, media ?? null, notifier ?? null);
+  return new TeamTickets(database, media ?? null, notifier ?? null, logger ?? null);
 }

@@ -654,6 +654,7 @@ export class AppModule {
             SharedDatabasePool,
             { token: MEDIA_SERVICE, optional: true },
             { token: MARKETPLACE_NOTIFIER, optional: true },
+            { token: STRUCTURED_LOGGER, optional: true },
           ],
           useFactory: teamTicketsFactory,
         },
