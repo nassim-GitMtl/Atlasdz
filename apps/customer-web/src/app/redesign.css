@@ -3185,10 +3185,15 @@ dd.checkout-summary__total {
   font-size: 12px;
   font-weight: 700;
 }
-.chat__bubble time {
+.chat__bubble time,
+.chat__status {
   justify-self: end;
   color: var(--muted);
   font-size: 11.5px;
+}
+/* A message on its way (shown before the server answers, owner 2026-12-23). */
+.chat__bubble.is-sending {
+  opacity: 0.75;
 }
 .chat__composer {
   display: flex;
@@ -6728,4 +6733,33 @@ textarea.iq__field {
   display: flex;
   align-items: center;
   min-height: 22px;
+}
+
+/* Optimistic screens (owner, 2026-12-23: « every click updates the screen before the server even
+   answers »). Buttons held while a change is saved keep their normal look: the screen already
+   shows the result. */
+.cart-quantity-form[aria-busy='true'] .qty-stepper button:disabled,
+.cart-add-form[aria-busy='true'] .button:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+/* A removed cart line goes at once; it comes back if the server says no. */
+.cart-line:has(.cart-quantity-form[data-removing]) {
+  display: none;
+}
+/* « Tout marquer comme lu »: the badge, dots and bold titles go at once. */
+.bell-menu:has(.mark-all[data-done]) summary .cart-count,
+:is(.bell-panel, .notifications-page):has(.mark-all[data-done]) .note-row__dot,
+.notifications-page:has(.mark-all[data-done]) .note-count {
+  display: none;
+}
+:is(.bell-panel, .notifications-page):has(.mark-all[data-done])
+  .note-row.is-unread
+  .note-row__main {
+  background: transparent;
+}
+:is(.bell-panel, .notifications-page):has(.mark-all[data-done])
+  .note-row.is-unread
+  .note-row__title {
+  font-weight: 650;
 }

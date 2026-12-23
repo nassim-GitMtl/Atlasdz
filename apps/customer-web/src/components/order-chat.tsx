@@ -4,6 +4,7 @@ import type { SupportDetail } from '@atlas/contracts';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { sendMessageAction } from '@/app/messages/actions';
 import { lang, type Locale } from '@/lib/i18n';
+import { SendingBubbles, useChatSend } from './chat-sending';
 
 const when = (iso: string, locale: Locale) =>
   new Date(iso).toLocaleString(locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-GB' : 'fr-DZ', {
@@ -37,14 +38,15 @@ export function OrderChat({
     setRequestId(crypto.randomUUID());
   }
   const end = useRef<HTMLDivElement>(null);
-  const count = detail?.messages.length ?? 0;
+  const { sending, send, box } = useChatSend(action, state);
+  const count = (detail?.messages.length ?? 0) + sending.length;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [count]);
   return (
     <div className="chat">
       <div className="chat__messages" role="log" aria-live="polite">
-        {!detail || detail.messages.length === 0 ? (
+        {count === 0 ? (
           <p className="chat__empty">
             {lang(
               locale,
@@ -54,7 +56,7 @@ export function OrderChat({
             )}
           </p>
         ) : (
-          detail.messages.map((message) => {
+          detail?.messages.map((message) => {
             const mine = message.attribution === 'CUSTOMER';
             return (
               <div
@@ -74,15 +76,17 @@ export function OrderChat({
             );
           })
         )}
+        <SendingBubbles bodies={sending} locale={locale} />
         <div ref={end} />
       </div>
-      <form action={action} className="chat__composer" key={state.sent ?? 'new'}>
+      <form action={send} className="chat__composer" key={state.sent ?? 'new'}>
         <input type="hidden" name="sellerOrderId" value={sellerOrderId} />
         <input type="hidden" name="requestId" value={requestId} />
         <label className="sr-only" htmlFor="chat-body">
           {lang(locale, 'Votre message', 'رسالتك', 'Your message')}
         </label>
         <textarea
+          ref={box}
           id="chat-body"
           name="body"
           required

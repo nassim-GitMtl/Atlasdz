@@ -2,7 +2,7 @@
 
 import { Bell } from '@phosphor-icons/react';
 import { usePathname } from 'next/navigation';
-import { useActionState, useEffect, useRef, type ReactNode } from 'react';
+import { useActionState, useEffect, useOptimistic, useRef, type ReactNode } from 'react';
 import { readAllAction } from '@/app/notifications/actions';
 import { lang, type Locale } from '@/lib/i18n';
 
@@ -60,8 +60,18 @@ export function NotificationBell({
 /** « Tout marquer comme lu ». */
 export function MarkAllRead({ locale }: { readonly locale: Locale }) {
   const [state, action, pending] = useActionState(readAllAction, {});
+  // Everything looks read at once (the page's CSS follows data-done); back as it was if the
+  // server says no (owner, 2026-12-23).
+  const [done, setDone] = useOptimistic(false);
   return (
-    <form action={action} className="mark-all">
+    <form
+      action={(form) => {
+        setDone(true);
+        action(form);
+      }}
+      className="mark-all"
+      data-done={done ? '' : undefined}
+    >
       <button type="submit" className="link-button" disabled={pending}>
         {lang(locale, 'Tout marquer comme lu', 'تحديد الكل كمقروء', 'Mark all as read')}
       </button>

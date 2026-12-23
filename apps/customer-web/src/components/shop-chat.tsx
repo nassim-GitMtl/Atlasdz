@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef } from 'react';
 import { writeToShopAction } from '@/app/messages/shop-actions';
 import { lang, type Locale } from '@/lib/i18n';
 import type { ShopChat as Thread } from '@/lib/orders-api';
+import { SendingBubbles, useChatSend } from './chat-sending';
 
 const when = (iso: string, locale: Locale) =>
   new Date(iso).toLocaleString(locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-GB' : 'fr-DZ', {
@@ -29,15 +30,16 @@ export function ShopChat({
   readonly locale: Locale;
 }) {
   const [state, action, pending] = useActionState(writeToShopAction, {});
+  const { sending, send, box } = useChatSend(action, state);
   const end = useRef<HTMLDivElement>(null);
-  const count = thread?.messages.length ?? 0;
+  const count = (thread?.messages.length ?? 0) + sending.length;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [count]);
   return (
     <div className="chat">
       <div className="chat__messages" role="log" aria-live="polite">
-        {!thread || thread.messages.length === 0 ? (
+        {count === 0 ? (
           <p className="chat__empty">
             {lang(
               locale,
@@ -47,7 +49,7 @@ export function ShopChat({
             )}
           </p>
         ) : (
-          thread.messages.map((message) => (
+          thread?.messages.map((message) => (
             <div key={message.id} className={`chat__bubble ${message.mine ? 'is-mine' : ''}`}>
               <span className="chat__who">
                 {message.mine ? lang(locale, 'Vous', 'أنت', 'You') : shopName}
@@ -57,15 +59,17 @@ export function ShopChat({
             </div>
           ))
         )}
+        <SendingBubbles bodies={sending} locale={locale} />
         <div ref={end} />
       </div>
-      <form action={action} className="chat__composer" key={state.sent ?? 'new'}>
+      <form action={send} className="chat__composer" key={state.sent ?? 'new'}>
         <input type="hidden" name="shop" value={shopSlug} />
         {productSlug && <input type="hidden" name="product" value={productSlug} />}
         <label className="sr-only" htmlFor="shop-chat-body">
           {lang(locale, 'Votre message', 'رسالتك', 'Your message')}
         </label>
         <textarea
+          ref={box}
           id="shop-chat-body"
           name="body"
           required

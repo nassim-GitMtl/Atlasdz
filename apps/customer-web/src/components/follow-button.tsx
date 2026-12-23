@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useOptimistic } from 'react';
 import { followAction } from '@/app/following/actions';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
 
@@ -16,8 +16,9 @@ export function FollowButton({
   readonly signedIn: boolean;
   readonly locale: Locale;
 }) {
-  const [state, action, pending] = useActionState(followAction, { following });
-  const on = state.following ?? following;
+  const [state, action] = useActionState(followAction, { following });
+  // The button changes at once; back as it was if the server says no (owner, 2026-12-23).
+  const [on, setOn] = useOptimistic(state.following ?? following);
   if (!signedIn)
     return (
       <a
@@ -28,13 +29,18 @@ export function FollowButton({
       </a>
     );
   return (
-    <form action={action} className="follow-form">
+    <form
+      action={(form) => {
+        setOn(form.get('follow') === '1');
+        action(form);
+      }}
+      className="follow-form"
+    >
       <input type="hidden" name="shop" value={shop} />
       <input type="hidden" name="follow" value={on ? '0' : '1'} />
       <button
         className={on ? 'button button--secondary' : 'button button--primary'}
         type="submit"
-        disabled={pending}
         aria-pressed={on}
       >
         {on

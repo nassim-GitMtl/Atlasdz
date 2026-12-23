@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useOptimistic, useState } from 'react';
 import { Trash } from '@phosphor-icons/react';
 import { AddedPanel } from './added-panel';
 import Link from 'next/link';
@@ -68,12 +68,21 @@ export function AddCartForm({
   const [quantity, setQuantity] = useState(1);
   const max = Math.max(1, maxQuantity);
   const t = cartCopy[locale];
+  // « Ajouté ✓ » at once; the panel with the cart follows the server's answer (owner, 2026-12-23).
+  const [adding, setAdding] = useOptimistic(false);
   // Each successful add opens the panel (a new state object every time).
   useEffect(() => {
     if (state.added && state.cart && item) setOpen(true);
   }, [state, item]);
   return (
-    <form action={action} className="cart-add-form">
+    <form
+      action={(form) => {
+        setAdding(form.get('intent') !== 'buy');
+        action(form);
+      }}
+      className="cart-add-form"
+      aria-busy={pending}
+    >
       <input type="hidden" name="offerId" value={offerId} />
       <input type="hidden" name="productSlug" value={productSlug} />
       <input type="hidden" name="lang" value={locale} />
@@ -105,7 +114,13 @@ export function AddCartForm({
       )}
       <div className="buy-buttons">
         <button className="button button--primary" type="submit" disabled={disabled || pending}>
-          {pending ? t.busy : preorder ? preorderCopy[locale].add : t.add}
+          {pending
+            ? adding
+              ? lang(locale, 'Ajouté ✓', 'أضيف ✓', 'Added ✓')
+              : t.busy
+            : preorder
+              ? preorderCopy[locale].add
+              : t.add}
         </button>
         {/* « Acheter » (canvas 2b): this item alone, straight to checkout. */}
         <button
@@ -201,6 +216,13 @@ export function CartQuantityForm({
   readonly locale: Locale;
 }) {
   const [state, action, pending] = useActionState(updateCartAction, {});
+  // The new quantity shows at once, a removed line goes at once; back as they were if the server
+  // says no (owner, 2026-12-23). The cart's version still allows one change at a time.
+  const [quantity, setQuantity] = useOptimistic(line.quantity);
+  const save = (form: FormData) => {
+    setQuantity(form.get('remove') === '1' ? 0 : Number(form.get('quantity')));
+    action(form);
+  };
   const t = cartCopy[locale];
   // Stepper that saves on each tap (approved 2026-12-17): − at 1 removes the line.
   const stock = line.offer
@@ -208,19 +230,24 @@ export function CartQuantityForm({
       ? 99
       : Math.min(99, Math.floor(line.offer.availableQuantity / line.packSize))
     : 0;
-  const canAdd = line.state === 'AVAILABLE' && line.quantity < stock;
+  const canAdd = line.state === 'AVAILABLE' && quantity < stock;
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
   return (
-    <form action={action} className="cart-quantity-form" aria-busy={pending}>
+    <form
+      action={save}
+      className="cart-quantity-form"
+      aria-busy={pending}
+      data-removing={quantity === 0 ? '' : undefined}
+    >
       <input type="hidden" name="offerId" value={line.offerId} />
       <input type="hidden" name="version" value={version} />
       <input type="hidden" name="lang" value={locale} />
       <div className="qty-stepper qty-stepper--cart" role="group" aria-label={t.quantity}>
-        {line.quantity > 1 ? (
+        {quantity > 1 ? (
           <button
             type="submit"
             name="quantity"
-            value={line.quantity - 1}
+            value={quantity - 1}
             disabled={pending}
             aria-label={say('Diminuer la quantité', 'إنقاص الكمية', 'Decrease quantity')}
           >
@@ -231,11 +258,11 @@ export function CartQuantityForm({
             <Trash aria-hidden="true" size={18} />
           </button>
         )}
-        <output aria-live="polite">{pending ? '…' : line.quantity}</output>
+        <output aria-live="polite">{quantity}</output>
         <button
           type="submit"
           name="quantity"
-          value={line.quantity + 1}
+          value={quantity + 1}
           disabled={pending || !canAdd}
           aria-label={say('Augmenter la quantité', 'زيادة الكمية', 'Increase quantity')}
         >

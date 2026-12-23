@@ -12,14 +12,16 @@ export interface FollowState {
 }
 
 /** « Suivre » / « Ne plus suivre » a shop (owner, 2026-12-18). */
-export async function followAction(_state: FollowState, form: FormData): Promise<FollowState> {
+export async function followAction(state: FollowState, form: FormData): Promise<FollowState> {
+  // A refusal keeps what the button last showed for sure (the screen changed before the answer).
+  const refused = (error: NonNullable<FollowState['error']>): FollowState => ({ ...state, error });
   const h = await headers();
   if (!customerTrustedOrigin(process.env, h.get('origin'), h.get('host')))
-    return { error: 'unavailable' };
+    return refused('unavailable');
   const token = await customerToken();
-  if (!token) return { error: 'auth' };
+  if (!token) return refused('auth');
   const slug = CatalogSlugSchema.safeParse(form.get('shop'));
-  if (!slug.success) return { error: 'unavailable' };
+  if (!slug.success) return refused('unavailable');
   const on = form.get('follow') === '1';
   try {
     const result = await setFollow(token, slug.data, on);
@@ -27,6 +29,6 @@ export async function followAction(_state: FollowState, form: FormData): Promise
     revalidatePath('/following');
     return { following: result.following };
   } catch {
-    return { error: 'unavailable' };
+    return refused('unavailable');
   }
 }

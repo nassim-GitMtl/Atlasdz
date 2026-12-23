@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef } from 'react';
 import { contactReplyAction } from '@/app/contact/actions';
 import { contactWhen } from '@/lib/contact-copy';
 import { lang, type Locale } from '@/lib/i18n';
+import { SendingBubbles, useChatSend } from './chat-sending';
 
 /** The conversation with the Atlas team, same look as the order chats. */
 export function ContactChat({
@@ -16,7 +17,8 @@ export function ContactChat({
 }) {
   const [state, action, pending] = useActionState(contactReplyAction, {});
   const end = useRef<HTMLDivElement>(null);
-  const count = ticket.messages.length;
+  const { sending, send, box } = useChatSend(action, state);
+  const count = ticket.messages.length + sending.length;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [count]);
@@ -39,6 +41,7 @@ export function ContactChat({
             <time dateTime={message.createdAt}>{contactWhen(message.createdAt, locale)}</time>
           </div>
         ))}
+        <SendingBubbles bodies={sending} locale={locale} />
         <div ref={end} />
       </div>
       <p className="contact-note">
@@ -49,12 +52,13 @@ export function ContactChat({
           'When the team answers, you get a notification and an email.',
         )}
       </p>
-      <form action={action} className="chat__composer" key={state.sent ?? 'new'}>
+      <form action={send} className="chat__composer" key={state.sent ?? 'new'}>
         <input type="hidden" name="ticketId" value={ticket.id} />
         <label className="sr-only" htmlFor="contact-reply">
           {lang(locale, 'Votre réponse', 'ردّك', 'Your reply')}
         </label>
         <textarea
+          ref={box}
           id="contact-reply"
           name="body"
           maxLength={2000}
