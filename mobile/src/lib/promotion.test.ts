@@ -7,6 +7,8 @@ import {
   discountPercent,
   endsInLabel,
   parsePromotion,
+  percentPrice,
+  promoWindow,
 } from './promotion';
 
 describe('seller promotions', () => {
@@ -51,4 +53,29 @@ it('byEndingSoon puts the soonest running promotion first', () => {
     byEndingSoon([p('a', 30), p('b', 3), p('c', -1)], now).map((x) => x.slug),
     ['b', 'a'],
   );
+});
+
+describe('promotion shortcuts', () => {
+  it('percentPrice takes a whole percent off, rounded to the dinar', () => {
+    assert.equal(percentPrice(400_000, 15), 340_000);
+    assert.equal(percentPrice(129_900, 10), 116_900);
+    assert.equal(percentPrice(null, 10), null);
+  });
+
+  it('promoWindow starts today in Algiers and lasts the given number of days', () => {
+    // 23:30 UTC on Dec 31 is already Jan 1 in Algiers.
+    assert.deepEqual(promoWindow(new Date('2026-12-31T23:30:00Z'), 7), {
+      start: '2027-01-01',
+      end: '2027-01-07',
+    });
+    assert.deepEqual(promoWindow(new Date('2026-12-23T10:00:00Z'), 1), {
+      start: '2026-12-23',
+      end: '2026-12-23',
+    });
+  });
+
+  it('a 30-day window is a valid promotion', () => {
+    const w = promoWindow(new Date('2026-12-23T10:00:00Z'), 30);
+    assert.notEqual(parsePromotion(true, '3400', w.start, w.end, 400_000), 'invalid');
+  });
 });

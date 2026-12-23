@@ -30,6 +30,19 @@ export function parsePromotion(
 export const algiersDay = (iso: string) =>
   new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
 
+/** The seller's own price minus a whole percent, rounded to the dinar (promotion shortcuts). */
+export const percentPrice = (regularMinor: number | null, percent: number) =>
+  regularMinor === null ? null : Math.round((regularMinor * (100 - percent)) / 100 / 100) * 100;
+
+/** First and last day (yyyy-mm-dd, Algiers) of a promotion starting today and lasting `days`. */
+export function promoWindow(now: Date, days: number) {
+  const start = algiersDay(now.toISOString());
+  const end = new Date(Date.parse(`${start}T00:00:00Z`) + (days - 1) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return { start, end };
+}
+
 /** Whole-percent discount shown next to the real regular price. */
 export const discountPercent = (priceMinor: number, regularMinor: number) =>
   Math.round((1 - priceMinor / regularMinor) * 100);
