@@ -17,6 +17,7 @@ import { CartApiError, customerToken, getCart } from '@/lib/cart-api';
 import { cartCopy } from '@/lib/cart-copy';
 import { formatMoney } from '@/lib/catalog-view';
 import { packLabel } from '@/lib/packs';
+import { cartSavings } from '@/lib/promotions';
 import {
   localizedHref,
   type SearchParams,
@@ -87,6 +88,8 @@ export default async function CartPage({
         .then((cart) => ({ cart, error: undefined }))
         .catch((error: unknown) => ({ cart: undefined, error }));
   const sponsored = result.cart ? await getSponsoredProducts('CART') : [];
+  // What the running promotions save on this cart (owner, 2026-12-23).
+  const saved = result.cart ? cartSavings(result.cart.items) : 0;
   return (
     <SiteChrome locale={locale} pathname="/cart" searchParams={params}>
       <section className="page-container cart-page">
@@ -288,8 +291,31 @@ export default async function CartPage({
                               ?.freeShipping;
                             if (!free) return null;
                             const missing = free.minSubtotalMinor - group.subtotalMinor;
+                            // How far along, for the bar (owner, 2026-12-23).
+                            const done =
+                              free.minSubtotalMinor > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round((group.subtotalMinor / free.minSubtotalMinor) * 100),
+                                  )
+                                : 100;
                             return (
                               <p className="seller-cart-free">
+                                <span
+                                  className="seller-cart-free__bar"
+                                  role="progressbar"
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  aria-valuenow={done}
+                                  aria-label={lang(
+                                    locale,
+                                    'Livraison gratuite',
+                                    'التوصيل المجاني',
+                                    'Free shipping',
+                                  )}
+                                >
+                                  <span style={{ width: `${done}%` }} />
+                                </span>
                                 {missing <= 0
                                   ? lang(
                                       locale,
@@ -325,6 +351,13 @@ export default async function CartPage({
                   <strong>
                     <bdi>{formatMoney(result.cart.availableSubtotalMinor, locale)}</bdi>
                   </strong>
+                  {saved > 0 && (
+                    <p className="cart-saving">
+                      {lang(locale, 'Vous économisez', 'أنت توفّر', 'You save')}{' '}
+                      <bdi>{formatMoney(saved, locale)}</bdi>{' '}
+                      {lang(locale, 'grâce aux promotions', 'بفضل العروض', 'with promotions')}
+                    </p>
+                  )}
                   <p>{t.shipping}</p>
                   <p className="cart-notice">
                     {checkout ? orderText(locale, liveCheckoutEnabled()).notice : t.boundary}

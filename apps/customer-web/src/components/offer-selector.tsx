@@ -361,6 +361,7 @@ export function OfferSelector({
             imageUrl,
             priceMinor: itemPrice,
             sellerName: selected.seller.name,
+            regularPriceMinor: packSize === 1 ? (selected.regularPriceMinor ?? null) : null,
           }}
         />
         <Link

@@ -5929,3 +5929,142 @@ a.auth-hint {
     padding: 12px 14px 16px;
   }
 }
+
+/* « Promotions » page (owner, 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v). */
+.promo-page__head h1 {
+  margin: 0;
+}
+.promo-page__head p {
+  margin: 4px 0 0;
+  color: #4a5270;
+}
+.promo-page__body {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin-top: 16px;
+}
+.promo-page__filters {
+  flex: 0 0 240px;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 16px;
+}
+.promo-page__filters h2 {
+  font-size: 14px;
+  margin: 14px 0 8px;
+}
+.promo-page__filters h2:first-child {
+  margin-top: 0;
+}
+.promo-page__filters > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.promo-page__hint {
+  font-size: 13px;
+  color: #8a1a33;
+}
+.promo-page__results {
+  flex: 1;
+  min-width: 0;
+}
+.promo-page__sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.promo-page__sort > span {
+  flex: none;
+  white-space: nowrap;
+  font-size: 14px;
+  color: #4a5270;
+}
+.promo-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #c9cfe0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #141a2e;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.promo-chip[aria-current='true'] {
+  background: #141a2e;
+  border-color: #141a2e;
+  color: #ffffff;
+}
+@media (max-width: 760px) {
+  .promo-page__body {
+    flex-direction: column;
+  }
+  .promo-page__filters {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+  }
+  .promo-page__filters h2 {
+    margin: 8px 0 4px;
+    font-size: 13px;
+  }
+  /* One sideways-scrolling line per group, so the products stay near the top. */
+  .promo-page__filters > div,
+  .promo-page__sort {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .promo-chip {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+/* Phone buy bar: the saving under the price while a real promotion runs (owner, 2026-12-23). */
+.phone-buy-bar__price {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.phone-buy-bar .phone-buy-bar__deal {
+  color: #b00d33;
+}
+.phone-buy-bar__price small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1a6b3a;
+  white-space: nowrap;
+}
+.added-panel__saving {
+  color: #1a6b3a;
+  font-weight: 600;
+}
+/* Cart: free-shipping progress and promotion savings (owner, 2026-12-23). */
+.seller-cart-free__bar {
+  display: block;
+  height: 8px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: #d4def7;
+  overflow: hidden;
+}
+.seller-cart-free__bar > span {
+  display: block;
+  height: 100%;
+  background: #1f4fd1;
+}
+.cart-saving {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #e7f6ec;
+  color: #1a6b3a;
+  font-weight: 700;
+}

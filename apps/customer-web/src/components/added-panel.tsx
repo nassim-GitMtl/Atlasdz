@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import type { CartSummary } from '@/app/cart/actions';
 import { formatMoney } from '@/lib/catalog-view';
 import { savedCommune } from '@/lib/commune-cookie';
-import { localizedHref, type Locale } from '@/lib/i18n';
+import { lang, localizedHref, type Locale } from '@/lib/i18n';
 
 const copy = {
   fr: {
@@ -94,6 +94,7 @@ export function AddedPanel({
     readonly imageUrl: string | null;
     readonly priceMinor: number;
     readonly sellerName: string;
+    readonly regularPriceMinor?: number | null;
   };
   readonly cart: CartSummary;
   readonly onClose: () => void;
@@ -175,6 +176,13 @@ export function AddedPanel({
             <span>
               {t.quantity} : {cart.quantity} · <bdi>{formatMoney(item.priceMinor, locale)}</bdi>
             </span>
+            {item.regularPriceMinor && item.regularPriceMinor > item.priceMinor ? (
+              <span className="added-panel__saving">
+                {lang(locale, 'Promotion : vous économisez', 'عرض: توفّر', 'On sale: you save')}{' '}
+                <bdi>{formatMoney(item.regularPriceMinor - item.priceMinor, locale)}</bdi>
+                {lang(locale, ' par article', ' لكل قطعة', ' per item')}
+              </span>
+            ) : null}
           </div>
         </div>
         <dl className="added-panel__sums">

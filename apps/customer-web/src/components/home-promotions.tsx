@@ -70,7 +70,7 @@ export function HomePromotions({
             )}
           </span>
         )}
-        <Link href={localizedHref('/search', locale, { promo: '1' })}>
+        <Link href={localizedHref('/promotions', locale)}>
           {lang(locale, 'Tout voir', 'عرض الكل', 'See all')}
         </Link>
       </div>

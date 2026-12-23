@@ -59,6 +59,8 @@ export function AddCartForm({
     readonly imageUrl: string | null;
     readonly priceMinor: number;
     readonly sellerName: string;
+    /** The shop's usual price while a promotion runs (owner, 2026-12-23); else null. */
+    readonly regularPriceMinor?: number | null;
   };
 }) {
   const [state, action, pending] = useActionState(addCartAction, {});
@@ -119,6 +121,7 @@ export function AddCartForm({
       {phoneBar && item ? (
         <PhoneBuyBar
           price={formatMoney(item.priceMinor, locale)}
+          saving={savingLine(item, locale)}
           locale={locale}
           disabled={disabled || pending}
           added={Boolean(state.added)}
@@ -135,13 +138,26 @@ export function AddCartForm({
  * The bar fixed at the bottom of the product page on phones (canvas 2b): price, « Ajouter au
  * panier » and « Acheter ». It shares the selected offer, pack and quantity with its form.
  */
+/** « −25 % · −1 000 DA » under the price while a real promotion runs; else null. */
+function savingLine(
+  item: { readonly priceMinor: number; readonly regularPriceMinor?: number | null },
+  locale: Locale,
+) {
+  const regular = item.regularPriceMinor;
+  if (!regular || regular <= item.priceMinor) return null;
+  const cut = Math.round((1 - item.priceMinor / regular) * 100);
+  return `−${cut} % · −${formatMoney(regular - item.priceMinor, locale)}`;
+}
+
 function PhoneBuyBar({
   price,
+  saving,
   locale,
   disabled,
   added,
 }: {
   readonly price: string;
+  readonly saving: string | null;
   readonly locale: Locale;
   readonly disabled: boolean;
   readonly added: boolean;
@@ -150,9 +166,16 @@ function PhoneBuyBar({
   const t = cartCopy[locale];
   return (
     <div className="phone-buy-bar">
-      <strong>
-        <bdi>{price}</bdi>
-      </strong>
+      <span className="phone-buy-bar__price">
+        <strong className={saving ? 'phone-buy-bar__deal' : undefined}>
+          <bdi>{price}</bdi>
+        </strong>
+        {saving && (
+          <small>
+            <bdi>{saving}</bdi>
+          </small>
+        )}
+      </span>
       <button className="phone-buy-bar__cta" type="submit" disabled={disabled}>
         {added ? say('Ajouté ✓', 'أُضيف ✓', 'Added ✓') : t.add}
       </button>

@@ -132,19 +132,26 @@ export default async function ProductPage({
     throw error;
   }
   // Reviews are optional on the page: an outage there must not hide the product.
-  const [reviews, related, questions, viewerToken, sponsored, shopRating] = await Promise.all([
-    getReviews('products', slug).catch(() => null),
-    // Real products from the same category; nothing is shown when there are none.
-    getProductPage({ category: product.category.slug, limit: 5 })
-      .then((page) => page.items.filter((item) => item.slug !== slug).slice(0, 4))
-      .catch(() => []),
-    // Questions are optional too: an outage hides the section.
-    getQuestions(slug).catch(() => null),
-    customerToken(),
-    getSponsoredProducts('PRODUCT', { category: product.category.slug, except: slug }),
-    // The shop's rating by its clients, by its name (owner, 2026-12-18).
-    product.offers[0] ? getShopRating(product.offers[0].seller.slug) : null,
-  ]);
+  const [reviews, related, questions, viewerToken, sponsored, shopRating, shopDeals] =
+    await Promise.all([
+      getReviews('products', slug).catch(() => null),
+      // Real products from the same category; nothing is shown when there are none.
+      getProductPage({ category: product.category.slug, limit: 5 })
+        .then((page) => page.items.filter((item) => item.slug !== slug).slice(0, 4))
+        .catch(() => []),
+      // Questions are optional too: an outage hides the section.
+      getQuestions(slug).catch(() => null),
+      customerToken(),
+      getSponsoredProducts('PRODUCT', { category: product.category.slug, except: slug }),
+      // The shop's rating by its clients, by its name (owner, 2026-12-18).
+      product.offers[0] ? getShopRating(product.offers[0].seller.slug) : null,
+      // « Autres promos de cette boutique » (owner, 2026-12-23): its other running promotions.
+      product.offers[0]
+        ? getProductPage({ seller: product.offers[0].seller.slug, promo: true, limit: 5 })
+            .then((page) => page.items.filter((item) => item.slug !== slug).slice(0, 4))
+            .catch(() => [])
+        : [],
+    ]);
   // Signed-in clients add the product to one of their lists (owner, 2026-12-18).
   const lists = viewerToken ? await listWishlists(viewerToken).catch(() => null) : null;
   // Sold out at every seller: offer the back-in-stock alert instead of a dead end.
@@ -406,6 +413,19 @@ export default async function ProductPage({
             'Similar products · sponsored',
           )}
         />
+        {shopDeals.length > 0 && (
+          <section className="related-products" aria-labelledby="shop-deals-title">
+            <h2 id="shop-deals-title">
+              {lang(
+                locale,
+                'Autres promos de cette boutique',
+                'عروض أخرى من هذا المتجر',
+                'More deals from this shop',
+              )}
+            </h2>
+            <ProductGrid products={shopDeals} locale={locale} showEnds />
+          </section>
+        )}
         {related.length > 0 && (
           <section className="related-products" aria-labelledby="related-title">
             <h2 id="related-title">{facts.related}</h2>

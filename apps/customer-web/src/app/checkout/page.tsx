@@ -9,6 +9,7 @@ import { getCoverage, getDestinations } from '@/lib/catalog-api';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
 import { guestCart, readGuestCart } from '@/lib/guest-cart';
+import { cartSavings } from '@/lib/promotions';
 import {
   lang,
   localizedHref,
@@ -161,6 +162,7 @@ export default async function CheckoutPage({
                 imageUrl: line.product?.imageUrl ?? null,
               })),
               subtotalMinor: lines.reduce((sum, line) => sum + (line.lineSubtotalMinor ?? 0), 0),
+              savedMinor: cartSavings(lines),
             }}
           />
         ) : (

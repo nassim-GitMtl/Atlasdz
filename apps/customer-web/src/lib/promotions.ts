@@ -107,3 +107,70 @@ export function splitPromotions<P extends PromoProduct>(
       }
   return { ending, reduced, shops };
 }
+
+export type PromoSort = 'ending' | 'percent' | 'saving' | 'price';
+
+/**
+ * The « Promotions » page (owner, 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v): running
+ * promotions only, at least minPercent off, optionally ending within endsWithinHours.
+ */
+export function listPromotions<P extends PromoProduct>(
+  products: readonly P[],
+  options: {
+    readonly sort: PromoSort;
+    readonly minPercent?: number;
+    readonly endsWithinHours?: number;
+  },
+  now: number = Date.now(),
+): P[] {
+  const seen = new Set<string>();
+  const rows = products
+    .filter((p) => !seen.has(p.slug) && seen.add(p.slug))
+    .map((product) => ({ product, offer: promoOffer(product.offers, now) }))
+    .filter((row): row is { product: P; offer: P['offers'][number] } => row.offer !== null)
+    .map((row) => ({
+      ...row,
+      cut: promoPercent(row.offer) ?? 0,
+      saving: (row.offer.regularPriceMinor ?? row.offer.priceMinor) - row.offer.priceMinor,
+      end: row.offer.promotionEndsAt ? Date.parse(row.offer.promotionEndsAt) : Infinity,
+    }))
+    .filter((row) => row.cut >= (options.minPercent ?? 0))
+    .filter(
+      (row) =>
+        options.endsWithinHours === undefined ||
+        row.end <= now + options.endsWithinHours * 3_600_000,
+    );
+  const by: Record<PromoSort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
+    ending: (a, b) => a.end - b.end,
+    percent: (a, b) => b.cut - a.cut || a.end - b.end,
+    saving: (a, b) => b.saving - a.saving || a.end - b.end,
+    price: (a, b) => a.offer.priceMinor - b.offer.priceMinor,
+  };
+  return rows.sort(by[options.sort]).map((row) => row.product);
+}
+
+/**
+ * What the running promotions save on a cart (owner, 2026-12-23): the shop's usual price minus
+ * the promotion price, per piece bought, on available single-piece lines only.
+ */
+export function cartSavings(
+  lines: readonly {
+    readonly quantity: number;
+    readonly packSize: number;
+    readonly itemPriceMinor: number | null;
+    readonly state: string;
+    readonly offer: {
+      readonly priceMinor: number;
+      readonly regularPriceMinor?: number | null | undefined;
+    } | null;
+  }[],
+): number {
+  let total = 0;
+  for (const line of lines) {
+    const regular = line.offer?.regularPriceMinor;
+    if (line.state !== 'AVAILABLE' || line.packSize !== 1 || !regular) continue;
+    if (line.itemPriceMinor === null || regular <= line.itemPriceMinor) continue;
+    total += (regular - line.itemPriceMinor) * line.quantity;
+  }
+  return total;
+}

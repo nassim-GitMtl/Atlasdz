@@ -116,6 +116,8 @@ export function OrderForm({
       readonly imageUrl: string | null;
     }[];
     readonly subtotalMinor: number;
+    /** What the running promotions save on these items (owner, 2026-12-23). */
+    readonly savedMinor?: number;
   } | null;
   /** The commune the shopper chose earlier on the site (cookie), when there is no last order. */
   readonly place?: { readonly destinationId: string; readonly wilayaId: string } | null;
@@ -672,6 +674,13 @@ export function OrderForm({
               </bdi>
             </dd>
           </dl>
+          {(summary.savedMinor ?? 0) > 0 && (
+            <p className="cart-saving">
+              {lang(locale, 'Vous économisez', 'أنت توفّر', 'You save')}{' '}
+              <bdi>{formatMoney(summary.savedMinor ?? 0, locale)}</bdi>{' '}
+              {lang(locale, 'grâce aux promotions', 'بفضل العروض', 'with promotions')}
+            </p>
+          )}
           {preorder && (
             <div className="preorder-note">
               <p>

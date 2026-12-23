@@ -115,7 +115,7 @@ export async function CategoryBar({
         {/* Every running promotion, first (owner, 2026-12-23, canvas QMz1gBAU1oMFZ5rHyQ6cPY). */}
         <Link
           className="category-chip category-chip--promo"
-          href={localizedHref('/search', locale, { promo: '1' })}
+          href={localizedHref('/promotions', locale)}
         >
           <span className="category-chip__flag">{lang(locale, 'PROMOS', 'عروض', 'DEALS')}</span>
           {lang(locale, 'Toutes les promotions', 'كل العروض', 'All deals')}
