@@ -4,7 +4,15 @@ import { formatRating } from '@/lib/reviews';
 import { Ionicons } from '@expo/vector-icons';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  Linking,
+  Pressable,
+  RefreshControl,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useState } from 'react';
 import { Text } from '@/components/text';
 
@@ -22,6 +30,7 @@ import { useI18n } from '@/lib/i18n';
 import { colors, gap } from '@/lib/theme';
 import type { CatalogProductList, CatalogSeller, ReviewPage } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { shopSocials } from '@/lib/socials';
 
 /** A seller's shop: presentation and the products they offer. */
 export default function StoreScreen() {
@@ -165,6 +174,7 @@ export default function StoreScreen() {
               {reviews.data ? <RatingLine summary={reviews.data.summary} /> : null}
               <Text style={text.muted}>{t.store.about}</Text>
               <Text style={text.body}>{localized(seller.data.description, locale)}</Text>
+              <ShopSocials socials={seller.data.socials} />
               {seller.data.holidayUntil ? (
                 <Notice tone="info">
                   {fill(t.store.holiday, { date: formatDate(seller.data.holidayUntil, locale) })}
@@ -237,7 +247,56 @@ function FollowShop({ slug }: { readonly slug: string }) {
   );
 }
 
+const SOCIAL_ICONS = {
+  instagram: 'logo-instagram',
+  facebook: 'logo-facebook',
+  tiktok: 'logo-tiktok',
+} as const;
+
+/** « Retrouvez la boutique »: only the networks the shop filled in, as on the site. */
+function ShopSocials({ socials }: { readonly socials: CatalogSeller['socials'] }) {
+  const { locale } = useI18n();
+  const list = shopSocials(socials);
+  if (list.length === 0) return null;
+  return (
+    <View style={styles.socials}>
+      <Text style={text.muted}>
+        {say(locale, ['Retrouvez la boutique', 'تابع المتجر على', 'Find the shop on'])}
+      </Text>
+      <View style={styles.socialRow}>
+        {list.map((social) => (
+          <Pressable
+            key={social.network}
+            accessibilityRole="link"
+            accessibilityLabel={social.name}
+            style={({ pressed }) => [styles.social, pressed && styles.socialPressed]}
+            onPress={() => void Linking.openURL(social.url)}
+          >
+            <Ionicons name={SOCIAL_ICONS[social.network]} size={18} color={colors.navy} />
+            <Text style={styles.socialText}>{social.name}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  socials: { gap: 8 },
+  socialRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  social: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  socialPressed: { backgroundColor: colors.soft },
+  socialText: { color: colors.navy, fontWeight: '700' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 56, height: 56, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
   name: { flex: 1 },
