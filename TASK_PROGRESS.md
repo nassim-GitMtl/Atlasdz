@@ -13,6 +13,17 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
 - [ ] Mockups: delivery setup redesign + the audit's top fixes; wait for the owner's yes
 - [ ] Build what is approved, phase by phase; end-to-end runs on staging (synthetic data)
 
+## Import requests: questionnaire + follow-up (owner, 2026-12-23)
+
+Owner: "better solution to attract people and keep them, like a questionnaire". Owner said ok to
+plan B (my pick) in two deliveries; mockup canvas MyLWzqzJw6Xp7tYZ67z2hH waits for approval.
+Today: card only under « Importé »; plain message to the import shop; logged-out loses answers.
+- [ ] L1 (site + app, no API change): 5-step questionnaire (search text prefilled), card on empty
+  search + bottom of search + home tile, answers kept through login, structured message as today
+- [ ] L2 (API table + migration, Seller Center, site, app): photos (≤3, as team tickets), offer
+  (price, delivery, deposit, delay, valid until), accept/refuse, « Mes demandes », a notification
+  per step, « Refaire une demande »; deposit paid offline, marked received by the shop
+
 ## Promotions everywhere (approved 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v)
 
 Rules approved: min 5 % cut; struck price = old price if the shop raised it in the last 30 days;
