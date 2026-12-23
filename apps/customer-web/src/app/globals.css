@@ -1638,6 +1638,108 @@ select {
   outline-offset: 2px;
 }
 
+/* Colour swatches and size row (owner, 2026-12-23, mockup fe55a94c). */
+.variant-axes {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.variant-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.variant-swatch {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 52px;
+  max-width: 84px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+.variant-swatch input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.variant-swatch__dot {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 4px transparent;
+  overflow: hidden;
+}
+.variant-swatch__dot--none {
+  background: repeating-linear-gradient(45deg, #f1f3f7 0 6px, #dfe3ea 6px 12px);
+}
+.variant-swatch.is-selected {
+  color: var(--ink);
+  font-weight: 700;
+}
+.variant-swatch.is-selected .variant-swatch__dot {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px var(--blue);
+}
+.variant-swatch.is-out .variant-swatch__dot {
+  opacity: 0.45;
+}
+.variant-swatch.is-out .variant-swatch__dot::after,
+.variant-option.is-out::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    #9aa3b2 50%,
+    transparent calc(50% + 1px)
+  );
+}
+.variant-swatch:has(input:focus-visible) .variant-swatch__dot {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+.variant-picker--size .variant-option,
+.variant-picker--style .variant-option {
+  min-width: 56px;
+  min-height: 48px;
+  border-color: #8792a6;
+  overflow: hidden;
+}
+.variant-picker--size .variant-option.is-selected,
+.variant-picker--style .variant-option.is-selected {
+  border-color: var(--blue);
+  color: #1e40c8;
+}
+.variant-option.is-out {
+  background: #f7f8fb;
+  border-color: var(--line);
+}
+.variant-option.is-out span:first-of-type {
+  text-decoration: none;
+}
+.variant-option.is-missing {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.variant-option.is-missing input {
+  cursor: not-allowed;
+}
+
 /* Report and block (App Store guideline 1.2) */
 .review-head .content-menu,
 .review-head > .content-menu__button {

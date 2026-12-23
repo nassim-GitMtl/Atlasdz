@@ -16,6 +16,7 @@ import { copy, lang, localizedHref, type Locale } from '@/lib/i18n';
 import { AddCartForm } from './cart-forms';
 import { preorderCopy, preorderText } from '@/lib/preorder';
 import { stockLabel } from '@/lib/stock';
+import { pickVariant, splitVariants, swatchColor, valueState } from '@/lib/variant-axes';
 import {
   offerAvailable,
   packChoices,
@@ -79,7 +80,67 @@ export function OfferSelector({
   const inStock = (id: string) =>
     all.some((offer) => offer.variantId === id && offerAvailable(offer));
 
-  const picker = hasOptions ? (
+  const chooseVariant = (id: string) => {
+    setVariantId(id);
+    const best = all.find((offer) => offer.variantId === id && offerAvailable(offer));
+    setSelectedId(best?.id ?? '');
+  };
+  // Colour and size rows (owner, 2026-12-23); odd labels keep the plain list.
+  const split = hasOptions ? splitVariants(variantKind, variants) : null;
+  const chosen = split ? split.valuesOf(variantId) : [];
+  const soldOut = lang(locale, ' (épuisé)', ' (نفد)', ' (sold out)');
+
+  const picker = split ? (
+    <div className="variant-axes">
+      {split.axes.map((axis, index) => (
+        <fieldset key={axis.kind} className={`variant-picker variant-picker--${axis.kind}`}>
+          <legend>
+            {VARIANT_KIND_LABELS[axis.kind][locale]}
+            {chosen[index] ? (
+              <strong>
+                {lang(locale, ' : ', ': ', ': ')}
+                {chosen[index]}
+              </strong>
+            ) : null}
+          </legend>
+          <div className={axis.kind === 'color' ? 'variant-swatches' : 'variant-options'}>
+            {axis.values.map((value) => {
+              const state = valueState(split, variantId, index, value, inStock);
+              const target = pickVariant(split, variantId, index, value, inStock);
+              const selected = chosen[index] === value;
+              const swatch = axis.kind === 'color' ? swatchColor(value) : null;
+              return (
+                <label
+                  key={value}
+                  className={`${axis.kind === 'color' ? 'variant-swatch' : 'variant-option'}${
+                    selected ? ' is-selected' : ''
+                  }${state === 'ok' ? '' : ' is-out'}${state === 'missing' ? ' is-missing' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name={`variant-${axis.kind}`}
+                    value={value}
+                    checked={selected}
+                    disabled={target === undefined}
+                    onChange={() => target && chooseVariant(target)}
+                  />
+                  {axis.kind === 'color' ? (
+                    <span
+                      className={`variant-swatch__dot${swatch ? '' : ' variant-swatch__dot--none'}`}
+                      style={swatch ? { background: swatch } : undefined}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="variant-value">{value}</span>
+                  {state === 'ok' ? null : <span className="sr-only">{soldOut}</span>}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+    </div>
+  ) : hasOptions ? (
     <fieldset className="variant-picker">
       <legend>
         {VARIANT_KIND_LABELS[variantKind][locale]}
@@ -103,18 +164,10 @@ export function OfferSelector({
               name="variant"
               value={variant.id}
               checked={variant.id === variantId}
-              onChange={() => {
-                setVariantId(variant.id);
-                const best = all.find(
-                  (offer) => offer.variantId === variant.id && offerAvailable(offer),
-                );
-                setSelectedId(best?.id ?? '');
-              }}
+              onChange={() => chooseVariant(variant.id)}
             />
             <span>{variant.label}</span>
-            {inStock(variant.id) ? null : (
-              <span className="sr-only">{lang(locale, ' (épuisé)', ' (نفد)', ' (sold out)')}</span>
-            )}
+            {inStock(variant.id) ? null : <span className="sr-only">{soldOut}</span>}
           </label>
         ))}
       </div>
