@@ -133,7 +133,7 @@ export default function MessagesScreen() {
           {items.map((thread, index) => {
             const mineLast = thread.last.attribution === (seller ? 'SELLER' : 'CUSTOMER');
             const title = seller
-              ? `${names.get(thread.case.id) ? `${names.get(thread.case.id)} · ` : ''}${say(locale, ['Commande', 'طلب', 'Order'])} #${thread.case.sellerOrderId.slice(0, 8).toUpperCase()}`
+              ? `${names.get(thread.case.id) ? `${names.get(thread.case.id)} · ` : ''}${say(locale, ['Commande', 'طلب', 'Order'])} \u2066#${thread.case.sellerOrderId.slice(0, 8).toUpperCase()}\u2069`
               : thread.case.sellerName;
             return (
               <Pressable

@@ -401,6 +401,7 @@ await bp.addLocatorHandler(
   (later) => later.click(),
 );
 let orderUrl;
+let sellerOrderId;
 await step('the store page opens from the product (legal information when asked)', bp, async () => {
   await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
   await bp.getByRole('link', { name: product.fr }).first().click();
@@ -516,6 +517,8 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
     .getByRole('link')
     .first()
     .click();
+  await sp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 15000 });
+  sellerOrderId = sp.url().match(/orders\/([0-9a-f-]{36})/)[1];
   // The size, the courier note and the discount are on the order; the call is logged privately.
   await sp.getByText('Sonner deux fois, 3e étage').waitFor({ timeout: 15000 });
   await sp.getByText(`${product.fr} — ${size}`).first().waitFor();
@@ -613,6 +616,45 @@ await step('seller replies to the support request', sp, async () => {
   await sp.fill('#support-body', 'Aspirez sans brosse rotative et lavez à froid.');
   await sp.locator('form:has(#support-body) button:not([type=button])').click();
   await sp.getByText('Aspirez sans brosse').first().waitFor({ timeout: 15000 });
+});
+await step('a customer message waits until the shop answers or closes it', sp, async () => {
+  const chat = `${SHOP}/messages/${sellerOrderId}?lang=fr`;
+  const thread = `${SELLER}/messages/${sellerOrderId}?lang=fr`;
+  const write = async (page, address, text) => {
+    await page.goto(address, { waitUntil: 'networkidle' });
+    await page.locator('.chat__composer textarea').fill(text);
+    await page.locator('.chat__composer button').click();
+    await page.locator('.chat__bubble', { hasText: text }).waitFor({ timeout: 15000 });
+  };
+  const label = async () => {
+    await sp.goto(`${SELLER}/messages?lang=fr`, { waitUntil: 'networkidle' });
+    return sp
+      .locator('.thread-list li', { hasText: sellerOrderId.slice(0, 8).toUpperCase() })
+      .locator('.badge')
+      .innerText();
+  };
+  const expectLabel = async (wanted) => {
+    const seen = await label();
+    if (seen !== wanted) throw new Error(`conversation is « ${seen} », expected « ${wanted} »`);
+  };
+  await write(bp, chat, `Bonjour, livraison demain ? ${tag}`);
+  await expectLabel('À répondre');
+  // The bell names it and opens it; reading it is not answering it.
+  await sp.locator('.notification-bell').click();
+  await sp.locator('.bell-panel .note-row--message', { hasText: 'livraison demain' }).click();
+  await sp.waitForURL(/\/messages\//, { timeout: 15000 });
+  await expectLabel('À répondre');
+  await sp.goto(thread, { waitUntil: 'networkidle' });
+  await sp.getByRole('button', { name: /Fermer — c’est réglé/ }).click();
+  await sp.locator('.chat__close').waitFor({ state: 'detached', timeout: 15000 });
+  await expectLabel('Réglé');
+  if (await sp.locator('.bell-panel .note-row--message', { hasText: 'livraison demain' }).count())
+    throw new Error('still in the bell after closing');
+  // The customer writes again: it comes back by itself; an answer settles it.
+  await write(bp, chat, `Et le matin ? ${tag}`);
+  await expectLabel('À répondre');
+  await write(sp, thread, `Oui, avant midi. ${tag}`);
+  await expectLabel('Répondu');
 });
 await step(
   'sold out: buyer asks for a back-in-stock alert; the restock email arrives',

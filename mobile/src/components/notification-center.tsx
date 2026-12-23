@@ -283,7 +283,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
                       `Message from ${item.name ?? 'a customer'}`,
                     ])}
                     {item.sellerOrderId
-                      ? ` · #${item.sellerOrderId.slice(0, 8).toUpperCase()}`
+                      ? ` · \u2066#${item.sellerOrderId.slice(0, 8).toUpperCase()}\u2069`
                       : ''}
                   </Text>
                   <Text style={styles.line} numberOfLines={1}>
