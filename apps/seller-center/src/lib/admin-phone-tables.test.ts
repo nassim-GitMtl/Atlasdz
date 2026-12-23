@@ -9,6 +9,7 @@ test('admin lists name every value for the phone cards', () => {
     ['staff', 3],
     ['categories', 5],
     ['orders', 5],
+    ['customers', 2],
   ] as const) {
     const source = readFileSync(new URL(`../app/admin/${page}/page.tsx`, import.meta.url), 'utf8');
     assert.match(source, /className="data-table data-table--stack"/, page);

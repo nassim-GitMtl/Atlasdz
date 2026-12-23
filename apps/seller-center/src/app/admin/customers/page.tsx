@@ -65,7 +65,7 @@ export default async function AdminCustomers({
           </div>
         ) : (
           <div className="table-scroll" aria-live="polite">
-            <table className="data-table">
+            <table className="data-table data-table--stack">
               <thead>
                 <tr>
                   <th scope="col">{t.email}</th>
@@ -85,16 +85,18 @@ export default async function AdminCustomers({
                       <strong>{customer.email}</strong>
                       <small className="row-ref">{orderDate(customer.createdAt, locale)}</small>
                     </td>
-                    <td>
+                    <td data-label={t.status}>
                       <StatusBadge code={customer.status} locale={locale} />
                     </td>
-                    <td className="num">
-                      {customer.orders}
-                      {customer.openOrders > 0 && (
-                        <small className="row-ref">
-                          {customer.openOrders} {t.openOrders}
-                        </small>
-                      )}
+                    <td className="num" data-label={t.orders}>
+                      <span>
+                        {customer.orders}
+                        {customer.openOrders > 0 && (
+                          <small className="row-ref">
+                            {customer.openOrders} {t.openOrders}
+                          </small>
+                        )}
+                      </span>
                     </td>
                     <td className="end">
                       <AccountActionForm

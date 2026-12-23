@@ -1867,4 +1867,29 @@ a.chip {
   .workspace .data-table--stack td.end:not([data-label]) > * {
     margin-top: 6px;
   }
+  /* The order's reference is the only way in: a full-size tap target. */
+  .workspace .data-table--stack td a.mono {
+    padding: 10px 0 10px 24px;
+    font-size: 15px;
+  }
+  /* The other lists keep their columns and scroll inside their card instead of squeezing. */
+  .workspace--staff .table-scroll > .data-table:not(.data-table--stack) td {
+    min-width: 110px;
+  }
+  /* The page name stops before the bell. */
+  .topbar .crumbs {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .topbar .crumbs li:first-child,
+  .topbar .crumbs li + li::before {
+    display: none;
+  }
+  .topbar .crumbs [aria-current] {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
