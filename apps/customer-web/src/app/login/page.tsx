@@ -39,14 +39,15 @@ export default async function Login({
             <p>{t.signInBody}</p>
             <AuthForm mode="login" locale={locale} next={next} />
           </div>
-          <div className="cart-empty">
+          <div className="cart-empty" id="register">
             <h2>{t.register}</h2>
             <p>{t.registerBody}</p>
             <AuthForm mode="register" locale={locale} next={next} />
           </div>
         </div>
-        {/* « Contactez-nous » needs a real account (owner, 2026-12-22): no guest order here. */}
-        {!next.startsWith('/contact') && (
+        {/* « Contactez-nous » and import requests need a real account (owner, 2026-12-22): the
+            answer comes back in Messages, so no guest order here. */}
+        {!next.startsWith('/contact') && !next.startsWith('/import-request') && (
           <div className="cart-empty auth-guest">
             <h2>{t.guestTitle}</h2>
             <p>{t.guestBody}</p>

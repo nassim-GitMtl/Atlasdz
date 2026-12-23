@@ -15,6 +15,7 @@ import { RecentStrip } from '@/components/recent-strip';
 import { jsonForScript, websiteJsonLd } from '@/lib/structured-data';
 import { SiteChrome } from '@/components/site-chrome';
 import { EmptyState } from '@/components/states';
+import { ImportRequestCard } from '@/components/import-request-card';
 import { categoryImage } from '@/lib/catalog-view';
 import {
   getCategories,
@@ -180,6 +181,8 @@ export default async function HomePage({
             ))}
           </section>
         )}
+        {/* « On peut l'importer pour vous » (owner, 2026-12-23). */}
+        <ImportRequestCard locale={locale} />
         {/* Paid placement, as sold to sellers (canvas 3aACCQeZwK9xED3GoxDK39). */}
         <FeaturedShops shops={shops} locale={locale} />
         <script

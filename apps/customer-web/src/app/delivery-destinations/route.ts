@@ -5,22 +5,23 @@ import { getCoverage, getDestinations } from '@/lib/catalog-api';
 /**
  * Communes and wilayas for the commune pickers, loaded only on demand: only communes where an
  * order can be placed (by one of `sellerIds`, or by any open shop), so wilayas without one
- * disappear from the lists.
+ * disappear from the lists. `all=1`: every commune, for an import request (nothing is ordered
+ * yet: the import shop answers with the delivery price), as in the app.
  */
 export async function GET(request: NextRequest) {
-  const sellerIds = (request.nextUrl.searchParams.get('sellerIds') ?? '')
-    .split(',')
-    .filter(Boolean);
+  const params = request.nextUrl.searchParams;
+  const all = params.get('all') === '1';
+  const sellerIds = (params.get('sellerIds') ?? '').split(',').filter(Boolean);
   if (sellerIds.length > 20 || !sellerIds.every((id) => UuidSchema.safeParse(id).success))
     return NextResponse.json({ error: 'invalid' }, { status: 400 });
   try {
     const [destinations, coverage] = await Promise.all([
       getDestinations(),
-      getCoverage(sellerIds.length > 0 ? sellerIds : undefined),
+      all ? null : getCoverage(sellerIds.length > 0 ? sellerIds : undefined),
     ]);
-    const served = new Set(coverage.flatMap((seller) => seller.destinationIds));
+    const served = coverage && new Set(coverage.flatMap((seller) => seller.destinationIds));
     const items = destinations
-      .filter((d) => d.kind !== 'WILAYA' && served.has(d.id))
+      .filter((d) => d.kind !== 'WILAYA' && (!served || served.has(d.id)))
       .map((d) => ({
         id: d.id,
         name: d.name,

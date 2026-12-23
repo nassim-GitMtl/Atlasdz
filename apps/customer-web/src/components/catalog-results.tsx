@@ -449,7 +449,6 @@ export function CatalogResults({
           ) : (
             <EmptyState locale={locale} />
           )}
-          {refine.imported && <ImportRequestCard locale={locale} />}
           {pages > 1 && (
             <nav className="pagination" aria-label={t.pageOf(results.page, pages)}>
               {results.page > 1 ? (
@@ -477,6 +476,8 @@ export function CatalogResults({
               )}
             </nav>
           )}
+          {/* Under every search, and right under an empty one (owner, 2026-12-23). */}
+          <ImportRequestCard locale={locale} query={query} />
         </section>
       </div>
     </>
