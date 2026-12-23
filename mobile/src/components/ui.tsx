@@ -69,9 +69,12 @@ export function Screen({
 export function ScreenHeader({
   title,
   subtitle,
+  children,
 }: {
   readonly title?: string;
   readonly subtitle?: string | null | undefined;
+  /** The screen's main action (e.g. « + Nouvelle commande »), under the text. */
+  readonly children?: ReactNode;
 }) {
   return (
     <View style={styles.header}>
@@ -85,6 +88,7 @@ export function ScreenHeader({
           {subtitle}
         </Text>
       ) : null}
+      {children ? <View style={styles.headerAction}>{children}</View> : null}
     </View>
   );
 }
@@ -441,6 +445,43 @@ export function Checkbox({
   );
 }
 
+/** Search field with a magnifier and a clear button (seller lists). */
+export function SearchBar({
+  label,
+  value,
+  onChangeText,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChangeText: (value: string) => void;
+}) {
+  return (
+    <View style={styles.search}>
+      <Ionicons name="search" size={20} color={colors.muted} />
+      <TextInput
+        accessibilityLabel={label}
+        placeholder={label}
+        placeholderTextColor={colors.muted}
+        style={styles.searchInput}
+        value={value}
+        onChangeText={onChangeText}
+        autoCorrect={false}
+        returnKeyType="search"
+      />
+      {value ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="×"
+          hitSlop={10}
+          onPress={() => onChangeText('')}
+        >
+          <Ionicons name="close-circle" size={20} color={colors.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 /** A label with an on/off switch (« Même prix partout », promotion…); the whole row toggles. */
 export function SwitchRow({
   value,
@@ -581,6 +622,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 24, fontWeight: '800', color: colors.card },
   headerSubtitle: { fontSize: 14, lineHeight: 20, color: '#c9d3ee' },
+  headerAction: { marginTop: 10 },
   headerSubtitleAlone: { fontSize: 15, lineHeight: 22, color: colors.card },
   section: { gap: 10 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.muted },
@@ -679,6 +721,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.soft,
   },
   badgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 50,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  searchInput: { flex: 1, minHeight: 48, fontSize: 16, color: colors.ink },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   switchLabel: { fontSize: 16, fontWeight: '700', color: colors.ink },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },

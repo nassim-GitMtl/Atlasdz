@@ -10,9 +10,10 @@ import {
   Button,
   Card,
   Empty,
-  Field,
   LoadState,
   Screen,
+  ScreenHeader,
+  SearchBar,
   Segmented,
   text,
 } from '@/components/ui';
@@ -84,20 +85,42 @@ export default function SellerCatalogScreen() {
     };
   };
 
+  const say = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  // Stock pill from the real quantity only: none left, or how many.
+  const stockBadge = (stock: number) =>
+    stock > 0 ? (
+      <Badge label={`${say('En stock', 'متوفر', 'In stock')} : ${stock}`} tone="good" />
+    ) : (
+      <Badge label={say('Rupture de stock', 'نفد المخزون', 'Out of stock')} tone="bad" />
+    );
   return (
     <Screen refreshing={current.loading && !!current.data} onRefresh={reload}>
-      <Field
-        label={
-          locale === 'ar'
-            ? 'ابحث عن منتج'
-            : locale === 'en'
-              ? 'Search a product'
-              : 'Rechercher un produit'
-        }
+      <ScreenHeader
+        subtitle={say(
+          'Vos produits et vos prix. Touchez une ligne pour la modifier.',
+          'منتجاتك وأسعارك. المس سطرًا لتعديله.',
+          'Your products and prices. Tap a line to change it.',
+        )}
+      >
+        {view === 'products' ? (
+          <Button
+            variant="strong"
+            label={t.catalog.newProduct}
+            onPress={() => router.push('/seller/product/new')}
+          />
+        ) : (
+          <Button
+            label={t.catalog.newOffer}
+            variant="strong"
+            onPress={() => setChoosing(!choosing)}
+          />
+        )}
+      </ScreenHeader>
+      <SearchBar
+        label={say('Rechercher un produit', 'ابحث عن منتج', 'Search a product')}
         value={query}
         onChangeText={setQuery}
-        autoCorrect={false}
-        returnKeyType="search"
       />
       <Segmented<CatalogView>
         options={[
@@ -114,13 +137,15 @@ export default function SellerCatalogScreen() {
       />
       {view === 'products' ? (
         <>
-          <Button
-            variant="strong"
-            label={t.catalog.newProduct}
-            onPress={() => router.push('/seller/product/new')}
-          />
           {submissions.data && submissions.data.items.length === 0 ? (
-            <Empty icon="cube-outline" text={t.catalog.productsEmpty} />
+            <Empty
+              icon="cube-outline"
+              text={t.catalog.productsEmpty}
+              action={{
+                label: t.catalog.newProduct,
+                onPress: () => router.push('/seller/product/new'),
+              }}
+            />
           ) : null}
           {submissions.data && submissions.data.items.length > 0 && productItems.length === 0 ? (
             <Empty icon="search-outline" text={t.seller.noMatch} />
@@ -149,35 +174,34 @@ export default function SellerCatalogScreen() {
                         {localized(submission.title, locale)}
                       </Text>
                       <Text style={text.muted}>{localized(submission.category.title, locale)}</Text>
-                      {summary ? (
-                        <Text style={text.body}>
-                          {summary.price} · {t.catalog.stock} : {summary.stock}
-                        </Text>
-                      ) : null}
-                      <Badge
-                        label={t.catalog[submission.status]}
-                        tone={
-                          submission.status === 'APPROVED'
-                            ? 'good'
-                            : submission.status === 'REJECTED'
-                              ? 'bad'
-                              : 'wait'
-                        }
-                      />
-                      {submission.status === 'APPROVED' &&
-                      submission.canRevise &&
-                      missingDetails(submission).length > 0 ? (
+                      {summary ? <Text style={styles.price}>{summary.price}</Text> : null}
+                      <View style={styles.pills}>
+                        {summary ? stockBadge(summary.stock) : null}
                         <Badge
-                          label={
-                            locale === 'ar'
-                              ? 'يحتاج إكمالًا'
-                              : locale === 'en'
-                                ? 'To complete'
-                                : 'À compléter'
+                          label={t.catalog[submission.status]}
+                          tone={
+                            submission.status === 'APPROVED'
+                              ? 'good'
+                              : submission.status === 'REJECTED'
+                                ? 'bad'
+                                : 'wait'
                           }
-                          tone="wait"
                         />
-                      ) : null}
+                        {submission.status === 'APPROVED' &&
+                        submission.canRevise &&
+                        missingDetails(submission).length > 0 ? (
+                          <Badge
+                            label={
+                              locale === 'ar'
+                                ? 'يحتاج إكمالًا'
+                                : locale === 'en'
+                                  ? 'To complete'
+                                  : 'À compléter'
+                            }
+                            tone="wait"
+                          />
+                        ) : null}
+                      </View>
                     </View>
                   </View>
                 </Card>
@@ -187,11 +211,6 @@ export default function SellerCatalogScreen() {
         </>
       ) : (
         <>
-          <Button
-            label={t.catalog.newOffer}
-            variant={choosing ? 'secondary' : 'primary'}
-            onPress={() => setChoosing(!choosing)}
-          />
           {choosing ? (
             <Card>
               <Text style={text.heading}>{t.catalog.chooseProduct}</Text>
@@ -250,9 +269,7 @@ export default function SellerCatalogScreen() {
                           : '—'}
                       </Text>
                       <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
-                      <Text style={text.muted}>
-                        {t.catalog.stock} : {offer.availableQuantity}
-                      </Text>
+                      {stockBadge(offer.availableQuantity)}
                       {offer.waitingCustomers ? (
                         <Text style={styles.waiting}>
                           {fill(t.catalog.waiting, { n: offer.waitingCustomers })}
@@ -286,6 +303,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
   waiting: { color: colors.warning, fontWeight: '700' },
   grow: { flex: 1, gap: 4 },
+  price: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   thumb: { width: 72, height: 72, borderRadius: 12, backgroundColor: colors.soft },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
   thumbSmall: { width: 48, height: 48, borderRadius: 8, backgroundColor: colors.soft },

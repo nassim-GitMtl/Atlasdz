@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -8,10 +9,11 @@ import {
   Button,
   Card,
   Empty,
-  Field,
   LoadState,
   Notice,
   Screen,
+  ScreenHeader,
+  SearchBar,
   Segmented,
   text,
 } from '@/components/ui';
@@ -54,6 +56,15 @@ export default function SellerOrdersScreen() {
   const cursor = older ? older.cursor : (orders.data?.cursor ?? null);
   // A search looks through every order; otherwise the selected group is shown.
   const searching = query.trim() !== '';
+  const all = mergeOrders(orders.data?.items ?? [], older?.items ?? []);
+  // Open orders are all loaded, so these two counts are exact (past ones are paged: no count).
+  const count = (group: SellerOrderFilter) =>
+    all.filter((order) => sellerOrderFilter(order.status) === group).length;
+  const withCount = (label: string, group: SellerOrderFilter) =>
+    orders.data && count(group) > 0 ? `${label} (${count(group)})` : label;
+  const words = (fr: string, ar: string, en: string) =>
+    locale === 'ar' ? ar : locale === 'en' ? en : fr;
+  const newOrder = words('+ Nouvelle commande', '+ طلب جديد', '+ New order');
   const list = mergeOrders(orders.data?.items ?? [], older?.items ?? []).filter((order) =>
     searching ? matchesOrder(order, query) : sellerOrderFilter(order.status) === filter,
   );
@@ -81,29 +92,32 @@ export default function SellerOrdersScreen() {
         void reload();
       }}
     >
-      <Segmented<SellerOrderFilter>
-        options={[
-          ['active', t.seller.filterActive],
-          ['shipping', t.seller.filterShipping],
-          ['done', t.seller.filterDone],
-        ]}
-        value={filter}
-        onChange={setFilter}
-      />
-      {/* Sales received by phone, WhatsApp, social media or in the shop (owner, 2026-12-22). */}
-      <Button
-        label={
-          locale === 'ar' ? '+ طلب جديد' : locale === 'en' ? '+ New order' : '+ Nouvelle commande'
-        }
-        onPress={() => router.push('/seller/order/new')}
-      />
-      <Field
-        label={t.seller.search}
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        returnKeyType="search"
-      />
+      <ScreenHeader
+        subtitle={words(
+          'Acceptez, préparez et expédiez vos commandes. Les plus récentes en haut.',
+          'اقبل وجهّز واشحن طلباتك. الأحدث في الأعلى.',
+          'Accept, prepare and ship your orders. Newest on top.',
+        )}
+      >
+        {/* Sales received by phone, WhatsApp, social media or in the shop (owner, 2026-12-22). */}
+        <Button
+          label={newOrder}
+          variant="strong"
+          onPress={() => router.push('/seller/order/new')}
+        />
+      </ScreenHeader>
+      <SearchBar label={t.seller.search} value={query} onChangeText={setQuery} />
+      {searching ? null : (
+        <Segmented<SellerOrderFilter>
+          options={[
+            ['active', withCount(t.seller.filterActive, 'active')],
+            ['shipping', withCount(t.seller.filterShipping, 'shipping')],
+            ['done', t.seller.filterDone],
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
+      )}
       <LoadState
         loading={orders.loading && !orders.data}
         error={orders.data ? undefined : orders.error}
@@ -113,6 +127,11 @@ export default function SellerOrdersScreen() {
         <Empty
           icon={searching ? 'search-outline' : 'receipt-outline'}
           text={searching ? t.seller.noMatch : t.seller.ordersEmpty}
+          action={
+            searching
+              ? undefined
+              : { label: newOrder, onPress: () => router.push('/seller/order/new') }
+          }
         />
       ) : null}
       {list.map((order) => (
@@ -145,11 +164,14 @@ export default function SellerOrdersScreen() {
                 .join(' · ')}
             </Text>
             {order.status === 'AWAITING_SELLER' ? (
-              <Text style={text.muted}>
-                {fill(t.seller.deadline, {
-                  date: formatDate(order.acceptanceDeadline, locale, true),
-                })}
-              </Text>
+              <View style={styles.deadline}>
+                <Ionicons name="time-outline" size={16} color={colors.warning} />
+                <Text style={styles.deadlineText}>
+                  {fill(t.seller.deadline, {
+                    date: formatDate(order.acceptanceDeadline, locale, true),
+                  })}
+                </Text>
+              </View>
             ) : null}
           </Card>
         </Pressable>
@@ -174,4 +196,15 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   ref: { fontSize: 13, fontWeight: '700', color: colors.muted },
   grow: { flex: 1 },
+  deadline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.warningSoft,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  deadlineText: { fontSize: 13, fontWeight: '700', color: colors.warning },
 });
