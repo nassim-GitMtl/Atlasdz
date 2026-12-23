@@ -9,6 +9,7 @@ import { PreorderPayment } from '@/components/preorder-payment';
 import { requestedPreorderDepositMinor } from '@/lib/preorder';
 import { Button, Card, Checkbox, Field, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
+import { cartSavings } from '@/lib/promo-list';
 import { useCart } from '@/lib/cart';
 import type { SavedAddress } from '@/lib/collections';
 import { contactErrors, emptyContact, joinName, nameOk, splitName } from '@/lib/contact';
@@ -91,6 +92,10 @@ export default function CheckoutScreen() {
       const found = new Map<string, string>();
       // Each shop's items total, for its free shipping « dès X DA » (as on the website).
       const subtotal = new Map<string, number>();
+      // What the promotions save, per shop (single pieces on promotion only, as in the cart).
+      const saved = new Map<string, number>();
+      const save = (sellerId: string, amount: number) =>
+        saved.set(sellerId, (saved.get(sellerId) ?? 0) + amount);
       const paymentItems = new Map<
         string,
         { lineSubtotalMinor: number; preorder?: Preorder | null }[]
@@ -108,6 +113,7 @@ export default function CheckoutScreen() {
           if (line.offer && (!only || line.offerId === only)) {
             found.set(line.offer.seller.id, line.offer.seller.name);
             count(line.offer.seller.id, line.lineSubtotalMinor ?? 0, line.offer.preorder);
+            save(line.offer.seller.id, cartSavings([line]));
           }
       } else {
         const slugs = [...new Set(cartState.guestLines.map((line) => line.slug))];
@@ -128,6 +134,18 @@ export default function CheckoutScreen() {
               (cartItemPrice(offer, line.packSize ?? 1) ?? 0) * line.quantity,
               offer.preorder,
             );
+            save(
+              offer.seller.id,
+              cartSavings([
+                {
+                  quantity: line.quantity,
+                  packSize: line.packSize ?? 1,
+                  itemPriceMinor: cartItemPrice(offer, line.packSize ?? 1),
+                  state: 'AVAILABLE',
+                  offer,
+                },
+              ]),
+            );
           }
       }
       return [...found].map(([id, name]) => ({
@@ -136,9 +154,12 @@ export default function CheckoutScreen() {
         subtotalMinor: subtotal.get(id) ?? 0,
         hasPreorder: (paymentItems.get(id) ?? []).some((item) => !!item.preorder),
         depositMinor: requestedPreorderDepositMinor(paymentItems.get(id) ?? []),
+        savedMinor: saved.get(id) ?? 0,
       }));
     },
   );
+
+  const savedMinor = (sellerList.data ?? []).reduce((sum, seller) => sum + seller.savedMinor, 0);
 
   const wilayas = useMemo(() => {
     const byId = new Map<string, Place & { code: string }>();
@@ -665,6 +686,15 @@ export default function CheckoutScreen() {
           ) : failure ? (
             <Notice tone="error">{errorMessage(t, failure)}</Notice>
           ) : null}
+          {savedMinor > 0 ? (
+            <Text style={styles.saving}>
+              {locale === 'ar'
+                ? `توفّر ${formatMoney(savedMinor, locale)} بفضل العروض`
+                : locale === 'en'
+                  ? `You save ${formatMoney(savedMinor, locale)} with promotions`
+                  : `Vous économisez ${formatMoney(savedMinor, locale)} grâce aux promotions`}
+            </Text>
+          ) : null}
           <Button
             label={t.checkout.continue}
             busy={submitting}
@@ -678,6 +708,7 @@ export default function CheckoutScreen() {
 }
 
 const styles = StyleSheet.create({
+  saving: { color: '#146c2e', fontWeight: '700', fontSize: 15 },
   nameRow: { flexDirection: 'row', gap: 10 },
   namePart: { flex: 1 },
   feeRow: {

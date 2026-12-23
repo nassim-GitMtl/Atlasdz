@@ -14,6 +14,7 @@ import { ShopTabBar } from '@/components/shop-tab-bar';
 import { CartProvider } from '@/lib/cart';
 import { fontFiles, fontFor } from '@/lib/fonts';
 import { I18nProvider, useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { HiddenProvider } from '@/lib/hidden';
 import { LibraryProvider } from '@/lib/library';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -70,6 +71,24 @@ function Navigator() {
                   options={{ title: t.reviews.rateTitle }}
                 />
                 <Stack.Screen name="addresses" options={{ title: t.addresses.title }} />
+                <Stack.Screen
+                  name="flash"
+                  options={{ title: say(locale, ['Promotions', 'العروض', 'Deals']) }}
+                />
+                <Stack.Screen
+                  name="following"
+                  options={{
+                    title: say(locale, [
+                      'Boutiques suivies',
+                      'المتاجر المتابَعة',
+                      'Followed shops',
+                    ]),
+                  }}
+                />
+                <Stack.Screen
+                  name="lists"
+                  options={{ title: say(locale, ['Mes listes', 'قوائمي', 'My lists']) }}
+                />
                 <Stack.Screen
                   name="import-request"
                   options={{
@@ -268,6 +287,10 @@ function Navigator() {
                 }}
               />
               <Stack.Screen name="sessions" options={{ title: t.sessions.title }} />
+              <Stack.Screen
+                name="finish-account"
+                options={{ title: say(locale, ['Mon compte', 'حسابي', 'My account']) }}
+              />
               <Stack.Screen name="blocked" options={{ title: t.moderation.listTitle }} />
               <Stack.Screen name="change-password" options={{ title: t.changePassword.title }} />
               <Stack.Screen name="+not-found" options={{ headerShown: false }} />

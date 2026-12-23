@@ -1,6 +1,7 @@
 import type { CatalogProduct } from '@atlas/contracts';
 import { ProductPhoto } from './product-photo';
 import { bestOffer, formatMoney } from '@/lib/catalog-view';
+import { PromoPrice } from './promo-price';
 import { lang, localizedHref, text, type Locale } from '@/lib/i18n';
 
 const sponsoredLabel = (locale: Locale) => lang(locale, 'Sponsorisé', 'مموّل', 'Sponsored');
@@ -81,6 +82,14 @@ export function SponsoredProducts({
                     <bdi>{formatMoney(offer.priceMinor, locale)}</bdi>
                   </strong>
                 </p>
+                {/* A running promotion shows here too, with the shop's real regular price. */}
+                <PromoPrice
+                  priceMinor={offer.priceMinor}
+                  regularPriceMinor={offer.regularPriceMinor}
+                  endsAt={offer.promotionEndsAt}
+                  locale={locale}
+                  compact
+                />
               </div>
             </article>
           );

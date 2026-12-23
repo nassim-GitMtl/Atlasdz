@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
+import { promoPercent } from '@/lib/promo-list';
 import { Fennou } from '@/components/fennou';
 import { firstAddCheer } from '@/lib/fennou-config';
 
@@ -15,7 +16,7 @@ import { StockAlertCard } from '@/components/stock-alert';
 import { ProductQuestions } from '@/components/product-questions';
 import { ReportProduct } from '@/components/report-product';
 import { RatingLine, RatingSummary, PublicReviewItem } from '@/components/reviews';
-import { SummaryCard } from '@/components/product-card';
+import { ProductCard } from '@/components/product-card';
 import { Stepper } from '@/components/stepper';
 import { Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
@@ -143,6 +144,13 @@ export default function ProductScreen() {
   const [fullText, setFullText] = useState(false);
   const offer = shown.find((o) => o.id === chosen) ?? barOffer ?? shown[0];
   const shopSlug = offer?.seller.slug ?? null;
+  // « Autres promos de cette boutique » (canvas AUSBq5b2AN5nG175oMzi8v), as on the website.
+  const shopDeals = useRequest(shopSlug ? `shop-deals:${shopSlug}` : null, () =>
+    api<CatalogProductList>(
+      `/api/v1/catalog/products?seller=${encodeURIComponent(shopSlug ?? '')}&promo=true&limit=6`,
+    ),
+  );
+  const deals = (shopDeals.data?.items ?? []).filter((other) => other.slug !== slug).slice(0, 5);
   const shopRating = useRequest(shopSlug ? `shop-rating:${shopSlug}` : null, () =>
     api<{ average: number | null; count: number }>(
       `/api/v1/catalog/sellers/${encodeURIComponent(shopSlug ?? '')}/rating`,
@@ -152,6 +160,14 @@ export default function ProductScreen() {
   const choice = choices.find((c) => c.size === (offer && packs[offer.id])) ?? choices[0];
   const packSize = choice?.size ?? 1;
   const itemPrice = choice?.priceMinor ?? offer?.priceMinor ?? 0;
+  const barRegular = offer && packSize === 1 ? offer.regularPriceMinor : null;
+  const barSaving =
+    barRegular && barRegular > itemPrice
+      ? {
+          percent: promoPercent({ priceMinor: itemPrice, regularPriceMinor: barRegular }) ?? 0,
+          amount: barRegular - itemPrice,
+        }
+      : null;
   function packOf(offerId: string): number {
     const target = shown.find((o) => o.id === offerId);
     const options = target ? packChoices(target) : [];
@@ -552,6 +568,26 @@ export default function ProductScreen() {
                 ) : null}
               </>
             ) : null}
+            {deals.length > 0 ? (
+              <>
+                <Text style={text.heading}>
+                  {say(locale, [
+                    'Autres promos de cette boutique',
+                    'عروض أخرى من هذا المتجر',
+                    'More deals from this shop',
+                  ])}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.similar}
+                >
+                  {deals.map((other) => (
+                    <ProductCard key={other.id} product={other} compact />
+                  ))}
+                </ScrollView>
+              </>
+            ) : null}
             {others.length > 0 ? (
               <>
                 <Text style={text.heading}>{t.product.similar}</Text>
@@ -561,7 +597,7 @@ export default function ProductScreen() {
                   contentContainerStyle={styles.similar}
                 >
                   {others.map((other) => (
-                    <SummaryCard key={other.id} item={summarize(other)} compact />
+                    <ProductCard key={other.id} product={other} compact />
                   ))}
                 </ScrollView>
               </>
@@ -573,9 +609,18 @@ export default function ProductScreen() {
       {item && buying && offer ? (
         <View style={styles.bar}>
           <View style={styles.barPrice}>
-            <Text style={styles.barAmount} numberOfLines={1}>
+            <Text
+              style={[styles.barAmount, barSaving !== null && styles.barPromo]}
+              numberOfLines={1}
+            >
               {formatMoney(itemPrice, locale)}
             </Text>
+            {barSaving !== null ? (
+              // « −32 % · −190 DA » (canvas AUSBq5b2AN5nG175oMzi8v), single pieces only.
+              <Text style={styles.barDeal} numberOfLines={1}>
+                −{barSaving.percent} % · −{formatMoney(barSaving.amount, locale)}
+              </Text>
+            ) : null}
             <Text
               style={
                 !sellable
@@ -622,6 +667,8 @@ export default function ProductScreen() {
 }
 
 const styles = StyleSheet.create({
+  barPromo: { color: '#b00d33' },
+  barDeal: { color: '#b00d33', fontSize: 12, fontWeight: '700' },
   addedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   addedButton: { flex: 1 },
   page: { flex: 1 },

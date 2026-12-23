@@ -26,6 +26,8 @@ import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { preorderSpan } from '@/lib/preorder';
 import { withPack, withVariant } from '@/lib/collections';
+import { say } from '@/lib/notification-copy';
+import { cartSavings } from '@/lib/promo-list';
 
 export default function CartScreen() {
   const { t, locale } = useI18n();
@@ -107,6 +109,7 @@ export default function CartScreen() {
       ? buildGuestCart(lines, products.data)
       : undefined;
   const groups = sellerCartGroups(data?.items ?? []);
+  const saved = cartSavings(data?.items ?? []);
   const fees = useDeliveryFees(
     destinationId,
     groups.flatMap((group) => (group.seller ? [group.id] : [])),
@@ -196,7 +199,16 @@ export default function CartScreen() {
                     </Text>
                     {line.offer ? <Text style={text.muted}>{line.offer.seller.name}</Text> : null}
                     {line.lineSubtotalMinor !== null ? (
-                      <Text style={text.price}>{formatMoney(line.lineSubtotalMinor, locale)}</Text>
+                      <View style={styles.linePrice}>
+                        <Text style={[text.price, struck(line) !== null && styles.promoPrice]}>
+                          {formatMoney(line.lineSubtotalMinor, locale)}
+                        </Text>
+                        {struck(line) !== null ? (
+                          <Text style={styles.struck}>
+                            {formatMoney(struck(line) as number, locale)}
+                          </Text>
+                        ) : null}
+                      </View>
                     ) : null}
                     {line.offer?.preorder ? <PreorderNote preorder={line.offer.preorder} /> : null}
                     {line.state === 'UNAVAILABLE' ? (
@@ -285,6 +297,15 @@ export default function CartScreen() {
       })}
       {data && data.items.length > 0 ? (
         <Card>
+          {saved > 0 ? (
+            <Text style={styles.saving}>
+              {say(locale, [
+                `Vous économisez ${formatMoney(saved, locale)} grâce aux promotions`,
+                `توفّر ${formatMoney(saved, locale)} بفضل العروض`,
+                `You save ${formatMoney(saved, locale)} with promotions`,
+              ])}
+            </Text>
+          ) : null}
           <View style={styles.total}>
             <Text style={text.heading}>
               {groups.some((group) => group.hasPreorder)
@@ -353,7 +374,18 @@ function Stepper({
   );
 }
 
+/** The line's price before the promotion (single pieces on promotion only), else null. */
+function struck(line: CartLine): number | null {
+  const regular = line.offer?.regularPriceMinor;
+  if (line.packSize !== 1 || !regular || line.itemPriceMinor === null) return null;
+  return regular > line.itemPriceMinor ? regular * line.quantity : null;
+}
+
 const styles = StyleSheet.create({
+  linePrice: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
+  promoPrice: { color: '#b00d33' },
+  struck: { color: colors.muted, fontSize: 13, textDecorationLine: 'line-through' },
+  saving: { color: '#146c2e', fontWeight: '700', fontSize: 15 },
   groupLine: { gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
   line: { flexDirection: 'row', gap: 12 },
   thumb: { width: 76, height: 76, borderRadius: radius, backgroundColor: colors.soft },
