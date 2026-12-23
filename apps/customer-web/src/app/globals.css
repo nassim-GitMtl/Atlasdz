@@ -641,7 +641,8 @@ select {
   border-top: 1px solid var(--line);
   padding-top: 25px;
 }
-.product-information p {
+.product-information p,
+.product-information .review-head {
   max-width: 800px;
   color: var(--muted);
   font-size: 13px;
@@ -1509,6 +1510,9 @@ select {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+  /* What it had as a paragraph. */
+  margin: 0 0 1em;
+  line-height: 1.7;
 }
 .product-information .review-body,
 .product-information .review-product {

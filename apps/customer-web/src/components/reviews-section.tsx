@@ -100,7 +100,8 @@ export function ReviewsSection({
             {page.items.slice(0, 10).map((review) => (
               <li key={review.id} className="review">
                 <HiddenItem kind="REVIEW" id={review.id} locale={locale}>
-                  <p className="review-head">
+                  {/* A div: the report menu holds a dialog and a heading, which a <p> cannot. */}
+                  <div className="review-head">
                     <span
                       className="rating-stars"
                       role="img"
@@ -120,7 +121,7 @@ export function ReviewsSection({
                       {day.format(new Date(review.createdAt))}
                     </time>
                     <ContentMenu kind="REVIEW" targetId={review.id} locale={locale} />
-                  </p>
+                  </div>
                   {showProduct && (
                     <p className="review-product">{text(review.productTitle, locale)}</p>
                   )}
