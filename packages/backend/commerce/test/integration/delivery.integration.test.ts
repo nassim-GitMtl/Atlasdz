@@ -343,6 +343,21 @@ describe('seller destination shipping configuration', () => {
       assert.deepEqual(destinationIds, expected);
     }
     assert.ok(both.find((c) => c.sellerId === other)?.destinationIds.includes(target));
+    // Without a list: every approved open shop with an enabled rate, and only those.
+    const delivering = (
+      await pool.query<{ id: string }>(
+        `SELECT s.id FROM sellers.sellers s WHERE s.status = 'APPROVED' AND s.closed_at IS NULL
+           AND EXISTS (SELECT 1 FROM sellers.delivery_rates r WHERE r.seller_id = s.id AND r.enabled
+                       UNION ALL
+                       SELECT 1 FROM sellers.wilaya_delivery_rates w WHERE w.seller_id = s.id AND w.enabled)
+         ORDER BY s.id`,
+      )
+    ).rows.map((row) => row.id);
+    assert.ok(delivering.includes(other));
+    assert.deepEqual(
+      (await readDeliveryCoverage(pool)).map((c) => c.sellerId),
+      delivering,
+    );
   });
   it('refuses tampered synthetic provenance without overwriting it', async () => {
     await pool.query(
