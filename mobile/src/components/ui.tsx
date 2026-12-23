@@ -1,7 +1,7 @@
 import { Fennou } from '@/components/fennou';
 import type { FennouVariant } from '@/lib/fennou';
 import { Ionicons } from '@expo/vector-icons';
-import type { ReactNode } from 'react';
+import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
@@ -9,6 +9,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
   type TextInputProps,
 } from 'react-native';
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/components/text';
 
 import { useI18n } from '@/lib/i18n';
+import { loaderLift } from '@/lib/loader-position';
 import { errorMessage } from '@/lib/strings';
 import { colors, gap } from '@/lib/theme';
 
@@ -316,17 +318,32 @@ export function LoadState({
       </View>
     );
   }
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        {/* Only after 300 ms, so quick screens never flash him. */}
-        <View accessibilityRole="progressbar" accessibilityLabel={t.common.loading}>
-          <Fennou variant="page-loading" size={80} delayMs={300} />
-        </View>
-      </View>
-    );
-  }
+  if (loading) return <Loading label={t.common.loading} />;
   return null;
+}
+
+const LOADER = 80;
+
+/** Fennou while a screen loads, in the middle of the phone screen (owner, 2026-12-23). */
+function Loading({ label }: { readonly label: string }) {
+  const { height } = useWindowDimensions();
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [lift, setLift] = useState<number | null>(null);
+  const place = useCallback(() => {
+    box.current?.measureInWindow((_x, y) => setLift(loaderLift(height, y, LOADER)));
+  }, [height]);
+  return (
+    <View
+      ref={box}
+      onLayout={place}
+      style={[styles.center, lift === null ? null : { paddingTop: lift }]}
+    >
+      {/* Only after 300 ms, so quick screens never flash him. */}
+      <View accessibilityRole="progressbar" accessibilityLabel={label}>
+        <Fennou variant="page-loading" size={LOADER} delayMs={300} />
+      </View>
+    </View>
+  );
 }
 
 /** Nothing to show yet: icon in a soft circle, a title, a line and one clear action. */

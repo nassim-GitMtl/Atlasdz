@@ -22,13 +22,18 @@ waits 491 ms mean (130 calls). Live: /api/v1/delivery/coverage 5.8–6.5 s > sit
 atlasdz.shop/delivery-destinations answers 503 (commune pickers say « indisponible »).
 
 - [x] P1 N+1 coverage: ~59 queries → 9 for 10 shops, geography read 11× → 1× (tests: count fixed,
-  same answer as checkout). Needs API deploy (owner's yes)
-- [ ] P2 indexes: seq-scan evidence (pg_stat_user_tables) → one migration (ask before prod)
-- [ ] P3 cache: category list, geography, settings (API memory TTL and/or site fetch revalidate)
-- [ ] P4 images below the fold lazy (site raw <img>, app lists)
-- [ ] P5 optimistic UI: cart, favourites, follow, chat send (site + app)
-- [ ] Investigate: sellers FOR UPDATE 491 ms waits
-      API deploys and the production migration need the owner's yes.
+      same answer as checkout). Needs API deploy (owner's yes)
+- [x] P2 (e7831bd): searched/sorted columns already indexed; tiny tables scanned on purpose. Real
+      cost was SQL shape: delivering-shops EXISTS under OR (162 ms) → IN (21 ms). No migration needed
+- [x] P3 (ae76151): category menu kept 60 s in the API. Media cached 1 year, destinations 1 h on
+      the site; courier fee settings left live (1 row, staff expect instant effect)
+- [x] P4 (6525311): site + Seller Center images say lazy/eager (guard test). App: seller catalog
+      and flash lists render all at once → FlatList is a layout change, propose first
+- [ ] P5 optimistic UI: none today (0 useOptimistic). Site: follow, wishlist, cart quantity, chat
+      send, notification bell; then app
+- [ ] Investigate: sellers FOR UPDATE 491 ms mean waits (max 6.3 s)
+      Deploy (owner's yes): API carries P1 + P2 + P3 and fixes the live commune pickers; the seller
+      worker (P4) can wait for the next seller deploy.
 
 ## Import requests: questionnaire + follow-up (owner, 2026-12-23)
 

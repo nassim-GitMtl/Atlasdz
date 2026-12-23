@@ -737,6 +737,16 @@ select {
   gap: 24px;
   margin-bottom: 28px;
 }
+/* Fennou while a page loads: in the middle of the screen, over the page's shape (owner,
+   2026-12-23). */
+.loading-fennou {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
 .loading-top span {
   flex: 1;
   max-width: 640px;

@@ -37,14 +37,21 @@ export function NotFoundState({ locale }: { readonly locale: Locale }) {
   );
 }
 
-/** The header's shape (logo and search bar) while the real one, which reads the cart, loads. */
+/**
+ * The search bar's shape while the real header, which reads the cart, loads, and Fennou in the
+ * middle of the screen (owner, 2026-12-23).
+ */
 function LoadingTop() {
   return (
-    <div className="loading-top" aria-hidden="true">
-      {/* Only after 300 ms, so quick pages never flash him. */}
-      <Fennou variant="page-loading" size={72} delayMs={300} />
-      <span />
-    </div>
+    <>
+      <div className="loading-fennou" aria-hidden="true">
+        {/* Only after 300 ms, so quick pages never flash him. */}
+        <Fennou variant="page-loading" size={72} delayMs={300} />
+      </div>
+      <div className="loading-top" aria-hidden="true">
+        <span />
+      </div>
+    </>
   );
 }
 
