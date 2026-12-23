@@ -1,3 +1,4 @@
+import { Bell } from '@phosphor-icons/react/ssr';
 import { openInboxAction } from '@/app/notifications/actions';
 import { lang, type Locale } from '@/lib/i18n';
 import { relativeTime } from '@/lib/notification-copy';
@@ -24,7 +25,9 @@ export function InboxRow({ item, locale }: { readonly item: InboxItem; readonly 
       <input type="hidden" name="lang" value={locale} />
       {!unread && <input type="hidden" name="read" value="1" />}
       <button type="submit" className="note-row__main">
-        <span className="note-row__photo" aria-hidden="true" />
+        <span className="note-row__photo note-row__photo--icon" aria-hidden="true">
+          <Bell size={22} />
+        </span>
         <span className="note-row__text">
           <span className="note-row__title">{words(item.title, locale)}</span>
           <span className="note-row__summary">{words(item.body, locale)}</span>

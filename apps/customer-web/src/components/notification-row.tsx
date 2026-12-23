@@ -1,3 +1,4 @@
+import { Bell } from '@phosphor-icons/react/ssr';
 import type { OrderNotification } from '@atlas/contracts';
 import { openNotificationAction } from '@/app/notifications/actions';
 import { lang, type Locale } from '@/lib/i18n';
@@ -34,8 +35,15 @@ export function NotificationRow({
       <input type="hidden" name="lang" value={locale} />
       {!unread && <input type="hidden" name="read" value="1" />}
       <button type="submit" className="note-row__main">
-        <span className="note-row__photo" aria-hidden="true">
-          {image ? <img src={image} alt="" width={48} height={48} loading="lazy" /> : null}
+        <span
+          className={`note-row__photo${image ? '' : ' note-row__photo--icon'}`}
+          aria-hidden="true"
+        >
+          {image ? (
+            <img src={image} alt="" width={48} height={48} loading="lazy" />
+          ) : (
+            <Bell size={22} />
+          )}
         </span>
         <span className="note-row__text">
           <span className="note-row__title">{notificationTitle(item.status, locale)}</span>

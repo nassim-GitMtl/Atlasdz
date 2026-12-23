@@ -2893,6 +2893,13 @@ dd.checkout-summary__total {
   border-radius: 12px;
   background: var(--surface);
 }
+.note-row__photo--icon {
+  display: grid;
+  place-items: center;
+  background: #eef2ff;
+  border-color: #dbe3ff;
+  color: #1e40c8;
+}
 .note-row__photo img {
   display: block;
   width: 100%;
@@ -3666,6 +3673,12 @@ dd.checkout-summary__total {
   min-height: 44px;
   justify-content: center;
   text-decoration: none;
+}
+/* On the navy bar, hover and the open bell stay navy so the white text stays readable. */
+.site-header .header-actions a:hover,
+.site-header .bell-menu > summary:hover,
+.site-header .bell-menu[open] > summary {
+  background: #2c3b66;
 }
 .site-header .header-two-line small {
   color: #b8c2dc;
