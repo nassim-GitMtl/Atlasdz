@@ -30,6 +30,7 @@ import { HeaderActions } from '@/components/space-pill';
 import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
 import { api } from '@/lib/api';
+import { byEndingSoon } from '@/lib/promotion';
 import type { SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { localized } from '@/lib/format';
@@ -154,10 +155,12 @@ export default function HomeScreen() {
         ),
       ),
   );
-  // Flash sales (owner, 2026-12-18): promotions ending within 48 hours, soonest first.
-  const flash = useRequest('flash', () =>
-    api<CatalogProductList>('/api/v1/catalog/products?flash=true&limit=8'),
+  // Promotions (owner, 2026-12-23, canvas QMz1gBAU1oMFZ5rHyQ6cPY): every running price
+  // promotion, the soonest end first, right under the commune line.
+  const flash = useRequest('promotions', () =>
+    api<CatalogProductList>('/api/v1/catalog/products?promo=true&limit=12'),
   );
+  const deals = byEndingSoon(flash.data?.items ?? []);
   const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
   // « Près de chez vous » (owner, 2026-12-19): from the commune kept on the phone or account.
   const [picking, setPicking] = useState(false);
@@ -335,6 +338,39 @@ export default function HomeScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         ) : null}
+        {browsing && deals.length > 0 ? (
+          <View style={styles.deals}>
+            <View style={styles.dealsHead}>
+              <Text style={styles.dealsTitle} accessibilityRole="header">
+                {say(locale, ['Promotions', 'العروض', 'Deals'])}
+              </Text>
+              <Pressable accessibilityRole="link" onPress={() => router.push('/flash')}>
+                <Text style={styles.flashMore}>
+                  {say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={styles.dealsCount}>
+              {(() => {
+                const n = flash.data?.total ?? deals.length;
+                return say(locale, [
+                  `${n} produit${n > 1 ? 's' : ''} à prix réduit en ce moment`,
+                  `${n} منتج بسعر مخفّض حاليًا`,
+                  `${n} product${n > 1 ? 's' : ''} on sale right now`,
+                ]);
+              })()}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recent}
+            >
+              {deals.map((item) => (
+                <ProductCard key={item.id} product={item} compact />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
         {browsing
           ? nearRows
               .filter((row) => row.items.length > 0)
@@ -389,29 +425,6 @@ export default function HomeScreen() {
               </View>
             ))
           : null}
-        {browsing && flash.data && flash.data.items.length > 0 ? (
-          <>
-            <View style={styles.flashHead}>
-              <Text style={styles.section} accessibilityRole="header">
-                {say(locale, ['Ventes flash', 'تخفيضات خاطفة', 'Flash sales'])}
-              </Text>
-              <Pressable accessibilityRole="link" onPress={() => router.push('/flash')}>
-                <Text style={styles.flashMore}>
-                  {say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
-                </Text>
-              </Pressable>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.recent}
-            >
-              {flash.data.items.map((item) => (
-                <ProductCard key={item.id} product={item} compact />
-              ))}
-            </ScrollView>
-          </>
-        ) : null}
         {browsing && recent.items && recent.items.length > 0 ? (
           <>
             <Text style={styles.section}>{t.home.recent}</Text>
@@ -727,6 +740,19 @@ const styles = StyleSheet.create({
   wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   flashHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  deals: {
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#f0d3da',
+    borderRadius: 14,
+    backgroundColor: '#fff1f4',
+    paddingTop: 10,
+    paddingHorizontal: 10,
+    paddingBottom: 4,
+  },
+  dealsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dealsTitle: { fontSize: 20, fontWeight: '800', color: '#b00d33' },
+  dealsCount: { fontSize: 13, color: '#4a5270', marginBottom: 6 },
   deliverTo: {
     flexDirection: 'row',
     alignItems: 'center',

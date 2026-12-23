@@ -27,9 +27,7 @@ import { shareLink } from '@/lib/config';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
-import { discountPercent } from '@/lib/promotion';
-import { isFlashSale } from '@/lib/flash';
-import { FlashCountdown } from '@/components/flash-countdown';
+import { PromoPanel } from '@/components/promo-panel';
 import { useLibrary } from '@/lib/library';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
@@ -296,25 +294,13 @@ export default function ProductScreen() {
                 {packSize === 1 &&
                 offer.regularPriceMinor &&
                 offer.regularPriceMinor > offer.priceMinor ? (
-                  <Text style={styles.promo}>
-                    {fill(isFlashSale(offer.promotionEndsAt) ? t.promo.flash : t.promo.tag, {
-                      n: discountPercent(offer.priceMinor, offer.regularPriceMinor),
-                    })}
-                    {' · '}
-                    <Text style={styles.regular}>
-                      {formatMoney(offer.regularPriceMinor, locale)}
-                    </Text>
-                    {offer.promotionEndsAt && !isFlashSale(offer.promotionEndsAt)
-                      ? ` · ${fill(t.promo.until, { date: formatDate(offer.promotionEndsAt, locale) })}`
-                      : ''}
-                  </Text>
-                ) : null}
-                {packSize === 1 &&
-                offer.regularPriceMinor &&
-                offer.regularPriceMinor > offer.priceMinor &&
-                offer.promotionEndsAt &&
-                isFlashSale(offer.promotionEndsAt) ? (
-                  <FlashCountdown endsAt={offer.promotionEndsAt} locale={locale} />
+                  // The promotion block, as on the website (owner, 2026-12-23).
+                  <PromoPanel
+                    priceMinor={offer.priceMinor}
+                    regularPriceMinor={offer.regularPriceMinor}
+                    endsAt={offer.promotionEndsAt}
+                    locale={locale}
+                  />
                 ) : null}
                 {offer.autoDiscount ? (
                   // The shop's automatic discount (owner, 2026-12-11), applied in the cart.

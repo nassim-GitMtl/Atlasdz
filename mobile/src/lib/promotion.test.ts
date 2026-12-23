@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { algiersDay, discountPercent, parsePromotion } from './promotion';
+import {
+  algiersDay,
+  byEndingSoon,
+  discountPercent,
+  endsInLabel,
+  parsePromotion,
+} from './promotion';
 
 describe('seller promotions', () => {
   it('covers whole Algiers days below the regular price', () => {
@@ -22,4 +28,27 @@ describe('seller promotions', () => {
     assert.equal(algiersDay('2026-11-30T23:30:00.000Z'), '2026-12-01');
     assert.equal(discountPercent(990_000, 1_200_000), 18);
   });
+});
+
+it('endsInLabel counts down to the real end (owner, 2026-12-23)', () => {
+  const now = Date.parse('2026-12-23T10:00:00Z');
+  const at = (h: number) => new Date(now + h * 3_600_000).toISOString();
+  assert.equal(endsInLabel(at(5.2), 'fr', now), '5 h 12 min');
+  assert.equal(endsInLabel(at(27), 'fr', now), '1 j 3 h');
+  assert.equal(endsInLabel(at(0.5), 'en', now), '30 min');
+  assert.equal(endsInLabel(at(-1), 'fr', now), null);
+  assert.equal(endsInLabel(null, 'fr', now), null);
+});
+
+it('byEndingSoon puts the soonest running promotion first', () => {
+  const now = Date.parse('2026-12-23T10:00:00Z');
+  const at = (h: number) => new Date(now + h * 3_600_000).toISOString();
+  const p = (slug: string, h: number) => ({
+    slug,
+    offers: [{ priceMinor: 500, regularPriceMinor: 1000, promotionEndsAt: at(h) }],
+  });
+  assert.deepEqual(
+    byEndingSoon([p('a', 30), p('b', 3), p('c', -1)], now).map((x) => x.slug),
+    ['b', 'a'],
+  );
 });

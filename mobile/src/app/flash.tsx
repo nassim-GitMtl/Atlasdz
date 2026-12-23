@@ -4,22 +4,23 @@ import { ProductCard } from '@/components/product-card';
 import { Text } from '@/components/text';
 import { Empty, LoadState, Screen, text } from '@/components/ui';
 import { api } from '@/lib/api';
+import { byEndingSoon } from '@/lib/promotion';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
 import type { CatalogProductList } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 
-/** « Ventes flash » (owner, 2026-12-18): promotions in stock ending within 48 hours, soonest first. */
+/** « Promotions » (owner, 2026-12-23): every running price promotion, the soonest end first. */
 export default function FlashScreen() {
   const { locale } = useI18n();
   const flash = useRequest('flash:all', () =>
-    api<CatalogProductList>('/api/v1/catalog/products?flash=true&limit=48'),
+    api<CatalogProductList>('/api/v1/catalog/products?promo=true&limit=48'),
   );
-  const items = flash.data?.items ?? [];
+  const items = byEndingSoon(flash.data?.items ?? []);
   return (
     <Screen refreshing={flash.loading && !!flash.data} onRefresh={() => void flash.reload()}>
       <Text style={text.title} accessibilityRole="header">
-        {say(locale, ['Ventes flash', 'تخفيضات خاطفة', 'Flash sales'])}
+        {say(locale, ['Promotions', 'العروض', 'Deals'])}
       </Text>
       <LoadState
         loading={flash.loading && !flash.data}
@@ -30,9 +31,9 @@ export default function FlashScreen() {
         <Empty
           icon="flash-outline"
           text={say(locale, [
-            'Aucune vente flash en ce moment.',
-            'لا توجد تخفيضات خاطفة حاليًا.',
-            'No flash sales right now.',
+            'Aucune promotion en ce moment.',
+            'لا توجد عروض حاليًا.',
+            'No deals right now.',
           ])}
         />
       ) : null}

@@ -10,7 +10,7 @@ import { imageUri } from '@/lib/config';
 import { fill, formatMoney, localized } from '@/lib/format';
 import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
-import { discountPercent } from '@/lib/promotion';
+import { discountPercent, endsInLabel } from '@/lib/promotion';
 import { isFlashSale } from '@/lib/flash';
 import { FlashCountdown } from './flash-countdown';
 import { colors } from '@/lib/theme';
@@ -102,15 +102,24 @@ export function SummaryCard({
   const { t, locale } = useI18n();
   const title = localized(item.title, locale);
   const flash = isFlashSale(promotionEndsAt) ? promotionEndsAt : null;
+  // A running price promotion (owner, 2026-12-23): red « −25 % » on the photo, red price, end.
+  const cut =
+    regularPriceMinor && regularPriceMinor > item.priceMinor
+      ? discountPercent(item.priceMinor, regularPriceMinor)
+      : null;
+  const endsIn = cut !== null && !flash ? endsInLabel(promotionEndsAt, locale) : null;
   return (
     <View style={[styles.card, compact && styles.compact]}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={title}
         onPress={() => router.push(`/product/${item.slug}`)}
-        style={({ pressed }) => pressed && { opacity: 0.85 }}
+        style={({ pressed }) => [styles.press, pressed && { opacity: 0.85 }]}
       >
-        <Photo uri={imageUri(item.imageUrl, 'small')} style={styles.image} />
+        <View style={styles.visual}>
+          <Photo uri={imageUri(item.imageUrl, 'small')} style={styles.image} />
+          {cut !== null ? <Text style={styles.dealBadge}>−{cut} %</Text> : null}
+        </View>
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={2}>
             {title}
@@ -122,7 +131,7 @@ export function SummaryCard({
               {`✈️ ${locale === 'ar' ? 'استيراد' : 'Import'} · ${importWindow.minDays}–${importWindow.maxDays} ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'd' : 'j'}`}
             </Text>
           ) : null}
-          <Text style={styles.price}>
+          <Text style={[styles.price, cut !== null && styles.dealPrice]}>
             {from
               ? fill(t.home.from, { price: formatMoney(item.priceMinor, locale) })
               : formatMoney(item.priceMinor, locale)}
@@ -130,15 +139,13 @@ export function SummaryCard({
           {item.packSize ? (
             <Text style={styles.meta}>{packLabel(item.packSize, locale)}</Text>
           ) : null}
-          {regularPriceMinor && regularPriceMinor > item.priceMinor ? (
-            <View style={styles.promoRow}>
-              <Text style={styles.promoTag}>
-                {fill(flash ? t.promo.flash : t.promo.tag, {
-                  n: discountPercent(item.priceMinor, regularPriceMinor),
-                })}
-              </Text>
-              <Text style={styles.regular}>{formatMoney(regularPriceMinor, locale)}</Text>
-            </View>
+          {cut !== null && regularPriceMinor ? (
+            <Text style={styles.regular}>{formatMoney(regularPriceMinor, locale)}</Text>
+          ) : null}
+          {endsIn ? (
+            <Text style={styles.ends}>
+              {locale === 'ar' ? 'ينتهي خلال' : locale === 'en' ? 'Ends in' : 'Fin dans'} {endsIn}
+            </Text>
           ) : null}
           {flash && regularPriceMinor && regularPriceMinor > item.priceMinor ? (
             <FlashCountdown endsAt={flash} locale={locale} />
@@ -179,16 +186,22 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '800', color: colors.ink, minHeight: 40 },
   price: { fontSize: 17, fontWeight: '800', color: colors.primary },
   meta: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  promoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  promoTag: {
-    fontSize: 11,
+  press: { width: '100%' },
+  visual: { width: '100%' },
+  dealBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: '#d0103a',
+    color: '#ffffff',
+    fontSize: 13,
     fontWeight: '800',
-    color: colors.danger,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
     overflow: 'hidden',
   },
+  dealPrice: { color: '#b00d33' },
+  ends: { fontSize: 11, fontWeight: '700', color: '#8a1a33' },
   regular: { fontSize: 12, color: colors.muted, textDecorationLine: 'line-through' },
 });
