@@ -9,12 +9,13 @@ import { FENNOU_ANIMATED, FENNOU_STILL } from '@/lib/fennou-assets';
 
 const OPENING = FENNOU['app-opening'];
 const WIDTH = 240;
+/** How long the opening stays at least (owner, 2026-12-23: longer than its one-second play). */
+const MIN_MS = 2500;
 
 /**
- * The opening screen, on cold start only (it lives in the root layout): Fennou's one-second
- * opening on the native splash's white, then a fade into the app. It never holds the app back
- * longer than its single play; with reduced motion it shows the still and leaves as soon as the
- * app is ready.
+ * The opening screen, on cold start only (it lives in the root layout): Fennou's opening on the
+ * native splash's white, held at least MIN_MS (it ends on his pose with the logo), then a fade
+ * into the app. With reduced motion it shows the still and leaves as soon as the app is ready.
  */
 export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => void }) {
   const fade = useState(() => new Animated.Value(1))[0];
@@ -22,7 +23,7 @@ export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => 
   const [played, setPlayed] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setPlayed(true), OPENING.ms);
+    const timer = setTimeout(() => setPlayed(true), MIN_MS);
     return () => clearTimeout(timer);
   }, []);
 
