@@ -12,6 +12,7 @@ import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/library';
 import { readJson, writeJson } from '@/lib/local-store';
 import { say } from '@/lib/notification-copy';
+import { useOpeningOver } from '@/lib/opening';
 import { colors } from '@/lib/theme';
 import type { DeliveryDestination } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
@@ -80,15 +81,17 @@ export function CommuneSheet({
   const setCommune = (next: Place | null) => setPicked({ wilaya, commune: next });
 
   const needed = library.deliveryKnown && library.delivery === null;
+  // Never over Fennou's opening: the question comes once it has faded into the app.
+  const opened = useOpeningOver();
   useEffect(() => {
-    if (!needed || shownThisLaunch) return;
+    if (!needed || !opened || shownThisLaunch) return;
     shownThisLaunch = true;
     void readJson<number>(ASKED, 0).then((asked) => {
       if (asked >= 2) return;
       void writeJson(ASKED, asked + 1);
       setAuto(true);
     });
-  }, [needed]);
+  }, [needed, opened]);
 
   const communes = useMemo(
     () =>

@@ -1,7 +1,31 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { activeSeason, algiersDate, FENNOU, parseFennouConfig } from './fennou.ts';
+
+/** The site's animation files. */
+const FILES = fileURLToPath(new URL('../../public/fennou/', import.meta.url));
+
+/** Size, length and loop count, read from the WebP file's own header (VP8X, ANIM, ANMF chunks). */
+function readWebp(file: string) {
+  const bytes = readFileSync(file);
+  const found = { width: 0, height: 0, ms: 0, loops: false };
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const id = bytes.toString('ascii', at, at + 4);
+    const size = bytes.readUInt32LE(at + 4);
+    if (id === 'VP8X') {
+      found.width = 1 + bytes.readUIntLE(at + 12, 3);
+      found.height = 1 + bytes.readUIntLE(at + 15, 3);
+    }
+    if (id === 'ANIM') found.loops = bytes.readUInt16LE(at + 12) === 0;
+    if (id === 'ANMF') found.ms += bytes.readUIntLE(at + 20, 3);
+    at += 8 + size + (size & 1);
+  }
+  return found;
+}
 
 const config = parseFennouConfig({
   enabled: true,
@@ -55,4 +79,10 @@ test('a broken config falls back to the standard mascot, with nothing invented',
 test('every animation has its size and length', () => {
   assert.equal(Object.keys(FENNOU).length, 17);
   for (const asset of Object.values(FENNOU)) assert.ok(asset.width > 0 && asset.ms > 0);
+});
+
+test('every animation file matches its line in the table', () => {
+  for (const [name, asset] of Object.entries(FENNOU)) {
+    assert.deepEqual(readWebp(join(FILES, `${name}.webp`)), asset, name);
+  }
 });

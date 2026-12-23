@@ -15,6 +15,7 @@ import { CartProvider } from '@/lib/cart';
 import { fontFiles, fontFor } from '@/lib/fonts';
 import { I18nProvider, useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
+import { endOpening } from '@/lib/opening';
 import { HiddenProvider } from '@/lib/hidden';
 import { LibraryProvider } from '@/lib/library';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -34,10 +35,16 @@ function Navigator() {
   // A font that fails to load falls back to the system font rather than blocking the app.
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   const loading = session.status === 'loading' || (!fontsLoaded && !fontError);
-  // The turning logo covers the wait, then fades into the app.
+  // Fennou's opening covers the wait, then fades into the app.
   const [splashGone, setSplashGone] = useState(false);
-  const hideSplash = useCallback(() => setSplashGone(true), []);
-  const splash = splashGone ? null : <AnimatedSplash done={!loading} onGone={hideSplash} />;
+  const hideSplash = useCallback(() => {
+    setSplashGone(true);
+    endOpening();
+  }, []);
+  // The key keeps the same opening when the app appears under it (it would start over otherwise).
+  const splash = splashGone ? null : (
+    <AnimatedSplash key="splash" done={!loading} onGone={hideSplash} />
+  );
   if (loading) return splash;
   return (
     <>
