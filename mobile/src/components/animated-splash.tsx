@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet } from 'react-native';
 
-import { useReducedMotion } from '@/components/fennou';
 import { FENNOU } from '@/lib/fennou';
 import { FENNOU_ANIMATED, FENNOU_STILL } from '@/lib/fennou-assets';
 
@@ -17,9 +16,28 @@ const MIN_MS = 2500;
  * native splash's white, held at least MIN_MS (it ends on his pose with the logo), then a fade
  * into the app. With reduced motion it shows the still and leaves as soon as the app is ready.
  */
+/** The phone's « reduce motion » setting, null until it is read (so nothing is decided early). */
+function useMotionSetting() {
+  const [reduced, setReduced] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (active) setReduced(value);
+      })
+      .catch(() => {
+        if (active) setReduced(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return reduced;
+}
+
 export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => void }) {
   const fade = useState(() => new Animated.Value(1))[0];
-  const reduced = useReducedMotion();
+  const reduced = useMotionSetting();
   const [played, setPlayed] = useState(false);
 
   useEffect(() => {
@@ -28,7 +46,7 @@ export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => 
   }, []);
 
   useEffect(() => {
-    if (!done || !(played || reduced)) return;
+    if (!done || reduced === null || !(played || reduced)) return;
     if (reduced) {
       onGone();
       return;
@@ -51,7 +69,7 @@ export function AnimatedSplash({ done, onGone }: { done: boolean; onGone: () => 
       onLayout={() => void SplashScreen.hideAsync()}
     >
       <Image
-        source={reduced ? FENNOU_STILL['app-opening'] : FENNOU_ANIMATED['app-opening']}
+        source={reduced === true ? FENNOU_STILL['app-opening'] : FENNOU_ANIMATED['app-opening']}
         style={styles.opening}
         contentFit="contain"
         transition={0}
