@@ -8,7 +8,7 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
 - [x] Prices aligned on shop and app cards (50333c7); seller offers carry promotionReferenceMinor (38bd812, needs API deploy)
 - [x] Seller Center offer page: « Prix et stock » + « Promotion » cards (approved canvas HRvYYzU9CywwtLmrhpSwxh); needs seller deploy (owner yes)
 - [ ] Same in the app: offer screen, catalog multi-select + « Mettre en promo » sheet
-- [ ] Shop page in the app like the owner's template (cover, logo + tick, real chips, « Canaux », Suivre/Écrire, tabs); seller app profile gets « Réseaux sociaux »
+- [x] Shop page in the app like the owner's template (cover, logo + tick, real chips, « Canaux », Suivre/Écrire, tabs); seller app « Réseaux sociaux » (9e36da5; web build checked with a simulated seller, 14/14; not yet on a phone)
 - [ ] Audit: customer site, customer app, seller site, seller app; every flow (browse, cart, checkout, order, tracking, returns; seller onboarding, products, offers, orders, delivery, payouts); bugs first
 - [ ] Mockups: delivery setup redesign + the audit's top fixes; wait for the owner's yes
 - [ ] Build what is approved, phase by phase; end-to-end runs on staging (synthetic data)
