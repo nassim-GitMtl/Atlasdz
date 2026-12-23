@@ -18,6 +18,16 @@ export default function Loading() {
           aria-busy="true"
           aria-label="Chargement · جارٍ التحميل"
         >
+          {/* Fennou (same file as the shop's), only after 300 ms so quick pages never flash him;
+              a still for people who ask for less motion. */}
+          <picture className="loading-fennou" aria-hidden="true">
+            <source
+              media="(prefers-reduced-motion: reduce)"
+              srcSet="/fennou/still/page-loading.webp"
+            />
+            {/* A plain img: the optimiser would flatten the animation. */}
+            <img src="/fennou/page-loading.webp" width={72} height={72} alt="" />
+          </picture>
           <span className="loading-page__heading" />
           <div className="loading-page__rows">
             {Array.from({ length: 6 }, (_, index) => (
