@@ -9,6 +9,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   useWindowDimensions,
   View,
   type TextInputProps,
@@ -440,6 +441,45 @@ export function Checkbox({
   );
 }
 
+/** A label with an on/off switch (« Même prix partout », promotion…); the whole row toggles. */
+export function SwitchRow({
+  value,
+  label,
+  detail,
+  onToggle,
+}: {
+  readonly value: boolean;
+  readonly label: string;
+  readonly detail?: string | null;
+  readonly onToggle: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      aria-checked={value}
+      accessibilityLabel={label}
+      onPress={onToggle}
+      style={styles.switchRow}
+    >
+      <View style={styles.rowBody}>
+        <Text style={styles.switchLabel}>{label}</Text>
+        {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
+      </View>
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <Switch
+          value={value}
+          trackColor={{ false: '#c6ccda', true: colors.primary }}
+          thumbColor={colors.card}
+          // Web: white knob when on too (react-native-web's own prop).
+          {...({ activeThumbColor: colors.card } as object)}
+          ios_backgroundColor="#c6ccda"
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 export function Card({ children }: { readonly children: ReactNode }) {
   return <View style={styles.card}>{children}</View>;
 }
@@ -639,6 +679,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.soft,
   },
   badgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  switchLabel: { fontSize: 16, fontWeight: '700', color: colors.ink },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   checkLabel: { flex: 1, fontSize: 15, color: colors.ink },
   row: {
