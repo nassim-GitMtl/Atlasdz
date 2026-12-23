@@ -38,6 +38,11 @@ export function SaveButton({
     const open = () => setDirty(true);
     // A required field still empty: nothing was ever saved, so the button stays open.
     if (form.querySelector('input:invalid, select:invalid, textarea:invalid')) open();
+    // Typed before the page was interactive (slow phone): the change was never heard.
+    const typed = form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      'input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), textarea',
+    );
+    if ([...typed].some((field) => field.value !== field.defaultValue)) open();
     form.addEventListener('input', open);
     form.addEventListener('change', open);
     return () => {

@@ -15,7 +15,8 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
   - done: admin at phone width, 30 addresses (« atlas admin » icon, lists as cards; f0b2549, 36ce3a5; seller 64904d2c live)
   - done: 19 admin actions at phone width on staging, all pass; shop page sections wrap (needs seller deploy)
   - shop 403 on sw.js: only headless browsers (Cloudflare), 200 for an iPhone; not a bug
-  - left: signed-in customer flows, app, seller pages
+  - done: end-to-end journey (deployed-journey.mjs) up to date, 27/27 on staging; checkout kept the wrong commune after an error (aea8112, live)
+  - left: account, favourites, returns, app, seller pages on phones; one order page crash right after a restart, not reproduced
 - [ ] Mockups: delivery setup redesign + the audit's top fixes; wait for the owner's yes
 - [ ] Build what is approved, phase by phase; end-to-end runs on staging (synthetic data)
 

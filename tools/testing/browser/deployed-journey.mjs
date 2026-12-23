@@ -112,6 +112,7 @@ async function step(name, page, fn) {
       .flatMap((one) => one.pages())
       .entries())
       await open.screenshot({ path: `${SHOTS}page-${n}.png`, fullPage: true }).catch(() => {});
+    for (const line of trouble) console.log('TROUBLE |', line.slice(0, 900));
     await page?.screenshot({ path: `${SHOTS}journey-fail.png`, fullPage: true }).catch(() => {});
   }
 }
@@ -120,6 +121,12 @@ const submit = (page, scope = 'main form') =>
 
 // --- Seller signs up, confirms the email, enrolls an authenticator ---
 const sp = await (await context()).newPage();
+// What broke, when a page shows its error screen instead.
+const trouble = [];
+sp.on('pageerror', (error) => trouble.push(`${sp.url()} ${error.stack ?? error.message}`));
+sp.on('response', (response) => {
+  if (response.status() >= 500) trouble.push(`${response.status()} ${response.url()}`);
+});
 /** Set by the sign-up: whether this stack asks for the legal identity (law 18-05). */
 let legalAsked = false;
 let sellerSecret;
@@ -287,6 +294,7 @@ await step('staff approves the product', st, async () => {
   await form.locator('input[type=checkbox]').last().check();
   await form.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await st.waitForLoadState('networkidle');
+  await st.waitForTimeout(2500);
   await st.goto(`${SELLER}/moderation/products`);
   if (await st.locator('article', { hasText: product.fr }).count())
     throw new Error('still waiting after the approval');
@@ -335,7 +343,7 @@ await step(
     await promo.getByRole('button', { name: /1 semaine|7 jours/ }).click();
     await promo.getByRole('button', { name: 'Lancer la promotion' }).click();
     await sp.waitForTimeout(2500);
-    await st.goto(`${SELLER}/admin/sellers`);
+    await st.goto(`${SELLER}/admin/sellers?q=${encodeURIComponent(store)}`);
     await st.locator('tr', { hasText: store }).locator('a.row-open').click();
     await st.waitForURL(/\/admin\/sellers\/[0-9a-f-]{36}/, { timeout: 15000 });
     await st.goto(`${st.url().split('?')[0]}?lang=fr&tab=products`);
@@ -612,7 +620,10 @@ await step(
   async () => {
     // The seller empties the stock with the quick update page (one offer in this store).
     await sp.goto(`${SELLER}/offers/quick?lang=fr`);
-    const stock = sp.locator('input[name^="stock-"]').first();
+    const stock = sp
+      .locator('main :has(input[name^="stock-"])', { hasText: sold })
+      .last()
+      .locator('input[name^="stock-"]');
     const before = await stock.inputValue();
     await stock.fill('0');
     await sp.getByRole('button', { name: 'Enregistrer les modifications' }).click();
@@ -620,16 +631,20 @@ await step(
     // The signed-in buyer asks to be told when it is back.
     await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
     await bp.getByRole('link', { name: product.fr }).first().click();
-    await bp
-      .getByRole('button', { name: 'M’avertir du retour en stock' })
-      .click({ timeout: 15000 });
+    await bp.waitForURL(/\/product\//, { timeout: 20000 });
+    // The shop keeps a product page's data for a short while: the change shows within 90 s.
+    const alertMe = bp.getByRole('button', { name: 'M’avertir du retour en stock' });
+    const started = Date.now();
+    while (!(await alertMe.count()) && Date.now() - started < 90_000) {
+      await bp.reload();
+      await bp.waitForTimeout(5000);
+    }
+    console.log(`INFO | sold-out shown after ${Math.round((Date.now() - started) / 1000)} s`);
+    await alertMe.click({ timeout: 15000 });
     await bp.getByText('Nous vous écrirons une fois').waitFor({ timeout: 15000 });
     // Restocked: the outbox dispatcher emails the buyer once.
     await sp.goto(`${SELLER}/offers/quick?lang=fr`);
-    await sp
-      .locator('input[name^="stock-"]')
-      .first()
-      .fill(before === '0' ? '5' : before);
+    await stock.fill(before === '0' ? '5' : before);
     await sp.getByRole('button', { name: 'Enregistrer les modifications' }).click();
     await sp.getByText('Offres enregistrées : 1').waitFor({ timeout: 15000 });
     await mailLink(buyerEmail, '/product/p-');
@@ -660,13 +675,21 @@ await step('holiday mode: the store closes until a date, then reopens', sp, asyn
   await sp.getByRole('button', { name: 'Activer le mode congé' }).click();
   await sp.getByText('Boutique en congé jusqu’au').waitFor({ timeout: 15000 });
   await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
-  await bp.locator('.result-count strong').waitFor({ timeout: 15000 });
-  if ((await bp.locator('.result-count strong').innerText()).trim() !== '0')
-    throw new Error('product still listed during the holiday');
+  // The shop keeps its lists for a minute: closing, then reopening, shows within 90 s.
+  const listed = async () => {
+    await bp.reload();
+    await bp.waitForTimeout(3000);
+    return (await bp.locator('.product-card', { hasText: product.fr }).count()) > 0;
+  };
+  const until = async (wanted) => {
+    for (const end = Date.now() + 90_000; Date.now() < end; await bp.waitForTimeout(3000))
+      if ((await listed()) === wanted) return true;
+    return false;
+  };
+  if (!(await until(false))) throw new Error('product still listed during the holiday');
   await sp.getByRole('button', { name: 'Rouvrir maintenant' }).click();
   await sp.getByRole('button', { name: 'Activer le mode congé' }).waitFor({ timeout: 15000 });
-  await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
-  await bp.getByRole('link', { name: product.fr }).first().waitFor({ timeout: 15000 });
+  if (!(await until(true))) throw new Error('product not listed again after the holiday');
 });
 await step('staff sees the dashboard', st, async () => {
   await st.goto(`${SELLER}/admin`);
