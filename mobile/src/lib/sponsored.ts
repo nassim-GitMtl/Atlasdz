@@ -1,4 +1,5 @@
-import { api } from './api';
+import { api, type RequestOptions } from './api';
+import { readJson, removeJson, writeJson } from './local-store';
 import type { CatalogProduct } from './types';
 import { useRequest } from './use-request';
 
@@ -34,9 +35,54 @@ export function useSponsored(placement: SponsoredPlacement, except?: string, ena
   return request.data ?? [];
 }
 
-/** Counts a click on a sponsored product (best effort, never blocks opening it). */
+/**
+ * Sponsored clicks kept on the phone for the buyer's next order, as the website's cookie: ids
+ * only, seven days, ten at most. The seller then sees which orders a promotion brought.
+ */
+const CLICKS = 'atlas.sponsoredClicks';
+const WEEK = 7 * 86_400_000;
+type KeptClick = { readonly id: string; readonly at: number };
+
+async function keptClicks(now = Date.now()): Promise<KeptClick[]> {
+  const list = await readJson<KeptClick[]>(CLICKS, []);
+  return (Array.isArray(list) ? list : [])
+    .filter((click) => typeof click?.id === 'string' && now - click.at < WEEK)
+    .slice(-10);
+}
+
+/** Counts a click on a sponsored product and keeps it (best effort, never blocks opening it). */
 export function countSponsoredClick(promotionId: string) {
-  void api(`/api/v1/catalog/sponsored/${encodeURIComponent(promotionId)}/click`, {
-    method: 'POST',
-  }).catch(() => undefined);
+  void api<{ clickId?: string }>(
+    `/api/v1/catalog/sponsored/${encodeURIComponent(promotionId)}/click`,
+    { method: 'POST' },
+  )
+    .then(async (body) => {
+      const clickId = body?.clickId;
+      if (typeof clickId !== 'string') return;
+      const list = (await keptClicks()).filter((click) => click.id !== clickId);
+      await writeJson(CLICKS, [...list, { id: clickId, at: Date.now() }].slice(-10));
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * After an order: the clicks kept in the last seven days credit the shops' promotions (the API
+ * checks the order is the buyer's, under an hour old, and holds the promoted products).
+ * Never blocks or fails the order.
+ */
+export async function creditSponsoredClicks(
+  request: <T>(path: string, options?: RequestOptions) => Promise<T>,
+  orderId: string,
+) {
+  try {
+    const clickIds = (await keptClicks()).map((click) => click.id);
+    if (clickIds.length === 0) return;
+    await request(`/api/v1/catalog/sponsored/orders/${encodeURIComponent(orderId)}`, {
+      method: 'POST',
+      body: { clickIds },
+    });
+    await removeJson(CLICKS);
+  } catch {
+    // Best effort, as on the website.
+  }
 }

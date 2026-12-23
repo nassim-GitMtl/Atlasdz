@@ -20,6 +20,7 @@ import { PreorderPayment } from '@/components/preorder-payment';
 import { requestedPreorderDepositMinor } from '@/lib/preorder';
 import { withPack, withVariant } from '@/lib/collections';
 import { useLibrary } from '@/lib/library';
+import { creditSponsoredClicks } from '@/lib/sponsored';
 
 export default function ReviewScreen() {
   const { quoteId } = useLocalSearchParams<{ quoteId: string }>();
@@ -49,6 +50,8 @@ export default function ReviewScreen() {
       );
       // The order saved its address on the account: list it at once.
       library.refreshAddresses();
+      // Sponsored products opened in the last 7 days credit the shops' ads (best effort).
+      void creditSponsoredClicks(session.request, order.id);
       router.dismissAll();
       router.push(`/order/${order.id}?placed=1`);
     } catch (error) {
