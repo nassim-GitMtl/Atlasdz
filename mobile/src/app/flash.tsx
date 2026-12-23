@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { Fennou } from '@/components/fennou';
 import { ProductCard } from '@/components/product-card';
 import { Text } from '@/components/text';
 import { Empty, LoadState, Screen, text } from '@/components/ui';
@@ -19,9 +20,13 @@ export default function FlashScreen() {
   const items = byEndingSoon(flash.data?.items ?? []);
   return (
     <Screen refreshing={flash.loading && !!flash.data} onRefresh={() => void flash.reload()}>
-      <Text style={text.title} accessibilityRole="header">
-        {say(locale, ['Promotions', 'العروض', 'Deals'])}
-      </Text>
+      <View style={styles.head}>
+        {/* Not with an empty list: that one shows the empty message alone. */}
+        {items.length > 0 ? <Fennou variant="discounts" size={72} /> : null}
+        <Text style={text.title} accessibilityRole="header">
+          {say(locale, ['Promotions', 'العروض', 'Deals'])}
+        </Text>
+      </View>
       <LoadState
         loading={flash.loading && !flash.data}
         error={flash.data ? undefined : flash.error}
@@ -49,6 +54,7 @@ export default function FlashScreen() {
 }
 
 const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   cell: { width: '47%' },
 });

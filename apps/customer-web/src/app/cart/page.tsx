@@ -12,6 +12,7 @@ import { preorderCopy, preorderText } from '@/lib/preorder';
 import { customerCheckoutEnabled } from '@/lib/customer-security';
 import { liveCheckoutEnabled, orderText } from '@/lib/orders-copy';
 import { SiteChrome } from '@/components/site-chrome';
+import { Fennou } from '@/components/fennou';
 import { CartQuantityForm, CustomerSessionForm } from '@/components/cart-forms';
 import { CartApiError, customerToken, getCart } from '@/lib/cart-api';
 import { cartCopy } from '@/lib/cart-copy';
@@ -112,6 +113,7 @@ export default async function CartPage({
             <p className="cart-notice">{t.note}</p>
             {result.cart.items.length === 0 ? (
               <div className="cart-empty">
+                <Fennou variant="empty-cart" size={144} />
                 <h2>{t.empty}</h2>
                 <Link className="button button--primary" href={localizedHref('/search', locale)}>
                   {t.browse}

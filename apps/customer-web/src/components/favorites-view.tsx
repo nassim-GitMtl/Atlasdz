@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { FAVORITES_KEY, RECENT_KEY, readList } from '@/lib/device-lists';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
+import { Fennou } from './fennou';
 import { ProductGrid } from './product-card';
 
 async function load(slugs: readonly string[]): Promise<CatalogProduct[]> {
@@ -58,17 +59,20 @@ export function FavoritesView({ locale }: { readonly locale: Locale }) {
         {state.favorites.length > 0 ? (
           <ProductGrid products={state.favorites} locale={locale} />
         ) : (
-          <p>
-            {lang(
-              locale,
-              'Touchez le cœur d’un produit pour le retrouver ici.',
-              'المس القلب على أي منتج لتجده هنا.',
-              'Tap the heart on a product to find it here.',
-            )}{' '}
-            <Link href={localizedHref('/search', locale)}>
-              {lang(locale, 'Parcourir le catalogue', 'تصفح الكتالوج', 'Browse the catalogue')}
-            </Link>
-          </p>
+          <div className="favorites-empty">
+            <Fennou variant="wishlist" size={136} />
+            <p>
+              {lang(
+                locale,
+                'Touchez le cœur d’un produit pour le retrouver ici.',
+                'المس القلب على أي منتج لتجده هنا.',
+                'Tap the heart on a product to find it here.',
+              )}{' '}
+              <Link href={localizedHref('/search', locale)}>
+                {lang(locale, 'Parcourir le catalogue', 'تصفح الكتالوج', 'Browse the catalogue')}
+              </Link>
+            </p>
+          </div>
         )}
       </section>
       {state.recent && state.recent.length > 0 && (

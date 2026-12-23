@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+
+import { Fennou } from '@/components/fennou';
 import { copy, localizedHref, resolveLocale } from '@/lib/i18n';
 
 export default function CatalogError({ reset }: { readonly reset: () => void }) {
@@ -13,7 +15,7 @@ export default function CatalogError({ reset }: { readonly reset: () => void }) 
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       role="alert"
     >
-      <p className="eyebrow">atlas dz</p>
+      <Fennou variant="something-went-wrong" size={128} />
       <h1>{t.errorTitle}</h1>
       <p>{t.errorBody}</p>
       <button type="button" className="button button--primary" onClick={reset}>

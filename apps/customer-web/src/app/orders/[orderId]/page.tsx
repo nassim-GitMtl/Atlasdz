@@ -4,6 +4,7 @@ import { shopPhoneLocal } from '@atlas/contracts';
 import { OrderConfirmBox } from '@/components/order-confirm-box';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { OrderEdits } from '@/components/order-edits';
+import { Fennou } from '@/components/fennou';
 import Link from 'next/link';
 import {
   COURIER_STAGE_LABELS,
@@ -110,6 +111,13 @@ export default async function OrderDetail({
     <SiteChrome locale={locale} pathname={path} searchParams={query}>
       <section className="page-container order-page">
         <Link href={localizedHref('/orders', locale)}>{t.title}</Link>
+        {/* One Fennou at most: a cheer right after ordering (the server confirmed it, since
+            the order is shown), else the scooter while a parcel is on its way. */}
+        {query.placed === '1' && result.order ? (
+          <Fennou variant="order-confirmed" size={88} className="order-page__fennou" />
+        ) : result.order?.sellerOrders.some((seller) => seller.status === 'SHIPPED') ? (
+          <Fennou variant="delivery-tracking" size={80} className="order-page__fennou" />
+        ) : null}
         <h1>{query.placed === '1' && result.order ? t.received : t.detail}</h1>
         <p className="cart-notice">{t.notice}</p>
         {follow && <FollowLink url={follow} locale={locale} />}

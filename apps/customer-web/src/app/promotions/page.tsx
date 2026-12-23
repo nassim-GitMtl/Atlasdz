@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { ProductGrid } from '@/components/product-card';
 import { SiteChrome } from '@/components/site-chrome';
 import { EmptyState } from '@/components/states';
+import { Fennou } from '@/components/fennou';
 import { getProductPage } from '@/lib/catalog-api';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import {
@@ -97,16 +98,20 @@ export default async function Promotions({
     <SiteChrome locale={locale} pathname="/promotions" searchParams={params}>
       <div className="page-shell promo-page">
         <header className="promo-page__head">
-          <h1>{say('Promotions', 'العروض', 'Deals')}</h1>
-          <p>
-            {countLine(shown.length, locale)}
-            {' · '}
-            {say(
-              'uniquement des promotions en cours, avec leur vraie date de fin',
-              'عروض جارية فقط، مع تاريخ انتهائها الحقيقي',
-              'running promotions only, with their real end date',
-            )}
-          </p>
+          {/* Not with an empty list: that one already has its own Fennou. */}
+          {shown.length > 0 ? <Fennou variant="discounts" size={88} /> : null}
+          <div>
+            <h1>{say('Promotions', 'العروض', 'Deals')}</h1>
+            <p>
+              {countLine(shown.length, locale)}
+              {' · '}
+              {say(
+                'uniquement des promotions en cours, avec leur vraie date de fin',
+                'عروض جارية فقط، مع تاريخ انتهائها الحقيقي',
+                'running promotions only, with their real end date',
+              )}
+            </p>
+          </div>
         </header>
         <div className="promo-page__body">
           <nav className="promo-page__filters" aria-label={say('Filtres', 'التصفية', 'Filters')}>

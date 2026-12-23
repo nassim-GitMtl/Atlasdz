@@ -1,11 +1,7 @@
-import Image from 'next/image';
-import {
-  ArrowClockwise,
-  MagnifyingGlass,
-  Package,
-  WarningCircle,
-} from '@phosphor-icons/react/dist/ssr';
+import { ArrowClockwise, Package, WarningCircle } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
+
+import { Fennou } from './fennou';
 
 import { copy, localizedHref, type Locale } from '@/lib/i18n';
 
@@ -13,9 +9,7 @@ export function EmptyState({ locale }: { readonly locale: Locale }) {
   const t = copy[locale];
   return (
     <section className="state-panel">
-      <span className="state-icon">
-        <MagnifyingGlass aria-hidden="true" size={34} />
-      </span>
+      <Fennou variant="search" size={136} />
       <p className="eyebrow">{t.catalog}</p>
       <h2>{t.emptyTitle}</h2>
       <p>{t.emptyBody}</p>
@@ -47,8 +41,8 @@ export function NotFoundState({ locale }: { readonly locale: Locale }) {
 function LoadingTop() {
   return (
     <div className="loading-top" aria-hidden="true">
-      {/* Same size as the header logo: the same small, cached file. */}
-      <Image src="/assets/atlas-loop-mark.png" alt="" width={48} height={42} />
+      {/* Only after 300 ms, so quick pages never flash him. */}
+      <Fennou variant="page-loading" size={72} delayMs={300} />
       <span />
     </div>
   );
@@ -127,9 +121,7 @@ export function ErrorState({
   const t = copy[locale];
   return (
     <section className="state-panel state-panel--page" role="alert">
-      <span className="state-icon state-icon--coral">
-        <WarningCircle aria-hidden="true" size={36} />
-      </span>
+      <Fennou variant="something-went-wrong" size={128} />
       <h1>{t.errorTitle}</h1>
       <p>{t.errorBody}</p>
       {retry ? (

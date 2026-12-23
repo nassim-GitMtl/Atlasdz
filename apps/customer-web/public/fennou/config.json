@@ -1,0 +1,11 @@
+{
+  "_help": "Fennou switch, read by the site and the app. enabled: false hides Fennou everywhere. seasonal: auto (follows the dates below), off, or one season id to force it (ramadan, eid, independence-day, match-day). Ramadan and Eid dates must be set each year from the official announcement (YYYY-MM-DD, Algiers time); empty dates are ignored. The first listed season wins when two overlap.",
+  "enabled": true,
+  "seasonal": "auto",
+  "seasons": [
+    { "id": "eid", "from": "", "to": "" },
+    { "id": "ramadan", "from": "", "to": "" },
+    { "id": "independence-day", "every": "07-05" },
+    { "id": "match-day", "dates": [] }
+  ]
+}

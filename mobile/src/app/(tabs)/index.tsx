@@ -1,3 +1,4 @@
+import { FennouRefreshing, FennouSeason, HIDDEN_SPINNER } from '@/components/fennou';
 import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -323,6 +324,7 @@ export default function HomeScreen() {
           ))}
         </View>
         <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
+        <FennouSeason locale={locale} />
         {browsing ? (
           <Pressable
             accessibilityRole="button"
@@ -614,7 +616,7 @@ export default function HomeScreen() {
           ListEmptyComponent={
             shown.data ? (
               <View style={styles.pad}>
-                <Empty icon="search-outline" text={t.home.empty} />
+                <Empty fennou="search" text={t.home.empty} />
               </View>
             ) : undefined
           }
@@ -664,6 +666,7 @@ export default function HomeScreen() {
           }
           refreshControl={
             <RefreshControl
+              {...HIDDEN_SPINNER}
               refreshing={shown.loading && !!shown.data}
               progressViewOffset={8 + brandH + 12 + searchH + 12}
               onRefresh={() => {
@@ -672,6 +675,10 @@ export default function HomeScreen() {
               }}
             />
           }
+        />
+        <FennouRefreshing
+          visible={shown.loading && !!shown.data}
+          top={8 + brandH + 12 + searchH + 12}
         />
         {pinned}
       </View>

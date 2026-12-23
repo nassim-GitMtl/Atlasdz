@@ -215,7 +215,7 @@ const fr = {
   cart: {
     title: 'Mon panier',
     empty: 'Votre panier est vide.',
-    browse: 'Découvrir les produits',
+    browse: 'Continuer mes achats',
     subtotal: 'Sous-total',
     shippingNote: 'La livraison est calculée à l’étape suivante.',
     checkout: 'Commander',
@@ -1191,7 +1191,7 @@ const ar: Strings = {
   cart: {
     title: 'سلتي',
     empty: 'سلتك فارغة.',
-    browse: 'اكتشف المنتجات',
+    browse: 'متابعة التسوق',
     subtotal: 'المجموع الفرعي',
     shippingNote: 'تُحسب تكلفة التوصيل في الخطوة التالية.',
     checkout: 'اطلب الآن',
@@ -2140,7 +2140,7 @@ const en: Strings = {
   cart: {
     title: 'My cart',
     empty: 'Your cart is empty.',
-    browse: 'Discover products',
+    browse: 'Continue shopping',
     subtotal: 'Subtotal',
     shippingNote: 'Delivery is calculated at the next step.',
     checkout: 'Order',

@@ -1,4 +1,5 @@
-import { LogoSpinner } from '@/components/animated-splash';
+import { Fennou } from '@/components/fennou';
+import type { FennouVariant } from '@/lib/fennou';
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import {
@@ -309,6 +310,7 @@ export function LoadState({
   if (error) {
     return (
       <View style={styles.center}>
+        <Fennou variant={error === 'NETWORK' ? 'offline' : 'something-went-wrong'} size={128} />
         <Notice tone="error">{errorMessage(t, error)}</Notice>
         <Button label={t.common.retry} variant="secondary" onPress={onRetry} />
       </View>
@@ -317,7 +319,10 @@ export function LoadState({
   if (loading) {
     return (
       <View style={styles.center}>
-        <LogoSpinner label={t.common.loading} />
+        {/* Only after 300 ms, so quick screens never flash him. */}
+        <View accessibilityRole="progressbar" accessibilityLabel={t.common.loading}>
+          <Fennou variant="page-loading" size={80} delayMs={300} />
+        </View>
       </View>
     );
   }
@@ -327,11 +332,14 @@ export function LoadState({
 /** Nothing to show yet: icon in a soft circle, a title, a line and one clear action. */
 export function Empty({
   icon,
+  fennou,
   title,
   text,
   action,
 }: {
   readonly icon?: keyof typeof Ionicons.glyphMap;
+  /** Fennou in place of the icon, on the customer's empty screens. */
+  readonly fennou?: FennouVariant;
   readonly title?: string;
   readonly text?: string;
   /** A ready button ({ label, onPress }) or any element, as before. */
@@ -345,7 +353,9 @@ export function Empty({
     );
   return (
     <View style={styles.center}>
-      {icon ? (
+      {fennou ? (
+        <Fennou variant={fennou} size={140} />
+      ) : icon ? (
         <View style={styles.emptyIcon}>
           <Ionicons name={icon} size={32} color={colors.primary} />
         </View>

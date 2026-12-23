@@ -58,7 +58,7 @@ export default function FavoritesScreen() {
             onRetry={() => void current.reload()}
           />
         ) : (
-          <Empty icon="heart-outline" text={t.favorites.empty} />
+          <Empty fennou="wishlist" text={t.favorites.empty} />
         )
       }
     />

@@ -1,4 +1,5 @@
 import { HomePromotions } from '@/components/home-promotions';
+import { FennouSeason } from '@/components/fennou-season';
 import type { Metadata } from 'next';
 import { localeOf, pageMetadata } from '@/lib/page-meta';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
@@ -132,6 +133,7 @@ export default async function HomePage({
       <div className="home-shell home-shell--r2">
         <h1 className="sr-only">{c.title}</h1>
         <p className="home-payment">{c.title}</p>
+        <FennouSeason locale={locale} />
         {/* Promotions right under the banner (canvas QMz1gBAU1oMFZ5rHyQ6cPY). The shops'
             automatic discounts come from the promotions and the newest products. */}
         <HomePromotions

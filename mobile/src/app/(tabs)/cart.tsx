@@ -140,7 +140,7 @@ export default function CartScreen() {
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {data && data.items.length === 0 ? (
         <Empty
-          icon="cart-outline"
+          fennou="empty-cart"
           text={t.cart.empty}
           action={
             <Button

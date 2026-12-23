@@ -2,7 +2,7 @@ export const cartCopy = {
   fr: {
     title: 'Votre panier',
     empty: 'Votre panier attend vos découvertes.',
-    browse: 'Explorer le catalogue',
+    browse: 'Continuer mes achats',
     note: 'Votre panier est enregistré. Les articles ne sont pas réservés. Prix et disponibilité seront vérifiés à la commande.',
     boundary:
       'La commande n’est pas encore disponible. Aucun paiement ni envoi au vendeur n’a lieu ici.',
@@ -42,7 +42,7 @@ export const cartCopy = {
   en: {
     title: 'Your cart',
     empty: 'Your cart is waiting for your finds.',
-    browse: 'Explore the catalogue',
+    browse: 'Continue shopping',
     note: 'Your cart is saved. Items are not reserved. Price and availability are checked when you order.',
     boundary: 'Ordering is not available yet. No payment or shipment to the seller happens here.',
     subtotal: 'Available subtotal, before delivery',
@@ -78,7 +78,7 @@ export const cartCopy = {
   ar: {
     title: 'سلة التسوق',
     empty: 'سلتك تنتظر اختياراتك.',
-    browse: 'تصفح الكتالوج',
+    browse: 'متابعة التسوق',
     note: 'تم حفظ سلتك. المنتجات غير محجوزة. سيتم التحقق من السعر والتوفر عند الطلب.',
     boundary: 'إتمام الطلب غير متاح بعد. لا يحدث دفع أو إرسال طلب إلى البائع هنا.',
     subtotal: 'المجموع المتوفر دون التوصيل',

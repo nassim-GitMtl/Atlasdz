@@ -25,10 +25,9 @@
         padding: 24px;
         max-width: 420px;
       }
-      img {
-        width: 72px;
-        height: 72px;
-        border-radius: 18px;
+      picture img {
+        width: 128px;
+        height: 128px;
       }
       h1 {
         font-size: 22px;
@@ -56,7 +55,10 @@
   </head>
   <body>
     <main>
-      <img src="/icons/icon-192.png" alt="atlas dz" />
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="/fennou/still/offline.webp" />
+        <img src="/fennou/offline.webp" alt="" aria-hidden="true" />
+      </picture>
       <section>
         <h1>Vous êtes hors ligne</h1>
         <p>Vérifiez votre connexion Internet, puis réessayez.</p>

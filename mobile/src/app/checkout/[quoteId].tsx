@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
+import { Fennou } from '@/components/fennou';
 
 import { Button, Card, Checkbox, LoadState, Notice, Screen, text } from '@/components/ui';
 import { DiscountRow } from '@/components/discount-row';
@@ -191,12 +192,21 @@ export default function ReviewScreen() {
               }}
             />
           ) : (
-            <Button
-              label={t.review.place}
-              busy={placing}
-              disabled={live && !accepted}
-              onPress={() => void place()}
-            />
+            <>
+              {/* While the order is sent: success is only shown by the order screen, once the
+                server has confirmed it. */}
+              {placing ? (
+                <View style={styles.placing}>
+                  <Fennou variant="checkout" size={88} />
+                </View>
+              ) : null}
+              <Button
+                label={t.review.place}
+                busy={placing}
+                disabled={live && !accepted}
+                onPress={() => void place()}
+              />
+            </>
           )}
         </>
       ) : null}
@@ -207,4 +217,5 @@ export default function ReviewScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   grow: { flex: 1 },
+  placing: { alignItems: 'center' },
 });

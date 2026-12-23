@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
+import { Fennou } from '@/components/fennou';
+import { firstAddCheer } from '@/lib/fennou-config';
 
 import { FavoriteButton } from '@/components/favorite-button';
 import { PhotoGallery } from '@/components/photo-gallery';
@@ -59,6 +61,7 @@ export default function ProductScreen() {
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  const [cheer, setCheer] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // Single piece or a pack, per offer (owner, 2026-12-21).
   const [packs, setPacks] = useState<Record<string, number>>({});
@@ -93,6 +96,8 @@ export default function ProductScreen() {
     try {
       await cart.add(offerId, quantity, slug, false, packOf(offerId));
       setAdded(offerId);
+      // Fennou cheers the first add of the app session only, after the cart confirmed it.
+      if (firstAddCheer()) setCheer(true);
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -407,11 +412,16 @@ export default function ProductScreen() {
                   </View>
                 ) : null}
                 {added === offer.id ? (
-                  <Button
-                    label={t.product.viewCart}
-                    variant="secondary"
-                    onPress={() => router.navigate('/cart')}
-                  />
+                  <View style={styles.addedRow}>
+                    {cheer ? <Fennou variant="added-to-cart" size={64} /> : null}
+                    <View style={styles.addedButton}>
+                      <Button
+                        label={t.product.viewCart}
+                        variant="secondary"
+                        onPress={() => router.navigate('/cart')}
+                      />
+                    </View>
+                  </View>
                 ) : null}
               </Card>
             ) : null}
@@ -612,6 +622,8 @@ export default function ProductScreen() {
 }
 
 const styles = StyleSheet.create({
+  addedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addedButton: { flex: 1 },
   page: { flex: 1 },
   headRow: {
     flexDirection: 'row',

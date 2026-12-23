@@ -1,5 +1,6 @@
 'use client';
 import type { ParcelChoice } from './courier-picker';
+import { Fennou } from './fennou';
 import { useActionState, useEffect, useState } from 'react';
 import type { DeliveryContact, DeliveryDestination, ShopDesks } from '@atlas/contracts';
 import { noDeskText, ShopDeskList } from './shop-desks';
@@ -262,6 +263,14 @@ export function OrderForm({
   );
   return (
     <form action={action} className={summary ? 'order-form checkout-layout' : 'order-form'}>
+      {/* While the order is being sent: Fennou packs it. Success is only ever shown by the
+          next page, once the server has confirmed the order. */}
+      {pending && (kind === 'quote' || kind === 'place') ? (
+        <div className="checkout-fennou" role="status">
+          <Fennou variant="checkout" size={88} />
+          <span>{t.busy}</span>
+        </div>
+      ) : null}
       <input type="hidden" name="lang" value={locale} />
       {summary && <input type="hidden" name="direct" value="1" />}
       {summary && live && <input type="hidden" name="acceptTerms" value="yes" />}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CartSummary } from '@/app/cart/actions';
+import { Fennou } from '@/components/fennou';
 import { formatMoney } from '@/lib/catalog-view';
 import { savedCommune } from '@/lib/commune-cookie';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
@@ -106,6 +107,17 @@ export function AddedPanel({
   const [fees, setFees] = useState<Fee[] | 'loading' | null>(() =>
     savedCommune() && cart.sellerIds.length > 0 ? 'loading' : null,
   );
+  // Fennou cheers the first add of the visit only; later adds keep the plain tick.
+  const [cheer, setCheer] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('fennou-added')) return;
+      sessionStorage.setItem('fennou-added', '1');
+      setCheer(true);
+    } catch {
+      // Private mode without storage: the tick is enough.
+    }
+  }, []);
   useEffect(() => {
     heading.current?.focus();
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
@@ -146,9 +158,13 @@ export function AddedPanel({
         aria-labelledby="added-title"
       >
         <header className="added-panel__head">
-          <span className="added-panel__ok" aria-hidden="true">
-            <Check size={16} weight="bold" />
-          </span>
+          {cheer ? (
+            <Fennou variant="added-to-cart" size={56} className="added-panel__fennou" />
+          ) : (
+            <span className="added-panel__ok" aria-hidden="true">
+              <Check size={16} weight="bold" />
+            </span>
+          )}
           <h2 id="added-title" ref={heading} tabIndex={-1}>
             {t.title}
           </h2>

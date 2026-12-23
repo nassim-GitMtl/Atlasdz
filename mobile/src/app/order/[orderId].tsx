@@ -5,6 +5,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { shopPhoneLocal } from '@/lib/whatsapp';
 import { Text } from '@/components/text';
+import { Fennou } from '@/components/fennou';
 
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { DiscountRow } from '@/components/discount-row';
@@ -43,7 +44,7 @@ function autoConfirmOn(
 }
 
 export default function OrderScreen() {
-  const { orderId } = useLocalSearchParams<{ orderId: string }>();
+  const { orderId, placed } = useLocalSearchParams<{ orderId: string; placed?: string }>();
   const { t, locale } = useI18n();
   const session = useSession();
   const cart = useCart();
@@ -125,6 +126,17 @@ export default function OrderScreen() {
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {data ? (
         <>
+          {/* One Fennou at most: a cheer right after ordering (the server returned the order),
+              else the scooter while a parcel is on its way. */}
+          {placed === '1' ? (
+            <View style={styles.fennou}>
+              <Fennou variant="order-confirmed" size={88} />
+            </View>
+          ) : data.sellerOrders.some((seller) => seller.status === 'SHIPPED') ? (
+            <View style={styles.fennou}>
+              <Fennou variant="delivery-tracking" size={80} />
+            </View>
+          ) : null}
           <Card>
             <Text style={text.heading}>
               {fill(t.orders.placedOn, { date: formatDate(data.quote.createdAt, locale, true) })}
@@ -435,6 +447,7 @@ export default function OrderScreen() {
 }
 
 const styles = StyleSheet.create({
+  fennou: { alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1 },
   timeline: { gap: 8, paddingTop: 4 },
