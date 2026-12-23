@@ -408,7 +408,7 @@ products/prices/discount editable until shipped, after that only address/phone/n
 - [x] O4a App: client order shows « Modifiée » + before/after, cancel until shipped
 - [x] O4b App: seller new/edit screens (artboards AppNew/AppEdit); not yet seen on a device
 - [x] O5 Web client notice; 000122 applied (ledger 122, orders 23/offers 52 kept); API + shop deployed
-- [ ] O6 EAS Android build once O4b is done
+- [x] O6 Android APK built locally 2026-12-23 (live URLs, ARM, 52 MB): ~/Desktop/atlas-dz-live.apk; EAS cloud build not used
 - [x] Store header with socials (mockup QYEpA5EKA5b5BuHSmGPcxy approved): migration 000121, Seller Center « Réseaux sociaux », web shop header (app shop screen not done)
 - [x] Commune asked at first visit restored (web + app; c620cf8 had removed it) — 393da40
 
