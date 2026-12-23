@@ -6159,3 +6159,22 @@ a.auth-hint {
   color: #146c2e;
   font-weight: 700;
 }
+
+/*
+ * Prices line up across a row (owner, 2026-12-23), as in the app: the title keeps two lines
+ * (longer ones end with « … ») and the shop line one fixed height, so every price starts at
+ * the same place; what follows the price (struck price, end, preparation) may differ.
+ */
+.product-card h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.8em;
+}
+.product-card__seller {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}

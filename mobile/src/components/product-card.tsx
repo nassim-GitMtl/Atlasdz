@@ -124,13 +124,11 @@ export function SummaryCard({
           <Text style={styles.title} numberOfLines={2}>
             {title}
           </Text>
-          {shop ? <ShopMark shop={shop} /> : null}
-          {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-          {importWindow ? (
-            <Text style={styles.importBadge}>
-              {`✈️ ${locale === 'ar' ? 'استيراد' : 'Import'} · ${importWindow.minDays}–${importWindow.maxDays} ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'd' : 'j'}`}
-            </Text>
-          ) : null}
+          {/* One fixed-height line, so prices line up across a row (owner, 2026-12-23). */}
+          <View style={styles.shopLine}>
+            {shop ? <ShopMark shop={shop} /> : null}
+            {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+          </View>
           <Text style={[styles.price, cut !== null && styles.dealPrice]}>
             {from
               ? fill(t.home.from, { price: formatMoney(item.priceMinor, locale) })
@@ -149,6 +147,11 @@ export function SummaryCard({
           ) : null}
           {flash && regularPriceMinor && regularPriceMinor > item.priceMinor ? (
             <FlashCountdown endsAt={flash} locale={locale} />
+          ) : null}
+          {importWindow ? (
+            <Text style={styles.importBadge}>
+              {`✈️ ${locale === 'ar' ? 'استيراد' : 'Import'} · ${importWindow.minDays}–${importWindow.maxDays} ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'd' : 'j'}`}
+            </Text>
           ) : null}
           {autoPercent ? (
             <Text style={styles.autoDiscount}>
@@ -180,10 +183,12 @@ const styles = StyleSheet.create({
   },
   autoDiscount: { fontSize: 12, fontWeight: '800', color: '#b02a17' },
   card: { flex: 1, backgroundColor: colors.card },
-  compact: { width: 150, flex: 0 },
+  // Grow, shrink and basis spelled out: on the web « flex: 0 » kept the 0 % basis of « flex: 1 ».
+  compact: { width: 150, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   image: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: colors.surface },
   body: { paddingTop: 8, gap: 2 },
-  title: { fontSize: 15, fontWeight: '800', color: colors.ink, minHeight: 40 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: colors.ink, minHeight: 40 },
+  shopLine: { minHeight: 22, justifyContent: 'center' },
   price: { fontSize: 17, fontWeight: '800', color: colors.primary },
   meta: { fontSize: 12, fontWeight: '600', color: colors.muted },
   press: { width: '100%' },
