@@ -305,32 +305,35 @@ export class PlatformCourierService {
     );
     if (sellers.length === 0) return result;
     const fees = await this.fees();
+    // Every shop at once, each from its own pickup wilaya (it was one query per shop).
+    const { rows } = await this.pool.query<{
+      seller_id: string;
+      commune_id: string | null;
+      to_wilaya: number;
+    }>(
+      `SELECT DISTINCT s.seller_id, r.commune_id, r.to_wilaya
+         FROM unnest($1::uuid[], $2::int[]) AS s(seller_id, origin)
+         JOIN platform.courier_accounts a ON a.seller_id = s.seller_id
+         JOIN platform.courier_rates r ON r.account_id = a.id
+        WHERE a.enabled AND a.status = 'OK'
+          AND a.synced_at > clock_timestamp() - make_interval(days => $3)
+          AND r.from_wilaya IN (s.origin, 0)
+          AND (r.home_minor IS NOT NULL OR (r.desk_minor IS NOT NULL AND a.provider <> 'ecotrack'))`,
+      [sellers.map((seller) => seller.id), sellers.map(courierWilaya), fees.staleDays],
+    );
     let communes: CommuneRow[] | null = null;
     for (const seller of sellers) {
-      const origin = courierWilaya(seller);
-      let reached: string[];
-      {
-        const { rows } = await this.pool.query<{ commune_id: string | null; to_wilaya: number }>(
-          `SELECT DISTINCT r.commune_id, r.to_wilaya FROM platform.courier_rates r
-             JOIN platform.courier_accounts a ON a.id = r.account_id
-            WHERE a.enabled AND a.status = 'OK' AND a.seller_id = $3
-              AND a.synced_at > clock_timestamp() - make_interval(days => $2)
-              AND r.from_wilaya IN ($1, 0)
-              AND (r.home_minor IS NOT NULL OR (r.desk_minor IS NOT NULL AND a.provider <> 'ecotrack'))`,
-          [origin, fees.staleDays, seller.id],
-        );
-        const ids = new Set(rows.flatMap((row) => (row.commune_id ? [row.commune_id] : [])));
-        const wholeWilayas = new Set(
-          rows.filter((row) => !row.commune_id).map((row) => row.to_wilaya),
-        );
-        if (wholeWilayas.size > 0) {
-          communes ??= await this.communes();
-          for (const commune of communes)
-            if (wholeWilayas.has(courierWilaya(commune))) ids.add(commune.id);
-        }
-        reached = [...ids];
+      const mine = rows.filter((row) => row.seller_id === seller.id);
+      const ids = new Set(mine.flatMap((row) => (row.commune_id ? [row.commune_id] : [])));
+      const wholeWilayas = new Set(
+        mine.filter((row) => !row.commune_id).map((row) => row.to_wilaya),
+      );
+      if (wholeWilayas.size > 0) {
+        communes ??= await this.communes();
+        for (const commune of communes)
+          if (wholeWilayas.has(courierWilaya(commune))) ids.add(commune.id);
       }
-      result.set(seller.id, reached);
+      result.set(seller.id, [...ids]);
     }
     return result;
   }

@@ -222,10 +222,14 @@ export async function readSellerDeliveryRates(
     }),
   );
 }
-export async function readDeliveryDestinations(db: Pool | PoolClient) {
+/** Shoppers' places: synthetic ones, then the register's communes by wilaya and code. */
+function deliveryDestinationsFrom(
+  synthetic: readonly DeliveryDestination[],
+  reference: readonly DeliveryDestination[],
+) {
   return [
-    ...(await readSyntheticDestinations(db)),
-    ...(await readReferenceDeliveryTargets(db))
+    ...synthetic,
+    ...reference
       .filter((d) => d.kind === 'COMMUNE')
       .sort(
         (a, b) =>
@@ -234,17 +238,50 @@ export async function readDeliveryDestinations(db: Pool | PoolClient) {
       ),
   ];
 }
+export async function readDeliveryDestinations(db: Pool | PoolClient) {
+  return deliveryDestinationsFrom(
+    await readSyntheticDestinations(db),
+    await readReferenceDeliveryTargets(db),
+  );
+}
+/** What the delivery rule needs from a saved rate. */
+type RateLike = {
+  readonly destination: Pick<DeliveryDestination, 'id' | 'kind'>;
+  readonly enabled: boolean;
+  readonly useWilayaRate?: boolean | undefined;
+};
+type RateIndex<R> = { readonly own: Map<string, R>; readonly wilayas: Map<string, R> };
+/** A shop's saved rates by place; the first one wins when a place is listed twice. */
+function indexRates<R extends RateLike>(rates: readonly R[]): RateIndex<R> {
+  const own = new Map<string, R>();
+  const wilayas = new Map<string, R>();
+  for (const rate of rates) {
+    if (!own.has(rate.destination.id)) own.set(rate.destination.id, rate);
+    if (rate.destination.kind === 'WILAYA' && !wilayas.has(rate.destination.id))
+      wilayas.set(rate.destination.id, rate);
+  }
+  return { own, wilayas };
+}
 /** A seller's rate to one destination, from its saved rates: the checkout rule, in one place. */
-function rateFor(destination: DeliveryDestination, rates: readonly SellerDeliveryRate[]) {
-  const own = rates.find((r) => r.destination.id === destination.id);
+function rateIn<R extends RateLike>(destination: DeliveryDestination, index: RateIndex<R>) {
+  const own = index.own.get(destination.id);
   if (own && !own.useWilayaRate) return own;
   // A wilaya rate is never inherited implicitly. Every commune starts disabled and only follows
   // the wilaya after the seller explicitly saves that choice for the commune.
   if (!own?.useWilayaRate) return undefined;
-  const inherited = rates.find(
-    (r) => r.destination.kind === 'WILAYA' && r.destination.id === destination.wilaya?.id,
-  );
+  const inherited = destination.wilaya ? index.wilayas.get(destination.wilaya.id) : undefined;
   return inherited ? { ...inherited, destination } : undefined;
+}
+function rateFor(destination: DeliveryDestination, rates: readonly SellerDeliveryRate[]) {
+  return rateIn(destination, indexRates(rates));
+}
+/** The places a shop's saved rates deliver to now, by the checkout rule. */
+export function coveredDestinations(
+  communes: readonly DeliveryDestination[],
+  rates: readonly RateLike[],
+): string[] {
+  const index = indexRates(rates);
+  return communes.filter((d) => rateIn(d, index)?.enabled).map((d) => d.id);
 }
 export async function resolveSellerDeliveryRate(
   db: Pool | PoolClient,
@@ -274,17 +311,38 @@ export async function readDeliveryCoverage(
          ORDER BY s.id LIMIT 500`,
       )
     ).rows.map((row) => row.id);
+  if (ids.length === 0) return [];
+  // The places once, then every shop's rates in one query (it was a few queries per shop).
+  const synthetic = await readSyntheticDestinations(db);
+  const reference = await readReferenceDeliveryTargets(db);
+  const places = new Map([...synthetic, ...reference].map((d) => [d.id, d]));
   // Communes (synthetic test destinations carry no kind).
-  const communes = (await readDeliveryDestinations(db)).filter((d) => d.kind !== 'WILAYA');
-  return Promise.all(
-    ids.map(async (sellerId) => {
-      const rates = await readSellerDeliveryRates(db, sellerId);
-      return {
-        sellerId,
-        destinationIds: communes.filter((d) => rateFor(d, rates)?.enabled).map((d) => d.id),
-      };
-    }),
+  const communes = deliveryDestinationsFrom(synthetic, reference).filter(
+    (d) => d.kind !== 'WILAYA',
   );
+  const { rows } = await db.query<{
+    seller_id: string;
+    destination_id: string;
+    enabled: boolean;
+    use_wilaya_rate: boolean;
+  }>(
+    `SELECT seller_id,commune_id AS destination_id,enabled,use_wilaya_rate FROM sellers.delivery_rates WHERE seller_id=ANY($1::uuid[])
+     UNION ALL SELECT seller_id,wilaya_id,enabled,false FROM sellers.wilaya_delivery_rates WHERE seller_id=ANY($1::uuid[]) ORDER BY destination_id`,
+    [ids],
+  );
+  const rates = new Map<string, RateLike[]>();
+  for (const row of rows) {
+    const destination = places.get(row.destination_id);
+    // A place no longer offered counts for nothing, as at checkout.
+    if (!destination) continue;
+    const list = rates.get(row.seller_id) ?? [];
+    list.push({ destination, enabled: row.enabled, useWilayaRate: row.use_wilaya_rate });
+    rates.set(row.seller_id, list);
+  }
+  return ids.map((sellerId) => ({
+    sellerId,
+    destinationIds: coveredDestinations(communes, rates.get(sellerId) ?? []),
+  }));
 }
 /**
  * Stop desk to a destination: the seller's wilaya rate, enabled and offering it, priced at its

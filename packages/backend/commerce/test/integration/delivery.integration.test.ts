@@ -11,6 +11,9 @@ import {
   PostgresCartRepository,
   PostgresOrderRepository,
   PostgresDeliveryRepository,
+  readDeliveryCoverage,
+  readDeliveryDestinations,
+  resolveSellerDeliveryRate,
   seedSyntheticDeliveryDestinations,
   SYNTHETIC_DELIVERY_IDS,
 } from '../../src/index.js';
@@ -300,6 +303,46 @@ describe('seller destination shipping configuration', () => {
     );
     assert.equal((await carts.getCart(customerId)).items.length, 1);
     assert.deepEqual(await orders.listCustomerOrders(customerId), []);
+  });
+  it('reads every shop’s coverage in a fixed number of queries, as checkout decides', async () => {
+    const target = SYNTHETIC_DELIVERY_IDS.destinations[1];
+    const current = (await repo.listSellerRates(other)).find((r) => r.destination.id === target);
+    await repo.setSellerRate(
+      other,
+      actor,
+      target,
+      { ...initial, expectedVersion: current?.version ?? 0 },
+      randomUUID(),
+    );
+    let queries = 0;
+    const watched = new Proxy(pool, {
+      get(real, key) {
+        if (key === 'query')
+          return (...args: unknown[]) => {
+            queries += 1;
+            return (real.query as (...input: unknown[]) => unknown)(...args);
+          };
+        const value = Reflect.get(real, key, real) as unknown;
+        return typeof value === 'function' ? (value as () => unknown).bind(real) : value;
+      },
+    });
+    await readDeliveryCoverage(watched, [seller]);
+    const forOne = queries;
+    queries = 0;
+    const both = await readDeliveryCoverage(watched, [seller, other]);
+    assert.equal(queries, forOne, 'one more shop, no more queries');
+    assert.deepEqual(
+      both.map((c) => c.sellerId),
+      [seller, other],
+    );
+    const destinations = await readDeliveryDestinations(pool);
+    for (const { sellerId, destinationIds } of both) {
+      const expected: string[] = [];
+      for (const d of destinations)
+        if ((await resolveSellerDeliveryRate(pool, sellerId, d.id))?.enabled) expected.push(d.id);
+      assert.deepEqual(destinationIds, expected);
+    }
+    assert.ok(both.find((c) => c.sellerId === other)?.destinationIds.includes(target));
   });
   it('refuses tampered synthetic provenance without overwriting it', async () => {
     await pool.query(

@@ -182,6 +182,38 @@ describe('Atlas DZ courier accounts with isolated PostgreSQL', () => {
     await service.step(Date.now() + 5000);
   });
 
+  it('reads every shop’s courier coverage in a fixed number of queries', async () => {
+    const other = SYNTHETIC_CATALOG_IDS.sellers[1] as string;
+    await pool.query('UPDATE sellers.sellers SET pickup_commune_id = $1 WHERE id = $2', [
+      pickup.id,
+      other,
+    ]);
+    const counted = () => {
+      const seen = { queries: 0 };
+      const watched = new Proxy(pool, {
+        get(real, key) {
+          if (key === 'query')
+            return (...args: unknown[]) => {
+              seen.queries += 1;
+              return (real.query as (...input: unknown[]) => unknown)(...args);
+            };
+          const value = Reflect.get(real, key, real) as unknown;
+          return typeof value === 'function' ? (value as () => unknown).bind(real) : value;
+        },
+      });
+      return { seen, service: new PlatformCourierService(watched, randomBytes(32), fetcher) };
+    };
+    const one = counted();
+    const alone = await one.service.coverage([seller]);
+    const two = counted();
+    const both = await two.service.coverage([seller, other]);
+    assert.equal(two.seen.queries, one.seen.queries, 'one more shop, no more queries');
+    assert.ok((alone.get(seller) ?? []).includes(destination.id));
+    assert.deepEqual(both.get(seller), alone.get(seller));
+    // A shop without its own courier reaches nothing through couriers.
+    assert.deepEqual(both.get(other), []);
+    await pool.query('UPDATE sellers.sellers SET pickup_commune_id = NULL WHERE id = $1', [other]);
+  });
   it('adds a shop’s EcoTrack courier with one price per wilaya, home delivery only', async () => {
     const id = await service.connect(
       { provider: 'ecotrack', name: 'DHD', host: 'dhd.ecotrack.dz', token: 'token-abcdef' },

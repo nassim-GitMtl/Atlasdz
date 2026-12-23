@@ -5,6 +5,7 @@
 Owner: "check all screens and make them modern and easy to use. redesign the delivery as well
 for better configuration and easy one. all the screens and all flows need to be covered."
 Visual changes wait for owner approval (mockups). Bugs found are fixed directly with a test.
+
 - [x] Prices aligned on shop and app cards (50333c7); seller offers carry promotionReferenceMinor (38bd812, API cff7893d live)
 - [x] Seller Center offer page: « Prix et stock » + « Promotion » cards (approved canvas HRvYYzU9CywwtLmrhpSwxh); seller 240ba648 live, Fennou loader checked live
 - [ ] Same in the app: offer screen, catalog multi-select + « Mettre en promo » sheet
@@ -13,26 +14,43 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
 - [ ] Mockups: delivery setup redesign + the audit's top fixes; wait for the owner's yes
 - [ ] Build what is approved, phase by phase; end-to-end runs on staging (synthetic data)
 
+## Speed (owner, 2026-12-23): N+1, indexes, cache, lazy images, optimistic UI
+
+Evidence (pg_stat_statements, read-only): communes reloaded 10 221× (15.7 M rows, FOR SHARE);
+category list with counts ~139 000 calls; shop rates 5 039 calls (6.9 M rows); sellers FOR UPDATE
+waits 491 ms mean (130 calls). Live: /api/v1/delivery/coverage 5.8–6.5 s > site 5 s timeout, so
+atlasdz.shop/delivery-destinations answers 503 (commune pickers say « indisponible »).
+
+- [x] P1 N+1 coverage: ~59 queries → 9 for 10 shops, geography read 11× → 1× (tests: count fixed,
+  same answer as checkout). Needs API deploy (owner's yes)
+- [ ] P2 indexes: seq-scan evidence (pg_stat_user_tables) → one migration (ask before prod)
+- [ ] P3 cache: category list, geography, settings (API memory TTL and/or site fetch revalidate)
+- [ ] P4 images below the fold lazy (site raw <img>, app lists)
+- [ ] P5 optimistic UI: cart, favourites, follow, chat send (site + app)
+- [ ] Investigate: sellers FOR UPDATE 491 ms waits
+      API deploys and the production migration need the owner's yes.
+
 ## Import requests: questionnaire + follow-up (owner, 2026-12-23)
 
 Owner: "better solution to attract people and keep them, like a questionnaire". Owner said ok to
-plan B (my pick) in two deliveries; mockup canvas MyLWzqzJw6Xp7tYZ67z2hH waits for approval.
-Today: card only under « Importé »; plain message to the import shop; logged-out loses answers.
-- [ ] L1 (site + app, no API change): 5-step questionnaire (search text prefilled), card on empty
-  search + bottom of search + home tile, answers kept through login, structured message as today
+plan B (my pick) in two deliveries; mockup canvas MyLWzqzJw6Xp7tYZ67z2hH approved (« oui »).
+
+- [~] L1 site done and pushed (6fe7f7d, verified locally: 35 checks, message format exact); app
+  part (copy of rules + screen + search card + home tile) still to do
 - [ ] L2 (API table + migration, Seller Center, site, app): photos (≤3, as team tickets), offer
-  (price, delivery, deposit, delay, valid until), accept/refuse, « Mes demandes », a notification
-  per step, « Refaire une demande »; deposit paid offline, marked received by the shop
+      (price, delivery, deposit, delay, valid until), accept/refuse, « Mes demandes », a notification
+      per step, « Refaire une demande »; deposit paid offline, marked received by the shop
 
 ## Promotions everywhere (approved 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v)
 
 Rules approved: min 5 % cut; struck price = old price if the shop raised it in the last 30 days;
 home carousel 5 places max, 3 paid max, 1 kept for Atlas; « Sponsorisé » on paid ones.
+
 - [x] 1 Shop site: /promotions page, phone buy bar saving, added panel saving, shop's other promos, cart/checkout savings + free-shipping bar (98afb32)
 - [x] 2 Seller « Mettre en promo » + 5 %/30-day rules (a26c631). Needs: migration 000127 on prod, then API + seller deploy (owner yes)
 - [ ] 3 Home carousel: paid home banner (product/shop), admin queue/order/price, Atlas announcements
 - [ ] 4 App: same screens
-Paused: staging seed for the order product picker needs a photo per product (mobile files uncommitted).
+      Paused: staging seed for the order product picker needs a photo per product (mobile files uncommitted).
 
 ## Current work — 2026-12-22
 
