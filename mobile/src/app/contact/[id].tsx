@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/photo';
+import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
 import { Badge, Button, Field, LoadState, Screen, text } from '@/components/ui';
 import { imageUri } from '@/lib/config';
@@ -25,24 +26,34 @@ export default function ContactThreadScreen() {
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
 
+  /** True when the work went through. */
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
     setFailed(false);
     try {
       await work();
       await ticket.reload();
+      return true;
     } catch {
       setFailed(true);
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  const send = () =>
-    run(async () => {
-      await session.request(`${path}/messages`, { body: { body: body.trim() } });
-      setBody('');
-    });
+  // The message shows at once and the box empties; refused, the text comes back (owner,
+  // 2026-12-23).
+  const send = async () => {
+    const message = body.trim();
+    if (!message || sending !== null) return;
+    setSending(message);
+    setBody('');
+    const sent = await run(() => session.request(`${path}/messages`, { body: { body: message } }));
+    if (!sent) setBody(message);
+    setSending(null);
+  };
   const sendPhoto = async () => {
     const picked = await pickPhoto('library');
     if (!picked || picked === 'denied') return;
@@ -95,6 +106,7 @@ export default function ContactThreadScreen() {
                 <Text style={styles.when}>{formatDate(message.createdAt, locale, true)}</Text>
               </View>
             ))}
+            {sending !== null ? <SendingBubble body={sending} /> : null}
           </View>
           {data.status === 'CLOSED' ? (
             <Text style={text.muted}>
@@ -130,8 +142,8 @@ export default function ContactThreadScreen() {
             <View style={styles.grow}>
               <Button
                 label={say('Envoyer', 'إرسال', 'Send')}
-                busy={busy}
-                disabled={!body.trim()}
+                busy={busy && sending === null}
+                disabled={!body.trim() || busy}
                 onPress={() => void send()}
               />
             </View>

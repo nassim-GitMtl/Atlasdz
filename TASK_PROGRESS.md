@@ -29,8 +29,13 @@ atlasdz.shop/delivery-destinations answers 503 (commune pickers say « indisponi
       the site; courier fee settings left live (1 row, staff expect instant effect)
 - [x] P4 (6525311): site + Seller Center images say lazy/eager (guard test). App: seller catalog
       and flash lists render all at once → FlatList is a layout change, propose first
-- [ ] P5 optimistic UI: none today (0 useOptimistic). Site: follow, wishlist, cart quantity, chat
-      send, notification bell; then app
+- [x] P5 optimistic UI. Site (1a7b304, 23/23 local checks with a slow/refusing relay): follow,
+      chats ×3, add to cart « Ajouté ✓ », cart quantity/remove, mark all read. App (next commit,
+      tsc/lint/tests only, no simulator: needs a real customer session): follow, chats ×3, signed-in
+      cart, stock alert. Not done: wishlists (rare), Seller Center
+- [x] Found while testing: reviews' report menu inside a <p> broke hydration on store/product
+      pages with reviews (739c754)
+- [x] Fennou loader in the middle of the screen, site + Seller Center + app (1ef887a)
 - [ ] Investigate: sellers FOR UPDATE 491 ms mean waits (max 6.3 s)
       Deploy (owner's yes): API carries P1 + P2 + P3 and fixes the live commune pickers; the seller
       worker (P4) can wait for the next seller deploy.
@@ -40,8 +45,9 @@ atlasdz.shop/delivery-destinations answers 503 (commune pickers say « indisponi
 Owner: "better solution to attract people and keep them, like a questionnaire". Owner said ok to
 plan B (my pick) in two deliveries; mockup canvas MyLWzqzJw6Xp7tYZ67z2hH approved (« oui »).
 
-- [~] L1 site done and pushed (6fe7f7d, verified locally: 35 checks, message format exact); app
-  part (copy of rules + screen + search card + home tile) still to do
+- [~] L1 site done and pushed (6fe7f7d, verified locally: 35 checks, message format exact); name +
+  phone on step 5 (8fdf879, owner: « need name and phone number as well »; 40 checks). App part
+  (copy of rules incl. name/phone + screen + search card + home tile) still to do
 - [ ] L2 (API table + migration, Seller Center, site, app): photos (≤3, as team tickets), offer
       (price, delivery, deposit, delay, valid until), accept/refuse, « Mes demandes », a notification
       per step, « Refaire une demande »; deposit paid offline, marked received by the shop

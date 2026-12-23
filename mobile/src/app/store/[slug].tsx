@@ -409,14 +409,17 @@ function FollowShop({ slug, onChange }: { readonly slug: string; readonly onChan
   const follows = useRequest(customer ? 'follows' : null, () =>
     session.request<{ items: { shop: { slug: string } }[] }>('/api/v1/follows'),
   );
-  const [busy, setBusy] = useState(false);
+  // The button changes at once; back as it was if the server says no (owner, 2026-12-23).
+  const [shown, setShown] = useState<boolean | null>(null);
   const following = follows.data?.items.some((item) => item.shop.slug === slug) ?? false;
+  const on = shown ?? following;
   async function toggle() {
     if (!customer) {
       router.push('/login');
       return;
     }
-    setBusy(true);
+    if (shown !== null) return; // One change at a time.
+    setShown(!following);
     try {
       await session.request(`/api/v1/follows/${encodeURIComponent(slug)}`, {
         method: following ? 'DELETE' : 'PUT',
@@ -425,20 +428,19 @@ function FollowShop({ slug, onChange }: { readonly slug: string; readonly onChan
       await follows.reload();
       onChange();
     } catch {
-      // Unchanged: the button keeps its state.
+      // Back as it was: the button shows the server's state again.
     } finally {
-      setBusy(false);
+      setShown(null);
     }
   }
   return (
     <Button
       label={
-        following
+        on
           ? say(locale, ['Suivie ✓', 'متابَع ✓', 'Following ✓'])
           : say(locale, ['Suivre', 'تابع المتجر', 'Follow'])
       }
-      variant={following ? 'secondary' : 'primary'}
-      busy={busy}
+      variant={on ? 'secondary' : 'primary'}
       onPress={() => void toggle()}
     />
   );

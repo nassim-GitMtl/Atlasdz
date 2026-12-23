@@ -80,14 +80,20 @@ export default function CartScreen() {
   );
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // The new quantity shows at once and a removed line goes at once, until the cart comes back
+  // from the server (owner, 2026-12-23). One change at a time: the cart has a version.
+  const [shown, setShown] = useState<{ readonly offerId: string; readonly quantity: number }>();
+  const quantityOf = (line: CartLine) =>
+    shown?.offerId === line.offerId ? shown.quantity : line.quantity;
 
   async function setQuantity(line: CartLine, quantity: number) {
     if (!signedIn) {
       badge.setGuestQuantity(line.offerId, quantity);
       return;
     }
-    if (!cart.data) return;
+    if (!cart.data || busy !== null) return;
     setBusy(line.offerId);
+    setShown({ offerId: line.offerId, quantity });
     setFailure(null);
     try {
       await session.request(`/api/v1/cart/items/${line.offerId}`, {
@@ -97,9 +103,10 @@ export default function CartScreen() {
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
-      setBusy(null);
       await reload();
       await badge.refresh();
+      setShown(undefined);
+      setBusy(null);
     }
   }
 
@@ -178,84 +185,89 @@ export default function CartScreen() {
             <Text style={text.heading}>
               {group.seller ? `${deliveryCopy.seller} ${group.seller.name}` : t.cart.unavailable}
             </Text>
-            {group.items.map((line) => (
-              <View style={styles.groupLine} key={line.offerId}>
-                <View style={styles.line}>
-                  {line.product ? (
-                    <Photo uri={imageUri(line.product.imageUrl, 'small')} style={styles.thumb} />
-                  ) : null}
-                  <View style={styles.lineBody}>
-                    <Text style={text.body} numberOfLines={2}>
-                      {line.product
-                        ? withPack(
-                            withVariant(
-                              localized(line.product.title, locale),
-                              line.offer?.variantLabel,
-                            ),
-                            line.packSize,
-                            locale,
-                          )
-                        : '—'}
-                    </Text>
-                    {line.offer ? <Text style={text.muted}>{line.offer.seller.name}</Text> : null}
-                    {line.lineSubtotalMinor !== null ? (
-                      <View style={styles.linePrice}>
-                        <Text style={[text.price, struck(line) !== null && styles.promoPrice]}>
-                          {formatMoney(line.lineSubtotalMinor, locale)}
-                        </Text>
-                        {struck(line) !== null ? (
-                          <Text style={styles.struck}>
-                            {formatMoney(struck(line) as number, locale)}
+            {group.items
+              .filter((line) => quantityOf(line) > 0)
+              .map((line) => (
+                <View style={styles.groupLine} key={line.offerId}>
+                  <View style={styles.line}>
+                    {line.product ? (
+                      <Photo uri={imageUri(line.product.imageUrl, 'small')} style={styles.thumb} />
+                    ) : null}
+                    <View style={styles.lineBody}>
+                      <Text style={text.body} numberOfLines={2}>
+                        {line.product
+                          ? withPack(
+                              withVariant(
+                                localized(line.product.title, locale),
+                                line.offer?.variantLabel,
+                              ),
+                              line.packSize,
+                              locale,
+                            )
+                          : '—'}
+                      </Text>
+                      {line.offer ? <Text style={text.muted}>{line.offer.seller.name}</Text> : null}
+                      {line.lineSubtotalMinor !== null ? (
+                        <View style={styles.linePrice}>
+                          <Text style={[text.price, struck(line) !== null && styles.promoPrice]}>
+                            {formatMoney(line.lineSubtotalMinor, locale)}
                           </Text>
-                        ) : null}
-                      </View>
-                    ) : null}
-                    {line.offer?.preorder ? <PreorderNote preorder={line.offer.preorder} /> : null}
-                    {line.state === 'UNAVAILABLE' ? (
-                      <Badge label={t.cart.unavailable} tone="bad" />
-                    ) : null}
-                    {line.state === 'INSUFFICIENT_STOCK' ? (
-                      <Badge label={t.cart.insufficient} tone="wait" />
-                    ) : null}
+                          {struck(line) !== null ? (
+                            <Text style={styles.struck}>
+                              {formatMoney(struck(line) as number, locale)}
+                            </Text>
+                          ) : null}
+                        </View>
+                      ) : null}
+                      {line.offer?.preorder ? (
+                        <PreorderNote preorder={line.offer.preorder} />
+                      ) : null}
+                      {line.state === 'UNAVAILABLE' ? (
+                        <Badge label={t.cart.unavailable} tone="bad" />
+                      ) : null}
+                      {line.state === 'INSUFFICIENT_STOCK' ? (
+                        <Badge label={t.cart.insufficient} tone="wait" />
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-                <View style={styles.controls}>
-                  <Stepper
-                    label={t.cart.decrease}
-                    icon="remove"
-                    disabled={busy !== null}
-                    onPress={() => void setQuantity(line, line.quantity - 1)}
-                  />
-                  <Text style={styles.quantity} accessibilityLiveRegion="polite">
-                    {line.quantity}
-                  </Text>
-                  <Stepper
-                    label={t.cart.increase}
-                    icon="add"
-                    disabled={
-                      busy !== null ||
-                      line.quantity >=
+                  <View style={styles.controls}>
+                    <Stepper
+                      label={t.cart.decrease}
+                      icon="remove"
+                      disabled={false}
+                      held={busy !== null}
+                      onPress={() => void setQuantity(line, quantityOf(line) - 1)}
+                    />
+                    <Text style={styles.quantity} accessibilityLiveRegion="polite">
+                      {quantityOf(line)}
+                    </Text>
+                    <Stepper
+                      label={t.cart.increase}
+                      icon="add"
+                      disabled={
+                        quantityOf(line) >=
                         Math.min(
                           99,
                           line.offer && !line.offer.preorder
                             ? Math.floor(line.offer.availableQuantity / line.packSize)
                             : 99,
                         )
-                    }
-                    onPress={() => void setQuantity(line, line.quantity + 1)}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void setQuantity(line, 0)}
-                    disabled={busy !== null}
-                    style={styles.remove}
-                    hitSlop={8}
-                  >
-                    <Text style={text.link}>{t.cart.remove}</Text>
-                  </Pressable>
+                      }
+                      held={busy !== null}
+                      onPress={() => void setQuantity(line, quantityOf(line) + 1)}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => void setQuantity(line, 0)}
+                      disabled={busy !== null}
+                      style={styles.remove}
+                      hitSlop={8}
+                    >
+                      <Text style={text.link}>{t.cart.remove}</Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ))}
+              ))}
             <View style={styles.total}>
               <Text style={text.muted}>{t.cart.subtotal}</Text>
               <Text style={text.body}>{formatMoney(group.subtotalMinor, locale)}</Text>
@@ -353,19 +365,22 @@ function Stepper({
   label,
   icon,
   disabled,
+  held = false,
   onPress,
 }: {
   readonly label: string;
   readonly icon: 'add' | 'remove';
   readonly disabled: boolean;
+  /** Waiting for a change to be saved: not pressable, but keeps its look (the screen already shows it). */
+  readonly held?: boolean;
   readonly onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: disabled || held }}
+      disabled={disabled || held}
       onPress={onPress}
       style={[styles.stepper, disabled && { opacity: 0.4 }]}
     >

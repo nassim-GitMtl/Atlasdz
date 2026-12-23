@@ -22,13 +22,16 @@ export function StockAlertCard({ slug }: { readonly slug: string }) {
   const [failure, setFailure] = useState<string | null>(null);
   const current = waiting ?? status.data?.waiting ?? false;
 
+  // The card changes at once; back as it was if the server says no (owner, 2026-12-23).
   async function toggle() {
+    if (busy) return;
     setBusy(true);
     setFailure(null);
+    setWaiting(!current);
     try {
       await session.request(path, current ? { method: 'DELETE' } : { body: {} });
-      setWaiting(!current);
     } catch (error) {
+      setWaiting(current);
       setFailure(errorCode(error));
     } finally {
       setBusy(false);
@@ -47,7 +50,6 @@ export function StockAlertCard({ slug }: { readonly slug: string }) {
         <Button
           label={current ? t.stockAlert.stop : t.stockAlert.start}
           variant={current ? 'secondary' : 'primary'}
-          busy={busy}
           onPress={() => void toggle()}
         />
       ) : (

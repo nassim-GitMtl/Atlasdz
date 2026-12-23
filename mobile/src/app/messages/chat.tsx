@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Screen, text } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
@@ -43,13 +44,16 @@ export default function ShopChatScreen() {
     return id ? session.request<ShopChat>(`/api/v1/shop-chat/${encodeURIComponent(id)}`) : null;
   });
   const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   async function send() {
     const text = body.trim();
-    if (!text) return;
-    setBusy(true);
+    if (!text || sending !== null) return;
+    // The message shows at once and the box empties; refused, the text comes back (owner,
+    // 2026-12-23).
+    setSending(text);
+    setBody('');
     setFailed(false);
     try {
       const id = thread.data?.id ?? threadId;
@@ -65,13 +69,13 @@ export default function ShopChatScreen() {
               body: { body: text, ...(params.product ? { productSlug: params.product } : {}) },
             },
           );
-      setBody('');
       setThreadId(saved.id);
       await thread.reload();
     } catch {
+      setBody(text);
       setFailed(true);
     } finally {
-      setBusy(false);
+      setSending(null);
     }
   }
 
@@ -96,7 +100,7 @@ export default function ShopChatScreen() {
         {other}
       </Text>
       <View style={styles.messages}>
-        {messages.length === 0 ? (
+        {messages.length === 0 && sending === null ? (
           <Text style={[text.muted, styles.center]}>
             {say(locale, [
               'Posez votre question avant de commander : taille, couleur, délai, livraison…',
@@ -114,6 +118,7 @@ export default function ShopChatScreen() {
             </View>
           ))
         )}
+        {sending !== null ? <SendingBubble body={sending} /> : null}
       </View>
       <Field
         label={say(locale, ['Votre message', 'رسالتك', 'Your message'])}
@@ -133,8 +138,7 @@ export default function ShopChatScreen() {
       ) : null}
       <Button
         label={say(locale, ['Envoyer', 'إرسال', 'Send'])}
-        busy={busy}
-        disabled={!body.trim()}
+        disabled={!body.trim() || sending !== null}
         onPress={() => void send()}
       />
     </Screen>

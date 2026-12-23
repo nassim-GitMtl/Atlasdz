@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Screen, text } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
@@ -32,7 +33,7 @@ export default function ThreadScreen() {
   );
   const [body, setBody] = useState('');
   const [requestId, setRequestId] = useState(newId);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const caseId = thread.data?.case.id;
   const latest = thread.data?.case.version;
@@ -42,20 +43,24 @@ export default function ThreadScreen() {
   }, [caseId, latest, session]);
 
   async function send() {
-    if (!body.trim()) return;
-    setBusy(true);
+    const text = body.trim();
+    if (!text || sending !== null) return;
+    // The message shows at once and the box empties; refused, the text comes back and a retry
+    // keeps the same request id (owner, 2026-12-23).
+    setSending(text);
+    setBody('');
     setFailed(false);
     try {
       await session.request(`/api/v1/messages/orders/${encodeURIComponent(sellerOrderId)}`, {
-        body: { requestId, body: body.trim() },
+        body: { requestId, body: text },
       });
-      setBody('');
       setRequestId(newId());
       await thread.reload();
     } catch {
+      setBody(text);
       setFailed(true);
     } finally {
-      setBusy(false);
+      setSending(null);
     }
   }
 
@@ -77,7 +82,7 @@ export default function ThreadScreen() {
         {String(sellerOrderId).slice(0, 8).toUpperCase()}
       </Text>
       <View style={styles.messages}>
-        {!thread.data || thread.data.messages.length === 0 ? (
+        {(!thread.data || thread.data.messages.length === 0) && sending === null ? (
           <Text style={[text.muted, styles.center]}>
             {say(locale, [
               'Écrivez votre premier message.',
@@ -86,7 +91,7 @@ export default function ThreadScreen() {
             ])}
           </Text>
         ) : (
-          thread.data.messages.map((message) => {
+          thread.data?.messages.map((message) => {
             const mine = message.attribution === (seller ? 'SELLER' : 'CUSTOMER');
             return (
               <View
@@ -109,6 +114,7 @@ export default function ThreadScreen() {
             );
           })
         )}
+        {sending !== null ? <SendingBubble body={sending} /> : null}
       </View>
       <Field
         label={say(locale, ['Votre message', 'رسالتك', 'Your message'])}
@@ -128,8 +134,7 @@ export default function ThreadScreen() {
       ) : null}
       <Button
         label={say(locale, ['Envoyer', 'إرسال', 'Send'])}
-        busy={busy}
-        disabled={!body.trim()}
+        disabled={!body.trim() || sending !== null}
         onPress={() => void send()}
       />
     </Screen>
