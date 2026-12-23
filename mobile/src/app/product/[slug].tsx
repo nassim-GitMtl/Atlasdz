@@ -20,6 +20,8 @@ import { api, errorCode } from '@/lib/api';
 import { ShopPanel } from '@/components/shop-mark';
 import { useCart } from '@/lib/cart';
 import { OptionChips } from '@/components/option-chips';
+import { VariantAxes } from '@/components/variant-axes';
+import { splitVariants } from '@/lib/variant-axes';
 import { defaultVariant, offersFor, summarize } from '@/lib/collections';
 import { shareLink } from '@/lib/config';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
@@ -73,6 +75,14 @@ export default function ProductScreen() {
     ? offersFor(item, variantId).filter((offer) => !hidden.sellerBlocked(offer.seller.id))
     : [];
   const chosenVariant = item?.variants?.find((variant) => variant.id === variantId);
+  // Colour and size rows (owner, 2026-12-23); odd labels keep the plain chips.
+  const split = item ? splitVariants(item.variantKind, item.variants ?? []) : null;
+  const optionInStock = (id: string) =>
+    item?.offers.some((offer) => offer.variantId === id && offer.availableQuantity > 0) ?? false;
+  const pickOption = (id: string) => {
+    setPicked(id);
+    setAdded(null);
+  };
   // Recently viewed: once per loaded product.
   useEffect(() => {
     if (item) viewed(summarize(item));
@@ -235,7 +245,14 @@ export default function ProductScreen() {
                 </Text>
               </Pressable>
             </Card>
-            {item.variants?.length && item.variantKind ? (
+            {split && variantId ? (
+              <VariantAxes
+                split={split}
+                selected={variantId}
+                onSelect={pickOption}
+                available={optionInStock}
+              />
+            ) : item.variants?.length && item.variantKind ? (
               <View style={styles.gap}>
                 <Text style={text.heading}>
                   {chosenVariant
@@ -248,15 +265,8 @@ export default function ProductScreen() {
                 <OptionChips
                   variants={item.variants}
                   selected={variantId}
-                  onSelect={(id) => {
-                    setPicked(id);
-                    setAdded(null);
-                  }}
-                  available={(id) =>
-                    item.offers.some(
-                      (offer) => offer.variantId === id && offer.availableQuantity > 0,
-                    )
-                  }
+                  onSelect={pickOption}
+                  available={optionInStock}
                 />
               </View>
             ) : null}
