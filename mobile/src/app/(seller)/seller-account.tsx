@@ -76,6 +76,11 @@ export default function SellerAccountScreen() {
       todo: todo('PHONE'),
       onPress: () => router.push('/seller/phones'),
     },
+    socials: {
+      icon: 'logo-instagram',
+      label: words('Réseaux sociaux', 'مواقع التواصل', 'Social networks'),
+      onPress: () => router.push('/seller/socials'),
+    },
     delivery: {
       icon: 'car-outline',
       label: words('Livraison', 'التوصيل', 'Delivery'),
@@ -130,8 +135,8 @@ export default function SellerAccountScreen() {
   };
   // « Vendre plus » is for an approved shop; before that, pre-orders stay under « Ma boutique ».
   const shopKeys: HubTileKey[] = approved
-    ? ['profile', 'phones', 'delivery']
-    : ['profile', 'phones', 'delivery', 'preorders'];
+    ? ['profile', 'phones', 'socials', 'delivery']
+    : ['profile', 'phones', 'socials', 'delivery', 'preorders'];
   const sellMore = approved ? grid(['coupons', 'preorders', 'promote', 'team']) : null;
   return (
     <Screen>

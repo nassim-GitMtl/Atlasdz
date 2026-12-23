@@ -7,6 +7,7 @@ export type HubTileKey =
   | 'profile'
   | 'logo'
   | 'phones'
+  | 'socials'
   | 'delivery'
   | 'holiday'
   | 'coupons'
@@ -32,7 +33,7 @@ export function hubTiles(seller: { readonly role: string; readonly status: strin
   const approved = seller.status === 'APPROVED';
   const tiles: HubTileKey[] = ['profile'];
   if (approved || seller.status === 'PENDING_REVIEW') tiles.push('logo');
-  tiles.push('phones', 'delivery', 'holiday');
+  tiles.push('phones', 'socials', 'delivery', 'holiday');
   if (approved) tiles.push('coupons');
   tiles.push('preorders');
   if (approved) tiles.push('promote', 'team');

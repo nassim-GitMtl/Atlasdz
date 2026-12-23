@@ -185,6 +185,17 @@ function Navigator() {
                   }}
                 />
                 <Stack.Screen
+                  name="seller/socials"
+                  options={{
+                    title:
+                      locale === 'ar'
+                        ? 'مواقع التواصل'
+                        : locale === 'en'
+                          ? 'Social networks'
+                          : 'Réseaux sociaux',
+                  }}
+                />
+                <Stack.Screen
                   name="seller/offices"
                   options={{
                     title:

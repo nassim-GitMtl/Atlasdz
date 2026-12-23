@@ -15,7 +15,8 @@ interface Shop {
   readonly verifiedAt?: string | null | undefined;
 }
 
-const initials = (name: string) =>
+/** Up to two initials, for a shop without a logo. */
+export const shopInitials = (name: string) =>
   name
     .split(/\s+/)
     .filter(Boolean)
@@ -29,7 +30,7 @@ function Logo({ shop, size }: { readonly shop: Shop; readonly size: number }) {
     <Photo uri={imageUri(shop.logoUrl, 'small')} style={[styles.logo, box]} />
   ) : (
     <View style={[styles.logo, styles.initials, box]}>
-      <Text style={[styles.initialsText, { fontSize: size * 0.4 }]}>{initials(shop.name)}</Text>
+      <Text style={[styles.initialsText, { fontSize: size * 0.4 }]}>{shopInitials(shop.name)}</Text>
     </View>
   );
 }

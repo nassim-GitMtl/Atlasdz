@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 
+import { router } from 'expo-router';
 import {
   Button,
   Card,
   Field,
+  ListRow,
   LoadState,
   Notice,
   SaveBar,
@@ -206,6 +208,20 @@ export default function SellerProfileScreen() {
           )}
         </Notice>
       ) : null}
+      {/* The shop's networks show under its name on its page (owner, 2026-12-23). */}
+      <Section title={words('Réseaux sociaux', 'مواقع التواصل', 'Social networks')}>
+        <Card>
+          <ListRow
+            icon="logo-instagram"
+            label={words(
+              'Instagram, Facebook, TikTok',
+              'إنستغرام، فيسبوك، تيك توك',
+              'Instagram, Facebook, TikTok',
+            )}
+            onPress={() => router.push('/seller/socials')}
+          />
+        </Card>
+      </Section>
     </Screen>
   );
 }
