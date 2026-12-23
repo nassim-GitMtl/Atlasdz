@@ -142,6 +142,13 @@ export function OfferTable({
               `${selected.size} offer${selected.size > 1 ? 's' : ''} selected`,
             )}
           </strong>
+          {/* « Mettre en promo » (owner, 2026-12-23): the chosen offers, one cut, one duration. */}
+          <Link
+            className="button offer-bulk__promo"
+            href={`${href('/promotions', locale)}&ids=${[...selected].join(',')}`}
+          >
+            {lang(locale, 'Mettre en promo', 'وضع تخفيض', 'Put on sale')}
+          </Link>
           <button
             type="button"
             className="button secondary"
@@ -380,6 +387,11 @@ export function OfferTable({
                         <Link href={href(`/offers/${row.id}`, locale)}>
                           {row.editable ? t.editOffer : lang(locale, 'Corriger', 'تصحيح', 'Fix')}
                         </Link>
+                        {row.status === 'APPROVED' && (
+                          <Link href={`${href('/promotions', locale)}&ids=${row.id}`}>
+                            {lang(locale, 'Mettre en promo', 'وضع تخفيض', 'Put on sale')}
+                          </Link>
+                        )}
                         <Link href={`${href('/offers/new', locale)}&productId=${row.productId}`}>
                           {lang(
                             locale,

@@ -104,6 +104,26 @@ export const OfferPromotionSchema = z
   );
 export type OfferPromotion = z.infer<typeof OfferPromotionSchema>;
 
+/**
+ * The price a promotion is measured from (owner, 2026-12-23): the offer's price, or the price
+ * before a raise in the last 30 days when that was lower, so a raise just before a promotion
+ * never inflates the cut shown to shoppers.
+ */
+export function promotionReferencePrice(
+  priceMinor: number,
+  raise: { readonly beforeRaiseMinor: number | null; readonly raisedAt: string | null } | null,
+  now: number = Date.now(),
+): number {
+  if (!raise?.beforeRaiseMinor || !raise.raisedAt) return priceMinor;
+  if (Date.parse(raise.raisedAt) <= now - 30 * 86_400_000) return priceMinor;
+  return Math.min(priceMinor, raise.beforeRaiseMinor);
+}
+
+/** The highest promotion price allowed: at least 5 % below the reference (owner, 2026-12-23). */
+export function promotionMaxPrice(referenceMinor: number): number {
+  return Math.floor((referenceMinor * 95) / 100);
+}
+
 /** What a product's options are: one choice per product (e.g. T-shirt sizes or colours). */
 /**
  * One kind of option, or two at once (owner, 2026-12-11): each option of a combined kind is one
@@ -199,6 +219,11 @@ export const CatalogOfferSchema = z
     preorder: PreorderSchema.nullish(),
     /** Set only while a promotion runs: the seller's regular price and when the offer ends. */
     regularPriceMinor: MoneyMinorSchema.nullish(),
+    /**
+     * While a promotion runs and the shop raised its price in the last 30 days: the price after
+     * the promotion, higher than regularPriceMinor, which is then the price before the raise.
+     */
+    priceAfterPromotionMinor: MoneyMinorSchema.nullish(),
     promotionEndsAt: IsoTimestampSchema.nullish(),
     /**
      * The shop's best automatic discount (owner, 2026-12-11): taken off at checkout without a

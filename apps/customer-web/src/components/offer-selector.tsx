@@ -199,6 +199,7 @@ export function OfferSelector({
         <PromoPanel
           priceMinor={selected.priceMinor}
           regularPriceMinor={selected.regularPriceMinor}
+          afterMinor={selected.priceAfterPromotionMinor}
           endsAt={selected.promotionEndsAt}
           locale={locale}
         />

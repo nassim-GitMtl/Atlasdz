@@ -4903,3 +4903,213 @@ label:has(> .label-hint) {
 .chat__attach {
   cursor: pointer;
 }
+
+/* « Mettre en promo » (owner, 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v). */
+.promote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+}
+.promote > .notice {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.promote__main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.promote__side {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.promote__step,
+.promote__preview {
+  padding: 16px 18px;
+}
+.promote__step h2,
+.promote__preview h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.promote__step h2 small {
+  font-weight: 500;
+  color: #4a5270;
+}
+.promote__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 460px;
+  overflow-y: auto;
+}
+.promote__list li + li {
+  border-top: 1px solid #eef0f5;
+}
+.promote__list label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.promote__list input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.promote__list .product-thumbnail {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #eef1f6;
+}
+.promote__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.promote__name small {
+  color: #4a5270;
+}
+.promote__name .promote__running {
+  color: #b00d33;
+  font-weight: 600;
+}
+.promote__name .promote__error {
+  color: #b00d33;
+}
+.promote__prices {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  white-space: nowrap;
+  color: #4a5270;
+}
+.promote__prices strong {
+  color: #b00d33;
+}
+.promote__chip {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1.5px solid #c9cfe0;
+  border-radius: 10px;
+  background: #fff;
+  color: #141a2e;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.promote__chip.is-on {
+  background: #d0103a;
+  border-color: #d0103a;
+  color: #fff;
+}
+.promote__hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #4a5270;
+}
+.promote__card {
+  border: 1px solid #e3e6ee;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+}
+.promote__card > :not(.promote__photo) {
+  margin: 0 12px;
+}
+.promote__card p {
+  margin: 0 12px;
+}
+.promote__card b {
+  color: #b00d33;
+  font-size: 18px;
+}
+.promote__card s,
+.promote__card small {
+  color: #4a5270;
+}
+.promote__card small {
+  color: #b00d33;
+  font-weight: 600;
+}
+.promote__photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #eef1f6;
+}
+.promote__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.promote__badge {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  background: #d0103a;
+  color: #fff;
+  font-weight: 800;
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.promote__go {
+  background: #d0103a;
+  border-color: #d0103a;
+}
+.offer-bulk .offer-bulk__promo {
+  background: #d0103a;
+  border-color: #d0103a;
+}
+.promo-invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0;
+  padding: 18px 20px;
+  border: 1px solid #f0c5cf;
+  border-radius: 14px;
+  background: #fff1f4;
+}
+.promo-invite > div {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.promo-invite h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.promo-invite p {
+  margin: 0;
+  color: #4a5270;
+}
+.promo-invite b {
+  color: #b00d33;
+}
+.promo-invite small {
+  color: #b00d33;
+  font-weight: 600;
+}
+.promo-invite .promo-invite__go {
+  background: #d0103a;
+  border-color: #d0103a;
+}

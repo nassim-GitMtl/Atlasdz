@@ -298,6 +298,7 @@ export default function ProductScreen() {
                   <PromoPanel
                     priceMinor={offer.priceMinor}
                     regularPriceMinor={offer.regularPriceMinor}
+                    afterMinor={offer.priceAfterPromotionMinor}
                     endsAt={offer.promotionEndsAt}
                     locale={locale}
                   />

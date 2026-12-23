@@ -1,5 +1,15 @@
 # Task progress — Algeria growth features
 
+## Promotions everywhere (approved 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v)
+
+Rules approved: min 5 % cut; struck price = old price if the shop raised it in the last 30 days;
+home carousel 5 places max, 3 paid max, 1 kept for Atlas; « Sponsorisé » on paid ones.
+- [x] 1 Shop site: /promotions page, phone buy bar saving, added panel saving, shop's other promos, cart/checkout savings + free-shipping bar (98afb32)
+- [ ] 2 Seller « Mettre en promo » (one or many products, −% chips, duration chips, preview) + 5 %/30-day rules in API
+- [ ] 3 Home carousel: paid home banner (product/shop), admin queue/order/price, Atlas announcements
+- [ ] 4 App: same screens
+Paused: staging seed for the order product picker needs a photo per product (mobile files uncommitted).
+
 ## Current work — 2026-12-22
 
 Vercel hosts atlasdz.shop, vendeur.atlasdz.shop and api.atlasdz.shop. Cloudflare Free

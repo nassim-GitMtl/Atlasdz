@@ -11,11 +11,14 @@ import { promoPercent } from '@/lib/promotions';
 export function PromoPanel({
   priceMinor,
   regularPriceMinor,
+  afterMinor,
   endsAt,
   locale,
 }: {
   readonly priceMinor: number;
   readonly regularPriceMinor?: number | null | undefined;
+  /** The price after the promotion when it differs from the struck price (a recent raise). */
+  readonly afterMinor?: number | null | undefined;
   readonly endsAt?: string | null | undefined;
   readonly locale: Locale;
 }) {
@@ -32,6 +35,7 @@ export function PromoPanel({
       }).format(new Date(endsAt))
     : null;
   const regular = formatMoney(regularPriceMinor, locale);
+  const after = formatMoney(afterMinor ?? regularPriceMinor, locale);
   return (
     <section className="promo-panel" aria-label={lang(locale, 'Promotion', 'عرض', 'Deal')}>
       <div className="promo-panel__band">
@@ -67,9 +71,9 @@ export function PromoPanel({
           <p className="promo-panel__after">
             {lang(
               locale,
-              `Prix en promotion jusqu’au ${until}, puis ${regular}.`,
-              `السعر المخفّض حتى ${until}، ثم ${regular}.`,
-              `Sale price until ${until}, then ${regular}.`,
+              `Prix en promotion jusqu’au ${until}, puis ${after}.`,
+              `السعر المخفّض حتى ${until}، ثم ${after}.`,
+              `Sale price until ${until}, then ${after}.`,
             )}
           </p>
         )}

@@ -80,6 +80,10 @@ export const translateWriteError = (error: unknown): never => {
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [{ path: 'texts', reason: 'PRODUCT_TEXTS_REQUIRED' }],
       });
+    case 'PROMOTION_CUT_TOO_SMALL':
+      throw new SafeApplicationError('VALIDATION_FAILED', {
+        fields: [{ path: 'promotion.priceMinor', reason: 'PROMOTION_CUT_TOO_SMALL' }],
+      });
     case 'VARIANTS_LOCKED':
       throw new SafeApplicationError('VALIDATION_FAILED', {
         fields: [{ path: 'variants', reason: 'VARIANTS_LOCKED' }],

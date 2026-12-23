@@ -38,6 +38,7 @@ import {
   type OfferValues,
 } from '@/lib/offer-input';
 import { changedRows } from '@/lib/quick-edit';
+import { PROMO_DAYS, PROMO_PERCENTS, promoPrice, promoWindow } from '@/lib/promo-plan';
 import { moneyToMinor } from '@/lib/offer-input';
 import { importRows, parseCsv, type ImportProblem } from '@/lib/csv-import';
 import { localAccountsEnabled, trustedMutationOrigin } from '@/lib/security';
@@ -586,4 +587,92 @@ export async function productAction(form: FormData): Promise<void> {
   revalidatePath('/products');
   revalidatePath('/offers');
   back(`done=${action.toLowerCase()}`);
+}
+
+export interface PromoteState {
+  readonly saved?: number;
+  readonly stopped?: number;
+  readonly error?: 'csrf' | 'unauthorized' | 'choice';
+  /** Offers not changed, with the reason (others were). */
+  readonly failed?: readonly {
+    readonly id: string;
+    readonly reason: 'tooSmall' | 'packsOnly' | 'conflict' | 'unavailable';
+  }[];
+}
+
+/**
+ * « Mettre en promo » (owner, 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v): one cut and one
+ * duration for every chosen offer, from each offer's own current price; or stop them. Stock,
+ * delivery time, pre-order and packs are sent back unchanged.
+ */
+export async function promoteOffersAction(
+  _state: PromoteState,
+  form: FormData,
+): Promise<PromoteState> {
+  if (!(await validOrigin())) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const stop = form.get('intent') === 'stop';
+  const percent = Number(form.get('percent'));
+  const days = Number(form.get('days'));
+  const chosen = form
+    .getAll('offer')
+    .map((value) => String(value).split(':'))
+    .flatMap(([id, version]) => {
+      const parsed = UuidSchema.safeParse(id);
+      return parsed.success && /^\d+$/.test(version ?? '')
+        ? [{ id: parsed.data, version: Number(version) }]
+        : [];
+    })
+    .slice(0, 100);
+  if (
+    chosen.length === 0 ||
+    (!stop &&
+      (!(PROMO_PERCENTS as readonly number[]).includes(percent) ||
+        !(PROMO_DAYS as readonly number[]).includes(days)))
+  )
+    return { error: 'choice' };
+  const window = promoWindow(days);
+  const failed: { id: string; reason: 'tooSmall' | 'packsOnly' | 'conflict' | 'unavailable' }[] =
+    [];
+  let done = 0;
+  for (const row of chosen) {
+    try {
+      const current = await getOffer(token, row.id);
+      if (current.rowVersion !== row.version) {
+        failed.push({ id: row.id, reason: 'conflict' });
+        continue;
+      }
+      if (!stop && current.sellsUnit === false) {
+        failed.push({ id: row.id, reason: 'packsOnly' });
+        continue;
+      }
+      await updateOffer(token, row.id, {
+        priceMinor: current.priceMinor,
+        availableQuantity: current.availableQuantity,
+        handlingDays: current.handlingDays,
+        preorder: current.preorder ?? null,
+        expectedVersion: row.version,
+        promotion: stop ? null : { priceMinor: promoPrice(current.priceMinor, percent), ...window },
+      });
+      done += 1;
+    } catch (error) {
+      const code = error instanceof SellerApiError ? error : null;
+      failed.push({
+        id: row.id,
+        reason:
+          code?.reason === 'PROMOTION_CUT_TOO_SMALL'
+            ? 'tooSmall'
+            : code?.code === 'conflict'
+              ? 'conflict'
+              : 'unavailable',
+      });
+    }
+  }
+  if (done > 0) {
+    revalidatePath('/offers');
+    revalidatePath('/promotions');
+    revalidatePath('/dashboard');
+  }
+  return stop ? { stopped: done, failed } : { saved: done, failed };
 }

@@ -16,15 +16,19 @@ const say = (locale: Locale, words: readonly [string, string, string]) =>
 export function PromoPanel({
   priceMinor,
   regularPriceMinor,
+  afterMinor,
   endsAt,
   locale,
 }: {
   readonly priceMinor: number;
   readonly regularPriceMinor: number;
+  /** The price after the promotion when it differs from the struck price (a recent raise). */
+  readonly afterMinor?: number | null | undefined;
   readonly endsAt?: string | null | undefined;
   readonly locale: Locale;
 }) {
   const regular = formatMoney(regularPriceMinor, locale);
+  const after = formatMoney(afterMinor ?? regularPriceMinor, locale);
   const until = endsAt ? formatDate(endsAt, locale, true) : null;
   return (
     <View style={styles.box} accessibilityLabel={say(locale, ['Promotion', 'عرض', 'Deal'])}>
@@ -61,9 +65,9 @@ export function PromoPanel({
         {until ? (
           <Text style={styles.after}>
             {say(locale, [
-              `Prix en promotion jusqu’au ${until}, puis ${regular}.`,
-              `السعر المخفّض حتى ${until}، ثم ${regular}.`,
-              `Sale price until ${until}, then ${regular}.`,
+              `Prix en promotion jusqu’au ${until}, puis ${after}.`,
+              `السعر المخفّض حتى ${until}، ثم ${after}.`,
+              `Sale price until ${until}, then ${after}.`,
             ])}
           </Text>
         ) : null}

@@ -176,6 +176,49 @@ describe('PostgreSQL seller catalog', () => {
     }
   });
 
+  it('measures a promotion from the price before a recent raise, at least 5 % off (owner, 2026-12-23)', async () => {
+    const sellerId = await newSeller();
+    const created = await repository.createOffer(sellerId, input(), context());
+    let offer = await repository.approveOffer(actorUserId, created.id, randomUUID());
+    const window = {
+      startsAt: new Date(Date.now() - 60_000).toISOString(),
+      endsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+    };
+    const save = (priceMinor: number, promoMinor: number) =>
+      repository.updateOffer(
+        sellerId,
+        offer.id,
+        {
+          expectedVersion: offer.rowVersion,
+          priceMinor,
+          availableQuantity: offer.availableQuantity,
+          handlingDays: offer.handlingDays,
+          promotion: { priceMinor: promoMinor, ...window },
+        },
+        context(),
+      );
+    const tooSmall = (error: unknown) =>
+      error instanceof CatalogWriteError && error.code === 'PROMOTION_CUT_TOO_SMALL';
+    // −4 % is refused, −5 % accepted.
+    await assert.rejects(save(1000000, 960000), tooSmall);
+    offer = await save(1000000, 950000);
+    // Raised to 12 000 DA: −8 % of the new price is still above the price before the raise.
+    await assert.rejects(save(1200000, 1100000), tooSmall);
+    offer = await save(1200000, 900000);
+    try {
+      const product = await repository.getProduct(
+        (await repository.listProducts({ seller: `test-${sellerId}` })).items[0]?.slug ?? '',
+      );
+      const shown = product?.offers.find((o) => o.id === offer.id);
+      assert.equal(shown?.priceMinor, 900000);
+      // Struck price: the price before the raise; then the real price after the promotion.
+      assert.equal(shown?.regularPriceMinor, 1000000);
+      assert.equal(shown?.priceAfterPromotionMinor, 1200000);
+    } finally {
+      await pool.query("UPDATE offers.offers SET status='WITHDRAWN' WHERE id=$1", [offer.id]);
+    }
+  });
+
   it('updates only owned mutable offer terms with optimistic concurrency and immutable moderation', async () => {
     const sellerId = await newSeller();
     const offer = await repository.createOffer(sellerId, input(), context());

@@ -13,6 +13,7 @@ import {
   Lifebuoy,
   Package,
   PlusSquare,
+  Percent,
   Megaphone,
   Coins,
   CreditCard,
@@ -81,6 +82,7 @@ const SHOP_ACCESS: Record<string, string> = {
   '/preorders': 'order.read',
   '/offers': 'offer.read',
   '/coupons': 'shop.coupons.view',
+  '/promotions': 'offer.update',
   '/products': 'shop.products.view',
   '/shop': 'shop.profile.view',
   '/start': 'shop.profile.view',
@@ -411,6 +413,12 @@ export async function Shell({
       prefix: true,
     },
     { path: '/offers', label: t.offers, Icon: Tag, prefix: true },
+    // « Mettre en promo » (owner, 2026-12-23, canvas AUSBq5b2AN5nG175oMzi8v).
+    {
+      path: '/promotions',
+      label: lang(locale, 'Promotions', 'التخفيضات', 'Sales'),
+      Icon: Percent,
+    },
     { path: '/coupons', label: g.coupons, Icon: Ticket },
     // The list; "Proposer un produit" (the guided form) is its first button.
     {

@@ -27,6 +27,8 @@ import {
   OfferVisibilityInputSchema,
   type OfferVisibilityInput,
   UuidSchema,
+  promotionMaxPrice,
+  promotionReferencePrice,
   type CatalogProduct,
   type CatalogCategoryList,
   type CatalogProductList,
@@ -53,6 +55,8 @@ export type CatalogWriteErrorCode =
   | 'PLAN_LIMIT'
   /** Approval needs the team's texts: the description asked for, or the language left out. */
   | 'PRODUCT_TEXTS_REQUIRED'
+  /** A new or changed promotion must be at least 5 % below the reference price. */
+  | 'PROMOTION_CUT_TOO_SMALL'
   /** Options cannot be added to a product already sold without them (stock has no size). */
   | 'VARIANTS_LOCKED'
   /** A new product is approved only with at least one photo from its proposal. */
@@ -83,6 +87,9 @@ const STARTING_PRICE = (alias: string) => {
       ${available ? `WHERE (pk->>'size')::int <= ${alias}.available_quantity` : ''}))`;
   return `COALESCE(${minimum(true)}, ${minimum(false)})`;
 };
+/** The price before a raise in the last 30 days (migration 000127), else NULL. */
+const RAISED = (alias: string) =>
+  `CASE WHEN ${alias}.price_raised_at > now() - interval '30 days' THEN ${alias}.price_before_raise_minor END`;
 const utcIso = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -172,7 +179,9 @@ const publicProducts = (offerLimit = 50, similarParameter?: string) => `
       'deliveryFeeMinor', o.delivery_fee_minor,
       'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days, 'maxDays', o.preorder_max_days, 'origin', o.preorder_origin)
       || CASE WHEN o.preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', o.preorder_deposit_percent) END ELSE NULL END,
-      'regularPriceMinor', CASE WHEN o.promo_active THEN o.price_minor END,
+      -- The struck price is the lower of the price and the price before a raise in the last
+      -- 30 days (owner, 2026-12-23); the price after the promotion is then given apart.
+      'regularPriceMinor', CASE WHEN o.promo_active THEN LEAST(o.price_minor, ${RAISED('o')}) END,
       'promotionEndsAt', CASE WHEN o.promo_active THEN ${utcIso('o.promo_ends_at')} END,
       'variantId', o.variant_id, 'variantLabel', o.variant_label,
       -- Packs (owner, 2026-12-21), smallest first.
@@ -192,7 +201,10 @@ const publicProducts = (offerLimit = 50, similarParameter?: string) => `
       'freeShipping', (SELECT jsonb_build_object('minSubtotalMinor', fs.min_subtotal_minor, 'modes', fs.modes,
           'someWilayas', cardinality(fs.wilaya_ids) > 0)
         FROM sellers.free_shipping fs WHERE fs.seller_id = o.seller_id AND fs.enabled)
-    ) ORDER BY o.starting_price, o.id) AS items,
+    -- Only when it differs (owner, 2026-12-23): sites built before it never see the key.
+    ) || CASE WHEN o.promo_active AND ${RAISED('o')} < o.price_minor
+      THEN jsonb_build_object('priceAfterPromotionMinor', o.price_minor) ELSE '{}'::jsonb END
+    ORDER BY o.starting_price, o.id) AS items,
       COALESCE(min(o.starting_price) FILTER (WHERE o.available_quantity >= o.minimum_size),
         min(o.starting_price)) AS best_price,
       min(o.handling_days) AS fastest_days,
@@ -255,9 +267,13 @@ const OFFER_COLUMNS = `id, seller_id AS "sellerId", product_id AS "productId",
 const promotionColumns = (
   priceMinor: number,
   promotion: { priceMinor: number; startsAt: string; endsAt: string } | null | undefined,
+  /** Set when the promotion is new or changed: the price it is measured from (owner, 2026-12-23). */
+  referenceMinor?: number,
 ) => {
   if (!promotion) return [null, null, null];
   if (promotion.priceMinor >= priceMinor) throw new CatalogWriteError('OFFER_INVALID');
+  if (referenceMinor !== undefined && promotion.priceMinor > promotionMaxPrice(referenceMinor))
+    throw new CatalogWriteError('PROMOTION_CUT_TOO_SMALL');
   return [promotion.priceMinor, promotion.startsAt, promotion.endsAt];
 };
 
@@ -1656,6 +1672,28 @@ export class PostgresCatalogRepository {
         (prior.sellsUnit ?? true) === sellsUnit
       )
         return prior;
+      // A new or changed promotion is measured from the price before a recent raise (owner,
+      // 2026-12-23): the trigger of migration 000127 keeps it for 30 days.
+      let reference: number | undefined;
+      if (
+        promotion &&
+        (JSON.stringify(prior.promotion ?? null) !== JSON.stringify(promotion) ||
+          prior.priceMinor !== data.priceMinor)
+      ) {
+        const raise = await client.query<{
+          beforeRaiseMinor: number | null;
+          raisedAt: string | null;
+        }>(
+          `SELECT price_before_raise_minor AS "beforeRaiseMinor", ${utcIso('price_raised_at')} AS "raisedAt"
+             FROM offers.offers WHERE id=$1`,
+          [offerId],
+        );
+        const before = promotionReferencePrice(prior.priceMinor, raise.rows[0] ?? null);
+        reference =
+          data.priceMinor > prior.priceMinor
+            ? Math.min(data.priceMinor, before)
+            : promotionReferencePrice(data.priceMinor, raise.rows[0] ?? null);
+      }
       // Leave room for every outstanding reservation to be released without exceeding the cap.
       const reserved = await client.query<{ quantity: string }>(
         `SELECT COALESCE(sum(quantity),0)::text AS quantity FROM commerce.stock_reservations WHERE offer_id=$1 AND released_at IS NULL AND consumed_at IS NULL`,
@@ -1684,7 +1722,7 @@ export class PostgresCatalogRepository {
           data.availableQuantity,
           data.handlingDays,
           ...preorderColumns(data.preorder),
-          ...promotionColumns(data.priceMinor, promotion),
+          ...promotionColumns(data.priceMinor, promotion, reference),
           automatic ? 'APPROVED' : 'PENDING_REVIEW',
           context.actorUserId,
           data.preorder?.depositPercent ?? null,
@@ -1758,7 +1796,7 @@ export class PostgresCatalogRepository {
       data.handlingDays,
       data.deliveryFeeMinor,
       ...preorderColumns(data.preorder),
-      ...promotionColumns(data.priceMinor, data.promotion),
+      ...promotionColumns(data.priceMinor, data.promotion, data.priceMinor),
       // The deposit asked on a pre-order (owner, 2026-12-20).
       data.preorder?.depositPercent ?? null,
       // Packs (owner, 2026-12-21).

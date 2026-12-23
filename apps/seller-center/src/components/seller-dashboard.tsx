@@ -17,6 +17,7 @@ import {
   listSupport,
 } from '@/lib/api';
 import { dashboardCopy, fill } from '@/lib/dashboard-copy';
+import { promoPrice } from '@/lib/promo-plan';
 import {
   href,
   money,
@@ -136,6 +137,15 @@ export async function SellerDashboard({
     stock: [t.lowStock, ''],
   } as const;
   const latest = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
+  // « Lancez une promotion » (owner, 2026-12-23): an example with one of the shop's own
+  // live products at −20 %, and how many promotions run now. Hidden without a live offer.
+  const live = (offers ?? []).filter((offer) => offer.status === 'APPROVED');
+  const running = live.filter(
+    (offer) => offer.promotion && Date.parse(offer.promotion.endsAt) > Date.now(),
+  ).length;
+  const example = live.find(
+    (offer) => offer.sellsUnit !== false && !offer.promotion && offer.availableQuantity > 0,
+  );
   const shortcuts = [
     [
       '/orders/new',
@@ -206,6 +216,59 @@ export async function SellerDashboard({
           })}
         </div>
       </section>
+
+      {live.length > 0 && (
+        <section className="promo-invite" aria-labelledby="promo-invite-title">
+          <div>
+            <h2 id="promo-invite-title">
+              {lang(
+                locale,
+                'Lancez une promotion en 1 minute',
+                'أطلق تخفيضاً في دقيقة',
+                'Start a sale in 1 minute',
+              )}
+            </h2>
+            <p>
+              {lang(
+                locale,
+                'Vos produits en promo apparaissent avec le badge rouge et le compte à rebours sur l’accueil, la page Promotions et l’app.',
+                'تظهر منتجاتك المخفّضة بالشارة الحمراء والعدّ التنازلي في الرئيسية وصفحة العروض والتطبيق.',
+                'Your products on sale show the red badge and the countdown on the home page, the Deals page and the app.',
+              )}
+            </p>
+            {example && (
+              <p>
+                {lang(locale, 'Exemple avec', 'مثال مع', 'Example with')} «{' '}
+                {withVariant(titleOf(example.productId), example.variantLabel)} » ·{' '}
+                {money(example.priceMinor, locale)} →{' '}
+                <b>{money(promoPrice(example.priceMinor, 20), locale)}</b>{' '}
+                {lang(locale, 'à −20 %', 'بـ −20٪', 'at −20 %')}
+              </p>
+            )}
+            {running > 0 && (
+              <small>
+                {lang(
+                  locale,
+                  `${running} promotion${running > 1 ? 's' : ''} en cours`,
+                  `${running} تخفيض جارٍ`,
+                  `${running} sale${running > 1 ? 's' : ''} running`,
+                )}
+              </small>
+            )}
+          </div>
+          <Link
+            className="button promo-invite__go"
+            href={`${href('/promotions', locale)}${example ? `&ids=${example.id}` : ''}`}
+          >
+            {lang(
+              locale,
+              'Mettre des produits en promo',
+              'وضع منتجات في تخفيض',
+              'Put products on sale',
+            )}
+          </Link>
+        </section>
+      )}
 
       <div className="dashboard-grid">
         <section className="panel" aria-labelledby="latest-title">

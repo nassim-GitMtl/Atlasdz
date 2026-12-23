@@ -58,7 +58,10 @@ export async function readCartSnapshot(
         'offer', CASE WHEN ${PUBLIC} THEN jsonb_build_object(
           'id', o.id, 'seller', jsonb_build_object('id', s.id, 'slug', s.slug, 'name', s.name),
           'priceMinor', ${EFFECTIVE}, 'currency', o.currency, 'availableQuantity', o.available_quantity,
-          'regularPriceMinor', CASE WHEN ${PROMO} THEN o.price_minor END,
+          -- Struck price: the lower of the price and the price before a raise in the last
+          -- 30 days (owner, 2026-12-23, migration 000127), as on the product page.
+          'regularPriceMinor', CASE WHEN ${PROMO} THEN LEAST(o.price_minor, CASE
+            WHEN o.price_raised_at > now() - interval '30 days' THEN o.price_before_raise_minor END) END,
           'handlingDays', o.handling_days, 'deliveryFeeMinor', o.delivery_fee_minor,
           'preorder', CASE WHEN o.preorder THEN jsonb_build_object('minDays', o.preorder_min_days,
             'maxDays', o.preorder_max_days, 'origin', o.preorder_origin)
