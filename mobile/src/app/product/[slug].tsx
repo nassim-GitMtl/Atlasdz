@@ -27,7 +27,11 @@ import { VariantAxes } from '@/components/variant-axes';
 import { splitVariants } from '@/lib/variant-axes';
 import { defaultVariant, offersFor, summarize } from '@/lib/collections';
 import { shareLink } from '@/lib/config';
-import { fill, formatDate, formatMoney, localized } from '@/lib/format';
+import { fill, formatDate, formatDeliveryDays, formatMoney, localized } from '@/lib/format';
+import { CommuneSheet, useHomeCommune } from '@/components/commune-sheet';
+import { SponsoredRow } from '@/components/sponsored-row';
+import { useDeliveryFees } from '@/lib/use-delivery-fees';
+import { useSponsored } from '@/lib/sponsored';
 import { useHidden } from '@/lib/hidden';
 import { useI18n } from '@/lib/i18n';
 import { PromoPanel } from '@/components/promo-panel';
@@ -151,6 +155,22 @@ export default function ProductScreen() {
     ),
   );
   const deals = (shopDeals.data?.items ?? []).filter((other) => other.slug !== slug).slice(0, 5);
+  // « Du même vendeur, dans le même colis » (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY):
+  // each shop sends its order as one parcel.
+  const shopMore = useRequest(shopSlug ? `shop-more:${shopSlug}` : null, () =>
+    api<CatalogProductList>(
+      `/api/v1/catalog/products?seller=${encodeURIComponent(shopSlug ?? '')}&limit=10`,
+    ),
+  );
+  const sameShop = (shopMore.data?.items ?? [])
+    .filter((other) => other.slug !== slug && !deals.some((deal) => deal.slug === other.slug))
+    .slice(0, 8);
+  const sponsored = useSponsored('PRODUCT', slug);
+  // The real delivery fee to the customer's commune, near the top (owner, 2026-12-23).
+  const commune = useHomeCommune();
+  const [picking, setPicking] = useState(false);
+  const fees = useDeliveryFees(commune.id, offer ? [offer.seller.id] : [], 'product', 0);
+  const fee = fees.items?.find((item) => item.sellerId === offer?.seller.id);
   const shopRating = useRequest(shopSlug ? `shop-rating:${shopSlug}` : null, () =>
     api<{ average: number | null; count: number }>(
       `/api/v1/catalog/sellers/${encodeURIComponent(shopSlug ?? '')}/rating`,
@@ -241,12 +261,91 @@ export default function ProductScreen() {
                 ) : null}
               </View>
               <Text style={styles.headTitle}>{title}</Text>
+              {offer ? (
+                // The price under the title (owner, 2026-12-23), as well as in the bar.
+                <View style={styles.bigPriceRow}>
+                  <Text style={[styles.bigPrice, barSaving !== null && styles.barPromo]}>
+                    {formatMoney(itemPrice, locale)}
+                  </Text>
+                  {barSaving !== null && barRegular ? (
+                    <>
+                      <Text style={styles.bigRegular}>{formatMoney(barRegular, locale)}</Text>
+                      <Text style={styles.bigCut}>−{barSaving.percent} %</Text>
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
             <PhotoGallery
               urls={[item.imageUrl, ...(item.gallery ?? [])]}
               label={title}
               thumbLabel={t.product.photos}
             />
+            {offer ? (
+              <Card>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setPicking(true)}
+                  style={styles.infoRow}
+                >
+                  <View style={[styles.infoIcon, { backgroundColor: colors.soft }]}>
+                    <Ionicons name="car-outline" size={21} color={colors.primary} />
+                  </View>
+                  <View style={styles.grow}>
+                    <Text style={styles.infoTitle}>
+                      {!commune.id
+                        ? say(locale, [
+                            'Choisir ma commune pour voir la livraison',
+                            'اختر بلديتك لمعرفة التوصيل',
+                            'Choose your commune to see delivery',
+                          ])
+                        : fee?.available === false
+                          ? `${say(locale, ['Pas de livraison à', 'لا توصيل إلى', 'No delivery to'])} ${commune.short ?? ''}`
+                          : fee?.available && fee.shippingFeeMinor !== null
+                            ? `${say(locale, ['Livraison à', 'التوصيل إلى', 'Delivery to'])} ${commune.short ?? ''} : ${
+                                fee.shippingFeeMinor === 0
+                                  ? say(locale, ['gratuite', 'مجاني', 'free'])
+                                  : formatMoney(fee.shippingFeeMinor, locale)
+                              }`
+                            : `${say(locale, ['Livraison à', 'التوصيل إلى', 'Delivery to'])} ${commune.short ?? ''}`}
+                    </Text>
+                    {offer.preorder ? null : (
+                      <Text style={text.muted}>
+                        {fill(t.product.handling, { n: offer.handlingDays })}
+                        {fee?.available && fee.deliveryDays
+                          ? ` · ${say(locale, ['livré en', 'يصل خلال', 'arrives in'])} ${formatDeliveryDays(fee.deliveryDays, locale)}`
+                          : ''}
+                      </Text>
+                    )}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+                {offer.preorder ? null : (
+                  <View style={styles.infoRow}>
+                    <View style={[styles.infoIcon, { backgroundColor: colors.successSoft }]}>
+                      <Ionicons name="cash-outline" size={21} color={colors.success} />
+                    </View>
+                    <View style={styles.grow}>
+                      <Text style={styles.infoTitle}>
+                        {say(locale, [
+                          'Paiement à la livraison',
+                          'الدفع عند الاستلام',
+                          'Cash on delivery',
+                        ])}
+                      </Text>
+                      <Text style={text.muted}>
+                        {say(locale, [
+                          'Vous payez le vendeur en recevant le colis',
+                          'تدفع للبائع عند استلام الطرد',
+                          'You pay the seller when the parcel arrives',
+                        ])}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </Card>
+            ) : null}
+            <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
             <Card>
               <Text style={text.heading}>{t.product.description}</Text>
               <Text style={text.body} numberOfLines={fullText ? undefined : 6}>
@@ -311,7 +410,6 @@ export default function ProductScreen() {
                   )}
                 </Text>
                 {offer.preorder ? <PreorderNote preorder={offer.preorder} /> : null}
-                <Text style={text.muted}>{t.product.deliveryNote}</Text>
                 {packSize === 1 &&
                 offer.regularPriceMinor &&
                 offer.regularPriceMinor > offer.priceMinor ? (
@@ -442,6 +540,26 @@ export default function ProductScreen() {
               </Card>
             ) : null}
             {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+            {offer && sameShop.length > 0 ? (
+              <>
+                <Text style={text.heading}>
+                  {say(locale, [
+                    'Du même vendeur, dans le même colis',
+                    'من نفس البائع، في نفس الطرد',
+                    'Same shop, same parcel',
+                  ])}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.similar}
+                >
+                  {sameShop.map((other) => (
+                    <ProductCard key={other.id} product={other} compact />
+                  ))}
+                </ScrollView>
+              </>
+            ) : null}
             {offer ? <ShopPanel shop={offer.seller} rating={shopRating.data} /> : null}
             {offer ? (
               <View style={styles.chips}>
@@ -588,6 +706,7 @@ export default function ProductScreen() {
                 </ScrollView>
               </>
             ) : null}
+            <SponsoredRow items={sponsored} />
             {others.length > 0 ? (
               <>
                 <Text style={text.heading}>{t.product.similar}</Text>
@@ -668,6 +787,25 @@ export default function ProductScreen() {
 
 const styles = StyleSheet.create({
   barPromo: { color: '#b00d33' },
+  bigPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  bigPrice: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
+  bigRegular: { fontSize: 15, color: colors.muted, textDecorationLine: 'line-through' },
+  bigCut: { fontSize: 15, fontWeight: '800', color: '#b00d33' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  infoIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
   barDeal: { color: '#b00d33', fontSize: 12, fontWeight: '700' },
   addedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   addedButton: { flex: 1 },

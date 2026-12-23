@@ -26,7 +26,10 @@ import {
   type Toggle,
 } from '@/lib/price-filter';
 import { CommuneFilter } from '@/components/commune-filter';
-import { CommuneSheet, usePlaces } from '@/components/commune-sheet';
+import { CommuneSheet, useHomeCommune } from '@/components/commune-sheet';
+import { DealHero } from '@/components/deal-hero';
+import { SponsoredRow } from '@/components/sponsored-row';
+import { useSponsored } from '@/lib/sponsored';
 import { HeaderActions } from '@/components/space-pill';
 import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
@@ -162,6 +165,7 @@ export default function HomeScreen() {
     api<CatalogProductList>('/api/v1/catalog/products?promo=true&limit=12'),
   );
   const deals = byEndingSoon(flash.data?.items ?? []);
+  const sponsored = useSponsored('HOME');
   const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
   // « Près de chez vous » (owner, 2026-12-19): from the commune kept on the phone or account.
   const [picking, setPicking] = useState(false);
@@ -177,24 +181,8 @@ export default function HomeScreen() {
   );
   const [brandH, setBrandH] = useState(0);
   const [searchH, setSearchH] = useState(0);
-  const home = library.delivery?.destinationId ?? null;
-  const places = usePlaces();
-  const homeName = (() => {
-    const place = places.items.find((d) => d.id === home);
-    // The register writes French names in capitals: « SOUR » reads « Sour ».
-    const pretty = (name: string) =>
-      name === name.toUpperCase()
-        ? name
-            .toLowerCase()
-            .replace(
-              /(^|[\s'’-])(\p{L})/gu,
-              (_, sep: string, letter: string) => sep + letter.toUpperCase(),
-            )
-        : name;
-    return place
-      ? `${pretty(localized(place.name, locale))}${place.wilaya ? `, ${pretty(localized(place.wilaya.name, locale))}` : ''}`
-      : null;
-  })();
+  const commune = useHomeCommune();
+  const home = commune.id;
   const nearFree = useRequest(home ? `near-free-${home}` : null, () =>
     api<CatalogProductList>(
       `/api/v1/catalog/products?deliversTo=${home}&near=FREE_SHIPPING&limit=8`,
@@ -291,9 +279,24 @@ export default function HomeScreen() {
   const header = (
     <View style={styles.header}>
       <View style={{ height: 8 + brandH + 12 + searchH + 12, backgroundColor: colors.navy }} />
-      {categories.length > 0 ? (
-        // Categories bar (approved 2026-12-10), on the navy sub-bar like the website.
-        <View style={styles.navySub}>
+      <View style={styles.navySub}>
+        {/* « Livrer à » in the navy bar (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY):
+            the products start higher than with the white commune card. */}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setPicking(true)}
+          style={styles.deliverTo}
+        >
+          <Ionicons name="location" size={17} color={colors.amber} />
+          <Text style={styles.deliverToText} numberOfLines={1}>
+            {commune.full
+              ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${commune.full}`
+              : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])}
+          </Text>
+          <Ionicons name="chevron-down" size={16} color="#c7d0e6" />
+        </Pressable>
+        {categories.length > 0 ? (
+          // Categories bar (approved 2026-12-10), on the navy sub-bar like the website.
           <CategoryBar
             categories={categoryItems}
             current={category}
@@ -301,8 +304,8 @@ export default function HomeScreen() {
             locale={locale}
             dark
           />
-        </View>
-      ) : null}
+        ) : null}
+      </View>
       <View style={styles.body}>
         <View style={styles.kinds} accessibilityRole="tablist">
           {(
@@ -325,54 +328,41 @@ export default function HomeScreen() {
         </View>
         <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
         <FennouSeason locale={locale} />
-        {browsing ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setPicking(true)}
-            style={styles.deliverTo}
-          >
-            <Ionicons name="location" size={18} color={colors.primary} />
-            <Text style={styles.deliverToText} numberOfLines={1}>
-              {homeName
-                ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${homeName}`
-                : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])}
-            </Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-        ) : null}
-        {browsing && deals.length > 0 ? (
+        {/* Deals for any number of promotions (owner, 2026-12-23, canvas
+            69273oBfTGCMtyCpHvBjFY): the one ending soonest as a wide amber card, a second one
+            the same way, three or more in the shelf below it. Never « 1 produit en promo ». */}
+        {browsing && deals[0] ? <DealHero product={deals[0]} /> : null}
+        {browsing && deals.length === 2 && deals[1] ? <DealHero product={deals[1]} /> : null}
+        {browsing && deals.length > 2 ? (
           <View style={styles.deals}>
             <View style={styles.dealsHead}>
               <Text style={styles.dealsTitle} accessibilityRole="header">
-                {say(locale, ['Promotions', 'العروض', 'Deals'])}
+                {say(locale, ['Toutes les promos', 'كل العروض', 'All deals'])}
+                <Text style={styles.dealsCount}> · {flash.data?.total ?? deals.length}</Text>
               </Text>
-              <Pressable accessibilityRole="link" onPress={() => router.push('/flash')}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push('/flash')}
+                style={styles.dealsMore}
+              >
                 <Text style={styles.flashMore}>
                   {say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
                 </Text>
               </Pressable>
             </View>
-            <Text style={styles.dealsCount}>
-              {(() => {
-                const n = flash.data?.total ?? deals.length;
-                return say(locale, [
-                  `${n} produit${n > 1 ? 's' : ''} à prix réduit en ce moment`,
-                  `${n} منتج بسعر مخفّض حاليًا`,
-                  `${n} product${n > 1 ? 's' : ''} on sale right now`,
-                ]);
-              })()}
-            </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.recent}
             >
-              {deals.map((item) => (
+              {deals.slice(1).map((item) => (
                 <ProductCard key={item.id} product={item} compact />
               ))}
             </ScrollView>
           </View>
         ) : null}
+        {/* The shops' paid promotions (owner, 2026-12-23), marked « Sponsorisé ». */}
+        {browsing ? <SponsoredRow items={sponsored} /> : null}
         {browsing
           ? nearRows
               .filter((row) => row.items.length > 0)
@@ -740,7 +730,13 @@ const styles = StyleSheet.create({
   header: { gap: 0 },
   body: { gap: 14, padding: gap, paddingBottom: 0 },
   navy: { backgroundColor: colors.navy, paddingHorizontal: gap, paddingBottom: 12, gap: 12 },
-  navySub: { backgroundColor: colors.navySub, paddingHorizontal: gap, paddingVertical: 10 },
+  navySub: {
+    backgroundColor: colors.navySub,
+    paddingHorizontal: gap,
+    paddingTop: 2,
+    paddingBottom: 10,
+    gap: 2,
+  },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mark: { width: 34, height: 30, resizeMode: 'contain' },
@@ -759,19 +755,10 @@ const styles = StyleSheet.create({
   },
   dealsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dealsTitle: { fontSize: 20, fontWeight: '800', color: '#b00d33' },
-  dealsCount: { fontSize: 13, color: '#4a5270', marginBottom: 6 },
-  deliverTo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  deliverToText: { flex: 1, color: colors.ink, fontWeight: '700' },
+  dealsCount: { fontSize: 15, color: '#4a5270', fontWeight: '700' },
+  dealsMore: { minHeight: 44, justifyContent: 'center' },
+  deliverTo: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 },
+  deliverToText: { flexShrink: 1, color: '#fff', fontSize: 14, fontWeight: '700' },
   flashMore: { fontSize: 14, fontWeight: '800', color: colors.primary },
   sectionCount: { color: colors.muted, fontWeight: '700' },
   search: {

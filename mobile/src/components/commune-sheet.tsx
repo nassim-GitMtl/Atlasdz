@@ -46,6 +46,35 @@ export function usePlaces() {
   return { destinations, items, wilayas };
 }
 
+/** The register writes French names in capitals: « SOUR » reads « Sour ». */
+const pretty = (name: string) =>
+  name === name.toUpperCase()
+    ? name
+        .toLowerCase()
+        .replace(
+          /(^|[\s'’-])(\p{L})/gu,
+          (_, sep: string, letter: string) => sep + letter.toUpperCase(),
+        )
+    : name;
+
+/**
+ * The commune kept on the phone or the account: its id, « Sour » and « Sour, Mostaganem »
+ * (names null while unknown or none chosen).
+ */
+export function useHomeCommune() {
+  const { locale } = useI18n();
+  const library = useLibrary();
+  const { items } = usePlaces();
+  const id = library.delivery?.destinationId ?? null;
+  const place = items.find((d) => d.id === id);
+  const short = place ? pretty(localized(place.name, locale)) : null;
+  const full =
+    place && short
+      ? `${short}${place.wilaya ? `, ${pretty(localized(place.wilaya.name, locale))}` : ''}`
+      : null;
+  return { id, short, full };
+}
+
 /**
  * The commune asked once at first opening (owner, 2026-12-19) when neither the phone nor the
  * account has one; `forced` opens it from « Livrer à ». Saved on the phone and the account.

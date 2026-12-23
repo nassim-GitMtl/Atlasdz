@@ -21,23 +21,28 @@ import { offerAvailable, packLabel } from '@/lib/packs';
 export function ProductCard({
   product,
   compact = false,
+  onOpen,
 }: {
   readonly product: CatalogProduct;
   readonly compact?: boolean;
+  /** Called as the card opens the product (a sponsored card counts its click). */
+  readonly onOpen?: () => void;
 }) {
   const hidden = useHidden();
   // Every offer from a shop this customer blocked: the product does not show.
   if (product.offers.length > 0 && product.offers.every((o) => hidden.sellerBlocked(o.seller.id)))
     return null;
-  return <VisibleProductCard product={product} compact={compact} />;
+  return <VisibleProductCard product={product} compact={compact} onOpen={onOpen} />;
 }
 
 function VisibleProductCard({
   product,
   compact,
+  onOpen,
 }: {
   readonly product: CatalogProduct;
   readonly compact: boolean;
+  readonly onOpen?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const inStock = product.offers.some(offerAvailable);
@@ -69,6 +74,7 @@ function VisibleProductCard({
       compact={compact}
       autoPercent={product.offers.find((offer) => offer.autoDiscount)?.autoDiscount?.percentOff}
       importWindow={product.offers.find((offer) => offer.preorder)?.preorder ?? null}
+      onOpen={onOpen}
     />
   );
 }
@@ -84,6 +90,7 @@ export function SummaryCard({
   promotionEndsAt = null,
   autoPercent,
   importWindow = null,
+  onOpen,
 }: {
   readonly item: ProductSummary;
   readonly meta?: string | undefined;
@@ -98,6 +105,7 @@ export function SummaryCard({
   readonly autoPercent?: number | undefined;
   /** An import to order (owner, 2026-12-21): « ✈️ Import · 20–35 j ». */
   readonly importWindow?: { readonly minDays: number; readonly maxDays: number } | null;
+  readonly onOpen?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
   const title = localized(item.title, locale);
@@ -113,7 +121,10 @@ export function SummaryCard({
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={title}
-        onPress={() => router.push(`/product/${item.slug}`)}
+        onPress={() => {
+          onOpen?.();
+          router.push(`/product/${item.slug}`);
+        }}
         style={({ pressed }) => [styles.press, pressed && { opacity: 0.85 }]}
       >
         <View style={styles.visual}>

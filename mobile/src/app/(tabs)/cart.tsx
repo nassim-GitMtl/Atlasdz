@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Photo } from '@/components/photo';
+import { ProductCard, SummaryCard } from '@/components/product-card';
+import { SponsoredRow } from '@/components/sponsored-row';
+import { useSponsored } from '@/lib/sponsored';
+import { byEndingSoon } from '@/lib/promotion';
 import { PreorderPayment } from '@/components/preorder-payment';
 import { CartDestination } from '@/components/cart-destination';
 import { cartDeliveryKey, cartDeliveryTotal, sellerCartGroups } from '@/lib/cart-delivery';
@@ -17,11 +21,11 @@ import { imageUri } from '@/lib/config';
 import { formatDeliveryDays, formatMoney, localized } from '@/lib/format';
 import { buildGuestCart } from '@/lib/guest-cart';
 import { useI18n } from '@/lib/i18n';
-import { useLibrary } from '@/lib/library';
+import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import { colors, radius } from '@/lib/theme';
-import type { CartLine, CatalogProduct, CustomerCart } from '@/lib/types';
+import type { CartLine, CatalogProduct, CatalogProductList, CustomerCart } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
 import { preorderSpan } from '@/lib/preorder';
@@ -124,6 +128,39 @@ export default function CartScreen() {
     refreshKey,
   );
   const totalMinor = cartDeliveryTotal(groups, fees.items);
+  // « Ajoutez au même colis » (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY): other
+  // products of each shop in the cart, since a shop sends its order as one parcel.
+  const shopSlugs = groups.flatMap((group) => (group.seller ? [group.seller.slug] : []));
+  const inCart = new Set(
+    (data?.items ?? []).flatMap((line) => (line.product ? [line.product.slug] : [])),
+  );
+  const shopMore = useRequest(
+    shopSlugs.length ? `cart-shop-more:${shopSlugs.join(',')}` : null,
+    async () =>
+      new Map(
+        await Promise.all(
+          shopSlugs.map(
+            async (slug) =>
+              [
+                slug,
+                await api<CatalogProductList>(
+                  `/api/v1/catalog/products?seller=${encodeURIComponent(slug)}&limit=8`,
+                )
+                  .then((list) => list.items)
+                  .catch(() => [] as CatalogProduct[]),
+              ] as const,
+          ),
+        ),
+      ),
+  );
+  // An empty cart shows the running deals and the products seen lately (owner, 2026-12-23).
+  const empty = !!data && data.items.length === 0;
+  const promos = useRequest(empty ? 'promotions' : null, () =>
+    api<CatalogProductList>('/api/v1/catalog/products?promo=true&limit=12'),
+  );
+  const deals = byEndingSoon(promos.data?.items ?? []);
+  const recent = useCurrentProducts(empty ? library.recent : []);
+  const sponsored = useSponsored('CART', undefined, !!data);
   const valid = groups.length > 0 && groups.every((group) => group.valid);
   const ready =
     totalMinor !== null &&
@@ -160,6 +197,36 @@ export default function CartScreen() {
             />
           }
         />
+      ) : null}
+      {empty && deals.length > 0 ? (
+        <>
+          <Text style={text.heading}>
+            {say(locale, ['Promotions du moment', 'عروض اللحظة', 'Deals right now'])}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rail}
+          >
+            {deals.map((item) => (
+              <ProductCard key={item.id} product={item} compact />
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+      {empty && recent.items && recent.items.length > 0 ? (
+        <>
+          <Text style={text.heading}>{t.home.recent}</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rail}
+          >
+            {recent.items.map((item) => (
+              <SummaryCard key={item.slug} item={item} compact />
+            ))}
+          </ScrollView>
+        </>
       ) : null}
       {data && data.items.length > 0 && (
         <Card>
@@ -268,6 +335,33 @@ export default function CartScreen() {
                   </View>
                 </View>
               ))}
+            {(() => {
+              const more = group.seller
+                ? (shopMore.data?.get(group.seller.slug) ?? [])
+                    .filter((product) => !inCart.has(product.slug))
+                    .slice(0, 6)
+                : [];
+              return more.length > 0 ? (
+                <View style={styles.more}>
+                  <Text style={styles.moreTitle}>
+                    {say(locale, [
+                      'Ajoutez au même colis',
+                      'أضف إلى نفس الطرد',
+                      'Add to the same parcel',
+                    ])}
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.rail}
+                  >
+                    {more.map((product) => (
+                      <ProductCard key={product.id} product={product} compact />
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : null;
+            })()}
             <View style={styles.total}>
               <Text style={text.muted}>{t.cart.subtotal}</Text>
               <Text style={text.body}>{formatMoney(group.subtotalMinor, locale)}</Text>
@@ -357,6 +451,8 @@ export default function CartScreen() {
           />
         </Card>
       ) : null}
+      {/* The shops' paid promotions (owner, 2026-12-23), after the order button. */}
+      <SponsoredRow items={sponsored} />
     </Screen>
   );
 }
@@ -397,6 +493,15 @@ function struck(line: CartLine): number | null {
 }
 
 const styles = StyleSheet.create({
+  rail: { gap: 12, paddingVertical: 2 },
+  more: {
+    gap: 8,
+    paddingTop: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    paddingBottom: 12,
+  },
+  moreTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
   linePrice: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   promoPrice: { color: '#b00d33' },
   struck: { color: colors.muted, fontSize: 13, textDecorationLine: 'line-through' },
