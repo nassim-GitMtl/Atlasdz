@@ -74,7 +74,13 @@
     color: #fff;
     flex-wrap: nowrap;
   }
+  .sidebar > .wordmark > span {
+    flex: none;
+    white-space: nowrap;
+  }
   .sidebar > .wordmark small {
+    min-width: 0;
+    line-height: 1.2;
     flex-basis: auto;
     color: #b8c2dc;
     font-weight: 600;
