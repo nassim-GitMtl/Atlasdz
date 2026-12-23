@@ -1593,7 +1593,8 @@
   .shop-admin__nav {
     max-width: none;
     flex-direction: row;
-    overflow-x: auto;
+    /* Every section visible: in a sideways strip the open one could sit off the screen. */
+    flex-wrap: wrap;
   }
   .shop-admin__tab {
     white-space: nowrap;

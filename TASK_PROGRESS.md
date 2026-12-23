@@ -13,7 +13,9 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
 - [ ] Audit: customer site, customer app, seller site, seller app; every flow (browse, cart, checkout, order, tracking, returns; seller onboarding, products, offers, orders, delivery, payouts); bugs first
   - done: customer site signed out, phone width, 70 pages (promotions page sideways scroll fixed, 630fc9a, live)
   - done: admin at phone width, 30 addresses (« atlas admin » icon, lists as cards; f0b2549, 36ce3a5; seller 64904d2c live)
-  - left: signed-in customer flows, app, seller pages, admin actions; 403 on a script seen on the shop
+  - done: 19 admin actions at phone width on staging, all pass; shop page sections wrap (needs seller deploy)
+  - shop 403 on sw.js: only headless browsers (Cloudflare), 200 for an iPhone; not a bug
+  - left: signed-in customer flows, app, seller pages
 - [ ] Mockups: delivery setup redesign + the audit's top fixes; wait for the owner's yes
 - [ ] Build what is approved, phase by phase; end-to-end runs on staging (synthetic data)
 
