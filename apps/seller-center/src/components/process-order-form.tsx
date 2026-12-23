@@ -211,6 +211,7 @@ function CustomerConfirmation({
     new Intl.DateTimeFormat(intlLocale(locale), {
       ...(withDay ? { weekday: 'long' as const } : {}),
       hour: '2-digit',
+      hourCycle: 'h23',
       minute: '2-digit',
       timeZone: 'Africa/Algiers',
     }).format(new Date(iso));
@@ -364,6 +365,7 @@ function ShopConfirmed({
   const when = new Intl.DateTimeFormat(intlLocale(locale), {
     dateStyle: 'short',
     timeStyle: 'short',
+    hourCycle: 'h23',
     timeZone: 'Africa/Algiers',
   }).format(new Date(at));
   return (

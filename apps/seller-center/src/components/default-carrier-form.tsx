@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 import type { CarrierChoice, SellerCarriers } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
@@ -35,7 +36,7 @@ export function DefaultCarrierForm({
           'Customers only choose home or office. You pick the courier when accepting each order; this one is preselected.',
         )}
       </p>
-      <form action={action} className="admin-inline">
+      <form action={action} onSubmit={keepFields(action)} className="admin-inline">
         <select
           name="carrier"
           value={picked}

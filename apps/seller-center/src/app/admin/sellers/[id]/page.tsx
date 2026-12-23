@@ -468,7 +468,10 @@ export default async function AdminSeller({
                             {shownOffers.map((offer) => (
                               <tr key={offer.offerId}>
                                 <td>
-                                  <strong>{localized(offer.title, locale)}</strong>
+                                  <strong>
+                                    {localized(offer.title, locale)}
+                                    {offer.variantLabel ? ` — ${offer.variantLabel}` : ''}
+                                  </strong>
                                   {offer.promotion && (
                                     <small className="promo-note">
                                       {t.promo} {money(offer.promotion.priceMinor, locale)}

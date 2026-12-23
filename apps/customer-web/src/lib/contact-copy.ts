@@ -45,6 +45,7 @@ export const contactWhen = (iso: string, locale: Locale) =>
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
+    hourCycle: 'h23',
     minute: '2-digit',
     timeZone: 'Africa/Algiers',
   });

@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 
 import { useActionState, useState } from 'react';
@@ -51,7 +52,7 @@ export function PickupForm({
           )}
         </p>
       )}
-      <form action={action} className="pickup-form">
+      <form action={action} onSubmit={keepFields(action)} className="pickup-form">
         <label>
           {lang(locale, 'Wilaya', 'الولاية', 'Wilaya')}
           <select value={wilaya} onChange={(event) => setWilaya(event.target.value)} required>

@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { useActionState, useState } from 'react';
 import type { DeliveryContact, OrderEditReason, ShopOrderSource } from '@atlas/contracts';
 import {
@@ -333,7 +334,7 @@ export function ShopOrderForm({
   const message = problem(locale, state);
 
   return (
-    <form action={action} className="shop-order">
+    <form action={action} onSubmit={keepFields(action)} className="shop-order">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       {order && <input type="hidden" name="sellerOrderId" value={order.id} />}

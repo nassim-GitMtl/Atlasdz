@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 import { useActionState, useState } from 'react';
 import {
@@ -394,7 +395,7 @@ export function PromoteForm({
     },
   ];
   return (
-    <form action={action} className="promote-form panel panel--pad">
+    <form action={action} onSubmit={keepFields(action)} className="promote-form panel panel--pad">
       <h2>{lang(locale, 'Nouvelle mise en avant', 'إبراز جديد', 'New promotion')}</h2>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="days" value={chosenDays} />

@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 
 import type { SellerTerms } from '@atlas/contracts';
@@ -191,7 +192,7 @@ export function GiftPromotionForm({
   const [state, action, pending] = useActionState(giftPromotionAction, {});
   const [kind, setKind] = useState(offers.length ? 'SEARCH' : 'SHOP');
   return (
-    <form action={action} className="gift-form">
+    <form action={action} onSubmit={keepFields(action)} className="gift-form">
       <input type="hidden" name="sellerId" value={sellerId} />
       <label>
         {lang(locale, 'Place', 'الموضع', 'Place')}

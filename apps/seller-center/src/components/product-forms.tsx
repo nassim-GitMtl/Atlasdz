@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { submitProductAction, reviewProductAction } from '@/app/product-actions';
 import { copy, lang, type Locale, localized } from '@/lib/i18n';
@@ -301,6 +302,7 @@ export function ProductForm({
     setSavedAt(
       new Intl.DateTimeFormat(locale === 'ar' ? 'ar-DZ' : 'fr-DZ', {
         hour: '2-digit',
+        hourCycle: 'h23',
         minute: '2-digit',
       }).format(new Date()),
     );
@@ -497,6 +499,7 @@ export function ProductForm({
           // Nothing stored.
         }
         void clearPhotoDraft(draftKey);
+        keepFields(action)(event);
       }}
       onChange={(event) => {
         // The list follows the corrections (after React has applied them).

@@ -29,8 +29,8 @@ export function PromoPanel({
         day: 'numeric',
         month: 'long',
         hour: '2-digit',
-        minute: '2-digit',
         hourCycle: 'h23',
+        minute: '2-digit',
         timeZone: 'Africa/Algiers',
       }).format(new Date(endsAt))
     : null;

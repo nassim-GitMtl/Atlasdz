@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 
 import { useActionState, useState } from 'react';
 import { VARIANT_KIND_LABELS, type CatalogEntry, type SellerOffer } from '@atlas/contracts';
@@ -119,7 +120,7 @@ export function OfferForm({
   const preorderOrigin = values.preorderOrigin ?? '';
   const preorderDeposit = values.preorderDeposit ?? '';
   return (
-    <form action={action} className="offer-form offer-editor">
+    <form action={action} onSubmit={keepFields(action)} className="offer-form offer-editor">
       {fromCatalog && <input type="hidden" name="fromCatalog" value="yes" />}
       <input type="hidden" name="lang" value={locale} />
       {offer && (

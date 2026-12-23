@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 
 import { useActionState, useState } from 'react';
@@ -61,7 +62,7 @@ export function ConnectCourierForm({ locale }: { readonly locale: Locale }) {
   const [state, action, pending] = useActionState(connectCourierAction, {});
   const [provider, setProvider] = useState('yalidine');
   return (
-    <form action={action} className="delivery-form">
+    <form action={action} onSubmit={keepFields(action)} className="delivery-form">
       <label>
         {lang(locale, 'Transporteur', 'الناقل', 'Courier')}
         <select

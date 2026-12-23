@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import type { ParcelChoice } from './courier-picker';
 import { Fennou } from './fennou';
 import { useActionState, useEffect, useState } from 'react';
@@ -262,7 +263,12 @@ export function OrderForm({
     (d) => wilayas.length === 0 || (wilayaId === 'test' ? !d.wilaya : d.wilaya?.id === wilayaId),
   );
   return (
-    <form action={action} className={summary ? 'order-form checkout-layout' : 'order-form'}>
+    <form
+      action={action}
+
+      onSubmit={keepFields(action)}
+      className={summary ? 'order-form checkout-layout' : 'order-form'}
+    >
       {/* While the order is being sent: Fennou packs it. Success is only ever shown by the
           next page, once the server has confirmed the order. */}
       {pending && (kind === 'quote' || kind === 'place') ? (

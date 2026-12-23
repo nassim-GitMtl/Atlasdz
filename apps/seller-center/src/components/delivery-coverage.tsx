@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 
 import { useActionState, useState } from 'react';
 import type { DeliveryDestination, SellerDeliveryRate } from '@atlas/contracts';
@@ -78,7 +79,7 @@ export function DeliveryCoverage({
         </span>
       </div>
       {selected.length > 0 && (
-        <form action={action} className="coverage-bulk">
+        <form action={action} onSubmit={keepFields(action)} className="coverage-bulk">
           <input
             type="hidden"
             name="targets"

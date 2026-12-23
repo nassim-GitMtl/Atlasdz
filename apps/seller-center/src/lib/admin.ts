@@ -281,6 +281,8 @@ const SellerDetail = z.object({
       offerId: z.uuid(),
       productId: z.uuid(),
       title: Localized,
+      /** The size or colour sold (absent from an older API). */
+      variantLabel: z.string().nullish(),
       priceMinor: z.number(),
       availableQuantity: z.number(),
       status: z.string(),

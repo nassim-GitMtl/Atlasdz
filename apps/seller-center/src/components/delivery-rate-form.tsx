@@ -1,4 +1,5 @@
 'use client';
+import { keepFields } from '@/lib/keep-fields';
 import { useActionState, useState } from 'react';
 import type { DeliveryDestination, SellerDeliveryRate } from '@atlas/contracts';
 import { saveDeliveryAction } from '@/app/delivery/actions';
@@ -29,7 +30,7 @@ export function DeliveryRateForm({
     rate?.stopDeskFeeMinor === undefined ? '' : (rate.stopDeskFeeMinor / 100).toFixed(2),
   );
   return (
-    <form action={action} className="order-reject-form">
+    <form action={action} onSubmit={keepFields(action)} className="order-reject-form">
       <input type="hidden" name="destinationId" value={destination.id} />
       <input type="hidden" name="version" value={rate?.version ?? 0} />
       {destination.wilaya && (

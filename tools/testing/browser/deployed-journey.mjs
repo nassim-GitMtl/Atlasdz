@@ -24,6 +24,8 @@ const store = `Atelier ${tag}`;
 const product = { fr: `Tapis berbère ${tag}`, ar: `زربية أمازيغية ${tag}` };
 /** The size bought (the product is proposed in two sizes). */
 const size = '120 × 180 cm';
+/** One offer per size: the lists name both. */
+const sold = `${product.fr} — ${size}`;
 const productEn = `Berber rug ${tag}`;
 const buyerEmail = `client-${tag}@example.dz`;
 
@@ -81,6 +83,9 @@ const context = (width = 1280) =>
     viewport: { width, height: 900 },
     locale: 'fr-FR',
     ignoreHTTPSErrors: true,
+    // The shop refuses headless browsers (its scraper filter): announce a regular one.
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
   });
 const results = [];
 let failed = false;
@@ -101,6 +106,12 @@ async function step(name, page, fn) {
         .join(' / ')
         .slice(0, 900),
     ]);
+    // Every open page (seller, staff, buyer): the cause is often on another one.
+    for (const [n, open] of browser
+      .contexts()
+      .flatMap((one) => one.pages())
+      .entries())
+      await open.screenshot({ path: `${SHOTS}page-${n}.png`, fullPage: true }).catch(() => {});
     await page?.screenshot({ path: `${SHOTS}journey-fail.png`, fullPage: true }).catch(() => {});
   }
 }
@@ -109,6 +120,8 @@ const submit = (page, scope = 'main form') =>
 
 // --- Seller signs up, confirms the email, enrolls an authenticator ---
 const sp = await (await context()).newPage();
+/** Set by the sign-up: whether this stack asks for the legal identity (law 18-05). */
+let legalAsked = false;
 let sellerSecret;
 let sellerCode;
 const sellerEmail = `vendeur-${tag}@example.dz`;
@@ -117,22 +130,15 @@ await step('seller registers', sp, async () => {
   await sp.fill('#reg-store', store);
   await sp.fill('#reg-email', sellerEmail);
   await sp.fill('#reg-password', password);
-  await sp.fill(
-    '#reg-fr',
-    'Tapis tissés à la main dans les Aurès — produits choisis, emballés avec soin.',
-  );
-  await sp.fill(
-    '#reg-ar',
-    'زرابي منسوجة يدويا في الأوراس — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.',
-  );
+  await sp.fill('#reg-phone', '0550123456');
   // Law 18-05 legal identity: asked only when the switch is on (ATLAS_SELLER_LEGAL_REQUIRED).
-  if ((await sp.locator('#reg-legal-name').count()) > 0) {
+  legalAsked = (await sp.locator('#reg-legal-name').count()) > 0;
+  if (legalAsked) {
     await sp.fill('#reg-legal-name', `Atelier ${tag}`);
     await sp.selectOption('#reg-register-kind', 'ARTISAN');
     await sp.fill('#reg-register-number', '05/AR-0042');
     await sp.fill('#reg-tax-id', '197805010012345');
     await sp.fill('#reg-address', '12 rue des Aurès, Batna');
-    await sp.fill('#reg-phone', '+213 550 12 34 56');
     await sp.fill('#reg-contact-email', `atelier-${tag}@example.dz`);
   }
   await submit(sp, 'form.auth-form');
@@ -184,6 +190,20 @@ await step('staff account created on the server and signs in with MFA', st, asyn
   await submit(st, 'form.auth-form');
   await st.waitForURL(/moderation/, { timeout: 15000 });
 });
+await step('seller describes the shop', sp, async () => {
+  // The short sign-up (2026-12-11) leaves the presentation for later; approval needs it.
+  await sp.goto(`${SELLER}/shop?lang=fr`);
+  const form = sp.locator('form:has([name=descriptionFr])');
+  await form
+    .locator('[name=descriptionFr]')
+    .fill('Tapis tissés à la main dans les Aurès — produits choisis, emballés avec soin.');
+  await form
+    .locator('[name=descriptionAr]')
+    .fill('زرابي منسوجة يدويا في الأوراس — منتجات مختارة بعناية ومغلفة جيدًا للتوصيل إلى بيتك.');
+  await form.locator('button[type=submit]').last().click();
+  await sp.waitForLoadState('networkidle');
+  await sp.waitForTimeout(1500);
+});
 await step('staff approves the seller', st, async () => {
   await st.goto(`${SELLER}/moderation/sellers`);
   await st.locator('.queue-list a', { hasText: store }).click();
@@ -206,94 +226,77 @@ await step('seller proposes a product', sp, async () => {
     '<div style="width:400px;height:400px;background:linear-gradient(135deg,#c8f03c,#2957f5)"></div>',
   );
   const png = await shot.screenshot({ clip: { x: 0, y: 0, width: 400, height: 400 } });
-  // The guided form: photos, category and name, description, sizes and details, check.
-  await sp.goto(`${SELLER}/products/new`, { waitUntil: 'networkidle' });
-  await sp
-    .locator('#photo1')
-    .setInputFiles({ name: 'tapis-proposition.png', mimeType: 'image/png', buffer: png });
-  await sp.getByRole('button', { name: /Continuer/ }).click();
+  // One page (2026-12): photos, names, description, price and stock per size, then save.
+  await sp.goto(`${SELLER}/products/new?lang=fr&new=1`, { waitUntil: 'networkidle' });
+  for (const name of ['photo1', 'photo2'])
+    await sp
+      .locator(`#${name}`)
+      .setInputFiles({ name: `${name}.png`, mimeType: 'image/png', buffer: png });
+  const texts = {
+    Fr: [
+      product.fr,
+      'Tapis en laine, 120 × 180 cm, motifs traditionnels. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.',
+    ],
+    Ar: [
+      product.ar,
+      'زربية من الصوف، 120 × 180 سم، بزخارف تقليدية. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.',
+    ],
+    En: [productEn, null],
+  };
+  const tabs = sp.locator('.lang-tabs').first().getByRole('tab');
+  for (const [index, code] of ['Fr', 'Ar', 'En'].entries()) {
+    await tabs.nth(index).click();
+    await sp.fill(`#title${code}`, texts[code][0]);
+    if (texts[code][1]) await sp.fill(`#description${code}`, texts[code][1]);
+  }
   await sp.selectOption('#categoryId', { index: 1 });
-  await sp.fill('#titleFr', product.fr);
-  await sp.fill('#titleAr', product.ar);
-  // Optional English title, reviewed with the product.
-  await sp.fill('#titleEn', productEn);
-  await sp.getByRole('button', { name: /Continuer/ }).click();
-  await sp.fill(
-    '#descriptionFr',
-    'Tapis en laine, 120 × 180 cm, motifs traditionnels. Dimensions et matière indiquées, livré emballé avec soin, idéal pour la maison.',
-  );
-  await sp.fill(
-    '#descriptionAr',
-    'زربية من الصوف، 120 × 180 سم، بزخارف تقليدية. المقاسات والمادة مذكورة، يُسلَّم مغلفًا بعناية، مثالي للبيت والهدايا.',
-  );
-  // Brand and model are required (owner, 2026-12-11).
-  await sp.fill('#spec_brand', 'Sans marque');
-  await sp.fill('#spec_model', 'Test');
-  await sp.getByRole('button', { name: /Continuer/ }).click();
+  await sp.fill('#price', '15500');
+  await sp.fill('#quantity', '4');
+  await sp.fill('#handlingDays', '2');
   // Two sizes: buyers choose one, each size is an offer of its own; a seller-stated detail.
-  await sp.selectOption('#variantKind', 'size');
-  await sp.fill('#variantLabels', `${size}, 160 × 230 cm`);
+  await sp
+    .locator('.variant-start')
+    .getByRole('button', { name: /Taille/ })
+    .click();
+  for (const value of [size, '160 × 230 cm']) {
+    await sp.fill('#variant-custom-0', value);
+    await sp.locator('.variant-custom').getByRole('button', { name: 'Ajouter' }).click();
+  }
+  for (const index of [0, 1]) {
+    await sp.fill(`#option-price-${index}`, '15500');
+    await sp.fill(`#option-quantity-${index}`, index === 0 ? '4' : '0');
+  }
+  await sp
+    .locator('details:not([open]) summary', { hasText: 'Plus de détails' })
+    .click({ timeout: 3000 })
+    .catch(() => {});
   await sp.fill('#spec_material', 'Laine');
-  await sp.getByRole('button', { name: /Continuer/ }).click();
-  await sp.getByRole('button', { name: 'Envoyer pour validation' }).click();
-  await sp.waitForURL(/\/products\?.*(submitted|approved)=1/, { timeout: 30000 });
+  await sp.getByRole('button', { name: 'Enregistrer le produit' }).click();
+  await sp.waitForURL((url) => !url.pathname.endsWith('/new'), { timeout: 30000 });
   await sp.getByText(product.fr).first().waitFor({ timeout: 15000 });
 });
 await step('staff approves the product', st, async () => {
   await st.goto(`${SELLER}/moderation/products`);
-  const card = st.locator('article', { hasText: product.fr }).first();
-  await card.locator('form:has(input[name=decision][value=APPROVED]) button').click();
   await st
-    .getByText(product.fr)
+    .locator('article', { hasText: product.fr })
     .first()
-    .waitFor({ state: 'detached', timeout: 15000 })
-    .catch(() => {});
-});
-await step('seller uploads the product photo', sp, async () => {
-  const shot = await (await context(400)).newPage();
-  await shot.setContent(
-    '<div style="width:400px;height:400px;background:linear-gradient(135deg,#2957f5,#c8f03c)"></div>',
-  );
-  const png = await shot.screenshot({ clip: { x: 0, y: 0, width: 400, height: 400 } });
-  await sp.goto(`${SELLER}/products`);
-  await sp
-    .locator('input[type=file][name=photo]')
-    .first()
-    .setInputFiles({ name: 'tapis.png', mimeType: 'image/png', buffer: png });
-  await sp
-    .locator('form:has(input[type=file][name=photo]) button:not([type=button])')
-    .first()
+    .getByRole('link', { name: 'Ouvrir et examiner' })
     .click();
-  await sp.locator('[role=status]').first().waitFor({ timeout: 20000 });
-  // An extra photo for the product gallery.
-  await sp.goto(`${SELLER}/products`);
-  const extra = sp.locator('form:has(input[id^="gallery-"])').first();
-  await extra
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'tapis-2.png', mimeType: 'image/png', buffer: png });
-  await extra.locator('button:not([type=button])').click();
-  await extra.getByText('Photo publiée.').waitFor({ timeout: 20000 });
-});
-
-// --- Offer, approval and delivery rate ---
-await step('seller creates an offer', sp, async () => {
-  await sp.goto(`${SELLER}/offers/new`);
-  await sp.selectOption('#productId', { label: product.fr });
-  await sp.selectOption('#variantId', { label: size });
-  await sp.fill('#price', '15500');
-  await sp.fill('#quantity', '4');
-  await sp.fill('#handlingDays', '2');
-  const fee = sp.locator('#deliveryFee');
-  if (await fee.count()) await fee.fill('0');
-  await submit(sp, 'form:has(#price)');
-  await sp.waitForURL(/\/offers(?!\/new)/, { timeout: 15000 });
+  const form = st.locator('form:has(input[name=decision])');
+  await form.locator('input[name=decision][value=APPROVED]').check();
+  await form.locator('input[type=checkbox]').last().check();
+  await form.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await st.waitForLoadState('networkidle');
+  await st.goto(`${SELLER}/moderation/products`);
+  if (await st.locator('article', { hasText: product.fr }).count())
+    throw new Error('still waiting after the approval');
 });
 await step(
   'staff refuses the offer with a reason; seller is emailed and resubmits',
   st,
   async () => {
     await st.goto(`${SELLER}/moderation`);
-    const row = st.locator('tr', { hasText: product.fr });
+    const row = st.locator('tr', { hasText: sold });
     await row.locator('summary').click();
     await row
       .locator('textarea[name=reason]')
@@ -310,18 +313,14 @@ await step(
       throw new Error('no refusal email');
     await sp.goto(`${SELLER}/offers`);
     await sp.getByText('Merci de préciser la taille').first().waitFor({ timeout: 15000 });
-    await sp.locator('.offer-row', { hasText: product.fr }).getByRole('link').first().click();
+    await sp.locator('.offer-row', { hasText: sold }).getByRole('link').first().click();
     await sp.locator('form:has(#price) button:not([type=button])').last().click();
     await sp.waitForTimeout(2000);
   },
 );
 await step('staff approves the offer', st, async () => {
   await st.goto(`${SELLER}/moderation`);
-  await st
-    .locator('tr', { hasText: product.fr })
-    .locator('button:not([type=button])')
-    .first()
-    .click();
+  await st.locator('tr', { hasText: sold }).locator('button:not([type=button])').first().click();
   await st.waitForURL(/approved=1/, { timeout: 15000 });
 });
 await step(
@@ -329,23 +328,30 @@ await step(
   sp,
   async () => {
     await sp.goto(`${SELLER}/offers`);
-    await sp.locator('.offer-row', { hasText: product.fr }).getByRole('link').first().click();
-    const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
-    const later = new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10);
-    await sp.check('#promo');
-    await sp.fill('#promoPrice', '13950');
-    await sp.fill('#promoStart', today);
-    await sp.fill('#promoEnd', later);
-    await sp.locator('form:has(#price) button:not([type=button])').last().click();
-    await sp.waitForTimeout(2000);
+    await sp.locator('.offer-row', { hasText: sold }).getByRole('link').first().click();
+    // −10 % for a week, in three taps.
+    const promo = sp.locator('form', { hasText: 'Lancer la promotion' });
+    await promo.getByRole('button', { name: /10\s*%/ }).click();
+    await promo.getByRole('button', { name: /1 semaine|7 jours/ }).click();
+    await promo.getByRole('button', { name: 'Lancer la promotion' }).click();
+    await sp.waitForTimeout(2500);
     await st.goto(`${SELLER}/admin/sellers`);
     await st.locator('tr', { hasText: store }).locator('a.row-open').click();
-    const row = st.locator('tr', { hasText: product.fr });
+    await st.waitForURL(/\/admin\/sellers\/[0-9a-f-]{36}/, { timeout: 15000 });
+    await st.goto(`${st.url().split('?')[0]}?lang=fr&tab=products`);
+    const row = st.locator('tr', { hasText: sold });
+    const unfold = () => row.locator('.admin-edit').evaluate((el) => (el.open = true));
     await row.getByText('Promo').waitFor({ timeout: 15000 });
+    await unfold();
     await row.locator('form:has(input[value=suspend-offer]) button').click();
-    await row.locator('form:has(input[value=restore-offer]) button').waitFor({ timeout: 15000 });
+    await row
+      .locator('form:has(input[value=restore-offer])')
+      .waitFor({ state: 'attached', timeout: 15000 });
+    await unfold();
     await row.locator('form:has(input[value=restore-offer]) button').click();
-    await row.locator('form:has(input[value=suspend-offer]) button').waitFor({ timeout: 15000 });
+    await row
+      .locator('form:has(input[value=suspend-offer])')
+      .waitFor({ state: 'attached', timeout: 15000 });
   },
 );
 await step('seller sets a delivery rate for Alger', sp, async () => {
@@ -356,7 +362,8 @@ await step('seller sets a delivery rate for Alger', sp, async () => {
     .first()
     .getAttribute('value');
   await sp.goto(`${SELLER}/delivery?lang=fr&wilaya=${encodeURIComponent(option)}`);
-  const form = sp.locator('form', { has: sp.locator('legend') }).first();
+  await sp.locator('.base-rate-panel summary').click();
+  const form = sp.locator('.base-rate-panel form');
   await form.locator('input[name=enabled]').check();
   await form.locator('input[name=fee]').fill('600');
   await form.locator('select[name=collector]').selectOption('SELLER');
@@ -371,6 +378,7 @@ await step('seller sets a delivery rate for Alger', sp, async () => {
 
 await step('seller creates a 10 % discount code', sp, async () => {
   await sp.goto(`${SELLER}/coupons?lang=fr`);
+  await sp.locator('input[name=mode]').nth(1).check();
   await sp.fill('#coupon-code', coupon);
   await sp.fill('#coupon-percent', '10');
   await sp.getByRole('button', { name: 'Créer le code' }).click();
@@ -379,11 +387,18 @@ await step('seller creates a 10 % discount code', sp, async () => {
 
 // --- A guest buys with cash on delivery ---
 const bp = await (await context(390)).newPage();
+// « Où livrer vos commandes ? » greets a first visit; this buyer answers « Plus tard ».
+await bp.addLocatorHandler(
+  bp.locator('.commune-sheet').getByRole('button', { name: 'Plus tard' }),
+  (later) => later.click(),
+);
 let orderUrl;
-await step('the store page shows the seller legal information (law 18-05)', bp, async () => {
+await step('the store page opens from the product (legal information when asked)', bp, async () => {
   await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
   await bp.getByRole('link', { name: product.fr }).first().click();
   await bp.getByRole('link', { name: 'Voir la boutique' }).first().click();
+  await bp.getByText(store).first().waitFor({ timeout: 15000 });
+  if (!legalAsked) return;
   await bp.getByText('Informations légales du vendeur').click({ timeout: 15000 });
   await bp.getByText('05/AR-0042').waitFor({ timeout: 15000 });
   await bp.getByText('197805010012345').waitFor();
@@ -393,7 +408,8 @@ await step('guest finds the product and adds it to the cart', bp, async () => {
   // The promotion shows on the product card with the real regular price.
   await bp
     .locator('.product-card', { hasText: product.fr })
-    .getByText(/Promo −10 %/)
+    .getByText(/^−10\s%$/)
+    .first()
     .waitFor({ timeout: 15000 });
   await bp.getByRole('link', { name: product.fr }).first().click();
   // Gallery thumbnails and the reviewed characteristics; the English title in English.
@@ -402,7 +418,7 @@ await step('guest finds the product and adds it to the cart', bp, async () => {
     .getByRole('button')
     .nth(1)
     .waitFor({ timeout: 15000 });
-  await bp.locator('dl.product-specs').getByText('Laine').waitFor();
+  await bp.locator('.product-specs-table').getByText('Laine').waitFor();
   const english = await bp.context().newPage();
   await english.goto(`${bp.url().split('?')[0]}?lang=en`);
   await english.getByRole('heading', { level: 1, name: productEn }).waitFor({ timeout: 15000 });
@@ -421,7 +437,7 @@ await step('guest finds the product and adds it to the cart', bp, async () => {
     .locator('.delivery-estimate li', { hasText: store })
     .getByText(/600/)
     .waitFor({ timeout: 15000 });
-  await bp.locator('.cart-add-form button:not([type=button])').click();
+  await bp.locator('.cart-add-form button:not([type=button])').first().click();
   // The "added" panel leads straight to the one-page checkout.
   await bp.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
   await bp.click('.added-panel__actions a.button--primary');
@@ -441,10 +457,11 @@ await step('guest checks out with delivery to Alger', bp, async () => {
     .getByText(/600/)
     .waitFor({ timeout: 15000 });
   await bp.fill('#checkout-email', buyerEmail);
-  await bp.fill('#checkout-recipientName', 'Samira B.');
+  await bp.getByLabel('Prénom', { exact: true }).fill('Samira');
+  await bp.getByLabel('Nom', { exact: true }).fill('B.');
   await bp.fill('#checkout-phone', '0555123456');
   // The note and the code sit behind « + … » links on the one-page checkout.
-  await bp.locator('.checkout-more summary', { hasText: 'Indications' }).click();
+  await bp.locator('.checkout-more summary', { hasText: 'note pour le livreur' }).click();
   await bp.fill('#checkout-note', 'Sonner deux fois, 3e étage');
   await bp.locator('.checkout-more summary', { hasText: 'Code promo' }).click();
   await bp.fill('#checkout-coupon', coupon);
@@ -496,7 +513,7 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
   await sp.getByText(`${product.fr} — ${size}`).first().waitFor();
   await sp.getByText(coupon).first().waitFor();
   await sp.fill('#note-body', 'Client joint, livraison demain matin');
-  await sp.getByRole('button', { name: 'Confirmée par téléphone' }).click();
+  await sp.getByRole('button', { name: 'Ajouter la note' }).click();
   await sp
     .locator('.order-notes__list')
     .getByText('Client joint, livraison demain matin')
@@ -508,17 +525,26 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
   await slip
     .getByRole('heading', { name: 'Récapitulatif de commande' })
     .waitFor({ timeout: 15000 });
-  await slip.getByText('197805010012345').waitFor();
+  if (legalAsked) await slip.getByText('197805010012345').waitFor();
   await slip.getByText('Sonner deux fois, 3e étage').waitFor();
   await slip.close();
   for (const action of ['ACCEPT', 'PREPARE', 'SHIP', 'REPORT_DELIVERY']) {
     const button = sp.locator(`button[name=action][value=${action}]`);
+    // Preparing is optional: an accepted order may be shipped at once.
+    if (action === 'PREPARE' && !(await button.count())) continue;
     await button.waitFor({ timeout: 15000 });
+    // The courier is chosen when accepting: another one, with a tracking number at shipping.
+    if (action === 'ACCEPT') {
+      await sp.getByLabel('Autre transporteur').check();
+      await sp.getByPlaceholder(/ZR Express/).fill('Yalidine');
+    }
     if (action === 'SHIP') {
       await sp.fill('#test-carrier', 'Yalidine');
       await sp.fill('#test-tracking', `YAL-${tag}`);
     }
-    const confirm = sp.locator(`form:has(button[value=${action}]) input[name=confirm]`);
+    const confirm = sp.locator(
+      `form:has(button[value=${action}]) input[type=checkbox][name=confirm]`,
+    );
     if (await confirm.count()) await confirm.check();
     await button.click();
     await sp.waitForTimeout(1500);
@@ -546,17 +572,15 @@ await step('buyer confirms receipt and rates the item', bp, async () => {
     .first();
   for (const box of await receipt.locator('input[type=checkbox]').all()) await box.check();
   await receipt.locator('button:not([type=button])').click();
-  await bp.locator('.review-form').first().waitFor({ timeout: 20000 });
-  await bp.locator('.review-stars label').last().click();
-  await bp
-    .locator('.review-form textarea')
-    .first()
-    .fill('Très beau tapis, conforme à la description.');
-  await bp.locator('.review-form button:not([type=button])').first().click();
-  await bp
-    .locator('.review-form [role=status], .order-reviews [role=status]')
-    .first()
-    .waitFor({ timeout: 15000 });
+  // The shop has its own rating; this is the item's, the one with a comment.
+  const review = bp
+    .locator('form.review-form:has(textarea), .review-form form:has(textarea)')
+    .first();
+  await review.waitFor({ timeout: 20000 });
+  await review.locator('.review-stars label').last().click();
+  await review.locator('textarea').fill('Très beau tapis, conforme à la description.');
+  await review.getByRole('button', { name: 'Publier mon avis' }).click();
+  await bp.locator('.notice.success[role=status]').first().waitFor({ timeout: 15000 });
 });
 await step('buyer opens a support request', bp, async () => {
   await bp.goto(orderUrl);

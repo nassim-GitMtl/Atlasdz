@@ -314,6 +314,7 @@ export function OrderParcel({
               ).toLocaleString(intlLocale(locale), {
                 dateStyle: 'short',
                 timeStyle: 'short',
+                hourCycle: 'h23',
                 timeZone: 'Africa/Algiers',
               })}`}
           </p>

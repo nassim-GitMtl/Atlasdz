@@ -90,8 +90,8 @@ export default async function AdminAudit({
   const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE });
   const time = new Intl.DateTimeFormat(intlLocale(locale), {
     hour: '2-digit',
-    minute: '2-digit',
     hourCycle: 'h23',
+    minute: '2-digit',
     timeZone: ZONE,
   });
   const today = dayKey.format(new Date());

@@ -628,10 +628,12 @@ export class AccountAdminService {
         status: string;
         promo_price_minor: number | null;
         promo_ends_at: Date | null;
+        variant_label: string | null;
         row_version: number;
       }>(
         `SELECT o.id, p.title_fr, p.title_ar, p.id AS product_id, o.price_minor,
-           o.available_quantity, o.status, o.promo_price_minor, o.promo_ends_at, o.row_version
+           o.available_quantity, o.status, o.promo_price_minor, o.promo_ends_at, o.row_version,
+           (SELECT v.label FROM catalog.product_variants v WHERE v.id = o.variant_id) AS variant_label
          FROM offers.offers o JOIN catalog.products p ON p.id = o.product_id
          WHERE o.seller_id = $1 ORDER BY o.created_at DESC LIMIT 200`,
         [sellerId],
@@ -745,6 +747,7 @@ export class AccountAdminService {
         offerId: o.id,
         productId: o.product_id,
         title: { fr: o.title_fr, ar: o.title_ar },
+        variantLabel: o.variant_label,
         priceMinor: o.price_minor,
         availableQuantity: o.available_quantity,
         status: o.status,

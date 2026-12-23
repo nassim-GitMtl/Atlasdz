@@ -33,6 +33,7 @@ export function OrderNotes({
     new Date(iso).toLocaleString(intlLocale(locale), {
       dateStyle: 'short',
       timeStyle: 'short',
+      hourCycle: 'h23',
       timeZone: 'Africa/Algiers',
     });
   return (
