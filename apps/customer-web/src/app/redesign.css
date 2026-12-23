@@ -6596,6 +6596,8 @@ textarea.iq__field {
 @media (max-width: 760px) {
   .promo-page__body {
     flex-direction: column;
+    /* Without it the results take the sort line's width and the page scrolls sideways. */
+    align-items: stretch;
   }
   .promo-page__filters {
     flex: none;
