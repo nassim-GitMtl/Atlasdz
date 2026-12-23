@@ -6,7 +6,7 @@ import { Photo } from '@/components/photo';
 import { PushCard } from '@/components/push-notifications';
 import { Text } from '@/components/text';
 
-import { Button, Empty, LoadState, Screen, Segmented, text } from '@/components/ui';
+import { Button, Empty, LoadState, Screen, ScreenHeader, Segmented, text } from '@/components/ui';
 import { imageUri } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -111,6 +111,13 @@ export default function NotificationsScreen() {
 
   return (
     <Screen refreshing={first.loading && !!first.data} onRefresh={() => void reload()}>
+      <ScreenHeader
+        subtitle={say(locale, [
+          'Les nouvelles de vos commandes, au même endroit.',
+          'أخبار طلباتك في مكان واحد.',
+          'News about your orders, in one place.',
+        ])}
+      />
       <PushCard />
       <View style={styles.bar}>
         <View style={styles.grow}>

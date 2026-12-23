@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
-import { Empty, LoadState, Screen, text } from '@/components/ui';
+import { Empty, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { relativeTime, say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
@@ -34,6 +34,13 @@ export default function MessagesScreen() {
   const before = chats.data?.items ?? [];
   return (
     <Screen refreshing={inbox.loading && !!inbox.data} onRefresh={() => void reload()}>
+      <ScreenHeader
+        subtitle={say(locale, [
+          'Vos conversations avec les boutiques et les clients.',
+          'محادثاتك مع المتاجر والزبائن.',
+          'Your conversations with shops and customers.',
+        ])}
+      />
       <LoadState
         loading={inbox.loading && !inbox.data}
         error={inbox.data ? undefined : inbox.error}

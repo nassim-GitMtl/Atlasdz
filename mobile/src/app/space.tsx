@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text } from '@/components/text';
-import { Button, Field, Notice, Screen, text } from '@/components/ui';
+import { Button, Field, Notice, Screen, ScreenHeader, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { fill } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -49,8 +49,10 @@ export default function SpaceScreen() {
 
   return (
     <Screen>
-      <Text style={text.heading}>{t.login.switchTitle}</Text>
-      <Text style={text.muted}>{fill(t.login.switchCurrent, { space: label(current) })}</Text>
+      <ScreenHeader
+        title={t.login.switchTitle}
+        subtitle={fill(t.login.switchCurrent, { space: label(current) })}
+      />
       {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
       {needsCode && chosen ? (
         <>

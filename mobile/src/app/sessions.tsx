@@ -2,10 +2,20 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
-import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  LoadState,
+  Notice,
+  Screen,
+  ScreenHeader,
+  text,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { fill, formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import type { SessionSummary } from '@/lib/types';
@@ -43,6 +53,13 @@ export default function SessionsScreen() {
   const others = list.data?.sessions.filter((item) => !item.current) ?? [];
   return (
     <Screen refreshing={list.loading && !!list.data} onRefresh={() => void list.reload()}>
+      <ScreenHeader
+        subtitle={say(locale, [
+          'Les appareils connectés à votre compte. Déconnectez ceux que vous ne reconnaissez pas.',
+          'الأجهزة المتصلة بحسابك. افصل ما لا تعرفه.',
+          'Devices signed in to your account. Sign out any you don’t recognise.',
+        ])}
+      />
       <LoadState
         loading={list.loading && !list.data}
         error={list.data ? undefined : list.error}

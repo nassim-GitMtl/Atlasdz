@@ -3,9 +3,10 @@ import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
-import { Badge, Card, Empty, LoadState, Screen, text } from '@/components/ui';
+import { Badge, Card, Empty, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
 import { fill, formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
 import type { SupportCase } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
@@ -25,6 +26,13 @@ export default function SupportListScreen() {
   );
   return (
     <Screen refreshing={cases.loading && !!cases.data} onRefresh={() => void reload()}>
+      <ScreenHeader
+        subtitle={say(locale, [
+          'Vos demandes à l’équipe Atlas DZ et leurs réponses.',
+          'طلباتك لفريق Atlas DZ وردودها.',
+          'Your requests to the Atlas DZ team and their answers.',
+        ])}
+      />
       <LoadState
         loading={cases.loading && !cases.data}
         error={cases.data ? undefined : cases.error}
