@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { PlacePicker } from '@/components/place-picker';
 import { ShopProductPicker, Thumb } from '@/components/shop-product-picker';
 import { Text } from '@/components/text';
-import { Button, Card, Field, Notice, Segmented, text } from '@/components/ui';
+import { Button, Card, Field, Notice, Section, Segmented, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import { dinarsText, parseDinars, withPack, withVariant } from '@/lib/collections';
 import { formatMoney } from '@/lib/format';
@@ -355,214 +355,230 @@ export function ShopOrderForm({
         </Notice>
       ) : null}
       {!editing ? (
-        <Card>
-          <Text style={text.heading}>
-            {say('Vente reçue par', 'البيع عبر', 'Sale received by')}
-          </Text>
-          <View style={styles.wrap}>
-            {SHOP_SOURCES.map((s) => (
-              <Chip key={s} label={sourceLabel[s]} on={source === s} onPress={() => setSource(s)} />
-            ))}
-          </View>
-        </Card>
+        <Section title={say('Vente reçue par', 'البيع عبر', 'Sale received by')}>
+          <Card>
+            <View style={styles.wrap}>
+              {SHOP_SOURCES.map((s) => (
+                <Chip
+                  key={s}
+                  label={sourceLabel[s]}
+                  on={source === s}
+                  onPress={() => setSource(s)}
+                />
+              ))}
+            </View>
+          </Card>
+        </Section>
       ) : null}
-      <Card>
-        <Text style={text.heading}>{say('Client', 'الزبون', 'Client')}</Text>
-        <Field
-          label={say('Prénom Nom', 'الاسم واللقب', 'Full name')}
-          value={name}
-          onChangeText={setName}
-        />
-        <Field
-          label={say('Téléphone', 'الهاتف', 'Phone')}
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-          autoComplete="tel"
-        />
-        {editing ? (
-          order.placeName ? (
-            <Text style={text.muted}>{order.placeName}</Text>
-          ) : null
-        ) : (
-          <>
-            <PlacePicker
-              label={say('Commune', 'البلدية', 'Commune')}
-              value={place ? { id: place.id, label: `${place.name} · ${place.wilaya}` } : null}
-              places={places.map((p) => ({ id: p.id, label: `${p.name} · ${p.wilaya}` }))}
-              onChange={(p) => choosePlace(p.id)}
-            />
-            {place && place.homeMinor !== null && place.deskMinor !== null ? (
-              <Segmented<'HOME' | 'STOP_DESK'>
-                options={[
-                  ['HOME', say('À domicile', 'إلى المنزل', 'To the door')],
-                  ['STOP_DESK', say('Au bureau', 'في المكتب', 'At the office')],
-                ]}
-                value={mode}
-                onChange={chooseMode}
+      <Section title={say('Client', 'الزبون', 'Client')}>
+        <Card>
+          <Field
+            label={say('Prénom Nom', 'الاسم واللقب', 'Full name')}
+            value={name}
+            onChangeText={setName}
+          />
+          <Field
+            label={say('Téléphone', 'الهاتف', 'Phone')}
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+          />
+          {editing ? (
+            order.placeName ? (
+              <Text style={text.muted}>{order.placeName}</Text>
+            ) : null
+          ) : (
+            <>
+              <PlacePicker
+                label={say('Commune', 'البلدية', 'Commune')}
+                value={place ? { id: place.id, label: `${place.name} · ${place.wilaya}` } : null}
+                places={places.map((p) => ({ id: p.id, label: `${p.name} · ${p.wilaya}` }))}
+                onChange={(p) => choosePlace(p.id)}
               />
-            ) : null}
-          </>
-        )}
-        <Field
-          label={say('Adresse (facultatif)', 'العنوان (اختياري)', 'Address (optional)')}
-          value={address}
-          onChangeText={setAddress}
-        />
-      </Card>
-      <Card>
-        <Text style={text.heading}>{say('Produits', 'المنتجات', 'Products')}</Text>
-        {!itemsOpen ? (
-          <Text style={text.muted}>
-            {say(
-              'Commande expédiée : les produits ne changent plus.',
-              'الطلب مشحون: لم تعد المنتجات قابلة للتغيير.',
-              'Order shipped: the products can no longer change.',
-            )}
-          </Text>
-        ) : null}
-        {lines.map((line) => {
-          const o = offer(line.offerId);
-          const choices = o ? formats(o) : [];
-          return (
-            <View key={line.offerId} style={[styles.line, line.removed && styles.removed]}>
-              <View style={styles.row}>
-                <Thumb uri={o?.imageUrl ?? null} size={48} />
-                <View style={styles.grow}>
-                  <Text style={styles.lineTitle} numberOfLines={2}>
-                    {o?.title ?? title(line)}
-                  </Text>
-                  {o && (o.variantLabel || line.packSize > 1) ? (
-                    <Text style={text.muted}>
-                      {withPack(o.variantLabel ?? '', line.packSize, locale).replace(/^ — /, '')}
+              {place && place.homeMinor !== null && place.deskMinor !== null ? (
+                <Segmented<'HOME' | 'STOP_DESK'>
+                  options={[
+                    ['HOME', say('À domicile', 'إلى المنزل', 'To the door')],
+                    ['STOP_DESK', say('Au bureau', 'في المكتب', 'At the office')],
+                  ]}
+                  value={mode}
+                  onChange={chooseMode}
+                />
+              ) : null}
+            </>
+          )}
+          <Field
+            label={say('Adresse (facultatif)', 'العنوان (اختياري)', 'Address (optional)')}
+            value={address}
+            onChangeText={setAddress}
+          />
+        </Card>
+      </Section>
+      <Section title={say('Produits', 'المنتجات', 'Products')}>
+        <Card>
+          {!itemsOpen ? (
+            <Text style={text.muted}>
+              {say(
+                'Commande expédiée : les produits ne changent plus.',
+                'الطلب مشحون: لم تعد المنتجات قابلة للتغيير.',
+                'Order shipped: the products can no longer change.',
+              )}
+            </Text>
+          ) : null}
+          {lines.map((line) => {
+            const o = offer(line.offerId);
+            const choices = o ? formats(o) : [];
+            return (
+              <View key={line.offerId} style={[styles.line, line.removed && styles.removed]}>
+                <View style={styles.row}>
+                  <Thumb uri={o?.imageUrl ?? null} size={48} />
+                  <View style={styles.grow}>
+                    <Text style={styles.lineTitle} numberOfLines={2}>
+                      {o?.title ?? title(line)}
                     </Text>
+                    {o && (o.variantLabel || line.packSize > 1) ? (
+                      <Text style={text.muted}>
+                        {withPack(o.variantLabel ?? '', line.packSize, locale).replace(/^ — /, '')}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {line.added ? (
+                    <Text style={styles.added}>{say('Ajouté', 'أُضيف', 'Added')}</Text>
+                  ) : null}
+                  {line.removed ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => change(line.offerId, { removed: false })}
+                    >
+                      <Text style={styles.removedTag}>
+                        {say('Retiré ↺', 'أُزيل ↺', 'Removed ↺')}
+                      </Text>
+                    </Pressable>
                   ) : null}
                 </View>
-                {line.added ? (
-                  <Text style={styles.added}>{say('Ajouté', 'أُضيف', 'Added')}</Text>
-                ) : null}
-                {line.removed ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => change(line.offerId, { removed: false })}
-                  >
-                    <Text style={styles.removedTag}>{say('Retiré ↺', 'أُزيل ↺', 'Removed ↺')}</Text>
-                  </Pressable>
+                {!line.removed && itemsOpen ? (
+                  <>
+                    {o && choices.length > 1 ? (
+                      <View style={styles.wrap}>
+                        {choices.map((size) => (
+                          <Chip
+                            key={size}
+                            label={
+                              size === 1
+                                ? say('À l’unité', 'بالقطعة', 'Single')
+                                : withPack('', size, locale).trim()
+                            }
+                            on={line.packSize === size}
+                            onPress={() =>
+                              change(line.offerId, {
+                                packSize: size,
+                                price: dinarsText(unitPrice(o, size)),
+                              })
+                            }
+                          />
+                        ))}
+                      </View>
+                    ) : null}
+                    <View style={styles.row}>
+                      <View style={styles.grow}>
+                        <Field
+                          label={say('Prix (DA)', 'السعر (دج)', 'Price (DA)')}
+                          value={line.price}
+                          onChangeText={(price) => change(line.offerId, { price })}
+                          keyboardType="decimal-pad"
+                        />
+                      </View>
+                      <Stepper label="−" onPress={() => step(line, -1)} />
+                      <Text style={[text.heading, styles.qty]}>{line.quantity}</Text>
+                      <Stepper label="+" onPress={() => step(line, 1)} />
+                    </View>
+                    {o && o.stock < line.quantity * line.packSize ? (
+                      <Text style={text.muted}>
+                        {say(`Stock : ${o.stock}`, `المخزون: ${o.stock}`, `Stock: ${o.stock}`)}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : !line.removed ? (
+                  <Text style={text.muted}>
+                    {line.price} DA × {line.quantity}
+                  </Text>
                 ) : null}
               </View>
-              {!line.removed && itemsOpen ? (
-                <>
-                  {o && choices.length > 1 ? (
-                    <View style={styles.wrap}>
-                      {choices.map((size) => (
-                        <Chip
-                          key={size}
-                          label={
-                            size === 1
-                              ? say('À l’unité', 'بالقطعة', 'Single')
-                              : withPack('', size, locale).trim()
-                          }
-                          on={line.packSize === size}
-                          onPress={() =>
-                            change(line.offerId, {
-                              packSize: size,
-                              price: dinarsText(unitPrice(o, size)),
-                            })
-                          }
-                        />
-                      ))}
-                    </View>
-                  ) : null}
-                  <View style={styles.row}>
-                    <View style={styles.grow}>
-                      <Field
-                        label={say('Prix (DA)', 'السعر (دج)', 'Price (DA)')}
-                        value={line.price}
-                        onChangeText={(price) => change(line.offerId, { price })}
-                        keyboardType="decimal-pad"
-                      />
-                    </View>
-                    <Stepper label="−" onPress={() => step(line, -1)} />
-                    <Text style={[text.heading, styles.qty]}>{line.quantity}</Text>
-                    <Stepper label="+" onPress={() => step(line, 1)} />
-                  </View>
-                  {o && o.stock < line.quantity * line.packSize ? (
-                    <Text style={text.muted}>
-                      {say(`Stock : ${o.stock}`, `المخزون: ${o.stock}`, `Stock: ${o.stock}`)}
-                    </Text>
-                  ) : null}
-                </>
-              ) : !line.removed ? (
-                <Text style={text.muted}>
-                  {line.price} DA × {line.quantity}
+            );
+          })}
+          {itemsOpen ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPicking(true)}
+                style={({ pressed }) => [styles.addProduct, pressed && styles.addProductPressed]}
+              >
+                <Text style={styles.addProductText}>
+                  {say('+ Ajouter un produit', '+ إضافة منتج', '+ Add a product')}
                 </Text>
-              ) : null}
-            </View>
-          );
-        })}
-        {itemsOpen ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPicking(true)}
-              style={({ pressed }) => [styles.addProduct, pressed && styles.addProductPressed]}
-            >
-              <Text style={styles.addProductText}>
-                {say('+ Ajouter un produit', '+ إضافة منتج', '+ Add a product')}
-              </Text>
-            </Pressable>
-            <ShopProductPicker
-              open={picking}
-              offers={offers}
-              onClose={() => setPicking(false)}
-              onAdd={addOffer}
-            />
-          </>
-        ) : null}
-      </Card>
-      {itemsOpen ? (
-        <Card>
-          <Segmented<'AMOUNT' | 'PERCENT'>
-            options={[
-              ['AMOUNT', say('Remise en DA', 'خصم بالدينار', 'Discount in DA')],
-              ['PERCENT', say('Remise en %', 'خصم بالنسبة', 'Discount in %')],
-            ]}
-            value={discountKind}
-            onChange={setDiscountKind}
-          />
-          <Field
-            label={
-              discountKind === 'AMOUNT'
-                ? say('Remise (DA)', 'الخصم (دج)', 'Discount (DA)')
-                : say('Remise (%)', 'الخصم (%)', 'Discount (%)')
-            }
-            value={discountText}
-            onChangeText={setDiscountText}
-            keyboardType="decimal-pad"
-          />
-          <Field
-            label={say('Livraison (DA)', 'التوصيل (دج)', 'Delivery (DA)')}
-            value={feeText}
-            onChangeText={setFeeText}
-            keyboardType="decimal-pad"
-          />
+              </Pressable>
+              <ShopProductPicker
+                open={picking}
+                offers={offers}
+                onClose={() => setPicking(false)}
+                onAdd={addOffer}
+              />
+            </>
+          ) : null}
         </Card>
+      </Section>
+      {itemsOpen ? (
+        <Section title={say('Remise et livraison', 'الخصم والتوصيل', 'Discount and delivery')}>
+          <Card>
+            <Segmented<'AMOUNT' | 'PERCENT'>
+              options={[
+                ['AMOUNT', say('Remise en DA', 'خصم بالدينار', 'Discount in DA')],
+                ['PERCENT', say('Remise en %', 'خصم بالنسبة', 'Discount in %')],
+              ]}
+              value={discountKind}
+              onChange={setDiscountKind}
+            />
+            <Field
+              label={
+                discountKind === 'AMOUNT'
+                  ? say('Remise (DA)', 'الخصم (دج)', 'Discount (DA)')
+                  : say('Remise (%)', 'الخصم (%)', 'Discount (%)')
+              }
+              value={discountText}
+              onChangeText={setDiscountText}
+              keyboardType="decimal-pad"
+            />
+            <Field
+              label={say('Livraison (DA)', 'التوصيل (دج)', 'Delivery (DA)')}
+              value={feeText}
+              onChangeText={setFeeText}
+              keyboardType="decimal-pad"
+            />
+          </Card>
+        </Section>
       ) : null}
       {editing ? (
-        <Card>
-          <Text style={text.heading}>
-            {say(
-              'Raison (montrée au client)',
-              'السبب (يظهر للزبون)',
-              'Reason (shown to the client)',
-            )}
-          </Text>
-          <View style={styles.wrap}>
-            {EDIT_REASONS.map((r) => (
-              <Chip key={r} label={reasonLabel[r]} on={reason === r} onPress={() => setReason(r)} />
-            ))}
-          </View>
-        </Card>
+        <Section
+          title={say(
+            'Raison (montrée au client)',
+            'السبب (يظهر للزبون)',
+            'Reason (shown to the client)',
+          )}
+        >
+          <Card>
+            <View style={styles.wrap}>
+              {EDIT_REASONS.map((r) => (
+                <Chip
+                  key={r}
+                  label={reasonLabel[r]}
+                  on={reason === r}
+                  onPress={() => setReason(r)}
+                />
+              ))}
+            </View>
+          </Card>
+        </Section>
       ) : (
         <Field
           label={say(
@@ -576,41 +592,44 @@ export function ShopOrderForm({
           multiline
         />
       )}
-      <Card>
-        {stock.map((s) => (
-          <Text key={s.offerId} style={text.muted}>
-            {title({ offerId: s.offerId, packSize: 1 })} :{' '}
-            {s.pieces > 0
-              ? say(
-                  `+${s.pieces} au stock`,
-                  `+${s.pieces} إلى المخزون`,
-                  `+${s.pieces} back to stock`,
-                )
-              : say(`${s.pieces} du stock`, `${s.pieces} من المخزون`, `${s.pieces} from stock`)}
-          </Text>
-        ))}
-        {totals.discountMinor > 0 ? (
-          <Text style={text.muted}>
-            {say('Remise', 'الخصم', 'Discount')} : −{formatMoney(totals.discountMinor, locale)}
-          </Text>
-        ) : null}
-        <Text style={text.heading}>
-          {order && order.totalMinor !== totals.totalMinor ? (
-            <Text style={styles.old}>{formatMoney(order.totalMinor, locale)} → </Text>
+      <Section title={say('Total', 'المجموع', 'Total')}>
+        <Card>
+          {stock.map((s) => (
+            <Text key={s.offerId} style={text.muted}>
+              {title({ offerId: s.offerId, packSize: 1 })} :{' '}
+              {s.pieces > 0
+                ? say(
+                    `+${s.pieces} au stock`,
+                    `+${s.pieces} إلى المخزون`,
+                    `+${s.pieces} back to stock`,
+                  )
+                : say(`${s.pieces} du stock`, `${s.pieces} من المخزون`, `${s.pieces} from stock`)}
+            </Text>
+          ))}
+          {totals.discountMinor > 0 ? (
+            <Text style={text.muted}>
+              {say('Remise', 'الخصم', 'Discount')} : −{formatMoney(totals.discountMinor, locale)}
+            </Text>
           ) : null}
-          {say('À encaisser', 'المبلغ المحصّل', 'To collect')} :{' '}
-          {formatMoney(totals.totalMinor, locale)}
-        </Text>
-        {failure ? <Notice tone="error">{failureText(failure)}</Notice> : null}
-        <Button
-          label={editing ? say('Enregistrer', 'حفظ', 'Save') : say('Créer', 'إنشاء', 'Create')}
-          busy={busy}
-          disabled={problem !== null}
-          saved={editing && !changed}
-          why={problem}
-          onPress={() => void submit()}
-        />
-      </Card>
+          <Text style={text.heading}>
+            {order && order.totalMinor !== totals.totalMinor ? (
+              <Text style={styles.old}>{formatMoney(order.totalMinor, locale)} → </Text>
+            ) : null}
+            {say('À encaisser', 'المبلغ المحصّل', 'To collect')} :{' '}
+            {formatMoney(totals.totalMinor, locale)}
+          </Text>
+          {failure ? <Notice tone="error">{failureText(failure)}</Notice> : null}
+          <Button
+            label={editing ? say('Enregistrer', 'حفظ', 'Save') : say('Créer', 'إنشاء', 'Create')}
+            variant="strong"
+            busy={busy}
+            disabled={problem !== null}
+            saved={editing && !changed}
+            why={problem}
+            onPress={() => void submit()}
+          />
+        </Card>
+      </Section>
     </>
   );
 }

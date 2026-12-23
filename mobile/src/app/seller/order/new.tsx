@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ShopOrderForm } from '@/components/shop-order-form';
-import { LoadState, Screen } from '@/components/ui';
+import { LoadState, Screen, ScreenHeader } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { deliveryPlaces, orderOffers } from '@/lib/shop-order';
@@ -34,6 +34,15 @@ export default function NewShopOrderScreen() {
   );
   return (
     <Screen>
+      <ScreenHeader
+        subtitle={
+          locale === 'ar'
+            ? 'بيع عبر الهاتف أو واتساب أو مواقع التواصل أو في المحل: ينضم إلى طلباتك.'
+            : locale === 'en'
+              ? 'A sale by phone, WhatsApp, social media or in the shop: it joins your orders.'
+              : 'Une vente reçue par téléphone, WhatsApp, réseaux ou en boutique : elle rejoint vos commandes.'
+        }
+      />
       <LoadState
         loading={load.loading && !load.data}
         error={load.data ? undefined : load.error}

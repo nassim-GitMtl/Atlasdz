@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
-import { Badge, Button, Field, LoadState, Screen, text } from '@/components/ui';
+import { Badge, Button, Field, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
 import { imageUri } from '@/lib/config';
 import { formatDate } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -65,8 +65,7 @@ export default function HelpTicketScreen() {
       />
       {data ? (
         <>
-          <Text style={text.heading}>{data.subject}</Text>
-          <Text style={text.muted}>{topicLabel(locale, data.topic)}</Text>
+          <ScreenHeader title={data.subject} subtitle={topicLabel(locale, data.topic)} />
           <Badge
             label={ticketStatus(locale, data.status)}
             tone={data.status === 'ANSWERED' ? 'good' : data.status === 'OPEN' ? 'wait' : 'neutral'}

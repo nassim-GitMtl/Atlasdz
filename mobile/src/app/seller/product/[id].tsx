@@ -4,7 +4,17 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { Photo } from '@/components/photo';
-import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  LoadState,
+  Notice,
+  Screen,
+  ScreenHeader,
+  Section,
+  text,
+} from '@/components/ui';
 import { errorCode } from '@/lib/api';
 import * as WebBrowser from 'expo-web-browser';
 import { imageUri, webPage } from '@/lib/config';
@@ -162,6 +172,10 @@ export default function SellerProductScreen() {
       />
       {data ? (
         <>
+          <ScreenHeader
+            title={localized(data.title, locale)}
+            subtitle={localized(data.category.title, locale)}
+          />
           <Card>
             <Badge
               label={t.catalog[data.status]}
@@ -169,8 +183,6 @@ export default function SellerProductScreen() {
                 data.status === 'APPROVED' ? 'good' : data.status === 'REJECTED' ? 'bad' : 'wait'
               }
             />
-            <Text style={text.title}>{localized(data.title, locale)}</Text>
-            <Text style={text.muted}>{localized(data.category.title, locale)}</Text>
             {data.status === 'PENDING_REVIEW' ? (
               <Text style={text.muted}>{t.catalog.reviewNote}</Text>
             ) : null}
@@ -182,40 +194,42 @@ export default function SellerProductScreen() {
             <Text style={text.body}>{localized(data.description, locale)}</Text>
           </Card>
           {data.status === 'APPROVED' && data.canRevise ? (
-            <Card>
-              {missing.length > 0 ? (
-                <Notice tone="error">
-                  {words('Il manque : ', 'ينقص: ', 'Missing: ')}
-                  {words(
-                    `description de ${DESCRIPTION_MIN} caractères`,
-                    `وصف من ${DESCRIPTION_MIN} حرفًا`,
-                    `${DESCRIPTION_MIN}-character description`,
-                  )}
-                </Notice>
-              ) : null}
-              <Button
-                label={words('Modifier le produit', 'تعديل المنتج', 'Edit the product')}
-                variant={missing.length > 0 ? 'primary' : 'secondary'}
-                onPress={() => router.push(`/seller/product/new?revision=${data.id}`)}
-              />
-              {data.productId ? (
+            <Section title={words('Modifier', 'تعديل', 'Change')}>
+              <Card>
+                {missing.length > 0 ? (
+                  <Notice tone="error">
+                    {words('Il manque : ', 'ينقص: ', 'Missing: ')}
+                    {words(
+                      `description de ${DESCRIPTION_MIN} caractères`,
+                      `وصف من ${DESCRIPTION_MIN} حرفًا`,
+                      `${DESCRIPTION_MIN}-character description`,
+                    )}
+                  </Notice>
+                ) : null}
                 <Button
-                  label={words('Voir la page du produit', 'عرض صفحة المنتج', 'View product page')}
-                  variant="secondary"
-                  onPress={() =>
-                    void WebBrowser.openBrowserAsync(
-                      webPage(`/product/p-${data.productId}`, locale),
-                    )
-                  }
+                  label={words('Modifier le produit', 'تعديل المنتج', 'Edit the product')}
+                  variant={missing.length > 0 ? 'primary' : 'secondary'}
+                  onPress={() => router.push(`/seller/product/new?revision=${data.id}`)}
                 />
-              ) : null}
-              {/* « Dupliquer » (2026-12-11): a similar product (colour, size), new photos. */}
-              <Button
-                label={words('Dupliquer', 'نسخ', 'Duplicate')}
-                variant="secondary"
-                onPress={() => router.push(`/seller/product/new?copy=${data.id}`)}
-              />
-            </Card>
+                {data.productId ? (
+                  <Button
+                    label={words('Voir la page du produit', 'عرض صفحة المنتج', 'View product page')}
+                    variant="secondary"
+                    onPress={() =>
+                      void WebBrowser.openBrowserAsync(
+                        webPage(`/product/p-${data.productId}`, locale),
+                      )
+                    }
+                  />
+                ) : null}
+                {/* « Dupliquer » (2026-12-11): a similar product (colour, size), new photos. */}
+                <Button
+                  label={words('Dupliquer', 'نسخ', 'Duplicate')}
+                  variant="secondary"
+                  onPress={() => router.push(`/seller/product/new?copy=${data.id}`)}
+                />
+              </Card>
+            </Section>
           ) : null}
           {proposal ? (
             <Card>
@@ -345,6 +359,7 @@ export default function SellerProductScreen() {
           {productId ? (
             <Button
               label={t.catalog.sell}
+              variant="strong"
               onPress={() => router.push(`/seller/offer/new?productId=${productId}`)}
             />
           ) : null}

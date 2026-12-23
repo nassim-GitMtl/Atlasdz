@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { ShopOrderForm, type EditedOrder } from '@/components/shop-order-form';
-import { LoadState, Screen } from '@/components/ui';
+import { LoadState, Screen, ScreenHeader } from '@/components/ui';
 import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -60,6 +60,15 @@ export default function EditShopOrderScreen() {
   }, [load.data, locale]);
   return (
     <Screen>
+      <ScreenHeader
+        subtitle={
+          locale === 'ar'
+            ? 'غيّر المنتجات أو الخصم أو التوصيل. يتم إعلام الزبون.'
+            : locale === 'en'
+              ? 'Change the items, discount or delivery. The client is told.'
+              : 'Changez les articles, la remise ou la livraison. Le client est prévenu.'
+        }
+      />
       <LoadState
         loading={load.loading && !load.data}
         error={load.data ? undefined : load.error}
