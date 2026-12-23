@@ -1,6 +1,7 @@
 import { CatalogWriteError } from '@atlas/catalog';
 import {
   CatalogCategoryListSchema,
+  type CatalogCategoryList,
   CatalogProductListSchema,
   CatalogProductSchema,
   CatalogSellerSchema,
@@ -140,11 +141,30 @@ export class CatalogController {
     return this.legalRequired ? list : withoutSellerLegal(list);
   }
 
+  /**
+   * The category menu barely changes and every page and app asks for it: kept a minute, so the
+   * database answers it once a minute instead of each time (owner, 2026-12-23). Searches are not
+   * kept; a failure is not kept either.
+   */
+  private menu: { readonly until: number; readonly list: Promise<CatalogCategoryList> } | undefined;
+
   @Get('categories')
   public async categories(@Query('query') query?: string) {
     const parsed = ListProductsInputSchema.safeParse({ query });
     if (!parsed.success) throw new SafeApplicationError('VALIDATION_FAILED');
-    return CatalogCategoryListSchema.parse(await this.catalog.listCategories(parsed.data.query));
+    if (parsed.data.query)
+      return CatalogCategoryListSchema.parse(await this.catalog.listCategories(parsed.data.query));
+    const now = Date.now();
+    if (!this.menu || now >= this.menu.until) {
+      const list = this.catalog
+        .listCategories(undefined)
+        .then((value) => CatalogCategoryListSchema.parse(value));
+      this.menu = { until: now + 60_000, list };
+      list.catch(() => {
+        if (this.menu?.list === list) this.menu = undefined;
+      });
+    }
+    return this.menu.list;
   }
 
   @Get('products/:slug')
