@@ -87,6 +87,24 @@
   }
 }
 
+/* Phones (HomePhone artboard): the logo strip is navy too, so the top reads as one header. */
+@media (max-width: 760px) {
+  .sidebar {
+    background: #0e1730;
+    border: 0;
+    padding-bottom: 4px;
+  }
+  .sidebar > .wordmark {
+    color: #fff;
+  }
+  .sidebar > .wordmark small {
+    color: #b8c2dc;
+  }
+  .workspace--auth > .sidebar {
+    display: none;
+  }
+}
+
 /* Menu */
 .nav-link {
   min-height: 44px;
