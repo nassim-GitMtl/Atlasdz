@@ -87,6 +87,14 @@ const buildPrincipal = (
   });
 };
 
+/**
+ * The database stamps new sessions with its own clock; this server's clock may run a little
+ * behind it (2026-12-23: the Cloudflare container was ~0.6 s behind Supabase, so the app's first
+ * call after signing in was refused and the app signed out). A session that starts within this
+ * margin counts as started. Expiry is not relaxed.
+ */
+const CLOCK_SKEW_MS = 30_000;
+
 export class PrincipalResolver {
   public constructor(
     private readonly repository: IdentityAuthorizationRepositoryPort,
@@ -106,7 +114,7 @@ export class PrincipalResolver {
     ) {
       return failure('ACCESS_TOKEN_TIME_INVALID');
     }
-    if (now < claimIssuedAt) {
+    if (now + CLOCK_SKEW_MS < claimIssuedAt) {
       return failure('ACCESS_TOKEN_NOT_ACTIVE');
     }
     if (now >= claimExpiresAt) {
@@ -175,7 +183,7 @@ export class PrincipalResolver {
     if (!isValidRange(sessionFamily.createdAt, sessionFamily.expiresAt)) {
       return failure('AUTHORIZATION_DATA_INVALID');
     }
-    if (now < time(sessionFamily.createdAt)) {
+    if (now + CLOCK_SKEW_MS < time(sessionFamily.createdAt)) {
       return failure('SESSION_NOT_ACTIVE');
     }
     if (now >= time(sessionFamily.expiresAt)) {
@@ -187,7 +195,7 @@ export class PrincipalResolver {
     if (sessionFamily.revokedAt !== null) {
       return failure('SESSION_REVOKED');
     }
-    if (now < time(session.issuedAt)) {
+    if (now + CLOCK_SKEW_MS < time(session.issuedAt)) {
       return failure('SESSION_NOT_ACTIVE');
     }
     if (now >= time(session.expiresAt)) {

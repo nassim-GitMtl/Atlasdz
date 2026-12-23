@@ -590,4 +590,26 @@ describe('PrincipalResolver', () => {
       expectFailure(await resolve(snapshot), 'AUTHORIZATION_DATA_INVALID');
     }
   });
+
+  // The API server's clock may run a little behind the database's, which stamps new sessions
+  // (2026-12-23: Cloudflare ran ~0.6 s behind Supabase, so the app's first call was refused).
+  it('accepts a session the database issued a second ahead of this clock', async () => {
+    const ahead = new Date(NOW.getTime() + 1000);
+    const later = new Date(NOW.getTime() + 3_600_000);
+    const snapshot = makeSnapshot();
+    const result = await resolve(
+      {
+        ...snapshot,
+        session: {
+          ...sessionFrom(snapshot),
+          issuedAt: ahead,
+          mfaCompletedAt: ahead,
+          expiresAt: later,
+        },
+        sessionFamily: { ...familyFrom(snapshot), createdAt: ahead, expiresAt: later },
+      },
+      { ...makeClaims(), issuedAt: ahead, expiresAt: later },
+    );
+    assert.equal(result.ok, true);
+  });
 });
