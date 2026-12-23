@@ -639,7 +639,7 @@ export function OrderForm({
             {summary.lines.map((line) => (
               <li key={line.key}>
                 {line.imageUrl ? (
-                  <img src={line.imageUrl} alt="" width={52} height={52} />
+                  <img loading="lazy" src={line.imageUrl} alt="" width={52} height={52} />
                 ) : (
                   <span className="checkout-summary__thumb" aria-hidden="true" />
                 )}

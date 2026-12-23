@@ -208,7 +208,7 @@ export function ProductImport({
                 <li key={product.line} className="product-import__tile">
                   <label>
                     {photo ? (
-                      <img src={photo.url} alt="" />
+                      <img loading="lazy" src={photo.url} alt="" />
                     ) : (
                       <span className="product-import__add">+ 📷</span>
                     )}

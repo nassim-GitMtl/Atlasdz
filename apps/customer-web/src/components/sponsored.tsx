@@ -207,6 +207,7 @@ export function FeaturedShops({
                 {shop.logoUrl ? (
                   // Shop logos are square WebP files served from /media.
                   <img
+                    loading="lazy"
                     className="featured-shop__logo"
                     src={shop.logoUrl}
                     alt=""

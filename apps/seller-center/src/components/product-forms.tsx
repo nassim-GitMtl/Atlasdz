@@ -608,7 +608,7 @@ export function ProductForm({
                     />
                     {singlePage && (
                       <span className="product-upload-content" aria-hidden="true">
-                        {photos[index] && <img src={photos[index]} alt="" />}
+                        {photos[index] && <img loading="lazy" src={photos[index]} alt="" />}
                         <strong>
                           {photoNames[index] ||
                             lang(
@@ -1045,7 +1045,7 @@ export function ProductForm({
           <div className="wizard-preview__photo">
             {photoUrl ? (
               // A local preview (blob:) or the product's current photo.
-              <img src={photoUrl} alt="" />
+              <img loading="lazy" src={photoUrl} alt="" />
             ) : (
               <span aria-hidden="true">
                 {lang(locale, 'Photo principale', 'الصورة الرئيسية', 'Main photo')}

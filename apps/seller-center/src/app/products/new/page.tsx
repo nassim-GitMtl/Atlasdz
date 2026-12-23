@@ -224,7 +224,7 @@ export default async function NewProduct({
                 const shops = new Set(product.offers.map((offer) => offer.seller.id)).size;
                 return (
                   <li key={product.id}>
-                    <img src={product.imageUrl} alt="" width={64} height={64} />
+                    <img loading="lazy" src={product.imageUrl} alt="" width={64} height={64} />
                     <span className="catalog-result-text">
                       <strong>{localized(product.title, locale)}</strong>
                       <span className="muted">

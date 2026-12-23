@@ -180,7 +180,7 @@ export function AddedPanel({
         <div className="added-panel__item">
           {item.imageUrl ? (
             // Catalogue images come from the API origin or the shop's own assets.
-            <img src={item.imageUrl} alt="" width={76} height={76} />
+            <img loading="eager" src={item.imageUrl} alt="" width={76} height={76} />
           ) : (
             <span className="added-panel__thumb" aria-hidden="true" />
           )}

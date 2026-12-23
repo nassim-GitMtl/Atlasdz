@@ -159,7 +159,7 @@ export function ShopProfileForm({
         <fieldset className="shop-profile__logo">
           <legend>{lang(locale, 'Logo', 'الشعار', 'Logo')}</legend>
           {shown.logoUrl ? (
-            <img src={shown.logoUrl} alt="" width={96} height={96} />
+            <img loading="eager" src={shown.logoUrl} alt="" width={96} height={96} />
           ) : (
             <span className="shop-profile__nologo">
               {lang(locale, 'Aucun logo', 'لا يوجد شعار', 'No logo')}

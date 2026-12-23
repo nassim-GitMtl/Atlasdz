@@ -26,7 +26,7 @@ export default function Loading() {
               srcSet="/fennou/still/page-loading.webp"
             />
             {/* A plain img: the optimiser would flatten the animation. */}
-            <img src="/fennou/page-loading.webp" width={72} height={72} alt="" />
+            <img loading="eager" src="/fennou/page-loading.webp" width={72} height={72} alt="" />
           </picture>
           <span className="loading-page__heading" />
           <div className="loading-page__rows">

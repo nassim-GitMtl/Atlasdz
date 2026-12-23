@@ -65,6 +65,7 @@ export function Fennou({
       <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
       {/* A plain img: Next's optimiser would flatten the animation. */}
       <img
+        loading="eager"
         src={stopped ? still : `/fennou/${variant}.webp`}
         width={size}
         height={height}

@@ -597,13 +597,25 @@ export function ProductPhotos({
       <ul>
         {cover && (
           <li>
-            <img src={cover.replace(/\.webp$/, '-640.webp')} alt="" width={120} height={120} />
+            <img
+              loading="lazy"
+              src={cover.replace(/\.webp$/, '-640.webp')}
+              alt=""
+              width={120}
+              height={120}
+            />
             <strong>{t.cover}</strong>
           </li>
         )}
         {gallery.map((photo) => (
           <li key={photo.id}>
-            <img src={photo.url.replace(/\.webp$/, '-640.webp')} alt="" width={120} height={120} />
+            <img
+              loading="lazy"
+              src={photo.url.replace(/\.webp$/, '-640.webp')}
+              alt=""
+              width={120}
+              height={120}
+            />
             <GalleryPhotoButton
               locale={locale}
               productId={productId}
@@ -657,6 +669,7 @@ export function ProposalPhotos({
           {photos.map((photo, index) => (
             <li key={photo.id}>
               <img
+                loading="lazy"
                 src={photo.url.replace(/\.webp$/, '-640.webp')}
                 alt=""
                 width={120}

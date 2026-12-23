@@ -33,7 +33,7 @@ function Column({
       <h3>{title}</h3>
       <div className={`profile-version__logo${changed(version.logoUrl, other.logoUrl)}`}>
         {version.logoUrl ? (
-          <img src={version.logoUrl} alt="" width={72} height={72} />
+          <img loading="lazy" src={version.logoUrl} alt="" width={72} height={72} />
         ) : (
           <span>{lang(locale, 'Aucun logo', 'لا يوجد شعار', 'No logo')}</span>
         )}

@@ -56,7 +56,7 @@ export function AppBanner({
       >
         ×
       </button>
-      <img src="/icons/icon-192.png" alt="" width={36} height={36} />
+      <img loading="eager" src="/icons/icon-192.png" alt="" width={36} height={36} />
       <p>
         <strong>atlas dz</strong>
         <span>

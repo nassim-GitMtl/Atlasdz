@@ -40,7 +40,7 @@ export function TeamTicketChat({
             {message.body && <p>{message.body}</p>}
             {message.imageUrl && (
               <a href={message.imageUrl} target="_blank" rel="noreferrer">
-                <img className="chat__photo" src={message.imageUrl} alt="" />
+                <img loading="lazy" className="chat__photo" src={message.imageUrl} alt="" />
               </a>
             )}
             <time dateTime={message.createdAt}>{ticketWhen(message.createdAt, locale)}</time>
