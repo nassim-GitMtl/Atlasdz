@@ -261,7 +261,9 @@ const OFFER_COLUMNS = `id, seller_id AS "sellerId", product_id AS "productId",
   CASE WHEN preorder THEN jsonb_build_object('minDays', preorder_min_days, 'maxDays', preorder_max_days, 'origin', preorder_origin)
       || CASE WHEN preorder_deposit_percent IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('depositPercent', preorder_deposit_percent) END ELSE NULL END AS preorder,
   (SELECT COALESCE(jsonb_agg(pk ORDER BY (pk->>'size')::int), '[]'::jsonb)
-    FROM jsonb_array_elements(packs) pk) AS packs, sells_unit AS "sellsUnit"`;
+    FROM jsonb_array_elements(packs) pk) AS packs, sells_unit AS "sellsUnit",
+  LEAST(price_minor, COALESCE(CASE WHEN price_raised_at > now() - interval '30 days'
+    THEN price_before_raise_minor END, price_minor)) AS "promotionReferenceMinor"`;
 
 /** Column values for a promotion (all null without one); it must stay below the price. */
 const promotionColumns = (

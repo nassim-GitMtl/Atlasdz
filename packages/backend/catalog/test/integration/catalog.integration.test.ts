@@ -202,9 +202,21 @@ describe('PostgreSQL seller catalog', () => {
     // −4 % is refused, −5 % accepted.
     await assert.rejects(save(1000000, 960000), tooSmall);
     offer = await save(1000000, 950000);
+    assert.equal(offer.promotionReferenceMinor, 1000000);
     // Raised to 12 000 DA: −8 % of the new price is still above the price before the raise.
     await assert.rejects(save(1200000, 1100000), tooSmall);
     offer = await save(1200000, 900000);
+    // The seller's screens show the price the cut is measured from.
+    assert.equal(offer.promotionReferenceMinor, 1000000);
+    assert.equal(
+      (await repository.getSellerOffer(sellerId, offer.id))?.promotionReferenceMinor,
+      1000000,
+    );
+    assert.equal(
+      (await repository.listSellerOffers(sellerId)).find((o) => o.id === offer.id)
+        ?.promotionReferenceMinor,
+      1000000,
+    );
     try {
       const product = await repository.getProduct(
         (await repository.listProducts({ seller: `test-${sellerId}` })).items[0]?.slug ?? '',

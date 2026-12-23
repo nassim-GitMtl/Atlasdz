@@ -485,6 +485,11 @@ export const SellerOfferSchema = CreateOfferInputSchema.extend({
   /** Customers waiting for this product to be back in stock (a count only; seller lists). */
   waitingCustomers: z.number().int().min(0).optional(),
   variantLabel: VariantLabelSchema.nullish(),
+  /**
+   * The price a promotion is measured from (promotionReferencePrice): the price, or the price
+   * before a raise in the last 30 days when lower. Seller screens show it with the 5 % rule.
+   */
+  promotionReferenceMinor: MoneyMinorSchema.optional(),
 }).strict();
 /** Staff refusal of a pending offer; the reason is shown to the seller. */
 export const RejectOfferInputSchema = z
