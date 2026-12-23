@@ -5,7 +5,7 @@
 Rules approved: min 5 % cut; struck price = old price if the shop raised it in the last 30 days;
 home carousel 5 places max, 3 paid max, 1 kept for Atlas; « Sponsorisé » on paid ones.
 - [x] 1 Shop site: /promotions page, phone buy bar saving, added panel saving, shop's other promos, cart/checkout savings + free-shipping bar (98afb32)
-- [ ] 2 Seller « Mettre en promo » (one or many products, −% chips, duration chips, preview) + 5 %/30-day rules in API
+- [x] 2 Seller « Mettre en promo » + 5 %/30-day rules (a26c631). Needs: migration 000127 on prod, then API + seller deploy (owner yes)
 - [ ] 3 Home carousel: paid home banner (product/shop), admin queue/order/price, Atlas announcements
 - [ ] 4 App: same screens
 Paused: staging seed for the order product picker needs a photo per product (mobile files uncommitted).
