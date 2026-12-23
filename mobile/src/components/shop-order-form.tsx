@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { PlacePicker } from '@/components/place-picker';
+import { ShopProductPicker, Thumb } from '@/components/shop-product-picker';
 import { Text } from '@/components/text';
 import { Button, Card, Field, Notice, Segmented, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
@@ -96,6 +97,7 @@ export function ShopOrderForm({
   const [reason, setReason] = useState<OrderEditReason | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const editing = order !== undefined;
   const itemsOpen = !order || order.itemsEditable;
@@ -130,21 +132,27 @@ export function ShopOrderForm({
     const fee = next === 'HOME' ? place?.homeMinor : place?.deskMinor;
     if (fee !== null && fee !== undefined) setFeeText(dinarsText(fee));
   }
-  function addOffer(id: string) {
+  function addOffer(id: string, packSize: number, quantity: number) {
     const o = offer(id);
     if (!o) return;
     const existing = lines.find((line) => line.offerId === id);
     if (existing) {
-      setLines(lines.map((line) => (line.offerId === id ? { ...line, removed: false } : line)));
+      // The same option again: back on the order, with this format and the quantities added.
+      const sameFormat = !existing.removed && existing.packSize === packSize;
+      change(id, {
+        removed: false,
+        packSize,
+        quantity: Math.min(99, sameFormat ? existing.quantity + quantity : quantity),
+        price: sameFormat ? existing.price : dinarsText(unitPrice(o, packSize)),
+      });
       return;
     }
-    const packSize = formats(o)[0] ?? 1;
     setLines([
       ...lines,
       {
         offerId: id,
         packSize,
-        quantity: 1,
+        quantity,
         price: dinarsText(unitPrice(o, packSize)),
         removed: false,
         added: editing,
@@ -419,7 +427,17 @@ export function ShopOrderForm({
           return (
             <View key={line.offerId} style={[styles.line, line.removed && styles.removed]}>
               <View style={styles.row}>
-                <Text style={[text.body, styles.grow]}>{title(line)}</Text>
+                <Thumb uri={o?.imageUrl ?? null} size={48} />
+                <View style={styles.grow}>
+                  <Text style={styles.lineTitle} numberOfLines={2}>
+                    {o?.title ?? title(line)}
+                  </Text>
+                  {o && (o.variantLabel || line.packSize > 1) ? (
+                    <Text style={text.muted}>
+                      {withPack(o.variantLabel ?? '', line.packSize, locale).replace(/^ — /, '')}
+                    </Text>
+                  ) : null}
+                </View>
                 {line.added ? (
                   <Text style={styles.added}>{say('Ajouté', 'أُضيف', 'Added')}</Text>
                 ) : null}
@@ -483,17 +501,23 @@ export function ShopOrderForm({
           );
         })}
         {itemsOpen ? (
-          <PlacePicker
-            label={say('+ Ajouter un produit', '+ إضافة منتج', '+ Add a product')}
-            value={null}
-            places={offers
-              .filter((o) => !lines.some((l) => l.offerId === o.id && !l.removed))
-              .map((o) => ({
-                id: o.id,
-                label: `${withVariant(o.title, o.variantLabel)} · ${formatMoney(o.priceMinor, locale)}`,
-              }))}
-            onChange={(p) => addOffer(p.id)}
-          />
+          <>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPicking(true)}
+              style={({ pressed }) => [styles.addProduct, pressed && styles.addProductPressed]}
+            >
+              <Text style={styles.addProductText}>
+                {say('+ Ajouter un produit', '+ إضافة منتج', '+ Add a product')}
+              </Text>
+            </Pressable>
+            <ShopProductPicker
+              open={picking}
+              offers={offers}
+              onClose={() => setPicking(false)}
+              onAdd={addOffer}
+            />
+          </>
         ) : null}
       </Card>
       {itemsOpen ? (
@@ -629,7 +653,21 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   grow: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  line: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.line },
+  line: { gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  lineTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  addProduct: {
+    minHeight: 48,
+    marginTop: 6,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    backgroundColor: colors.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addProductPressed: { backgroundColor: '#dfe6ff' },
+  addProductText: { color: colors.primaryDark, fontWeight: '800', fontSize: 15 },
   removed: { opacity: 0.55 },
   added: { color: colors.success, fontWeight: '700', fontSize: 12 },
   removedTag: { color: colors.danger, fontWeight: '700', fontSize: 12 },

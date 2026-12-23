@@ -22,6 +22,25 @@ export interface ShopOrderOffer {
   readonly sellsUnit: boolean;
   /** Pieces in stock. */
   readonly stock: number;
+  /** For the product picker (owner, 2026-12-23, mockup 34a505eb): one line per product. */
+  readonly productId: string;
+  readonly imageUrl: string | null;
+  readonly category: { readonly slug: string; readonly title: string } | null;
+  readonly variantKind: string | null;
+}
+/** One product in « Ajouter un produit », with all its options. */
+export interface ProductGroup {
+  readonly productId: string;
+  readonly title: string;
+  readonly imageUrl: string | null;
+  readonly category: ShopOrderOffer['category'];
+  readonly variantKind: string | null;
+  /** The cheapest option's price. */
+  readonly fromMinor: number;
+  readonly options: number;
+  /** Pieces in stock over all options. */
+  readonly stock: number;
+  readonly offers: readonly ShopOrderOffer[];
 }
 export interface DeliveryPlace {
   readonly id: string;
@@ -78,9 +97,61 @@ export function orderOffers(
         packs: [...(offer.packs ?? [])].sort((a, b) => a.size - b.size),
         sellsUnit: offer.sellsUnit !== false,
         stock: offer.availableQuantity,
+        productId: offer.productId,
+        imageUrl: product?.imageUrl ?? null,
+        category: product?.category
+          ? { slug: product.category.slug, title: pick(product.category.title, locale) }
+          : null,
+        variantKind: product?.variantKind ?? null,
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** Products in stock first, then by name; a sold-out product stays listed, last. */
+export function groupProducts(offers: readonly ShopOrderOffer[]): ProductGroup[] {
+  const byProduct = new Map<string, ShopOrderOffer[]>();
+  for (const offer of offers) {
+    byProduct.set(offer.productId, [...(byProduct.get(offer.productId) ?? []), offer]);
+  }
+  return [...byProduct.values()]
+    .map((list) => {
+      const first = list[0] as ShopOrderOffer;
+      return {
+        productId: first.productId,
+        title: first.title,
+        imageUrl: first.imageUrl,
+        category: first.category,
+        variantKind: first.variantKind,
+        fromMinor: Math.min(...list.map((offer) => offer.priceMinor)),
+        options: list.length,
+        stock: list.reduce((sum, offer) => sum + offer.stock, 0),
+        offers: list,
+      };
+    })
+    .sort((a, b) =>
+      a.stock > 0 === b.stock > 0 ? a.title.localeCompare(b.title) : a.stock > 0 ? -1 : 1,
+    );
+}
+
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** The search box and the aisle chips of the picker. */
+export function filterProducts(
+  groups: readonly ProductGroup[],
+  query: string,
+  category: string | null,
+): ProductGroup[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  return groups.filter(
+    (group) =>
+      (category === null || group.category?.slug === category) &&
+      words.every((word) => plain(group.title).includes(word)),
+  );
 }
 
 /**

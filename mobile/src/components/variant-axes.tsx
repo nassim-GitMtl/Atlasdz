@@ -16,11 +16,14 @@ export function VariantAxes({
   selected,
   onSelect,
   available,
+  detail,
 }: {
   readonly split: VariantSplit;
   readonly selected: string;
   readonly onSelect: (id: string) => void;
   readonly available: (id: string) => boolean;
+  /** A small line under a size (the seller's stock left), from the option it would pick. */
+  readonly detail?: (id: string) => string | undefined;
 }) {
   const { t } = useI18n();
   const chosen = split.valuesOf(selected);
@@ -99,6 +102,7 @@ export function VariantAxes({
                   >
                     {value}
                   </Text>
+                  {detail && target ? <Text style={styles.detail}>{detail(target)}</Text> : null}
                 </Pressable>
               );
             })}
@@ -171,4 +175,5 @@ const styles = StyleSheet.create({
   optionText: { fontSize: 15, color: colors.ink, fontWeight: '600' },
   optionTextChosen: { color: colors.primaryDark, fontWeight: '700' },
   mutedText: { color: colors.muted },
+  detail: { fontSize: 11, color: colors.muted, fontWeight: '600' },
 });
