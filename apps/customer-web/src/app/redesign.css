@@ -5609,6 +5609,10 @@ textarea.iq__field {
   font-size: 13px;
   font-weight: 800;
 }
+/* Name fields sit in the same two columns; their text is not bold like the labels. */
+.iq__selects .iq__field {
+  font-weight: 500;
+}
 .iq__selects select {
   width: 100%;
   min-height: 44px;

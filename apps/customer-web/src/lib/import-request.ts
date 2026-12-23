@@ -29,7 +29,18 @@ export type ImportQuestion = 1 | 2 | 3 | 4 | 5;
 export type ImportStep = ImportQuestion | 6;
 export const IMPORT_QUESTIONS: readonly ImportQuestion[] = [1, 2, 3, 4, 5];
 export type ImportProblem =
-  'product' | 'link' | 'category' | 'quantity' | 'detail' | 'color' | 'budget' | 'when' | 'place';
+  | 'product'
+  | 'link'
+  | 'category'
+  | 'quantity'
+  | 'detail'
+  | 'color'
+  | 'budget'
+  | 'when'
+  | 'place'
+  | 'firstName'
+  | 'lastName'
+  | 'phone';
 
 export interface ImportPlace {
   readonly id: string;
@@ -50,6 +61,17 @@ export interface ImportDraft {
   readonly when: ImportWhen | null;
   readonly mode: ImportMode;
   readonly place: ImportPlace | null;
+  /** Who it is for, as at checkout (owner, 2026-12-23: « need name and phone number as well »). */
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly phone: string;
+}
+
+/** Name and phone offered again from the client's last delivery (always editable). */
+export interface ImportContact {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly phone: string;
 }
 
 export const EMPTY_DRAFT: ImportDraft = {
@@ -63,9 +85,19 @@ export const EMPTY_DRAFT: ImportDraft = {
   when: null,
   mode: 'office',
   place: null,
+  firstName: '',
+  lastName: '',
+  phone: '',
 };
 
-export const IMPORT_LIMITS = { product: 600, link: 500, detail: 120, color: 60 } as const;
+export const IMPORT_LIMITS = {
+  product: 600,
+  link: 500,
+  detail: 120,
+  color: 60,
+  name: 59,
+  phone: 20,
+} as const;
 const DRAFT_DAYS = 7;
 
 /** A link as pasted, « https:// » added when missing; '' stays ''; anything else: null. */
@@ -80,6 +112,23 @@ export function normalizeLink(input: string): string | null {
   if (url === null || url.length > IMPORT_LIMITS.link) return null;
   return /^https?:\/\/[^\s/?#]+\.[^\s/?#]+[^\s]*$/i.test(url) ? url : null;
 }
+
+/**
+ * An Algerian mobile as the shop dials it: 05, 06 or 07 then 8 digits (the checkout's rule);
+ * spaces, dashes and +213 / 00213 accepted. Null for anything else.
+ */
+export function importPhone(input: string): string | null {
+  let digits = input.replace(/[\s.\-()]/g, '');
+  if (digits.startsWith('+')) digits = digits.slice(1);
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('213')) digits = `0${digits.slice(3)}`;
+  return /^0[5-7][0-9]{8}$/.test(digits) ? digits : null;
+}
+
+const nameOk = (name: string) => {
+  const length = name.trim().length;
+  return length >= 2 && length <= IMPORT_LIMITS.name;
+};
 
 export function detailKind(category: ImportCategory | null): ImportDetailKind {
   if (category === 'shoes') return 'shoeSize';
@@ -102,7 +151,10 @@ export function stepProblem(draft: ImportDraft, step: ImportQuestion): ImportPro
     return draft.color.trim().length > IMPORT_LIMITS.color ? 'color' : null;
   }
   if (step === 4) return draft.budget === null ? 'budget' : draft.when === null ? 'when' : null;
-  return draft.place === null ? 'place' : null;
+  if (draft.place === null) return 'place';
+  if (!nameOk(draft.firstName)) return 'firstName';
+  if (!nameOk(draft.lastName)) return 'lastName';
+  return importPhone(draft.phone) === null ? 'phone' : null;
 }
 
 /** The first question left to answer, or null when the request can be sent. */
@@ -181,6 +233,8 @@ export function importRequestMessage(draft: ImportDraft, locale: Locale): string
     ]
       .filter(Boolean)
       .join(' · ')}`,
+    `${say('Nom', 'الاسم', 'Name')} : ${draft.firstName.trim()} ${draft.lastName.trim()}`,
+    `${say('Téléphone', 'الهاتف', 'Phone')} : ${importPhone(draft.phone) ?? draft.phone.trim()}`,
   ]
     .filter((line): line is string => line !== null)
     .join('\n');
@@ -197,12 +251,18 @@ function readDraft(raw: unknown): ImportDraft | null {
     typeof value[key] === 'string' && (value[key] as string).length <= max
       ? (value[key] as string)
       : null;
+  // Drafts saved before the name and phone were asked have none yet.
+  const later = (key: string, max: number) => (value[key] === undefined ? '' : text(key, max));
   const product = text('product', IMPORT_LIMITS.product + 50);
   const link = text('link', IMPORT_LIMITS.link + 50);
   const detail = text('detail', IMPORT_LIMITS.detail + 50);
   const color = text('color', IMPORT_LIMITS.color + 50);
+  const firstName = later('firstName', IMPORT_LIMITS.name + 50);
+  const lastName = later('lastName', IMPORT_LIMITS.name + 50);
+  const phone = later('phone', IMPORT_LIMITS.phone + 50);
   const { category, budget, when, mode, quantity, place } = value;
   if (product === null || link === null || detail === null || color === null) return null;
+  if (firstName === null || lastName === null || phone === null) return null;
   if (category !== null && !oneOf(IMPORT_CATEGORIES, category)) return null;
   if (budget !== null && !oneOf(IMPORT_BUDGETS, budget)) return null;
   if (when !== null && !oneOf(IMPORT_WHEN, when)) return null;
@@ -221,7 +281,21 @@ function readDraft(raw: unknown): ImportDraft | null {
       code: p['code'] as string,
     };
   }
-  return { product, link, category, detail, color, quantity, budget, when, mode, place: where };
+  return {
+    product,
+    link,
+    category,
+    detail,
+    color,
+    quantity,
+    budget,
+    when,
+    mode,
+    place: where,
+    firstName,
+    lastName,
+    phone,
+  };
 }
 
 /** The server's check: a complete, well-formed request (link completed), or null. */
@@ -235,6 +309,9 @@ export function parseDraft(raw: unknown): ImportDraft | null {
     link,
     detail: draft.detail.trim(),
     color: draft.color.trim(),
+    firstName: draft.firstName.trim(),
+    lastName: draft.lastName.trim(),
+    phone: importPhone(draft.phone) ?? draft.phone,
   };
   return firstOpenQuestion(clean) === null ? clean : null;
 }

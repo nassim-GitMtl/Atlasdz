@@ -4,6 +4,7 @@ import {
   EMPTY_DRAFT,
   detailKind,
   draftWithQuery,
+  importPhone,
   importRequestMessage,
   normalizeLink,
   parseDraft,
@@ -26,6 +27,9 @@ const full: ImportDraft = {
   when: 'month',
   mode: 'office',
   place: { id: 'c1', commune: 'Bab Ezzouar', wilaya: 'Alger', code: '16' },
+  firstName: 'Nadia',
+  lastName: 'Belkacem',
+  phone: '0555123456',
 };
 
 test('a pasted link keeps working without https and anything else is refused', () => {
@@ -51,7 +55,22 @@ test('each step says what is missing before « Continuer »', () => {
   assert.equal(stepProblem({ ...full, budget: null }, 4), 'budget');
   assert.equal(stepProblem({ ...full, when: null }, 4), 'when');
   assert.equal(stepProblem({ ...full, place: null }, 5), 'place');
+  // Name and phone too (owner, 2026-12-23: « need name and phone number as well »).
+  assert.equal(stepProblem({ ...full, firstName: ' N ' }, 5), 'firstName');
+  assert.equal(stepProblem({ ...full, lastName: '' }, 5), 'lastName');
+  assert.equal(stepProblem({ ...full, phone: '' }, 5), 'phone');
+  assert.equal(stepProblem({ ...full, phone: '021 23 45 67' }, 5), 'phone');
   for (const step of [1, 2, 3, 4, 5] as const) assert.equal(stepProblem(full, step), null);
+});
+
+test('the phone is an Algerian mobile, kept the way the shop dials it', () => {
+  assert.equal(importPhone('0555 12 34 56'), '0555123456');
+  assert.equal(importPhone('+213 555-12-34-56'), '0555123456');
+  assert.equal(importPhone('00213 6 61 23 45 67'), '0661234567');
+  assert.equal(importPhone('213771234567'), '0771234567');
+  assert.equal(importPhone('0215123456'), null);
+  assert.equal(importPhone('055512345'), null);
+  assert.equal(importPhone('05551234567'), null);
 });
 
 test('the details asked depend on the category', () => {
@@ -76,6 +95,8 @@ test('the shop receives one clear message with every answer', () => {
       'Budget : 10 000 à 20 000 DA',
       'Pour quand : Dans le mois',
       'Livraison : Au bureau du transporteur · Bab Ezzouar, Alger (16)',
+      'Nom : Nadia Belkacem',
+      'Téléphone : 0555123456',
     ].join('\n'),
   );
   // Empty answers are left out; the longest request still fits a message (2 000 characters).
@@ -101,6 +122,8 @@ test('the shop receives one clear message with every answer', () => {
       link: `https://a.com/${'l'.repeat(480)}`,
       detail: 'd'.repeat(120),
       color: 'c'.repeat(60),
+      firstName: 'f'.repeat(59),
+      lastName: 'n'.repeat(59),
     },
     'ar',
   );
@@ -117,6 +140,9 @@ test('the server takes only a complete, well-formed request', () => {
   assert.equal(parseDraft({ ...full, quantity: 1000 }), null);
   assert.equal(parseDraft({ ...full, product: '  a ' }), null);
   assert.equal(parseDraft({ ...full, place: null }), null);
+  assert.equal(parseDraft({ ...full, phone: '' }), null);
+  assert.equal(parseDraft({ ...full, phone: 42 }), null);
+  assert.deepEqual(parseDraft({ ...full, firstName: ' Nadia ', phone: '+213 555 12 34 56' }), full);
   assert.equal(parseDraft('nope'), null);
 });
 
@@ -130,6 +156,17 @@ test('a draft is kept 7 days, so signing in never loses the answers', () => {
   assert.equal(restoreDraft(saved, now + 8 * 86_400_000), null);
   assert.equal(restoreDraft('{oops', now), null);
   assert.equal(restoreDraft(JSON.stringify({ savedAt: now, step: 9, draft: full }), now), null);
+  // Saved before the name and phone were asked: kept, with those still to fill in.
+  const older = Object.fromEntries(
+    Object.entries(full).filter(([key]) => !['firstName', 'lastName', 'phone'].includes(key)),
+  );
+  assert.deepEqual(
+    restoreDraft(JSON.stringify({ v: 1, savedAt: now, step: 6, draft: older }), now),
+    {
+      draft: { ...full, firstName: '', lastName: '', phone: '' },
+      step: 6,
+    },
+  );
 });
 
 test('what was searched starts the request', () => {

@@ -34,12 +34,14 @@ import {
   detailLabel,
   draftWithQuery,
   firstOpenQuestion,
+  importPhone,
   modeLabel,
   restoreDraft,
   stepProblem,
   storeDraft,
   whenLabel,
   type ImportCategory,
+  type ImportContact,
   type ImportDraft,
   type ImportPlace,
   type ImportProblem,
@@ -113,11 +115,14 @@ export function ImportQuestionnaire({
   shopName,
   account,
   query,
+  contact,
 }: {
   readonly locale: Locale;
   readonly shopName: string;
   readonly account: ImportAccount;
   readonly query?: string | undefined;
+  /** The client's last delivery name and phone, offered again. */
+  readonly contact?: ImportContact | null;
 }) {
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
   const [draft, setDraft] = useState<ImportDraft>(() => draftWithQuery(query));
@@ -142,16 +147,27 @@ export function ImportQuestionnaire({
   useEffect(() => {
     const saved = restoreDraft(store.read(), Date.now());
     const asked = (query ?? '').trim();
+    // Name and phone start from the last delivery when not answered yet.
+    const known = (d: ImportDraft): ImportDraft =>
+      contact
+        ? {
+            ...d,
+            firstName: d.firstName || contact.firstName,
+            lastName: d.lastName || contact.lastName,
+            phone: d.phone || contact.phone,
+          }
+        : d;
     if (saved && (!asked || asked === saved.draft.product.trim())) {
-      const open = firstOpenQuestion(saved.draft);
-      setDraft(saved.draft);
+      const restored = known(saved.draft);
+      const open = firstOpenQuestion(restored);
+      setDraft(restored);
       setStep(open !== null && open < saved.step ? open : saved.step);
-    } else if (asked) {
-      setDraft(draftWithQuery(query));
-      setStep(1);
+    } else {
+      setDraft(known(draftWithQuery(query)));
+      if (asked) setStep(1);
     }
     setReady(true);
-  }, [query]);
+  }, [query, contact]);
 
   useEffect(() => {
     if (ready && sentTo === null) store.write(storeDraft(draft, step, Date.now()));
@@ -363,6 +379,21 @@ export function ImportQuestionnaire({
       'اختر الولاية والبلدية.',
       'Choose the wilaya and the commune.',
     ),
+    firstName: say(
+      'Indiquez votre prénom (2 lettres au moins).',
+      'أدخل اسمك (حرفان على الأقل).',
+      'Enter your first name (at least 2 letters).',
+    ),
+    lastName: say(
+      'Indiquez votre nom (2 lettres au moins).',
+      'أدخل لقبك (حرفان على الأقل).',
+      'Enter your last name (at least 2 letters).',
+    ),
+    phone: say(
+      'Indiquez un mobile algérien : 05, 06 ou 07 puis 8 chiffres.',
+      'أدخل رقم جوال جزائري: 05 أو 06 أو 07 ثم 8 أرقام.',
+      'Enter an Algerian mobile: 05, 06 or 07 then 8 digits.',
+    ),
   };
   const accountCard = access !== 'ready' && (
     <div className="iq__card iq__account">
@@ -452,6 +483,19 @@ export function ImportQuestionnaire({
         .filter(Boolean)
         .join(' · '),
       target: 5,
+    },
+    {
+      key: 'name',
+      label: say('Nom', 'الاسم', 'Name'),
+      value: `${draft.firstName.trim()} ${draft.lastName.trim()}`.trim(),
+      target: 5,
+    },
+    {
+      key: 'phone',
+      label: say('Téléphone', 'الهاتف', 'Phone'),
+      value: importPhone(draft.phone) ?? draft.phone.trim(),
+      target: 5,
+      ltr: true,
     },
   ];
 
@@ -851,6 +895,60 @@ export function ImportQuestionnaire({
                   </label>
                 ))}
               </div>
+            </div>
+            {/* Who it is for, as at checkout (owner, 2026-12-23). */}
+            <div className="iq__card">
+              <b>{say('Vos coordonnées', 'معلوماتك', 'Your details')}</b>
+              <div className="iq__selects">
+                <label>
+                  {say('Prénom', 'الاسم', 'First name')}
+                  <input
+                    className="iq__field"
+                    dir="auto"
+                    autoComplete="given-name"
+                    maxLength={IMPORT_LIMITS.name}
+                    value={draft.firstName}
+                    aria-invalid={problem === 'firstName'}
+                    onChange={(e) => update({ firstName: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {say('Nom', 'اللقب', 'Last name')}
+                  <input
+                    className="iq__field"
+                    dir="auto"
+                    autoComplete="family-name"
+                    maxLength={IMPORT_LIMITS.name}
+                    value={draft.lastName}
+                    aria-invalid={problem === 'lastName'}
+                    onChange={(e) => update({ lastName: e.target.value })}
+                  />
+                </label>
+              </div>
+              <label className="iq__label" htmlFor="iq-phone">
+                {say('Téléphone', 'الهاتف', 'Phone')}
+              </label>
+              <input
+                id="iq-phone"
+                className="iq__field"
+                type="tel"
+                dir="ltr"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={IMPORT_LIMITS.phone}
+                placeholder="0555000000"
+                value={draft.phone}
+                aria-invalid={problem === 'phone'}
+                aria-describedby="iq-phone-hint"
+                onChange={(e) => update({ phone: e.target.value })}
+              />
+              <small id="iq-phone-hint" className="iq__hint">
+                {say(
+                  'Mobile algérien : 05, 06 ou 07 puis 8 chiffres.',
+                  'جوال جزائري: 05 أو 06 أو 07 ثم 8 أرقام.',
+                  'Algerian mobile: 05, 06 or 07 then 8 digits.',
+                )}
+              </small>
             </div>
             {accountCard}
           </>
