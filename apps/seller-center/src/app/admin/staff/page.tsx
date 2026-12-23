@@ -71,7 +71,7 @@ export default async function AdminStaff({
               {t.title}
             </h2>
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table data-table--stack">
                 <thead>
                   <tr>
                     <th scope="col">{t.member}</th>
@@ -94,7 +94,7 @@ export default async function AdminStaff({
                           <strong>{member.email}</strong>
                         </span>
                       </td>
-                      <td>
+                      <td data-label={t.role}>
                         {member.role === 'STAFF' && member.roleId && choices.length > 1 ? (
                           <AssignRoleForm
                             space="staff"
@@ -112,12 +112,14 @@ export default async function AdminStaff({
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label={t.state}>
                         <span className={`badge badge--${member.active ? 'good' : 'wait'}`}>
                           {member.active ? t.active : t.invited}
                         </span>
                       </td>
-                      <td className="muted">{orderDate(member.since, locale)}</td>
+                      <td className="muted" data-label={t.sinceCol}>
+                        {orderDate(member.since, locale)}
+                      </td>
                       <td className="end">
                         {member.role === 'STAFF' && (
                           <RemoveStaffForm locale={locale} userId={member.userId} />

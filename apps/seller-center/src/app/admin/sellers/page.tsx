@@ -156,7 +156,7 @@ export default async function AdminSellers({
             />
           ) : (
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table data-table--stack">
                 <thead>
                   <tr>
                     <th scope="col">{lang(locale, 'Boutique', 'المتجر', 'Shop')}</th>
@@ -195,20 +195,26 @@ export default async function AdminSellers({
                             </span>
                           </span>
                         </td>
-                        <td>
+                        <td data-label={t.status}>
                           {seller.closedAt ? (
                             <span className="badge badge--bad">{t.closed}</span>
                           ) : (
                             <StatusBadge code={seller.status} locale={locale} />
                           )}
                         </td>
-                        <td className="num">{seller.approvedOffers}</td>
-                        <td className="num">{seller.orders}</td>
-                        <td className="num">{percent(stat?.acceptanceRate ?? null)}</td>
-                        <td className="num">
+                        <td className="num" data-label={t.offers}>
+                          {seller.approvedOffers}
+                        </td>
+                        <td className="num" data-label={t.orders}>
+                          {seller.orders}
+                        </td>
+                        <td className="num" data-label={p.acceptance}>
+                          {percent(stat?.acceptanceRate ?? null)}
+                        </td>
+                        <td className="num" data-label={p.rating}>
                           {stat?.rating == null ? '—' : stat.rating.toFixed(1)}
                         </td>
-                        <td>
+                        <td data-label={p.alerts}>
                           {stat && stat.flags.length > 0 ? (
                             stat.flags.map((flag) => (
                               <span key={flag} className="alert-chip">

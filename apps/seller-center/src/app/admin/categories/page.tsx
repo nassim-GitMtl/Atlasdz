@@ -81,7 +81,7 @@ export default async function AdminCategories({
             <p className="panel-empty">{t.noCategories}</p>
           ) : (
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table data-table--stack">
                 <thead>
                   <tr>
                     <th scope="col">{t.categoryCol}</th>
@@ -107,19 +107,27 @@ export default async function AdminCategories({
                           <strong>{category.title.fr}</strong>
                           <small className="row-ref mono">{category.slug}</small>
                         </td>
-                        <td className="end" lang="ar" dir="rtl">
-                          {category.title.ar}
+                        <td className="end" data-label={t.arabic}>
+                          <span lang="ar" dir="rtl">
+                            {category.title.ar}
+                          </span>
                         </td>
-                        <td lang="en">{category.title.en ?? '—'}</td>
-                        <td>
+                        <td data-label={t.english}>
+                          <span lang="en">{category.title.en ?? '—'}</span>
+                        </td>
+                        <td data-label={t.status}>
                           <span
                             className={`badge badge--${category.status === 'ACTIVE' ? 'good' : 'plain'}`}
                           >
                             {category.status === 'ACTIVE' ? t.active : t.inactive}
                           </span>
                         </td>
-                        <td className="muted">{restriction[category.restrictionClass]}</td>
-                        <td className="num">{category.products}</td>
+                        <td className="muted" data-label={t.restriction}>
+                          {restriction[category.restrictionClass]}
+                        </td>
+                        <td className="num" data-label={t.products}>
+                          {category.products}
+                        </td>
                         <td className="end">
                           {editing !== category.id && (
                             <Link

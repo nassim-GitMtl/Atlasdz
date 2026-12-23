@@ -1822,3 +1822,49 @@ a.chip {
 .support-band strong {
   font-weight: 800;
 }
+
+/* Phone: long admin lists read as cards (2026-12-23); the columns were one letter wide. */
+@media (max-width: 760px) {
+  .workspace .data-table--stack,
+  .workspace .data-table--stack tbody,
+  .workspace .data-table--stack tbody tr {
+    display: block;
+    width: 100%;
+  }
+  .workspace .data-table--stack thead {
+    display: none;
+  }
+  .workspace .data-table--stack tbody tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid #e3e7ef;
+  }
+  .workspace .data-table--stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .workspace .data-table.data-table--stack tbody tr td {
+    display: block;
+    min-height: 0;
+    padding: 4px 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .workspace .data-table.data-table--stack tbody tr td:empty {
+    display: none;
+  }
+  .workspace .data-table.data-table--stack tbody tr td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .workspace .data-table--stack td[data-label]::before {
+    content: attr(data-label);
+    margin-inline-end: auto;
+    color: #5b6779;
+    font-size: 13px;
+  }
+  .workspace .data-table--stack td.end:not([data-label]) > * {
+    margin-top: 6px;
+  }
+}

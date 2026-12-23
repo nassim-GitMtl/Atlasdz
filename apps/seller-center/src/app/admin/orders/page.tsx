@@ -91,7 +91,7 @@ export default async function AdminOrders({
       ) : (
         <section className="panel" aria-live="polite">
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table data-table--stack">
               <thead>
                 <tr>
                   <th scope="col">{t.date}</th>
@@ -108,7 +108,7 @@ export default async function AdminOrders({
                 {result.data.items.map((row) => (
                   <tr key={row.sellerOrderId}>
                     <td>{orderDate(row.createdAt, locale)}</td>
-                    <td>
+                    <td data-label={t.reference}>
                       <Link
                         className="mono"
                         href={href(`/admin/orders/${row.sellerOrderId}`, locale)}
@@ -116,22 +116,24 @@ export default async function AdminOrders({
                         {row.sellerOrderId.slice(0, 8)}
                       </Link>
                     </td>
-                    <td>{row.seller.name}</td>
-                    <td>
-                      {row.buyer.name ?? '—'}
-                      <br />
-                      <small className="muted" dir="ltr">
-                        {row.buyer.phone ?? row.buyer.email ?? ''}
-                      </small>
+                    <td data-label={t.shop}>{row.seller.name}</td>
+                    <td data-label={t.buyer}>
+                      <span>
+                        {row.buyer.name ?? '—'}
+                        <br />
+                        <small className="muted" dir="ltr">
+                          {row.buyer.phone ?? row.buyer.email ?? ''}
+                        </small>
+                      </span>
                     </td>
-                    <td>
+                    <td data-label={t.status}>
                       <span className={`badge badge--${statusTone(row.status)}`}>
                         {t.statuses[row.status as keyof typeof t.statuses] ?? row.status}
                       </span>{' '}
                       {row.late && <span className="badge badge--bad">{t.late}</span>}{' '}
                       {!row.live && <span className="badge">{t.test}</span>}
                     </td>
-                    <td className="num">
+                    <td className="num" data-label={t.total}>
                       <bdi>{money(row.totalMinor, locale)}</bdi>
                     </td>
                   </tr>
