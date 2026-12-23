@@ -112,6 +112,14 @@ export async function CategoryBar({
         previous={lang(locale, 'Catégories précédentes', 'الفئات السابقة', 'Previous categories')}
         next={lang(locale, 'Catégories suivantes', 'الفئات التالية', 'Next categories')}
       >
+        {/* Every running promotion, first (owner, 2026-12-23, canvas QMz1gBAU1oMFZ5rHyQ6cPY). */}
+        <Link
+          className="category-chip category-chip--promo"
+          href={localizedHref('/search', locale, { promo: '1' })}
+        >
+          <span className="category-chip__flag">{lang(locale, 'PROMOS', 'عروض', 'DEALS')}</span>
+          {lang(locale, 'Toutes les promotions', 'كل العروض', 'All deals')}
+        </Link>
         {/* Imports to order, first and always visible (owner, 2026-12-21). */}
         <Link className="category-chip" href={localizedHref('/search', locale, { import: '1' })}>
           <span aria-hidden="true">✈️</span>

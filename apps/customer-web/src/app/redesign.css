@@ -5736,3 +5736,196 @@ a.auth-hint {
   max-width: 220px;
   border-radius: 10px;
 }
+
+/* Promotions (owner, 2026-12-23, canvas QMz1gBAU1oMFZ5rHyQ6cPY): deal red, real data only */
+.deal-badge {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 10px;
+  background: #d0103a;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.price-line--deal strong {
+  color: #b00d33;
+}
+.product-card__ends {
+  display: block;
+  color: #8a1a33;
+  font-size: 12px;
+  font-weight: 600;
+}
+.category-chip--promo {
+  font-weight: 700;
+}
+.category-chip__flag {
+  background: #d0103a;
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.promo-section {
+  background: #ffffff;
+  border: 1px solid #f0d3da;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.promo-section__head {
+  background: #fff1f4;
+  padding: 14px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.promo-section__head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #b00d33;
+}
+.promo-section__head > span {
+  flex: 1;
+  font-size: 14px;
+  color: var(--muted);
+}
+.promo-section__head > a {
+  font-size: 14px;
+  font-weight: 600;
+}
+.promo-section__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 20px 0;
+}
+.promo-section__tabs button {
+  border: 1px solid #e3c2ca;
+  background: #ffffff;
+  color: #8a1a33;
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 40px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.promo-section__tabs button[aria-selected='true'] {
+  background: #b00d33;
+  border-color: #b00d33;
+  color: #ffffff;
+}
+.promo-section__panel {
+  padding: 14px 20px 20px;
+}
+.promo-shops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.promo-shops li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1.5px dashed #d0103a;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.promo-shops strong {
+  font-size: 18px;
+  color: #b00d33;
+}
+.promo-shops span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.promo-panel {
+  border: 1px solid #f0c5cf;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.promo-panel__band {
+  background: #d0103a;
+  color: #ffffff;
+  padding: 9px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.promo-panel__band .flash-countdown,
+.promo-panel__band small {
+  color: #ffffff;
+  font-size: 14px;
+}
+.promo-panel__body {
+  background: #fff7f9;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.promo-panel__body p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.promo-panel__body b {
+  color: #1a6b3a;
+}
+.promo-panel__price {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.promo-panel__price span {
+  font-size: 20px;
+  font-weight: 700;
+  color: #b00d33;
+}
+.promo-panel__price strong {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--ink, #141a2e);
+}
+.promo-panel__after {
+  font-size: 13px;
+}
+/* The red badge already says the cut: the card keeps the struck regular price only. */
+.product-card .promo-tag {
+  display: none;
+}
+@media (max-width: 760px) {
+  .promo-section__head > span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .promo-section__head h2 {
+    flex: 1;
+  }
+  .promo-section__tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-inline: 14px;
+  }
+  .promo-section__tabs button {
+    flex: none;
+  }
+  .promo-section__panel {
+    padding: 12px 14px 16px;
+  }
+}

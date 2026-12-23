@@ -9,13 +9,17 @@ import { UnlessBlocked } from './hidden-context';
 import { bestOffer, formatMoney } from '@/lib/catalog-view';
 import { copy, localizedHref, text, type Locale, lang } from '@/lib/i18n';
 import { offerAvailable, packLabel, startingChoice } from '@/lib/packs';
+import { endsInLabel, promoPercent } from '@/lib/promotions';
 
 export function ProductCard({
   product,
   locale,
+  showEnds = false,
 }: {
   readonly product: CatalogProduct;
   readonly locale: Locale;
+  /** In the home Promotions section: « Se termine dans … » from the real end date. */
+  readonly showEnds?: boolean;
 }) {
   const t = copy[locale];
   const offer = bestOffer(product);
@@ -25,6 +29,9 @@ export function ProductCard({
   // The shop's automatic discount (owner, 2026-12-11): a badge and a line under the price.
   const discount =
     offer.autoDiscount ?? product.offers.find((item) => item.autoDiscount)?.autoDiscount;
+  // A running price promotion (owner, 2026-12-23): red « −25 % » on the photo, red price.
+  const cut = choice.size === 1 ? promoPercent(offer) : null;
+  const endsIn = showEnds && cut !== null ? endsInLabel(offer.promotionEndsAt, locale) : null;
   return (
     <article className="product-card">
       <div className="product-card__visual">
@@ -43,7 +50,11 @@ export function ProductCard({
           {!offerAvailable(offer) && (
             <span className="stock-badge stock-badge--empty">{t.unavailable}</span>
           )}
-          {discount && <AutoDiscountBadge discount={discount} />}
+          {cut !== null ? (
+            <span className="deal-badge">−{cut} %</span>
+          ) : (
+            discount && <AutoDiscountBadge discount={discount} />
+          )}
         </Link>
         <FavoriteToggle slug={product.slug} title={title} locale={locale} />
       </div>
@@ -61,7 +72,7 @@ export function ProductCard({
           )}
         </p>
         <div className="product-card__bottom">
-          <p className="price-line">
+          <p className={cut !== null ? 'price-line price-line--deal' : 'price-line'}>
             {sellers > 1 && <small>{t.from}</small>}
             <strong>
               <bdi>{formatMoney(choice.priceMinor, locale)}</bdi>
@@ -80,6 +91,11 @@ export function ProductCard({
           {discount && (
             <span className="product-card__discount">{autoDiscountLine(discount, locale)}</span>
           )}
+          {endsIn && (
+            <span className="product-card__ends">
+              {lang(locale, 'Se termine dans', 'ينتهي خلال', 'Ends in')} <bdi>{endsIn}</bdi>
+            </span>
+          )}
           <span className="product-card__handling">
             {offer.preorder
               ? // Imports to order show their window (owner, 2026-12-21).
@@ -94,15 +110,17 @@ export function ProductCard({
 export function ProductGrid({
   products,
   locale,
+  showEnds = false,
 }: {
   readonly products: readonly CatalogProduct[];
   readonly locale: Locale;
+  readonly showEnds?: boolean;
 }) {
   return (
     <div className="product-grid">
       {products.map((product) => (
         <UnlessBlocked key={product.id} sellerIds={product.offers.map((o) => o.seller.id)}>
-          <ProductCard product={product} locale={locale} />
+          <ProductCard product={product} locale={locale} showEnds={showEnds} />
         </UnlessBlocked>
       ))}
     </div>

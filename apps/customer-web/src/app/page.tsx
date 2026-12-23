@@ -1,3 +1,4 @@
+import { HomePromotions } from '@/components/home-promotions';
 import type { Metadata } from 'next';
 import { localeOf, pageMetadata } from '@/lib/page-meta';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
@@ -80,14 +81,14 @@ export default async function HomePage({
   const params = await searchParams;
   const locale = resolveLocale(params.lang);
   const c = editorial[locale];
-  const [page, categories, sponsored, shops, flash] = await Promise.all([
+  const [page, categories, sponsored, shops, promos] = await Promise.all([
     getProductPage({ limit: 12 }, 'homepage'),
     getCategories(),
     // Paid placements (approved canvas EDjqPJg5qiN7FN6SWesqmN), always marked "Sponsorisé".
     getSponsoredProducts('HOME'),
     getFeaturedShops(),
-    // Flash sales (owner, 2026-12-18): promotions ending within 48 hours, soonest first.
-    getProductPage({ flash: true, limit: 6 }).catch(() => null),
+    // Promotions section (owner, 2026-12-23): every running price promotion.
+    getProductPage({ promo: true, limit: 24 }).catch(() => null),
   ]);
   // « Près de chez vous » (owner, 2026-12-19): from the commune chosen on this browser.
   const home = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
@@ -125,17 +126,19 @@ export default async function HomePage({
       ),
     ),
   ]);
-  const deals = page.items
-    .filter((product) =>
-      product.offers.some((offer) => offer.autoDiscount || offer.regularPriceMinor),
-    )
-    .slice(0, 6);
   const sellerCenter = process.env['SELLER_CENTER_ORIGIN'];
   return (
     <SiteChrome locale={locale} pathname="/" searchParams={params}>
       <div className="home-shell home-shell--r2">
         <h1 className="sr-only">{c.title}</h1>
         <p className="home-payment">{c.title}</p>
+        {/* Promotions right under the banner (canvas QMz1gBAU1oMFZ5rHyQ6cPY). The shops'
+            automatic discounts come from the promotions and the newest products. */}
+        <HomePromotions
+          products={[...(promos?.items ?? []), ...page.items]}
+          total={promos?.total ?? 0}
+          locale={locale}
+        />
         {tiles.length > 0 && (
           <section
             className="home-tiles"
@@ -191,22 +194,6 @@ export default async function HomePage({
           locale={locale}
           title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
         />
-        {flash && flash.items.length > 0 && (
-          <HomeRow
-            id="flash-title"
-            title={lang(locale, 'Ventes flash', 'تخفيضات خاطفة', 'Flash sales')}
-            hint={lang(
-              locale,
-              'Se terminent dans moins de 48 heures',
-              'تنتهي في أقل من 48 ساعة',
-              'Ending within 48 hours',
-            )}
-            more={flash.total > flash.items.length ? localizedHref('/flash', locale) : null}
-            locale={locale}
-          >
-            <ProductGrid locale={locale} products={flash.items} />
-          </HomeRow>
-        )}
         {freeNear && freeNear.items.length > 0 && (
           <HomeRow
             id="near-free-title"
@@ -247,22 +234,6 @@ export default async function HomePage({
             locale={locale}
           >
             <ProductGrid locale={locale} products={localShops.items} />
-          </HomeRow>
-        )}
-        {deals.length > 0 && (
-          <HomeRow
-            id="deals-title"
-            title={lang(locale, 'Promotions du jour', 'عروض اليوم', 'Today’s deals')}
-            hint={lang(
-              locale,
-              'Prix en promotion et remises des boutiques',
-              'أسعار مخفّضة وتخفيضات المتاجر',
-              'Promotion prices and shop discounts',
-            )}
-            more={localizedHref('/search', locale)}
-            locale={locale}
-          >
-            <ProductGrid locale={locale} products={deals} />
           </HomeRow>
         )}
         {newest

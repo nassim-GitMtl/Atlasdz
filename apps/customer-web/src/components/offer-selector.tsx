@@ -1,5 +1,6 @@
 'use client';
 
+import { PromoPanel } from './promo-panel';
 import { CheckCircle, Clock, Storefront, Truck } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -194,6 +195,14 @@ export function OfferSelector({
 
   return (
     <section className="offer-section" aria-labelledby="offers-title">
+      {selected && packSize === 1 && (
+        <PromoPanel
+          priceMinor={selected.priceMinor}
+          regularPriceMinor={selected.regularPriceMinor}
+          endsAt={selected.promotionEndsAt}
+          locale={locale}
+        />
+      )}
       {picker}
       <div className="section-heading section-heading--compact">
         <div>
