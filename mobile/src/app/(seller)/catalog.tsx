@@ -26,6 +26,8 @@ import { colors } from '@/lib/theme';
 import { missingDetails } from '@/lib/product-check';
 import type { CatalogEntry, ProductSubmission, SellerOffer } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { PromoSheet } from '@/components/promo-sheet';
+import { discountPercent, endsInLabel } from '@/lib/promotion';
 
 type CatalogView = 'products' | 'offers';
 
@@ -35,6 +37,10 @@ export default function SellerCatalogScreen() {
   const [view, setView] = useState<CatalogView>('products');
   const [choosing, setChoosing] = useState(false);
   const [query, setQuery] = useState('');
+  // « Mettre en promo » (approved canvas HRvYYzU9, AppCatalog): tick offers, then one sheet.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [sheet, setSheet] = useState(false);
   const submissions = useRequest('catalog-submissions', () =>
     session.request<{ items: ProductSubmission[] }>('/api/v1/seller/products'),
   );
@@ -238,27 +244,83 @@ export default function SellerCatalogScreen() {
           {offers.data && offers.data.items.length === 0 ? (
             <Empty icon="pricetags-outline" text={t.catalog.offersEmpty} />
           ) : null}
-          {offers.data && offers.data.items.length > 0 ? (
-            <Button
-              label={t.catalog.quickUpdate}
-              variant="secondary"
-              onPress={() => router.push('/seller/quick')}
-            />
+          {offers.data && offers.data.items.length > 0 && !selecting ? (
+            <View style={styles.pair}>
+              <View style={styles.grow}>
+                <Button
+                  label={t.catalog.quickUpdate}
+                  variant="secondary"
+                  onPress={() => router.push('/seller/quick')}
+                />
+              </View>
+              <View style={styles.grow}>
+                <Button
+                  label={say('Mettre en promo', 'وضع تخفيض', 'Put on sale')}
+                  variant="danger"
+                  onPress={() => setSelecting(true)}
+                />
+              </View>
+            </View>
+          ) : null}
+          {selecting ? (
+            <View style={styles.pickBar}>
+              <Text style={[text.body, styles.grow]}>
+                {say(
+                  'Cochez les produits à mettre en promo.',
+                  'حدّد المنتجات التي تريد تخفيضها.',
+                  'Tick the products to put on sale.',
+                )}
+              </Text>
+              <Button
+                label={say('Annuler', 'إلغاء', 'Cancel')}
+                variant="secondary"
+                onPress={() => {
+                  setSelecting(false);
+                  setPicked(new Set());
+                }}
+              />
+              <Button
+                label={`${say('Mettre en promo', 'وضع تخفيض', 'Put on sale')} (${picked.size})`}
+                variant="danger"
+                disabled={picked.size === 0}
+                onPress={() => setSheet(true)}
+              />
+            </View>
           ) : null}
           {offers.data && offers.data.items.length > 0 && offerItems.length === 0 ? (
             <Empty icon="search-outline" text={t.seller.noMatch} />
           ) : null}
           {offerItems.map((offer) => {
             const product = entry(offer.productId);
+            const ticked = picked.has(offer.id);
+            const endsIn = offer.promotion ? endsInLabel(offer.promotion.endsAt, locale) : null;
             return (
               <Pressable
                 key={offer.id}
-                accessibilityRole="link"
-                onPress={() => router.push(`/seller/offer/${offer.id}`)}
+                accessibilityRole={selecting ? 'checkbox' : 'link'}
+                accessibilityState={selecting ? { checked: ticked } : undefined}
+                onPress={() =>
+                  selecting
+                    ? setPicked((set) => {
+                        const next = new Set(set);
+                        if (next.has(offer.id)) next.delete(offer.id);
+                        else next.add(offer.id);
+                        return next;
+                      })
+                    : router.push(`/seller/offer/${offer.id}`)
+                }
                 style={({ pressed }) => pressed && { opacity: 0.85 }}
               >
                 <Card>
                   <View style={styles.row}>
+                    {selecting ? (
+                      <Ionicons
+                        name={ticked ? 'checkbox' : 'square-outline'}
+                        size={26}
+                        color={ticked ? colors.navy : colors.muted}
+                        style={styles.tick}
+                      />
+                    ) : null}
                     {product ? (
                       <Photo uri={imageUri(product.imageUrl, 'small')} style={styles.thumb} />
                     ) : null}
@@ -269,6 +331,20 @@ export default function SellerCatalogScreen() {
                           : '—'}
                       </Text>
                       <Text style={text.price}>{formatMoney(offer.priceMinor, locale)}</Text>
+                      {offer.promotion && endsIn ? (
+                        <Text style={styles.onSale}>
+                          {say(
+                            'En promo −{p} % · fin dans {t}',
+                            'تخفيض −{p} % · ينتهي بعد {t}',
+                            'On sale −{p} % · ends in {t}',
+                          )
+                            .replace(
+                              '{p}',
+                              String(discountPercent(offer.promotion.priceMinor, offer.priceMinor)),
+                            )
+                            .replace('{t}', endsIn)}
+                        </Text>
+                      ) : null}
                       {stockBadge(offer.availableQuantity)}
                       {offer.waitingCustomers ? (
                         <Text style={styles.waiting}>
@@ -295,11 +371,40 @@ export default function SellerCatalogScreen() {
           })}
         </>
       )}
+      {sheet ? (
+        <PromoSheet
+          offers={(offers.data?.items ?? []).filter((offer) => picked.has(offer.id))}
+          names={(offer) => {
+            const product = entry(offer.productId);
+            return product
+              ? withVariant(localized(product.title, locale), offer.variantLabel)
+              : '—';
+          }}
+          onClose={() => {
+            setSheet(false);
+            setSelecting(false);
+            setPicked(new Set());
+          }}
+          onDone={() => void offers.reload()}
+        />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: 10 },
+  pickBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#fdecef',
+  },
+  tick: { alignSelf: 'center' },
+  onSale: { color: '#b00d33', fontWeight: '700' },
   row: { flexDirection: 'row', gap: 12 },
   waiting: { color: colors.warning, fontWeight: '700' },
   grow: { flex: 1, gap: 4 },

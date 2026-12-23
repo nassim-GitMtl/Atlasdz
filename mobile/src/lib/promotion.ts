@@ -30,17 +30,53 @@ export function parsePromotion(
 export const algiersDay = (iso: string) =>
   new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
 
-/** The seller's own price minus a whole percent, rounded to the dinar (promotion shortcuts). */
-export const percentPrice = (regularMinor: number | null, percent: number) =>
-  regularMinor === null ? null : Math.round((regularMinor * (100 - percent)) / 100 / 100) * 100;
+/** The cuts and durations offered in one tap (approved canvas HRvYYzU9, as on the Seller Center). */
+export const PROMO_PERCENTS = [10, 15, 20, 30, 50] as const;
+export const PROMO_DAYS = [3, 7, 14, 30] as const;
 
-/** First and last day (yyyy-mm-dd, Algiers) of a promotion starting today and lasting `days`. */
+/** The seller's own price minus a whole percent, rounded down to the dinar (never below 1 DA). */
+export const percentPrice = (regularMinor: number | null, percent: number) =>
+  regularMinor === null
+    ? null
+    : Math.max(100, Math.floor((regularMinor * (100 - percent)) / 100 / 100) * 100);
+
+/** First and last day (yyyy-mm-dd, Algiers): from today until `days` days later, as on the site. */
 export function promoWindow(now: Date, days: number) {
   const start = algiersDay(now.toISOString());
-  const end = new Date(Date.parse(`${start}T00:00:00Z`) + (days - 1) * 86_400_000)
+  const end = new Date(Date.parse(`${start}T00:00:00Z`) + days * 86_400_000)
     .toISOString()
     .slice(0, 10);
   return { start, end };
+}
+
+/** The highest promotion price allowed: at least 5 % below the reference (contracts' rule). */
+export const promotionMaxPrice = (referenceMinor: number) =>
+  Math.floor((referenceMinor * 95) / 100);
+
+/**
+ * « Mettre en promo » on several offers: the promotion for one offer, from its own price, or
+ * why it cannot take it (sold only in packs; cut not 5 % under its reference price).
+ */
+export function planPromotion(
+  offer: {
+    readonly priceMinor: number;
+    readonly sellsUnit?: boolean | null;
+    readonly promotionReferenceMinor?: number | null;
+  },
+  percent: number,
+  days: number,
+  now: Date = new Date(),
+): OfferPromotion | 'packsOnly' | 'tooSmall' {
+  if (offer.sellsUnit === false) return 'packsOnly';
+  const priceMinor = percentPrice(offer.priceMinor, percent) ?? offer.priceMinor;
+  if (priceMinor > promotionMaxPrice(offer.promotionReferenceMinor ?? offer.priceMinor))
+    return 'tooSmall';
+  const w = promoWindow(now, days);
+  return {
+    priceMinor,
+    startsAt: `${w.start}T00:00:00+01:00`,
+    endsAt: `${w.end}T23:59:59+01:00`,
+  };
 }
 
 /** Whole-percent discount shown next to the real regular price. */

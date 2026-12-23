@@ -15,7 +15,6 @@ import {
   Screen,
   ScreenHeader,
   Section,
-  SwitchRow,
   text,
 } from '@/components/ui';
 import { errorCode } from '@/lib/api';
@@ -24,8 +23,12 @@ import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import {
   algiersDay,
   discountPercent,
+  endsInLabel,
   parsePromotion,
   percentPrice,
+  PROMO_DAYS,
+  PROMO_PERCENTS,
+  promotionMaxPrice,
   promoWindow,
 } from '@/lib/promotion';
 import { say } from '@/lib/notification-copy';
@@ -162,6 +165,16 @@ function OfferForm({
   const [promoEnd, setPromoEnd] = useState(
     offer?.promotion ? algiersDay(offer.promotion.endsAt) : '',
   );
+  // « Autre prix »: a price typed by hand instead of a −x % chip.
+  const [custom, setCustom] = useState(() => {
+    const p = offer?.promotion;
+    return (
+      Boolean(p) &&
+      !PROMO_PERCENTS.some((n) => percentPrice(offer?.priceMinor ?? null, n) === p?.priceMinor)
+    );
+  });
+  const [showDates, setShowDates] = useState(false);
+  const [showMore, setShowMore] = useState(Boolean(offer?.packs?.length || offer?.preorder));
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -179,15 +192,15 @@ function OfferForm({
   const preorder = parsePreorder(isPreorder, preMin, preMax, preOrigin, preDeposit);
   const promotion = parsePromotion(isPromo, promoPrice, promoStart, promoEnd, priceMinor);
   const packs = parsePacks(hasPacks, packRows, sellsUnit, parseDinars);
-  const valid =
+  const baseValid =
     packs !== 'invalid' &&
-    promotion !== 'invalid' &&
     priceMinor !== null &&
     priceMinor > 0 &&
     quantity !== null &&
     days !== null &&
     preorder !== 'invalid' &&
     (options.length === 0 || variantId !== null);
+  const valid = baseValid && promotion !== 'invalid';
   const saveState = useSaved(
     {
       price,
@@ -210,9 +223,13 @@ function OfferForm({
     !!offer,
   );
 
-  async function save() {
+  /** `withoutPromo`: the secondary « Enregistrer » next to « Lancer la promo » keeps the offer
+   * without starting the promotion still being prepared. */
+  async function save(withoutPromo = false) {
     setShowErrors(true);
-    if (!valid) return;
+    if (!(withoutPromo ? baseValid : valid) || packs === 'invalid') return;
+    const promotionSent = withoutPromo ? null : promotion;
+    if (withoutPromo) setIsPromo(false);
     setBusy(true);
     setFailure(null);
     setSaved(false);
@@ -226,7 +243,7 @@ function OfferForm({
               handlingDays: days,
               // Always sent, so an edit here never silently changes the pre-order terms.
               preorder,
-              promotion,
+              promotion: promotionSent,
               ...packs,
               expectedVersion: offer.rowVersion,
             },
@@ -240,7 +257,7 @@ function OfferForm({
               availableQuantity: quantity,
               handlingDays: days,
               preorder,
-              promotion,
+              promotion: promotionSent,
               ...packs,
               // Delivery is charged from the seller's delivery zones, not per offer.
               deliveryFeeMinor: 0,
@@ -258,6 +275,11 @@ function OfferForm({
 
   const words = (fr: string, ar: string, en: string) => say(locale, [fr, ar, en]);
   const shownPromo = promotion && promotion !== 'invalid' && priceMinor ? promotion : null;
+  const promoMinor = parseDinars(promoPrice);
+  const referenceMinor = offer?.promotionReferenceMinor ?? priceMinor ?? 0;
+  const endsIn = shownPromo ? endsInLabel(shownPromo.endsAt, locale) : null;
+  // A new promotion (not saved yet) gets the red « Lancer la promo » of the approved canvas.
+  const launching = isPromo && !offer?.promotion && !saveState.saved;
   const setWindow = (days: number) => {
     const w = promoWindow(new Date(), days);
     setPromoStart(w.start);
@@ -310,211 +332,328 @@ function OfferForm({
       </Section>
       <Section title={words('Promotion', 'تخفيض', 'Promotion')}>
         <Card>
-          <SwitchRow
-            value={isPromo}
-            label={t.promo.toggle}
-            detail={t.promo.help}
-            onToggle={() => setIsPromo((value) => !value)}
-          />
+          <View style={styles.promoHead}>
+            <Text style={text.muted}>{t.promo.help}</Text>
+            <Badge
+              label={
+                isPromo
+                  ? words('En promo', 'في التخفيض', 'On sale')
+                  : words('Aucune', 'لا يوجد', 'None')
+              }
+              tone={isPromo ? 'good' : 'neutral'}
+            />
+          </View>
+          <Text style={styles.small}>{words('Remise', 'التخفيض', 'Discount')}</Text>
+          <View style={styles.chips}>
+            {PROMO_PERCENTS.map((pct) => {
+              const value = percentPrice(priceMinor, pct);
+              const on = isPromo && !custom && value !== null && promoMinor === value;
+              return (
+                <Pressable
+                  key={pct}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  disabled={value === null}
+                  onPress={() => {
+                    if (value === null) return;
+                    setIsPromo(true);
+                    setCustom(false);
+                    setPromoPrice(dinarsText(value));
+                    if (!promoEnd) setWindow(7);
+                  }}
+                  style={[styles.chip, on && styles.chipOn, value === null && styles.chipOff]}
+                >
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{`−${pct} %`}</Text>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: isPromo && custom }}
+              onPress={() => {
+                setIsPromo(true);
+                setCustom(true);
+                if (!promoEnd) setWindow(7);
+              }}
+              style={[styles.chip, styles.chipDashed, isPromo && custom && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, isPromo && custom && styles.chipTextOn]}>
+                {words('Autre prix', 'سعر آخر', 'Other price')}
+              </Text>
+            </Pressable>
+          </View>
           {isPromo ? (
             <>
-              <Text style={styles.small}>
-                {words('Remise rapide', 'تخفيض سريع', 'Quick discount')}
-              </Text>
+              {custom ? (
+                <Field
+                  label={t.promo.price}
+                  value={promoPrice}
+                  onChangeText={setPromoPrice}
+                  keyboardType="decimal-pad"
+                  error={showErrors && promotion === 'invalid'}
+                />
+              ) : null}
+              <Text style={styles.small}>{words('Durée', 'المدة', 'Length')}</Text>
               <View style={styles.chips}>
-                {[10, 15, 20, 30].map((pct) => {
-                  const value = percentPrice(priceMinor, pct);
+                {PROMO_DAYS.map((n) => {
+                  const w = promoWindow(new Date(), n);
+                  const on = promoStart === w.start && promoEnd === w.end;
                   return (
                     <Pressable
-                      key={pct}
+                      key={n}
                       accessibilityRole="button"
-                      disabled={value === null || value <= 0}
-                      onPress={() => value !== null && setPromoPrice(dinarsText(value))}
-                      style={[styles.chip, value === null && styles.chipOff]}
+                      accessibilityState={{ selected: on }}
+                      onPress={() => setWindow(n)}
+                      style={[styles.chip, on && styles.chipOn]}
                     >
-                      <Text style={styles.chipText}>{`−${pct} %`}</Text>
+                      <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                        {durationLabel(n, words)}
+                      </Text>
                     </Pressable>
                   );
                 })}
               </View>
-              <Field
-                label={t.promo.price}
-                value={promoPrice}
-                onChangeText={setPromoPrice}
-                keyboardType="decimal-pad"
-                error={showErrors && promotion === 'invalid'}
-              />
-              <Text style={styles.small}>{words('Durée', 'المدة', 'Length')}</Text>
-              <View style={styles.chips}>
-                {(
-                  [
-                    [3, words('3 jours', '3 أيام', '3 days')],
-                    [7, words('1 semaine', 'أسبوع', '1 week')],
-                    [14, words('2 semaines', 'أسبوعان', '2 weeks')],
-                    [30, words('1 mois', 'شهر', '1 month')],
-                  ] as const
-                ).map(([n, label]) => (
-                  <Pressable
-                    key={n}
-                    accessibilityRole="button"
-                    onPress={() => setWindow(n)}
-                    style={styles.chip}
-                  >
-                    <Text style={styles.chipText}>{label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <View style={styles.pair}>
-                <View style={styles.grow}>
-                  <Field
-                    label={t.promo.start}
-                    value={promoStart}
-                    onChangeText={setPromoStart}
-                    placeholder="2026-12-01"
-                    error={showErrors && promotion === 'invalid'}
-                  />
+              {shownPromo ? (
+                <Text style={text.body}>
+                  {words(
+                    'Jusqu’au {d} à 23 h 59',
+                    'حتى {d} على 23:59',
+                    'Until {d} at 23:59',
+                  ).replace('{d}', formatDate(shownPromo.endsAt, locale))}
+                </Text>
+              ) : null}
+              <Pressable accessibilityRole="button" onPress={() => setShowDates((v) => !v)}>
+                <Text style={styles.link}>
+                  {words('Changer les dates', 'تغيير التواريخ', 'Change the dates')}
+                </Text>
+              </Pressable>
+              {showDates ? (
+                <View style={styles.pair}>
+                  <View style={styles.grow}>
+                    <Field
+                      label={t.promo.start}
+                      value={promoStart}
+                      onChangeText={setPromoStart}
+                      placeholder="2026-12-01"
+                      error={showErrors && promotion === 'invalid'}
+                    />
+                  </View>
+                  <View style={styles.grow}>
+                    <Field
+                      label={t.promo.end}
+                      value={promoEnd}
+                      onChangeText={setPromoEnd}
+                      placeholder="2026-12-15"
+                      error={showErrors && promotion === 'invalid'}
+                    />
+                  </View>
                 </View>
-                <View style={styles.grow}>
-                  <Field
-                    label={t.promo.end}
-                    value={promoEnd}
-                    onChangeText={setPromoEnd}
-                    placeholder="2026-12-15"
-                    error={showErrors && promotion === 'invalid'}
-                  />
-                </View>
-              </View>
+              ) : null}
               {shownPromo && priceMinor ? (
                 <View style={styles.preview}>
                   <Text style={styles.small}>
                     {words('Vos clients verront', 'سيرى زبائنك', 'Customers will see')}
                   </Text>
                   <View style={styles.previewLine}>
+                    <Text style={styles.badgeRed}>
+                      {`−${discountPercent(shownPromo.priceMinor, priceMinor)} %`}
+                    </Text>
                     <Text style={styles.promoPrice}>
                       {formatMoney(shownPromo.priceMinor, locale)}
                     </Text>
                     <Text style={styles.was}>{formatMoney(priceMinor, locale)}</Text>
-                    <Text style={styles.cut}>
-                      {`−${discountPercent(shownPromo.priceMinor, priceMinor)} %`}
-                    </Text>
                   </View>
-                  <Text style={text.muted}>
-                    {fill(t.promo.until, { date: formatDate(shownPromo.endsAt, locale) })}
+                  {endsIn ? (
+                    <Text style={text.muted}>
+                      {words('Se termine dans {t}', 'ينتهي بعد {t}', 'Ends in {t}').replace(
+                        '{t}',
+                        endsIn,
+                      )}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {priceMinor && promoMinor !== null && promoMinor < priceMinor ? (
+                <View style={styles.infoBox}>
+                  <Text style={text.body}>
+                    {words(
+                      'Vous touchez {cut} de moins par pièce. Minimum autorisé : {max} ou moins (5 % sous le prix de référence {ref}).',
+                      'تحصل على {cut} أقل لكل قطعة. المسموح: {max} أو أقل (5 % تحت السعر المرجعي {ref}).',
+                      'You get {cut} less per piece. Allowed: {max} or less (5 % under the reference price {ref}).',
+                    )
+                      .replace('{cut}', formatMoney(priceMinor - promoMinor, locale))
+                      .replace('{max}', formatMoney(promotionMaxPrice(referenceMinor), locale))
+                      .replace('{ref}', formatMoney(referenceMinor, locale))}
                   </Text>
                 </View>
               ) : null}
               {showErrors && promotion === 'invalid' ? (
                 <Notice tone="error">{t.promo.invalid}</Notice>
               ) : null}
-            </>
-          ) : null}
-        </Card>
-      </Section>
-      <Section
-        title={words('Packs et précommande', 'العبوات والطلب المسبق', 'Packs and pre-order')}
-      >
-        <Card>
-          <Checkbox
-            checked={hasPacks}
-            label={k.toggle}
-            onToggle={() => setHasPacks((value) => !value)}
-          />
-          {hasPacks ? (
-            <>
-              <Text style={text.muted}>{k.help}</Text>
-              <Checkbox
-                checked={sellsUnit}
-                label={k.unit}
-                onToggle={() => setSellsUnit((value) => !value)}
-              />
-              {packRows.map((row, index) => (
-                <Card key={index}>
-                  <Field
-                    label={`${k.pieces} (${index + 1})`}
-                    value={row.size}
-                    maxLength={3}
-                    keyboardType="number-pad"
-                    error={showErrors && packs === 'invalid'}
-                    onChangeText={(size) =>
-                      setPackRows((rows) =>
-                        rows.map((value, i) => (i === index ? { ...value, size } : value)),
-                      )
-                    }
-                  />
-                  <Field
-                    label={`${k.price} (${index + 1})`}
-                    value={row.price}
-                    keyboardType="decimal-pad"
-                    error={showErrors && packs === 'invalid'}
-                    onChangeText={(price) =>
-                      setPackRows((rows) =>
-                        rows.map((value, i) => (i === index ? { ...value, price } : value)),
-                      )
-                    }
-                  />
-                </Card>
-              ))}
-              {packRows.length < 3 ? (
+              {offer?.promotion ? (
                 <Button
-                  label={k.add}
-                  onPress={() => setPackRows((rows) => [...rows, { size: '', price: '' }])}
+                  label={words('Arrêter la promo', 'إيقاف التخفيض', 'Stop the promotion')}
+                  variant="secondary"
+                  onPress={() => setIsPromo(false)}
                 />
               ) : null}
-              {showErrors && packs === 'invalid' ? <Notice tone="error">{k.invalid}</Notice> : null}
-            </>
-          ) : null}
-          <Checkbox
-            checked={isPreorder}
-            label={t.preorder.toggle}
-            onToggle={() => setIsPreorder((value) => !value)}
-          />
-          {isPreorder ? (
-            <>
-              <Text style={text.muted}>{t.preorder.help}</Text>
-              <Field
-                label={t.preorder.minDays}
-                value={preMin}
-                onChangeText={setPreMin}
-                keyboardType="number-pad"
-                error={showErrors && preorder === 'invalid'}
-              />
-              <Field
-                label={t.preorder.maxDays}
-                value={preMax}
-                onChangeText={setPreMax}
-                keyboardType="number-pad"
-                error={showErrors && preorder === 'invalid'}
-              />
-              <Field label={t.preorder.originField} value={preOrigin} onChangeText={setPreOrigin} />
-              <Field
-                label={t.preorder.depositField}
-                value={preDeposit}
-                onChangeText={setPreDeposit}
-                keyboardType="number-pad"
-                error={showErrors && preorder === 'invalid'}
-              />
-              {showErrors && preorder === 'invalid' ? (
-                <Notice tone="error">{t.preorder.invalid}</Notice>
-              ) : null}
             </>
           ) : null}
         </Card>
       </Section>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showMore }}
+        onPress={() => setShowMore((v) => !v)}
+        style={styles.moreRow}
+      >
+        <Text style={text.heading}>
+          {words('Précommande, lots', 'الطلب المسبق، العبوات', 'Pre-order, packs')}
+        </Text>
+        <Text style={text.heading}>{showMore ? '⌃' : '›'}</Text>
+      </Pressable>
+      {showMore ? (
+        <Section
+          title={words('Packs et précommande', 'العبوات والطلب المسبق', 'Packs and pre-order')}
+        >
+          <Card>
+            <Checkbox
+              checked={hasPacks}
+              label={k.toggle}
+              onToggle={() => setHasPacks((value) => !value)}
+            />
+            {hasPacks ? (
+              <>
+                <Text style={text.muted}>{k.help}</Text>
+                <Checkbox
+                  checked={sellsUnit}
+                  label={k.unit}
+                  onToggle={() => setSellsUnit((value) => !value)}
+                />
+                {packRows.map((row, index) => (
+                  <Card key={index}>
+                    <Field
+                      label={`${k.pieces} (${index + 1})`}
+                      value={row.size}
+                      maxLength={3}
+                      keyboardType="number-pad"
+                      error={showErrors && packs === 'invalid'}
+                      onChangeText={(size) =>
+                        setPackRows((rows) =>
+                          rows.map((value, i) => (i === index ? { ...value, size } : value)),
+                        )
+                      }
+                    />
+                    <Field
+                      label={`${k.price} (${index + 1})`}
+                      value={row.price}
+                      keyboardType="decimal-pad"
+                      error={showErrors && packs === 'invalid'}
+                      onChangeText={(price) =>
+                        setPackRows((rows) =>
+                          rows.map((value, i) => (i === index ? { ...value, price } : value)),
+                        )
+                      }
+                    />
+                  </Card>
+                ))}
+                {packRows.length < 3 ? (
+                  <Button
+                    label={k.add}
+                    onPress={() => setPackRows((rows) => [...rows, { size: '', price: '' }])}
+                  />
+                ) : null}
+                {showErrors && packs === 'invalid' ? (
+                  <Notice tone="error">{k.invalid}</Notice>
+                ) : null}
+              </>
+            ) : null}
+            <Checkbox
+              checked={isPreorder}
+              label={t.preorder.toggle}
+              onToggle={() => setIsPreorder((value) => !value)}
+            />
+            {isPreorder ? (
+              <>
+                <Text style={text.muted}>{t.preorder.help}</Text>
+                <Field
+                  label={t.preorder.minDays}
+                  value={preMin}
+                  onChangeText={setPreMin}
+                  keyboardType="number-pad"
+                  error={showErrors && preorder === 'invalid'}
+                />
+                <Field
+                  label={t.preorder.maxDays}
+                  value={preMax}
+                  onChangeText={setPreMax}
+                  keyboardType="number-pad"
+                  error={showErrors && preorder === 'invalid'}
+                />
+                <Field
+                  label={t.preorder.originField}
+                  value={preOrigin}
+                  onChangeText={setPreOrigin}
+                />
+                <Field
+                  label={t.preorder.depositField}
+                  value={preDeposit}
+                  onChangeText={setPreDeposit}
+                  keyboardType="number-pad"
+                  error={showErrors && preorder === 'invalid'}
+                />
+                {showErrors && preorder === 'invalid' ? (
+                  <Notice tone="error">{t.preorder.invalid}</Notice>
+                ) : null}
+              </>
+            ) : null}
+          </Card>
+        </Section>
+      ) : null}
       <Card>
         {!offer ? <Text style={text.muted}>{t.catalog.offerNote}</Text> : null}
         {showErrors && !valid ? <Notice tone="error">{t.catalog.invalid}</Notice> : null}
         {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
         {saved ? <Notice tone="success">{t.common.saved}</Notice> : null}
-        <Button
-          label={t.catalog.saveOffer}
-          variant="strong"
-          busy={busy}
-          saved={saveState.saved}
-          onPress={() => void save()}
-        />
+        {launching ? (
+          <View style={styles.pair}>
+            <View style={styles.grow}>
+              <Button
+                label={t.common.save}
+                variant="secondary"
+                busy={busy}
+                onPress={() => void save(true)}
+              />
+            </View>
+            <View style={styles.grow}>
+              <Button
+                label={words('Lancer la promo', 'إطلاق التخفيض', 'Start the promotion')}
+                variant="danger"
+                busy={busy}
+                onPress={() => void save()}
+              />
+            </View>
+          </View>
+        ) : (
+          <Button
+            label={t.catalog.saveOffer}
+            variant="strong"
+            busy={busy}
+            saved={saveState.saved}
+            onPress={() => void save()}
+          />
+        )}
       </Card>
     </>
   );
+}
+
+/** « 3 jours », « 1 semaine »… for the duration chips. */
+function durationLabel(n: number, words: (fr: string, ar: string, en: string) => string) {
+  if (n === 7) return words('1 semaine', 'أسبوع', '1 week');
+  if (n === 14) return words('2 semaines', 'أسبوعان', '2 weeks');
+  if (n === 30) return words('1 mois', 'شهر', '1 month');
+  return words(`${n} jours`, `${n} أيام`, `${n} days`);
 }
 
 /**
@@ -585,10 +724,40 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipOff: { opacity: 0.4 },
+  chipOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  chipTextOn: { color: '#ffffff' },
+  chipDashed: { borderStyle: 'dashed' },
+  promoHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  link: { fontSize: 14, fontWeight: '700', color: colors.primary, textDecorationLine: 'underline' },
+  badgeRed: {
+    backgroundColor: '#d0103a',
+    color: '#ffffff',
+    fontWeight: '800',
+    fontSize: 13,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  infoBox: { backgroundColor: '#f3f6ff', borderRadius: 12, padding: 12 },
+  moreRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+  },
   chipText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   preview: { backgroundColor: colors.page, borderRadius: 12, padding: 12, gap: 4 },
   previewLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
-  promoPrice: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  promoPrice: { fontSize: 20, fontWeight: '800', color: '#b00d33' },
   was: { fontSize: 15, color: colors.muted, textDecorationLine: 'line-through' },
   cut: { fontSize: 14, fontWeight: '800', color: colors.danger },
 });

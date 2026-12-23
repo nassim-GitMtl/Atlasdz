@@ -8,7 +8,9 @@ import {
   endsInLabel,
   parsePromotion,
   percentPrice,
+  planPromotion,
   promoWindow,
+  promotionMaxPrice,
 } from './promotion';
 
 describe('seller promotions', () => {
@@ -56,26 +58,45 @@ it('byEndingSoon puts the soonest running promotion first', () => {
 });
 
 describe('promotion shortcuts', () => {
-  it('percentPrice takes a whole percent off, rounded to the dinar', () => {
+  it('percentPrice takes a whole percent off, rounded down to the dinar, as on the Seller Center', () => {
     assert.equal(percentPrice(400_000, 15), 340_000);
-    assert.equal(percentPrice(129_900, 10), 116_900);
+    assert.equal(percentPrice(59_000, 15), 50_100);
     assert.equal(percentPrice(null, 10), null);
   });
 
-  it('promoWindow starts today in Algiers and lasts the given number of days', () => {
+  it('promoWindow: today in Algiers until the last day, `days` days later', () => {
     // 23:30 UTC on Dec 31 is already Jan 1 in Algiers.
     assert.deepEqual(promoWindow(new Date('2026-12-31T23:30:00Z'), 7), {
       start: '2027-01-01',
-      end: '2027-01-07',
+      end: '2027-01-08',
     });
-    assert.deepEqual(promoWindow(new Date('2026-12-23T10:00:00Z'), 1), {
+    assert.deepEqual(promoWindow(new Date('2026-12-23T10:00:00Z'), 7), {
       start: '2026-12-23',
-      end: '2026-12-23',
+      end: '2026-12-30',
     });
   });
 
   it('a 30-day window is a valid promotion', () => {
     const w = promoWindow(new Date('2026-12-23T10:00:00Z'), 30);
     assert.notEqual(parsePromotion(true, '3400', w.start, w.end, 400_000), 'invalid');
+  });
+
+  it('promotionMaxPrice: at least 5 % below the reference', () => {
+    assert.equal(promotionMaxPrice(240_000), 228_000);
+  });
+
+  it('planPromotion: one cut for a chosen offer, or why it cannot take it', () => {
+    const now = new Date('2026-12-23T10:00:00Z');
+    assert.deepEqual(planPromotion({ priceMinor: 240_000 }, 20, 7, now), {
+      priceMinor: 192_000,
+      startsAt: '2026-12-23T00:00:00+01:00',
+      endsAt: '2026-12-30T23:59:59+01:00',
+    });
+    assert.equal(planPromotion({ priceMinor: 240_000, sellsUnit: false }, 20, 7, now), 'packsOnly');
+    // Raised from 2 000 DA this month: −10 % (2 160 DA) is not 5 % under 2 000 DA.
+    assert.equal(
+      planPromotion({ priceMinor: 240_000, promotionReferenceMinor: 200_000 }, 10, 7, now),
+      'tooSmall',
+    );
   });
 });
