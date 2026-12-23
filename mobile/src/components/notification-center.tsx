@@ -28,6 +28,7 @@ import {
 import { notificationPath } from '@/lib/push-path';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
+import { loadWaiting, waitingPath, type WaitingMessage } from '@/lib/waiting-messages';
 import type { Locale, NotificationPage, OrderNotification, SellerOrder } from '@/lib/types';
 
 type Words = { readonly fr: string; readonly ar: string; readonly en?: string };
@@ -68,6 +69,8 @@ const words = (value: Words, locale: Locale) =>
   locale === 'ar' ? value.ar : locale === 'en' ? (value.en ?? value.fr) : value.fr;
 /** Checked again every 90 seconds while the app is open. */
 const REFRESH_MS = 90_000;
+/** Conversations to answer listed one by one in the popup; more lead to Messages. */
+const SHOWN = 5;
 
 /** Orders and the inbox, newest first (both lists' first pages). */
 export function mergeEntries(
@@ -87,15 +90,20 @@ interface CenterState {
   readonly unread: number;
   /** Shops only: orders still to accept, prepare or ship. */
   readonly ordersWaiting: number;
-  /** Shops only: unread client messages (order messages and pre-order chats). */
+  /** Shops only: client conversations to answer (order messages and pre-order chats). */
   readonly messages: number;
+  /** Those conversations, newest first; null while unknown. */
+  readonly waiting: readonly WaitingMessage[] | null;
   readonly open: () => void;
+  readonly refresh: () => Promise<void>;
 }
 const Center = createContext<CenterState>({
   unread: 0,
   ordersWaiting: 0,
   messages: 0,
+  waiting: null,
   open: () => undefined,
+  refresh: () => Promise.resolve(),
 });
 export const useNotificationCenter = () => useContext(Center);
 
@@ -117,6 +125,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
   const [orders, setOrders] = useState<NotificationPage | null>(null);
   const [inbox, setInbox] = useState<InboxPage | null>(null);
   const [messages, setMessages] = useState(0);
+  const [toAnswer, setToAnswer] = useState<readonly WaitingMessage[] | null>(null);
   const [ordersWaiting, setOrdersWaiting] = useState(0);
   const { request } = session;
 
@@ -131,20 +140,18 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
     }
     if (seller) {
       // Order conversations and clients writing before an order, as the Seller Center counts.
-      const [orderPage, threads, chats, waiting] = await Promise.allSettled([
+      const [orderPage, answer, waiting] = await Promise.allSettled([
         request<NotificationPage>('/api/v1/notifications?detail=1'),
-        request<{ unread: number }>('/api/v1/messages'),
-        request<{ unread: number }>('/api/v1/shop-chat'),
+        loadWaiting((path) => request(path)),
         request<{ items: SellerOrder[] }>(
           `/api/v1/seller/orders?status=${WAITING_STATUSES}&limit=500`,
         ),
       ]);
       if (orderPage.status === 'fulfilled') setOrders(orderPage.value);
-      if (threads.status === 'fulfilled' || chats.status === 'fulfilled')
-        setMessages(
-          (threads.status === 'fulfilled' ? threads.value.unread : 0) +
-            (chats.status === 'fulfilled' ? chats.value.unread : 0),
-        );
+      if (answer.status === 'fulfilled') {
+        setMessages(answer.value.count);
+        setToAnswer(answer.value.items);
+      }
       if (waiting.status === 'fulfilled') setOrdersWaiting(waiting.value.items.length);
     }
   }, [client, seller, request]);
@@ -174,10 +181,18 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
     void refresh();
   }, [refresh]);
   const waiting = seller ? ordersWaiting : 0;
-  const unreadMessages = seller ? messages : 0;
+  const messageCount = seller ? messages : 0;
+  const waitingMessages = seller ? toAnswer : null;
   const value = useMemo(
-    () => ({ unread, ordersWaiting: waiting, messages: unreadMessages, open }),
-    [unread, waiting, unreadMessages, open],
+    () => ({
+      unread,
+      ordersWaiting: waiting,
+      messages: messageCount,
+      waiting: waitingMessages,
+      open,
+      refresh,
+    }),
+    [unread, waiting, messageCount, waitingMessages, open, refresh],
   );
   const entries = mergeEntries(orders?.items ?? [], client ? (inbox?.items ?? []) : []);
 
@@ -203,13 +218,13 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
     void refresh();
   }
 
-  function openMessages() {
+  function openMessages(path = '/messages') {
     setVisible(false);
-    router.push('/messages' as never);
+    router.push(path as never);
   }
 
   async function markAll() {
-    // Messages are read by opening them, as in the Seller Center.
+    // Messages leave by answering or closing them, as in the Seller Center.
     await Promise.allSettled([
       request('/api/v1/notifications/read-all', { body: {} }),
       ...(client ? [request('/api/v1/inbox/read-all', { body: {} })] : []),
@@ -246,10 +261,42 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
             ) : null}
           </View>
           <ScrollView>
-            {seller && messages > 0 ? (
+            {(waitingMessages ?? []).slice(0, SHOWN).map((item) => (
+              <Pressable
+                key={item.threadId}
+                accessibilityRole="button"
+                onPress={() => openMessages(waitingPath(item))}
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.rowUnread,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View style={styles.icon}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+                </View>
+                <View style={styles.body}>
+                  <Text style={[styles.title, styles.titleUnread]}>
+                    {say(locale, [
+                      `Message de ${item.name ?? 'un client'}`,
+                      `رسالة من ${item.name ?? 'زبون'}`,
+                      `Message from ${item.name ?? 'a customer'}`,
+                    ])}
+                    {item.sellerOrderId
+                      ? ` · #${item.sellerOrderId.slice(0, 8).toUpperCase()}`
+                      : ''}
+                  </Text>
+                  <Text style={styles.line} numberOfLines={1}>
+                    {item.body}
+                  </Text>
+                  <Text style={styles.muted}>{relativeTime(item.at, locale)}</Text>
+                </View>
+              </Pressable>
+            ))}
+            {seller && messages > (waitingMessages ? SHOWN : 0) ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={openMessages}
+                onPress={() => openMessages()}
                 style={({ pressed }) => [
                   styles.row,
                   styles.rowUnread,
@@ -263,14 +310,14 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
                   <Text style={[styles.title, styles.titleUnread]}>
                     {messages === 1
                       ? say(locale, [
-                          '1 message non lu',
-                          'رسالة واحدة غير مقروءة',
-                          '1 unread message',
+                          '1 message à répondre',
+                          'رسالة واحدة في انتظار ردّك',
+                          '1 message to answer',
                         ])
                       : say(locale, [
-                          `${messages} messages non lus`,
-                          `${messages} رسائل غير مقروءة`,
-                          `${messages} unread messages`,
+                          `${messages} messages à répondre`,
+                          `${messages} رسائل في انتظار ردّك`,
+                          `${messages} messages to answer`,
                         ])}
                   </Text>
                   <Text style={styles.line}>

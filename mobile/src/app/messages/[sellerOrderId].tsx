@@ -2,6 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CloseMessage } from '@/components/close-message';
+import { useNotificationCenter } from '@/components/notification-center';
 import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Screen, text } from '@/components/ui';
@@ -24,6 +26,7 @@ export default function ThreadScreen() {
   const { locale } = useI18n();
   const session = useSession();
   const seller = session.actor === 'seller';
+  const { refresh } = useNotificationCenter();
   const thread = useRequest(`thread:${sellerOrderId}`, () =>
     session
       .request<{ detail: SupportDetail | null }>(
@@ -37,6 +40,7 @@ export default function ThreadScreen() {
   const [failed, setFailed] = useState(false);
   const caseId = thread.data?.case.id;
   const latest = thread.data?.case.version;
+  const last = thread.data?.messages.at(-1);
   useEffect(() => {
     if (caseId)
       void session.request(`/api/v1/messages/${caseId}/read`, { body: {} }).catch(() => undefined);
@@ -56,6 +60,7 @@ export default function ThreadScreen() {
       });
       setRequestId(newId());
       await thread.reload();
+      void refresh();
     } catch {
       setBody(text);
       setFailed(true);
@@ -137,6 +142,9 @@ export default function ThreadScreen() {
         disabled={!body.trim() || sending !== null}
         onPress={() => void send()}
       />
+      {seller && caseId && last?.attribution === 'CUSTOMER' ? (
+        <CloseMessage kind="ORDER" threadId={caseId} at={last.createdAt} />
+      ) : null}
     </Screen>
   );
 }

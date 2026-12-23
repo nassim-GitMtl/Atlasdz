@@ -2,14 +2,16 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useNotificationCenter } from '@/components/notification-center';
 import { Text } from '@/components/text';
-import { Empty, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
+import { Badge, Empty, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { relativeTime, say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
 import { colors, radius } from '@/lib/theme';
 import type { MessageInbox } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
+import { messageState } from '@/lib/waiting-messages';
 import type { ShopChat } from './chat';
 
 /** Messages (owner, 2026-12-10): one conversation per order, for customers and shops. */
@@ -22,13 +24,33 @@ export default function MessagesScreen() {
   const chats = useRequest('shop-chats', () =>
     session.request<{ items: ShopChat[] }>('/api/v1/shop-chat'),
   );
+  // « À répondre » until answered or closed, read or not (owner, 2026-12-23): shops only.
+  const { waiting, messages, refresh } = useNotificationCenter();
+  const names = new Map(waiting?.map((item) => [item.threadId, item.name]));
+  const label = (id: string, shopWroteLast: boolean) => {
+    const state = seller ? messageState(waiting, id, shopWroteLast) : null;
+    if (state === null) return null;
+    return state === 'toAnswer' ? (
+      <Badge label={say(locale, ['À répondre', 'في انتظار ردّك', 'To answer'])} tone="wait" />
+    ) : (
+      <Badge
+        label={
+          state === 'answered'
+            ? say(locale, ['Répondu', 'تم الرد', 'Answered'])
+            : say(locale, ['Réglé', 'تم الحل', 'Settled'])
+        }
+        tone="good"
+      />
+    );
+  };
   const { reload } = inbox;
   const { reload: reloadChats } = chats;
   useFocusEffect(
     useCallback(() => {
       void reload();
       void reloadChats();
-    }, [reload, reloadChats]),
+      void refresh();
+    }, [reload, reloadChats, refresh]),
   );
   const items = inbox.data?.items ?? [];
   const before = chats.data?.items ?? [];
@@ -40,7 +62,18 @@ export default function MessagesScreen() {
           'محادثاتك مع المتاجر والزبائن.',
           'Your conversations with shops and customers.',
         ])}
-      />
+      >
+        {seller && messages > 0 ? (
+          <Badge
+            label={say(locale, [
+              `${messages} à répondre`,
+              `${messages} في انتظار ردّك`,
+              `${messages} to answer`,
+            ])}
+            tone="wait"
+          />
+        ) : null}
+      </ScreenHeader>
       <LoadState
         loading={inbox.loading && !inbox.data}
         error={inbox.data ? undefined : inbox.error}
@@ -79,6 +112,7 @@ export default function MessagesScreen() {
                     {thread.last.body}
                   </Text>
                 ) : null}
+                {label(thread.id, thread.last?.author === 'SELLER')}
               </Pressable>
             );
           })}
@@ -99,7 +133,7 @@ export default function MessagesScreen() {
           {items.map((thread, index) => {
             const mineLast = thread.last.attribution === (seller ? 'SELLER' : 'CUSTOMER');
             const title = seller
-              ? `${say(locale, ['Commande', 'طلب', 'Order'])} #${thread.case.sellerOrderId.slice(0, 8).toUpperCase()}`
+              ? `${names.get(thread.case.id) ? `${names.get(thread.case.id)} · ` : ''}${say(locale, ['Commande', 'طلب', 'Order'])} #${thread.case.sellerOrderId.slice(0, 8).toUpperCase()}`
               : thread.case.sellerName;
             return (
               <Pressable
@@ -122,6 +156,7 @@ export default function MessagesScreen() {
                   {mineLast ? `${say(locale, ['Vous', 'أنت', 'You'])} : ` : ''}
                   {thread.last.body}
                 </Text>
+                {label(thread.case.id, thread.last.attribution !== 'CUSTOMER')}
               </Pressable>
             );
           })}

@@ -1,3 +1,5 @@
+import { WaitingMessageRow } from '@/components/waiting-message-row';
+import { messagesToAnswer } from '@/lib/messages-to-answer';
 import {
   NotificationKindSchema,
   type NotificationKind,
@@ -55,6 +57,8 @@ export default async function Notifications({
   const result = await listNotifications(token, { cursor, unread: !all, kind })
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
+  // Customer messages to answer stay on top until answered or closed (owner, 2026-12-23).
+  const messages = kind || cursor ? null : await messagesToAnswer(token).catch(() => null);
   // Day groups, in order.
   const days: { label: string; items: OrderNotification[] }[] = [];
   for (const item of result.data?.items ?? []) {
@@ -71,9 +75,9 @@ export default async function Notifications({
           <p>
             {lang(
               locale,
-              'Les nouvelles des commandes de votre boutique. Cliquez sur une ligne pour ouvrir la commande.',
-              'أخبار طلبات متجرك. اضغط على سطر لفتح الطلب.',
-              'News about your shop’s orders. Click a line to open the order.',
+              'Les messages à répondre et les nouvelles de vos commandes. Cliquez sur une ligne pour l’ouvrir.',
+              'الرسائل التي تنتظر ردّك وأخبار طلباتك. اضغط على سطر لفتحه.',
+              'Messages to answer and news about your orders. Click a line to open it.',
             )}
           </p>
         </div>
@@ -115,7 +119,17 @@ export default async function Notifications({
               ))}
             </nav>
           </div>
-          {days.length === 0 ? (
+          {messages && messages.items.length > 0 && (
+            <div className="note-day">
+              <h2 className="note-day__label">
+                {lang(locale, 'Messages à répondre', 'رسائل في انتظار ردّك', 'Messages to answer')}
+              </h2>
+              {messages.items.map((item) => (
+                <WaitingMessageRow key={item.threadId} item={item} locale={locale} />
+              ))}
+            </div>
+          )}
+          {days.length === 0 && messages?.items.length ? null : days.length === 0 ? (
             <EmptyState
               icon={Bell}
               title={

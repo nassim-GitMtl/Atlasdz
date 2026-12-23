@@ -2,6 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CloseMessage } from '@/components/close-message';
+import { useNotificationCenter } from '@/components/notification-center';
 import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
 import { Button, Field, LoadState, Screen, text } from '@/components/ui';
@@ -23,6 +25,7 @@ export interface ShopChat {
     readonly id: string;
     readonly mine: boolean;
     readonly body: string;
+    readonly createdAt: string;
   }[];
 }
 
@@ -34,6 +37,7 @@ export default function ShopChatScreen() {
   const params = useLocalSearchParams<{ thread?: string; shop?: string; product?: string }>();
   const { locale } = useI18n();
   const session = useSession();
+  const { refresh } = useNotificationCenter();
   const [threadId, setThreadId] = useState(params.thread ?? null);
   const thread = useRequest(`shop-chat:${threadId ?? params.shop ?? ''}`, async () => {
     let id = threadId;
@@ -71,6 +75,7 @@ export default function ShopChatScreen() {
           );
       setThreadId(saved.id);
       await thread.reload();
+      void refresh();
     } catch {
       setBody(text);
       setFailed(true);
@@ -84,6 +89,7 @@ export default function ShopChatScreen() {
     ? (thread.data?.client ?? say(locale, ['Client', 'الزبون', 'Client']))
     : (thread.data?.shop.name ?? say(locale, ['Boutique', 'المتجر', 'Shop']));
   const messages = thread.data?.messages ?? [];
+  const last = messages.at(-1);
   return (
     <Screen
       refreshing={thread.loading && thread.data !== undefined}
@@ -141,6 +147,9 @@ export default function ShopChatScreen() {
         disabled={!body.trim() || sending !== null}
         onPress={() => void send()}
       />
+      {seller && thread.data && last && !last.mine ? (
+        <CloseMessage kind="SHOP" threadId={thread.data.id} at={last.createdAt} />
+      ) : null}
     </Screen>
   );
 }

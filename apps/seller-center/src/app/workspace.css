@@ -3795,6 +3795,17 @@ fieldset,
   gap: 10px;
   max-width: 820px;
 }
+.chat__close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 820px;
+  margin-top: 12px;
+}
+.page-heading h1 .badge {
+  vertical-align: middle;
+}
 .chat__messages {
   display: grid;
   gap: 10px;

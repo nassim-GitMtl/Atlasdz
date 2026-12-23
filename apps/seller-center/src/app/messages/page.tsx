@@ -4,7 +4,7 @@ import { ChatCircleText } from '@phosphor-icons/react/dist/ssr';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { EmptyState } from '@/components/status-badge';
-import { getMessages, listShopChats } from '@/lib/api';
+import { getMessages, getWaitingMessages, listShopChats } from '@/lib/api';
 import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { relativeTime } from '@/lib/notification-copy';
 import { accessToken } from '@/lib/session';
@@ -23,11 +23,42 @@ export default async function Messages({
     .catch((error: unknown) => ({ data: undefined, error }));
   // Clients who wrote before ordering (owner, 2026-12-18).
   const clients = await listShopChats(token).catch(() => null);
+  // « À répondre » until answered or closed, read or not (owner, 2026-12-23).
+  const waiting = await getWaitingMessages(token).catch(() => null);
+  const open = new Set(waiting?.items.map((item) => item.threadId));
+  const names = new Map(waiting?.items.map((item) => [item.threadId, item.name]));
+  /** Who has the last word: the shop answered, it closed the conversation, or it has to answer. */
+  const state = (id: string, answered: boolean, unread: boolean) => {
+    if (!waiting)
+      return unread ? (
+        <span className="badge badge--action">{lang(locale, 'Nouveau', 'جديد', 'New')}</span>
+      ) : null;
+    if (open.has(id))
+      return (
+        <span className="badge badge--wait">
+          {lang(locale, 'À répondre', 'في انتظار ردّك', 'To answer')}
+        </span>
+      );
+    return (
+      <span className="badge badge--good">
+        {answered
+          ? lang(locale, 'Répondu', 'تم الرد', 'Answered')
+          : lang(locale, 'Réglé', 'تم الحل', 'Settled')}
+      </span>
+    );
+  };
   return (
     <Shell locale={locale} currentPath="/messages" signedIn>
       <div className="page-heading">
         <div>
-          <h1>{lang(locale, 'Messages', 'الرسائل', 'Messages')}</h1>
+          <h1>
+            {lang(locale, 'Messages', 'الرسائل', 'Messages')}{' '}
+            {waiting && waiting.count > 0 && (
+              <span className="badge badge--wait">
+                {waiting.count} {lang(locale, 'à répondre', 'في انتظار ردّك', 'to answer')}
+              </span>
+            )}
+          </h1>
           <p>
             {lang(
               locale,
@@ -50,7 +81,10 @@ export default async function Messages({
           </h2>
           <ul className="thread-list">
             {clients.items.map((thread) => (
-              <li key={thread.id} className={thread.unread ? 'is-unread' : ''}>
+              <li
+                key={thread.id}
+                className={open.has(thread.id) || thread.unread ? 'is-unread' : ''}
+              >
                 <Link href={href(`/messages/clients/${thread.id}`, locale)}>
                   <span className="thread-list__head">
                     <strong>
@@ -71,11 +105,7 @@ export default async function Messages({
                       {thread.last.body}
                     </span>
                   )}
-                  {thread.unread && (
-                    <span className="badge badge--action">
-                      {lang(locale, 'Nouveau', 'جديد', 'New')}
-                    </span>
-                  )}
+                  {state(thread.id, thread.last?.author === 'SELLER', thread.unread)}
                 </Link>
               </li>
             ))}
@@ -93,10 +123,14 @@ export default async function Messages({
         <section className="panel">
           <ul className="thread-list">
             {result.data.items.map((thread) => (
-              <li key={thread.case.id} className={thread.unread ? 'is-unread' : ''}>
+              <li
+                key={thread.case.id}
+                className={open.has(thread.case.id) || thread.unread ? 'is-unread' : ''}
+              >
                 <Link href={href(`/messages/${thread.case.sellerOrderId}`, locale)}>
                   <span className="thread-list__head">
                     <strong>
+                      {names.get(thread.case.id) ? `${names.get(thread.case.id)} · ` : ''}
                       {lang(locale, 'Commande', 'طلب', 'Order')} #
                       {thread.case.sellerOrderId.slice(0, 8).toUpperCase()}
                     </strong>
@@ -112,11 +146,7 @@ export default async function Messages({
                         : ''}
                     {thread.last.body}
                   </span>
-                  {thread.unread && (
-                    <span className="badge badge--action">
-                      {lang(locale, 'Nouveau', 'جديد', 'New')}
-                    </span>
-                  )}
+                  {state(thread.case.id, thread.last.attribution !== 'CUSTOMER', thread.unread)}
                 </Link>
               </li>
             ))}

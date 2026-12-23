@@ -61,18 +61,13 @@ import { exitActAsAction } from '@/app/admin/act-as-actions';
 import { cookies } from 'next/headers';
 import { getInbox, getQueues } from '@/lib/admin';
 import { myPermissions } from '@/lib/roles';
-import {
-  getBillAlert,
-  getMessages,
-  listNotifications,
-  listSellerOrders,
-  listShopChats,
-  listTeamTickets,
-} from '@/lib/api';
+import { getBillAlert, listNotifications, listSellerOrders, listTeamTickets } from '@/lib/api';
 import { NotificationRefresh } from './notification-refresh';
 import { AccountMenu, LanguageLinks } from './account-menu';
 import { MarkAllRead, NotificationBell } from './notification-bell';
 import { NotificationRow } from './notification-row';
+import { messagesToAnswer } from '@/lib/messages-to-answer';
+import { WaitingMessageRow } from './waiting-message-row';
 import { StaffInboxRow } from './staff-inbox-row';
 import type { OrderNotification, StaffInboxItem } from '@atlas/contracts';
 
@@ -552,19 +547,16 @@ export async function Shell({
       ...staffGroups.filter((group) => group.items.length > 0),
     );
   }
-  // Unread customer messages on the shop menu (left out if they cannot be read).
+  // Customer messages to answer, on the shop menu and in the bell (left out if unreadable).
+  let messages: Awaited<ReturnType<typeof messagesToAnswer>> = null;
   if (signedIn && kind !== 'staff') {
     const token = await accessToken();
     // Order conversations and clients writing before an order (owner, 2026-12-18).
     // With the orders still to accept, prepare or ship, on Commandes (owner, 2026-12-20).
-    const [threads, chats, waiting, help] = token
+    // « À répondre » until answered or closed (owner, 2026-12-23); unread ones on an older API.
+    const [toAnswer, waiting, help] = token
       ? await Promise.all([
-          getMessages(token)
-            .then((inbox) => inbox.unread)
-            .catch(() => 0),
-          listShopChats(token)
-            .then((inbox) => inbox.unread)
-            .catch(() => 0),
+          messagesToAnswer(token).catch(() => null),
           listSellerOrders(token, {
             statuses: ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING'],
             limit: 500,
@@ -576,10 +568,10 @@ export async function Shell({
             .then((list) => list.unread)
             .catch(() => 0),
         ])
-      : [0, 0, 0, 0];
-    const unread = threads + chats;
+      : [null, 0, 0];
+    messages = toAnswer;
     const counts: Record<string, number> = {
-      '/messages': unread,
+      '/messages': toAnswer?.count ?? 0,
       '/orders': waiting,
       '/help': help,
     };
@@ -650,11 +642,12 @@ export async function Shell({
         return listNotifications(token)
           .then((page) => {
             latest = page.items.slice(0, 6);
-            return page.unreadCount;
+            return page.unreadCount + (messages?.count ?? 0);
           })
           .catch(() => undefined);
       })
     : undefined;
+  const waitingMessages = messages?.items.slice(0, 5) ?? [];
   // An unpaid bill stays in view on every page until it is paid (sellers only).
   const bill =
     signedIn && !isStaff
@@ -767,7 +760,10 @@ export async function Shell({
                   <strong>
                     {isStaff ? lang(locale, 'À traiter', 'للمعالجة', 'To handle') : g.notifications}
                   </strong>
-                  {!isStaff && (notificationCount ?? 0) > 0 && <MarkAllRead locale={locale} />}
+                  {/* Messages leave by answering or closing them, not by reading. */}
+                  {!isStaff && (notificationCount ?? 0) > (messages?.count ?? 0) && (
+                    <MarkAllRead locale={locale} />
+                  )}
                 </div>
                 {isStaff ? (
                   waiting.length === 0 ? (
@@ -785,12 +781,15 @@ export async function Shell({
                       ))}
                     </div>
                   )
-                ) : latest.length === 0 ? (
+                ) : latest.length + waitingMessages.length === 0 ? (
                   <p className="bell-panel__empty">
                     {lang(locale, 'Tout est à jour.', 'كل شيء محدَّث.', 'You are all caught up.')}
                   </p>
                 ) : (
                   <div className="bell-panel__list">
+                    {waitingMessages.map((item) => (
+                      <WaitingMessageRow key={item.threadId} item={item} locale={locale} />
+                    ))}
                     {latest.map((item) => (
                       <NotificationRow
                         key={`${item.sellerOrderId}:${item.version}`}

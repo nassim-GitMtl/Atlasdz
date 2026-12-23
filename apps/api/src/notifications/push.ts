@@ -232,7 +232,7 @@ const copy = {
 } as const;
 const asLocale = (value: string): Locale => (value === 'ar' || value === 'en' ? value : 'fr');
 /** « Nadia K. » from the delivery name (the shop already sees it on the order). */
-function shortName(name: string | null, locale: Locale): string {
+export function shortName(name: string | null, locale: Locale): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   const first = parts[0];
   if (!first) return locale === 'ar' ? 'الزبون' : locale === 'en' ? 'The client' : 'Le client';

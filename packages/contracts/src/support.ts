@@ -112,3 +112,27 @@ export type SupportCase = z.infer<typeof SupportCaseSchema>;
 export type SupportDetail = z.infer<typeof SupportDetailSchema>;
 export type CreateSupportCaseInput = z.infer<typeof CreateSupportCaseInputSchema>;
 export type SupportActionInput = z.infer<typeof SupportActionInputSchema>;
+
+/** « À répondre » (owner, 2026-12-23): customer conversations the shop neither answered nor closed. */
+export const SellerMessageKindSchema = z.enum(['ORDER', 'SHOP']);
+export const SellerWaitingMessageSchema = z.object({
+  kind: SellerMessageKindSchema,
+  threadId: UuidSchema,
+  sellerOrderId: UuidSchema.nullable(),
+  name: z.string().nullable(),
+  product: z.object({ fr: z.string(), ar: z.string() }).nullable(),
+  body: z.string(),
+  at: z.iso.datetime({ offset: true }),
+});
+export type SellerWaitingMessage = z.infer<typeof SellerWaitingMessageSchema>;
+export const SellerWaitingMessagesSchema = z.object({
+  count: z.number().int().nonnegative(),
+  items: z.array(SellerWaitingMessageSchema),
+});
+export type SellerWaitingMessages = z.infer<typeof SellerWaitingMessagesSchema>;
+export const CloseSellerMessageInputSchema = z.object({
+  kind: SellerMessageKindSchema,
+  threadId: UuidSchema,
+  /** Time of the last message the shop saw; a later one keeps the conversation open. */
+  at: z.iso.datetime({ offset: true }).optional(),
+});

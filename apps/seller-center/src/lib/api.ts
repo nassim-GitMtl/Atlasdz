@@ -39,6 +39,7 @@ import {
   type UpdateOfferInput,
   SupportDetailSchema,
   MessageInboxSchema,
+  SellerWaitingMessagesSchema,
   SupportListSchema,
   type SupportActionInput,
   type ProcessSellerOrderInput,
@@ -568,6 +569,13 @@ export const sendOrderMessage = (
     token,
     input,
   );
+/** « À répondre » (2026-12-23): conversations neither answered nor closed, newest first. */
+export const getWaitingMessages = (token: string) =>
+  request('/api/v1/seller/messages/waiting', SellerWaitingMessagesSchema, token);
+export const closeMessage = (
+  token: string,
+  input: { kind: 'ORDER' | 'SHOP'; threadId: string; at?: string },
+) => request('/api/v1/seller/messages/close', z.object({ closed: z.boolean() }), token, input);
 export const readThread = (token: string, caseId: string) =>
   request(`/api/v1/messages/${encodeURIComponent(caseId)}/read`, z.unknown(), token, {});
 export const getOrderSupport = (token: string, id: string) =>

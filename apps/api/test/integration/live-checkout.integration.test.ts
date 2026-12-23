@@ -2403,6 +2403,78 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         aboutChat('ExponentPushToken[buyer-phone-01]').map((p) => p.body),
         ['اضغط لقراءة الرد.'],
       );
+      // « À répondre » (owner, 2026-12-23): waiting until the shop answers or closes it.
+      const waiting = async () =>
+        (await http().get('/api/v1/seller/messages/waiting').set(bearer(seller)).expect(200))
+          .body as {
+          count: number;
+          items: {
+            kind: string;
+            threadId: string;
+            name: string | null;
+            body: string;
+            at: string;
+          }[];
+        };
+      const mine = async () =>
+        (await waiting()).items.find((i) => i.kind === 'SHOP' && i.threadId === chat.id);
+      assert.equal(await mine(), undefined);
+      const ask = (text: string) =>
+        http()
+          .post(`/api/v1/shop-chat/${chat.id}`)
+          .set(bearer(customer))
+          .send({ body: text })
+          .expect(200);
+      await ask('Et en bleu ?');
+      const asked = await mine();
+      assert.equal(asked?.body, 'Et en bleu ?');
+      // Reading is not answering: it still waits.
+      await http().get(`/api/v1/shop-chat/${chat.id}`).set(bearer(seller)).expect(200);
+      assert.ok(await mine());
+      const close = (at: string | undefined) =>
+        http()
+          .post('/api/v1/seller/messages/close')
+          .set(bearer(seller))
+          .send({ kind: 'SHOP', threadId: chat.id, at });
+      // A message that arrived while the shop was closing an older one is not hidden.
+      await ask('Vous êtes là ?');
+      await close(asked?.at).expect(200);
+      assert.equal((await mine())?.body, 'Vous êtes là ?');
+      // The time as the pages show it (milliseconds) closes it too.
+      await close(new Date((await mine())?.at ?? '').toISOString()).expect(200);
+      assert.equal(await mine(), undefined);
+      // The customer writes again: it opens again by itself.
+      await ask('Merci !');
+      assert.equal((await mine())?.body, 'Merci !');
+      const before = (await waiting()).count;
+      await close((await mine())?.at).expect(200);
+      assert.equal((await waiting()).count, before - 1);
+      // Only the shop's own conversations; never a customer.
+      await http()
+        .post('/api/v1/seller/messages/close')
+        .set(bearer(seller))
+        .send({ kind: 'ORDER', threadId: chat.id })
+        .expect(404);
+      await http().get('/api/v1/seller/messages/waiting').set(bearer(customer)).expect(403);
+      // An order's conversation follows the same rule, with the customer's short name.
+      const orderChat = `/api/v1/messages/orders/${sellerOrder.id}`;
+      await http()
+        .post(orderChat)
+        .set(bearer(customer))
+        .send({ requestId: randomUUID(), body: 'Livré quand ?' })
+        .expect(200);
+      const order = (await waiting()).items.find((i) => i.kind === 'ORDER');
+      assert.equal(order?.body, 'Livré quand ?');
+      assert.match(order?.name ?? '', /\S/);
+      await http()
+        .post(orderChat)
+        .set(bearer(seller))
+        .send({ requestId: randomUUID(), body: 'Demain.' })
+        .expect(200);
+      assert.equal(
+        (await waiting()).items.some((i) => i.kind === 'ORDER' && i.threadId === order?.threadId),
+        false,
+      );
     }
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;

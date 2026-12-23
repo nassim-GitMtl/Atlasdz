@@ -1,8 +1,8 @@
 'use server';
-import { SupportBodySchema, UuidSchema } from '@atlas/contracts';
+import { CloseSellerMessageInputSchema, SupportBodySchema, UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { answerShopChat, sendOrderMessage } from '@/lib/api';
+import { answerShopChat, closeMessage, sendOrderMessage } from '@/lib/api';
 import { trustedMutationOrigin } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -51,5 +51,25 @@ export async function answerShopChatAction(
   }
   revalidatePath(`/messages/clients/${thread.data}`);
   revalidatePath('/messages');
+  return { sent: Date.now() };
+}
+
+/** « Fermer — c'est réglé » (owner, 2026-12-23). */
+export async function closeMessageAction(
+  _state: MessageState,
+  form: FormData,
+): Promise<MessageState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: true };
+  const token = await accessToken();
+  const input = CloseSellerMessageInputSchema.required().safeParse(Object.fromEntries(form));
+  if (!token || !input.success) return { error: true };
+  try {
+    await closeMessage(token, input.data);
+  } catch {
+    return { error: true };
+  }
+  // The counters of the menu and the bell are on every page.
+  revalidatePath('/', 'layout');
   return { sent: Date.now() };
 }

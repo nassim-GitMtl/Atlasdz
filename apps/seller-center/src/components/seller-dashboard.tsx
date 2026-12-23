@@ -1,3 +1,4 @@
+import { messagesToAnswer } from '@/lib/messages-to-answer';
 import { Plus, Warning } from '@phosphor-icons/react/dist/ssr';
 import { orderTone, todoHref, todoTiles } from '@/lib/dashboard-todo';
 import { orderCopy } from '@/lib/orders-copy';
@@ -7,10 +8,8 @@ import { OnboardingCard } from '@/components/onboarding';
 import { sellerAccount } from '@/lib/auth';
 import { shopPage } from '@/lib/shop-links';
 import {
-  getMessages,
   getOnboarding,
   listOfferProducts,
-  listShopChats,
   listOffers,
   listSellerOrders,
   listSellerQuestions,
@@ -68,7 +67,7 @@ export async function SellerDashboard({
 }) {
   const t = dashboardCopy[locale];
   // Each block degrades on its own: one failing call never hides the others.
-  const [orders, offers, products, support, questions, onboarding, account, threads, chats] =
+  const [orders, offers, products, support, questions, onboarding, account, messages] =
     await Promise.all([
       listSellerOrders(token)
         .then((r) => r.items)
@@ -86,13 +85,8 @@ export async function SellerDashboard({
       getOnboarding(token).catch(() => null),
       // « Voir ma boutique »: the shop's public page once approved.
       sellerAccount(token).catch(() => null),
-      // Unread customer messages (order conversations and chats before an order), as on the menu.
-      getMessages(token)
-        .then((inbox) => inbox.unread)
-        .catch(() => null),
-      listShopChats(token)
-        .then((inbox) => inbox.unread)
-        .catch(() => null),
+      // Customer messages to answer, before an order or about one, as on the menu.
+      messagesToAnswer(token).catch(() => null),
     ]);
   const all = orders ?? [];
   const count = (...statuses: SellerOrder['status'][]) =>
@@ -112,11 +106,10 @@ export async function SellerDashboard({
   const sales = deliveredSince(all);
   const storeName = all[0]?.snapshot.sellerName;
 
-  const unread = threads === null || chats === null ? null : threads + chats;
   const tiles = todoTiles({
     toAccept: waiting.length,
     toShip: count('ACCEPTED', 'PREPARING'),
-    unread,
+    unread: messages?.count ?? null,
     lowStock: low.map((offer) => ({
       title: withVariant(titleOf(offer.productId), offer.variantLabel),
       left: offer.availableQuantity,

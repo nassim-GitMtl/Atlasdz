@@ -1,10 +1,11 @@
 import { UuidSchema } from '@atlas/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { CloseMessage } from '@/components/close-message';
 import { Shell } from '@/components/shell';
 import { ShopChat } from '@/components/shop-chat';
 import { ServiceState } from '@/components/states';
-import { getShopChat } from '@/lib/api';
+import { getShopChat, getWaitingMessages } from '@/lib/api';
 import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
 
@@ -25,6 +26,13 @@ export default async function ClientThread({
     .then((thread) => ({ thread, error: undefined }))
     .catch((error: unknown) => ({ thread: undefined, error }));
   const product = result.thread?.product;
+  const last = result.thread?.messages.at(-1);
+  const waits =
+    last &&
+    !last.mine &&
+    (await getWaitingMessages(token)
+      .then((list) => list.items.some((item) => item.threadId === threadId))
+      .catch(() => false));
   return (
     <Shell locale={locale} currentPath="/messages" signedIn>
       <Link className="back-link" href={href('/messages', locale)}>
@@ -41,7 +49,12 @@ export default async function ClientThread({
         </div>
       </div>
       {result.thread ? (
-        <ShopChat thread={result.thread} locale={locale} />
+        <>
+          <ShopChat thread={result.thread} locale={locale} />
+          {waits && (
+            <CloseMessage kind="SHOP" threadId={threadId} at={last.createdAt} locale={locale} />
+          )}
+        </>
       ) : (
         <ServiceState
           error={result.error}

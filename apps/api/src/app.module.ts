@@ -11,6 +11,7 @@ import {
   ShippingOfficesController,
 } from './commerce/shipping-offices.js';
 import { SharedWishlistController, WishlistsController } from './commerce/wishlists.js';
+import { SellerMessagesController } from './commerce/seller-messages.js';
 import { ShopChatController } from './commerce/shop-chat.js';
 import {
   AdminTeamTicketsController,
@@ -439,6 +440,7 @@ export class AppModule {
         ShopRatingController,
         PublicShopRatingController,
         ShopChatController,
+        SellerMessagesController,
         SellerTeamTicketsController,
         AdminTeamTicketsController,
         CustomerContactController,

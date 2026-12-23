@@ -1,10 +1,11 @@
 import { UuidSchema } from '@atlas/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { CloseMessage } from '@/components/close-message';
 import { OrderChat } from '@/components/order-chat';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { getOrderSupport, getSellerOrder, readThread } from '@/lib/api';
+import { getOrderSupport, getSellerOrder, getWaitingMessages, readThread } from '@/lib/api';
 import { href, lang, localeFrom, type SearchParams } from '@/lib/i18n';
 import { accessToken } from '@/lib/session';
 
@@ -28,6 +29,13 @@ export default async function Thread({
     .then(([order, detail]) => ({ order, detail, error: undefined }))
     .catch((error: unknown) => ({ order: undefined, detail: undefined, error }));
   if (result.detail) await readThread(token, result.detail.case.id).catch(() => null);
+  const caseId = result.detail?.case.id;
+  const last = result.detail?.messages.at(-1);
+  const waits =
+    last?.attribution === 'CUSTOMER' &&
+    (await getWaitingMessages(token)
+      .then((list) => list.items.some((item) => item.threadId === caseId))
+      .catch(() => false));
   const customer =
     result.order?.deliveryContact?.recipientName ??
     lang(locale, 'le client', 'الزبون', 'the customer');
@@ -54,12 +62,17 @@ export default async function Thread({
           retryPath={`/messages/${sellerOrderId}`}
         />
       ) : (
-        <OrderChat
-          detail={result.detail ?? null}
-          sellerOrderId={sellerOrderId}
-          shopName={customer}
-          locale={locale}
-        />
+        <>
+          <OrderChat
+            detail={result.detail ?? null}
+            sellerOrderId={sellerOrderId}
+            shopName={customer}
+            locale={locale}
+          />
+          {waits && caseId && (
+            <CloseMessage kind="ORDER" threadId={caseId} at={last.createdAt} locale={locale} />
+          )}
+        </>
       )}
     </Shell>
   );
