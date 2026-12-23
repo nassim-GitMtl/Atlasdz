@@ -5113,3 +5113,213 @@ label:has(> .label-hint) {
   background: #d0103a;
   border-color: #d0103a;
 }
+
+/* Offer page: « Prix et stock » and « Promotion » cards (owner-approved canvas HRvYYzU9CywwtLmrhpSwxh). */
+.offer-cards {
+  display: grid;
+  grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid #e3e6ee;
+  border-radius: 12px;
+  background: #fff;
+}
+.offer-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.offer-card__head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.offer-card .field {
+  margin: 0;
+}
+.offer-card__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a5270;
+}
+.promo-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: #4a5270;
+  font-size: 13px;
+  font-weight: 600;
+}
+.promo-status--live {
+  background: #fff1f4;
+  color: #b00d33;
+}
+.promo-card__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+}
+/* Side by side when the card is wide enough, the preview under the choices otherwise. */
+.promo-card__choices,
+.promo-card__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.promo-card__choices {
+  flex: 1 1 300px;
+}
+.promo-card__side {
+  flex: 0 1 220px;
+}
+.promo-card__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.promote__chip--other {
+  border-style: dashed;
+  font-weight: 600;
+}
+.promote__chip--other.is-on {
+  border-style: solid;
+}
+.promo-card__custom {
+  max-width: 220px;
+  margin-top: 10px;
+}
+.promo-card__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.promo-card__dates .field {
+  flex: 1 1 160px;
+}
+.promo-card__when {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #4a5270;
+}
+.promo-card__refusal {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b00d33;
+}
+.promo-box {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #e3e6ee;
+  border-radius: 10px;
+}
+.promo-box > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.promo-box > div + div {
+  border-top: 1px solid #eef0f5;
+}
+.promo-box dt {
+  color: #4a5270;
+}
+.promo-box dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+.promo-box .promo-box__deal {
+  background: #eef3ff;
+}
+.promo-box .promo-box__deal dd {
+  color: #b00d33;
+}
+.promo-preview .promote__card {
+  max-width: 240px;
+}
+.promo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* The form panel gives submit buttons a top margin; in a row of actions they line up. */
+.promo-actions {
+  align-items: center;
+}
+.workspace .form-panel .promo-actions .button,
+.workspace .form-panel .promo-card__side .button,
+.workspace .form-panel .offer-card .button[type='submit'] {
+  margin-top: 0;
+}
+.promo-run {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.promo-run__cut {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: #d0103a;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+}
+.promo-run__prices {
+  margin: 0;
+}
+.promo-run__prices strong {
+  color: #b00d33;
+  font-size: 24px;
+}
+.promo-run__prices s,
+.promo-run__until {
+  color: #4a5270;
+}
+.promo-run__until {
+  margin: 0;
+  font-size: 14px;
+}
+.promo-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.promo-stats > div {
+  flex: 1 1 140px;
+  padding: 10px 12px;
+  border: 1px solid #e3e6ee;
+  border-radius: 10px;
+}
+.promo-stats dt {
+  font-size: 12px;
+  color: #4a5270;
+}
+.promo-stats dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+@media (max-width: 900px) {
+  .offer-cards {
+    grid-template-columns: 1fr;
+  }
+}

@@ -11,34 +11,9 @@ import {
   loginAction,
 } from '@/app/actions';
 import { copy, type Locale, localized } from '@/lib/i18n';
-import { emptyOfferValues } from '@/lib/offer-input';
+import { emptyOfferValues, moneyToMinor } from '@/lib/offer-input';
+import { PromoCard, type PromoProduct } from '@/components/promo-card';
 
-const promoCopy = {
-  fr: {
-    title: 'Promotion',
-    label: 'Prix promotionnel sur une période',
-    help: 'Plus bas que votre prix habituel, 90 jours au plus. Les clients voient les deux prix et la date de fin.',
-    price: 'Prix promotionnel (DZD)',
-    start: 'Premier jour',
-    end: 'Dernier jour',
-  },
-  en: {
-    title: 'Promotion',
-    label: 'Promotional price for a period',
-    help: 'Lower than your usual price, 90 days at most. Customers see both prices and the end date.',
-    price: 'Promotional price (DZD)',
-    start: 'First day',
-    end: 'Last day',
-  },
-  ar: {
-    title: 'تخفيض',
-    label: 'سعر مخفض لفترة محددة',
-    help: 'أقل من سعرك المعتاد، 90 يومًا كحد أقصى. يرى الزبائن السعرين وتاريخ الانتهاء.',
-    price: 'السعر المخفض (دج)',
-    start: 'اليوم الأول',
-    end: 'اليوم الأخير',
-  },
-} as const;
 const packCopy = {
   fr: {
     title: 'Packs',
@@ -78,10 +53,13 @@ export function OfferForm({
   offer,
   preselectedProductId = '',
   fromCatalog = false,
+  product,
 }: {
   readonly products: readonly CatalogEntry[];
   readonly locale: Locale;
   readonly offer?: SellerOffer;
+  /** Photo and title for the promotion card's « Ce que voient les clients ». */
+  readonly product?: PromoProduct | undefined;
   readonly preselectedProductId?: string;
   /** The product was chosen in « Vous vendez déjà ce produit ? » (another shop's). */
   readonly fromCatalog?: boolean;
@@ -125,7 +103,8 @@ export function OfferForm({
   // The option list follows the chosen product (sizes, colours, styles).
   const [productId, setProductId] = useState(values.productId);
   const chosen = products.find((product) => product.id === productId);
-  const [promo, setPromo] = useState(values.promo === 'yes');
+  // The promotion card measures its cut from the price being typed.
+  const [priceText, setPriceText] = useState(values.price);
   const [packs, setPacks] = useState(values.packs === 'yes');
   const [packRows, setPackRows] = useState(
     Math.max(
@@ -135,7 +114,6 @@ export function OfferForm({
     ),
   );
   const k = packCopy[locale];
-  const p = promoCopy[locale];
   const preorderMin = values.preorderMin ?? '';
   const preorderMax = values.preorderMax ?? '';
   const preorderOrigin = values.preorderOrigin ?? '';
@@ -212,54 +190,87 @@ export function OfferForm({
           {t.variantSold} <strong>{offer.variantLabel}</strong>
         </p>
       ) : null}
+      <div className="offer-cards">
+        <section className="offer-card" aria-labelledby="price-card-title">
+          <header className="offer-card__head">
+            <h2 id="price-card-title">
+              {locale === 'fr'
+                ? 'Prix et stock'
+                : locale === 'ar'
+                  ? 'السعر والمخزون'
+                  : 'Price and stock'}
+            </h2>
+          </header>
+          <div className="field">
+            <label htmlFor="price">{t.price}</label>
+            <input
+              id="price"
+              name="price"
+              type="text"
+              inputMode="decimal"
+              required
+              maxLength={11}
+              value={priceText}
+              onChange={(event) => setPriceText(event.target.value)}
+              placeholder="12500"
+              aria-describedby="price-help"
+            />
+            <small id="price-help">
+              {t.priceHelp}
+              {offer &&
+                (locale === 'fr'
+                  ? ' Si vous montez ce prix, le prix barré des promos des 30 prochains jours reste l’ancien prix.'
+                  : locale === 'ar'
+                    ? ' إذا رفعت هذا السعر، يبقى السعر المشطوب في التخفيضات خلال الثلاثين يوماً القادمة هو السعر القديم.'
+                    : ' If you raise this price, the struck price of sales in the next 30 days stays the old price.')}
+            </small>
+          </div>
+          <div className="field">
+            <label htmlFor="quantity">{t.quantity}</label>
+            <input
+              id="quantity"
+              name="quantity"
+              type="number"
+              min="0"
+              max="1000000"
+              step="1"
+              required
+              defaultValue={values.quantity || '0'}
+              placeholder="25"
+              aria-describedby="quantity-help"
+            />
+            <small id="quantity-help">{t.quantityHelp}</small>
+          </div>
+          <div className="field">
+            <label htmlFor="handlingDays">{t.handling}</label>
+            <input
+              id="handlingDays"
+              name="handlingDays"
+              type="number"
+              min="0"
+              max="30"
+              step="1"
+              required
+              defaultValue={values.handlingDays || '2'}
+              placeholder="2"
+              aria-describedby="handling-help"
+            />
+            <small id="handling-help">{t.handlingHelp}</small>
+          </div>
+          {offer && (
+            <button className="button" type="submit" disabled={pending}>
+              {locale === 'fr' ? 'Enregistrer' : locale === 'ar' ? 'حفظ' : 'Save'}
+            </button>
+          )}
+        </section>
+        <PromoCard
+          locale={locale}
+          offer={offer}
+          typedPriceMinor={moneyToMinor(priceText)}
+          product={product}
+        />
+      </div>
       <div className="form-grid">
-        <div className="field">
-          <label htmlFor="price">{t.price}</label>
-          <input
-            id="price"
-            name="price"
-            type="text"
-            inputMode="decimal"
-            required
-            maxLength={11}
-            defaultValue={values.price}
-            placeholder="12500"
-            aria-describedby="price-help"
-          />
-          <small id="price-help">{t.priceHelp}</small>
-        </div>
-        <div className="field">
-          <label htmlFor="quantity">{t.quantity}</label>
-          <input
-            id="quantity"
-            name="quantity"
-            type="number"
-            min="0"
-            max="1000000"
-            step="1"
-            required
-            defaultValue={values.quantity || '0'}
-            placeholder="25"
-            aria-describedby="quantity-help"
-          />
-          <small id="quantity-help">{t.quantityHelp}</small>
-        </div>
-        <div className="field">
-          <label htmlFor="handlingDays">{t.handling}</label>
-          <input
-            id="handlingDays"
-            name="handlingDays"
-            type="number"
-            min="0"
-            max="30"
-            step="1"
-            required
-            defaultValue={values.handlingDays || '2'}
-            placeholder="2"
-            aria-describedby="handling-help"
-          />
-          <small id="handling-help">{t.handlingHelp}</small>
-        </div>
         <fieldset className="field preorder-fields" data-enabled={preorder}>
           <legend>{t.preorder}</legend>
           <label className="option-toggle" htmlFor="preorder">
@@ -322,50 +333,6 @@ export function OfferForm({
                 placeholder="30"
               />
               <small>{t.preorderDepositHelp}</small>
-            </>
-          )}
-        </fieldset>
-        <fieldset className="field preorder-fields" data-enabled={promo}>
-          <legend>{p.title}</legend>
-          <label className="option-toggle" htmlFor="promo">
-            <input
-              id="promo"
-              name="promo"
-              type="checkbox"
-              value="yes"
-              checked={promo}
-              onChange={(event) => setPromo(event.target.checked)}
-            />{' '}
-            {p.label}
-          </label>
-          <small>{p.help}</small>
-          {promo && (
-            <>
-              <label htmlFor="promoPrice">{p.price}</label>
-              <input
-                id="promoPrice"
-                name="promoPrice"
-                type="text"
-                inputMode="decimal"
-                required
-                defaultValue={values.promoPrice ?? ''}
-              />
-              <label htmlFor="promoStart">{p.start}</label>
-              <input
-                id="promoStart"
-                name="promoStart"
-                type="date"
-                required
-                defaultValue={values.promoStart ?? ''}
-              />
-              <label htmlFor="promoEnd">{p.end}</label>
-              <input
-                id="promoEnd"
-                name="promoEnd"
-                type="date"
-                required
-                defaultValue={values.promoEnd ?? ''}
-              />
             </>
           )}
         </fieldset>

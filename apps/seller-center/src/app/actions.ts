@@ -34,6 +34,7 @@ import { href, localeFrom } from '@/lib/i18n';
 import {
   parseOfferValues,
   parseOfferUpdate,
+  applyPromoAction,
   emptyOfferValues,
   type OfferValues,
 } from '@/lib/offer-input';
@@ -58,6 +59,7 @@ export interface ActionState {
     | 'conflict'
     | 'unavailable'
     | 'csrf'
+    | 'promoTooSmall'
     | 'logoutFailure'
     | 'localDisabled'
     /** A product with options: the offer must say which option it sells. */
@@ -165,6 +167,8 @@ export async function createOfferAction(_state: ActionState, form: FormData): Pr
       return { error: 'variantRequired', values };
     if (error instanceof SellerApiError && error.reason === 'PLAN_LIMIT')
       return { error: 'planLimit', values };
+    if (error instanceof SellerApiError && error.reason === 'PROMOTION_CUT_TOO_SMALL')
+      return { error: 'promoTooSmall', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
   revalidatePath('/offers');
@@ -211,9 +215,13 @@ export async function rejectOfferAction(_state: ActionState, form: FormData): Pr
 }
 
 export async function updateOfferAction(_state: ActionState, form: FormData): Promise<ActionState> {
-  const values = Object.fromEntries(
-    Object.keys(emptyOfferValues).map((key) => [key, String(form.get(key) ?? '')]),
-  ) as OfferValues;
+  // « Arrêter maintenant » / « Prolonger d'une semaine » on the promotion card.
+  const values = applyPromoAction(
+    Object.fromEntries(
+      Object.keys(emptyOfferValues).map((key) => [key, String(form.get(key) ?? '')]),
+    ) as OfferValues,
+    form.get('promoAction'),
+  );
   if (!(await validOrigin())) return { error: 'csrf', values };
   const token = await accessToken();
   if (!token) return { error: 'unauthorized', values };
@@ -223,6 +231,8 @@ export async function updateOfferAction(_state: ActionState, form: FormData): Pr
   try {
     await updateOffer(token, id.data, input.data);
   } catch (error) {
+    if (error instanceof SellerApiError && error.reason === 'PROMOTION_CUT_TOO_SMALL')
+      return { error: 'promoTooSmall', values };
     return { error: error instanceof SellerApiError ? error.code : 'unavailable', values };
   }
   revalidatePath('/offers');

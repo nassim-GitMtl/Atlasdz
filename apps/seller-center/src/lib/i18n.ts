@@ -131,6 +131,8 @@ export const copy = {
       'Vérifiez le produit, le prix, le stock et les conditions. Utilisez des montants positifs et au maximum deux décimales.',
     forbidden: 'Ce compte n’a pas l’autorisation nécessaire.',
     variantRequired: 'Choisissez l’option (taille, couleur, modèle) que cette offre vend.',
+    promoTooSmall:
+      'Promotion refusée : le prix promo doit être au moins 5 % sous le prix de référence (votre prix, ou le prix d’avant une hausse des 30 derniers jours).',
     planLimit:
       'Formule Gratuite : limite d’offres atteinte. Passez à Pro (Abonnement et factures) pour en ajouter.',
     selectVariant: 'Choisir l’option',
@@ -244,6 +246,8 @@ export const copy = {
       'Check the product, price, stock and terms. Use positive amounts with at most two decimals.',
     forbidden: 'This account does not have the required permission.',
     variantRequired: 'Choose the option (size, colour, style) this offer sells.',
+    promoTooSmall:
+      'Sale refused: the sale price must be at least 5 % below the reference price (your price, or the price before a raise in the last 30 days).',
     planLimit: 'Free plan: offer limit reached. Switch to Pro (Plan and bills) to add more.',
     selectVariant: 'Choose the option',
     variantHelp: 'One offer per option: create another for each size or colour you sell.',
@@ -352,6 +356,8 @@ export const copy = {
       'تحقق من المنتج والسعر والمخزون والشروط. استخدم مبالغ موجبة بمنزلتين عشريتين كحد أقصى.',
     forbidden: 'هذا الحساب لا يملك الصلاحية المطلوبة.',
     variantRequired: 'اختر الخيار (المقاس، اللون، الطراز) الذي يبيعه هذا العرض.',
+    promoTooSmall:
+      'تخفيض مرفوض: يجب أن يكون السعر المخفض أقل بـ 5٪ على الأقل من السعر المرجعي (سعرك، أو السعر قبل رفعه خلال آخر 30 يوماً).',
     planLimit:
       'الباقة المجانية: بلغت الحد الأقصى للعروض. انتقل إلى Pro (الاشتراك والفواتير) لإضافة المزيد.',
     selectVariant: 'اختر الخيار',

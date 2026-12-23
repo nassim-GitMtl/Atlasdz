@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { moneyToMinor, parseOfferValues, parseOfferUpdate } from './offer-input.ts';
+import {
+  applyPromoAction,
+  moneyToMinor,
+  parseOfferValues,
+  parseOfferUpdate,
+} from './offer-input.ts';
 
 const values = {
   productId: '018f0c12-8c71-7a4b-9f2a-7f56a3e74519',
@@ -157,4 +162,23 @@ test('reads up to 3 packs and the single-piece choice (owner, 2026-12-21)', () =
     }).success,
     false,
   );
+});
+
+test('applyPromoAction stops or extends a running promotion from the button pressed', () => {
+  const running = {
+    ...values,
+    promo: 'yes',
+    promoPrice: '1920',
+    promoStart: '2026-12-23',
+    promoEnd: '2026-12-30',
+  };
+  // « Arrêter maintenant »: the offer is saved without a promotion.
+  assert.equal(applyPromoAction(running, 'stop').promo, '');
+  // « Prolonger d’une semaine »: only the last day changes.
+  const longer = applyPromoAction(running, 'extend:2027-01-06');
+  assert.equal(longer.promoEnd, '2027-01-06');
+  assert.equal(longer.promoPrice, '1920');
+  // Any other value (none, or forged) changes nothing.
+  assert.equal(applyPromoAction(running, null), running);
+  assert.equal(applyPromoAction(running, 'extend:soon'), running);
 });

@@ -99,6 +99,18 @@ function promotionOf(values: OfferValues) {
   };
 }
 
+/**
+ * The promotion card's own buttons (owner-approved canvas HRvYYzU9CywwtLmrhpSwxh):
+ * « Arrêter maintenant » saves the offer without its promotion, « Prolonger d'une semaine »
+ * moves only its last day. Anything else leaves the values as typed.
+ */
+export function applyPromoAction(values: OfferValues, action: unknown): OfferValues {
+  if (action === 'stop') return { ...values, promo: '' };
+  const day =
+    typeof action === 'string' ? /^extend:(\d{4}-\d{2}-\d{2})$/.exec(action)?.[1] : undefined;
+  return day ? { ...values, promoEnd: day } : values;
+}
+
 const PACK_ROWS = [
   ['pack1Size', 'pack1Price'],
   ['pack2Size', 'pack2Price'],

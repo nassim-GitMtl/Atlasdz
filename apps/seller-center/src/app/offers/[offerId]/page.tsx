@@ -6,8 +6,16 @@ import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
 import { OfferForm } from '@/components/forms';
 import { StatusBadge } from '@/components/status-badge';
-import { getOffer } from '@/lib/api';
-import { copy, href, localeFrom, type SearchParams, lang } from '@/lib/i18n';
+import { getOffer, listOfferProducts } from '@/lib/api';
+import {
+  copy,
+  href,
+  localeFrom,
+  localized,
+  type SearchParams,
+  lang,
+  withVariant,
+} from '@/lib/i18n';
 import { localAccountsEnabled } from '@/lib/security';
 import { accessToken } from '@/lib/session';
 
@@ -25,9 +33,25 @@ export default async function EditOffer({
   const token = await accessToken();
   if (!token) redirect(href('/', locale));
   const local = localAccountsEnabled(process.env, (await headers()).get('host'));
-  const result = await getOffer(token, offerId)
-    .then((offer) => ({ offer, error: undefined }))
-    .catch((error: unknown) => ({ offer: undefined, error }));
+  // The product's photo and title only feed the promotion preview: the page works without them.
+  const [result, products] = await Promise.all([
+    getOffer(token, offerId)
+      .then((offer) => ({ offer, error: undefined }))
+      .catch((error: unknown) => ({ offer: undefined, error })),
+    listOfferProducts(token)
+      .then((list) => list.items)
+      .catch(() => []),
+  ]);
+  const listed = products.find((item) => item.id === result.offer?.productId);
+  const product = listed
+    ? {
+        title: withVariant(
+          localized(listed.title, locale) ?? '',
+          result.offer?.variantLabel ?? null,
+        ),
+        imageUrl: listed.imageUrl ?? null,
+      }
+    : undefined;
   return (
     <Shell locale={locale} currentPath={`/offers/${offerId}`} signedIn local={local}>
       <Link className="back-link" href={href('/offers', locale)}>
@@ -74,6 +98,7 @@ export default async function EditOffer({
               offer={result.offer}
               locale={locale}
               products={[]}
+              product={product}
             />
           ) : (
             <p role="status">{t.offerLocked}</p>
