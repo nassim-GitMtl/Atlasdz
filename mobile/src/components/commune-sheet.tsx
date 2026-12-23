@@ -14,6 +14,7 @@ import { readJson, writeJson } from '@/lib/local-store';
 import { say } from '@/lib/notification-copy';
 import { useOpeningOver } from '@/lib/opening';
 import { colors } from '@/lib/theme';
+import { claimPopup } from '@/lib/visit-popup';
 import type { DeliveryDestination } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 
@@ -116,7 +117,7 @@ export function CommuneSheet({
     if (!needed || !opened || shownThisLaunch) return;
     shownThisLaunch = true;
     void readJson<number>(ASKED, 0).then((asked) => {
-      if (asked >= 2) return;
+      if (asked >= 2 || !claimPopup()) return;
       void writeJson(ASKED, asked + 1);
       setAuto(true);
     });

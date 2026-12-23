@@ -2,9 +2,10 @@ import { FennouRefreshing, FennouSeason, HIDDEN_SPINNER } from '@/components/fen
 import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  type FlatList,
   Image,
   Pressable,
   RefreshControl,
@@ -16,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/components/text';
 
 import { Photo } from '@/components/photo';
-import { ProductCard, SummaryCard } from '@/components/product-card';
+import { ProductCard } from '@/components/product-card';
 import { Button, Checkbox, Empty, Field, LoadState, Segmented, text } from '@/components/ui';
 import {
   FAST_HANDLING_DAYS,
@@ -27,7 +28,8 @@ import {
 } from '@/lib/price-filter';
 import { CommuneFilter } from '@/components/commune-filter';
 import { CommuneSheet, useHomeCommune } from '@/components/commune-sheet';
-import { DealHero } from '@/components/deal-hero';
+import { CartReminderPopup } from '@/components/cart-reminder-popup';
+import { HomeBanners } from '@/components/home-banners';
 import { SponsoredRow } from '@/components/sponsored-row';
 import { useSponsored } from '@/lib/sponsored';
 import { HeaderActions } from '@/components/space-pill';
@@ -35,9 +37,10 @@ import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
 import { api } from '@/lib/api';
 import { byEndingSoon } from '@/lib/promotion';
-import type { SortMode } from '@/lib/collections';
+import { summarize, type SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
-import { localized } from '@/lib/format';
+import { formatMoney, localized } from '@/lib/format';
+import { favouriteCategory, homeSlides, SMALL_PRICE_MINOR } from '@/lib/home-feed';
 import { useI18n } from '@/lib/i18n';
 import { onListScroll } from '@/lib/tab-bar-scroll';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
@@ -94,8 +97,9 @@ export default function HomeScreen() {
     brands: [],
     toggles: [],
   });
-  // Visible kind filter (owner, 2026-12-21): all, in stock only, or imports only.
-  const [kind, setKind] = useState<'all' | 'ready' | 'import'>('all');
+  // Visible kind filter (owner, 2026-12-21): all, in stock only, or imports only; and small
+  // prices (owner, 2026-12-23).
+  const [kind, setKind] = useState<'all' | 'ready' | 'import' | 'small'>('all');
   const browsing = !query && !category && kind === 'all';
   const importShop = useRequest(kind === 'import' ? 'import-shop' : null, () =>
     api<{ shop: { slug: string; name: string } | null }>('/api/v1/catalog/import-shop'),
@@ -125,6 +129,10 @@ export default function HomeScreen() {
   for (const [key, value] of Object.entries(filterParams(filters))) params.set(key, value);
   if (kind === 'ready') params.set('readyOnly', 'true');
   if (kind === 'import') params.set('importOnly', 'true');
+  if (kind === 'small') {
+    params.set('available', 'true');
+    if (filters.max === undefined) params.set('maxPrice', String(SMALL_PRICE_MINOR));
+  }
   const shown = usePaged<CatalogProduct, ProductPage>(params.toString(), async (cursor) => {
     const page = Number(cursor ?? '1');
     const list = await api<CatalogProductList>(
@@ -166,7 +174,28 @@ export default function HomeScreen() {
   );
   const deals = byEndingSoon(flash.data?.items ?? []);
   const sponsored = useSponsored('HOME');
-  const discover = locale === 'ar' ? 'اكتشف' : locale === 'en' ? 'Discover' : 'Découvrir';
+  // « Petits prix » (owner, 2026-12-23): the cheapest products in stock, a fixed grid.
+  const small = useRequest('small-prices', () =>
+    api<CatalogProductList>(
+      `/api/v1/catalog/products?available=true&sort=price-asc&maxPrice=${SMALL_PRICE_MINOR}&limit=6`,
+    ),
+  );
+  const smallItems = small.data?.items ?? [];
+  const slides = homeSlides(deals, smallItems, tiles.data ?? []);
+  // « Pour vous » (owner, 2026-12-23): from the category this phone looks at most. Nothing is
+  // sent about it, and nothing shows before the first products are seen.
+  const liked = favouriteCategory(recent.products);
+  const forYou = useRequest(liked ? `for-you-${liked.slug}` : null, () =>
+    api<CatalogProductList>(
+      `/api/v1/catalog/products?category=${liked?.slug ?? ''}&available=true&limit=10`,
+    ),
+  );
+  const list = useRef<FlatList<CatalogProduct>>(null);
+  /** From a section of the home to its products, at the top of the page. */
+  const browse = (open: () => void) => {
+    open();
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  };
   // « Près de chez vous » (owner, 2026-12-19): from the commune kept on the phone or account.
   const [picking, setPicking] = useState(false);
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -231,8 +260,27 @@ export default function HomeScreen() {
             <Image source={require('../../../assets/mark.png')} style={styles.mark} />
             <Text style={styles.wordmark}>atlas dz</Text>
           </View>
-          {/* The bell replaces the language switch, now in Account (owner, 2026-12-18). */}
-          <HeaderActions bell={<NotificationBell />} />
+          <View style={styles.topActions}>
+            {/* « Livrer à » beside the logo (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY). */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                commune.full
+                  ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${commune.full}`
+                  : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])
+              }
+              onPress={() => setPicking(true)}
+              style={styles.place}
+            >
+              <Ionicons name="location" size={16} color={colors.amber} />
+              <Text style={styles.placeText} numberOfLines={1}>
+                {commune.short ?? say(locale, ['Ma commune', 'بلديتي', 'My commune'])}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color="#c7d0e6" />
+            </Pressable>
+            {/* The bell replaces the language switch, now in Account (owner, 2026-12-18). */}
+            <HeaderActions compact bell={<NotificationBell />} />
+          </View>
         </View>
         <View
           style={styles.search}
@@ -278,87 +326,133 @@ export default function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <View style={{ height: 8 + brandH + 12 + searchH + 12, backgroundColor: colors.navy }} />
-      <View style={styles.navySub}>
-        {/* « Livrer à » in the navy bar (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY):
-            the products start higher than with the white commune card. */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setPicking(true)}
-          style={styles.deliverTo}
-        >
-          <Ionicons name="location" size={17} color={colors.amber} />
-          <Text style={styles.deliverToText} numberOfLines={1}>
-            {commune.full
-              ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${commune.full}`
-              : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])}
-          </Text>
-          <Ionicons name="chevron-down" size={16} color="#c7d0e6" />
-        </Pressable>
-        {categories.length > 0 ? (
-          // Categories bar (approved 2026-12-10), on the navy sub-bar like the website.
+      <View style={{ height: 8 + brandH + 12 + searchH + 14 }} />
+      {categories.length > 0 ? (
+        <View style={styles.categories}>
           <CategoryBar
             categories={categoryItems}
             current={category}
             onChange={setCategory}
             locale={locale}
-            dark
+            tiles
           />
-        ) : null}
-      </View>
-      <View style={styles.body}>
-        <View style={styles.kinds} accessibilityRole="tablist">
-          {(
-            [
-              ['all', say(locale, ['Tout', 'الكل', 'All'])],
-              ['ready', say(locale, ['En stock', 'متوفر', 'In stock'])],
-              ['import', say(locale, ['✈️ Import', '✈️ استيراد', '✈️ Import'])],
-            ] as const
-          ).map(([value, label]) => (
-            <Pressable
-              key={value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: kind === value }}
-              onPress={() => setKind(value)}
-              style={[styles.kind, kind === value && styles.kindOn]}
-            >
-              <Text style={[styles.kindText, kind === value && styles.kindTextOn]}>{label}</Text>
-            </Pressable>
-          ))}
         </View>
+      ) : null}
+      <View style={styles.body}>
         <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
         <FennouSeason locale={locale} />
-        {/* Deals for any number of promotions (owner, 2026-12-23, canvas
-            69273oBfTGCMtyCpHvBjFY): the one ending soonest as a wide amber card, a second one
-            the same way, three or more in the shelf below it. Never « 1 produit en promo ». */}
-        {browsing && deals[0] ? <DealHero product={deals[0]} /> : null}
-        {browsing && deals.length === 2 && deals[1] ? <DealHero product={deals[1]} /> : null}
-        {browsing && deals.length > 2 ? (
-          <View style={styles.deals}>
-            <View style={styles.dealsHead}>
-              <Text style={styles.dealsTitle} accessibilityRole="header">
-                {say(locale, ['Toutes les promos', 'كل العروض', 'All deals'])}
-                <Text style={styles.dealsCount}> · {flash.data?.total ?? deals.length}</Text>
-              </Text>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.push('/flash')}
-                style={styles.dealsMore}
-              >
-                <Text style={styles.flashMore}>
-                  {say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
-                </Text>
-              </Pressable>
-            </View>
+        {browsing ? (
+          <HomeBanners
+            slides={slides}
+            onSmallPrices={() => browse(() => setKind('small'))}
+            onCategory={(slug) => browse(() => setCategory(slug))}
+          />
+        ) : null}
+        {browsing && deals.length > 1 ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/flash')}
+            style={styles.allDeals}
+          >
+            <Ionicons name="pricetag" size={18} color="#b00d33" />
+            <Text style={styles.allDealsText}>
+              {say(locale, ['Toutes les promos', 'كل العروض', 'All deals'])} ·{' '}
+              {flash.data?.total ?? deals.length}
+            </Text>
+            <Ionicons
+              name={locale === 'ar' ? 'chevron-back' : 'chevron-forward'}
+              size={18}
+              color="#b00d33"
+            />
+          </Pressable>
+        ) : null}
+        {browsing && liked && (forYou.data?.items.length ?? 0) > 1 ? (
+          <View style={styles.block}>
+            <Heading
+              title={say(locale, ['Pour vous', 'مختارات لك', 'For you'])}
+              why={`${say(locale, ['Parce que vous regardez', 'لأنك تتصفح', 'Because you look at'])} ${localized(liked.title, locale)}`}
+              more={say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
+              onMore={() => browse(() => setCategory(liked.slug))}
+            />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.recent}
+              style={styles.bleed}
+              contentContainerStyle={styles.rail}
             >
-              {deals.slice(1).map((item) => (
-                <ProductCard key={item.id} product={item} compact />
+              {(forYou.data?.items ?? []).map((item) => (
+                <ProductCard key={item.id} product={item} compact quick />
               ))}
             </ScrollView>
+          </View>
+        ) : null}
+        {browsing && smallItems.length >= 3 ? (
+          <View style={styles.block}>
+            <Heading
+              title={say(locale, ['Petits prix', 'أسعار صغيرة', 'Small prices'])}
+              more={say(locale, ['Moins de 2 000 DA', 'أقل من 2.000 د.ج', 'Under 2,000 DA'])}
+              onMore={() => browse(() => setKind('small'))}
+            />
+            <View style={styles.smallGrid}>
+              {smallItems.slice(0, smallItems.length >= 6 ? 6 : 3).map((item) => (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${localized(item.title, locale)}, ${formatMoney(summarize(item).priceMinor, locale)}`}
+                  onPress={() => router.push(`/product/${item.slug}`)}
+                  style={styles.smallPart}
+                >
+                  <Photo uri={imageUri(item.imageUrl, 'small')} style={styles.smallImage} />
+                  <Text style={styles.smallPrice}>
+                    {formatMoney(summarize(item).priceMinor, locale)}
+                  </Text>
+                  <Text style={styles.smallName} numberOfLines={1}>
+                    {localized(item.title, locale)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {browsing && (tiles.data ?? []).some(({ products: items }) => items.length > 1) ? (
+          <View style={styles.block}>
+            <Heading title={say(locale, ['Nos univers', 'أقسامنا', 'Our departments'])} />
+            <View style={styles.universes}>
+              {(tiles.data ?? [])
+                .filter(({ products: items }) => items.length > 1)
+                .map(({ category: item, products: items }, at) => (
+                  <Pressable
+                    key={item.slug}
+                    accessibilityRole="button"
+                    accessibilityLabel={localized(item.title, locale)}
+                    onPress={() => browse(() => setCategory(item.slug))}
+                    style={[
+                      styles.universe,
+                      { backgroundColor: UNIVERSE_TINTS[at % UNIVERSE_TINTS.length] },
+                    ]}
+                  >
+                    <View style={styles.universeHead}>
+                      <Text style={styles.universeName} numberOfLines={2}>
+                        {localized(item.title, locale)}
+                      </Text>
+                      <Ionicons
+                        name={locale === 'ar' ? 'chevron-back' : 'chevron-forward'}
+                        size={18}
+                        color={colors.amberInk}
+                      />
+                    </View>
+                    <View style={styles.universeGrid}>
+                      {items.slice(0, items.length >= 4 ? 4 : 2).map((product) => (
+                        <Photo
+                          key={product.id}
+                          uri={imageUri(product.imageUrl, 'small')}
+                          style={styles.universeImage}
+                        />
+                      ))}
+                    </View>
+                  </Pressable>
+                ))}
+            </View>
           </View>
         ) : null}
         {/* The shops' paid promotions (owner, 2026-12-23), marked « Sponsorisé ». */}
@@ -377,70 +471,61 @@ export default function HomeScreen() {
                     contentContainerStyle={styles.recent}
                   >
                     {row.items.map((item) => (
-                      <ProductCard key={item.id} product={item} compact />
+                      <ProductCard key={item.id} product={item} compact quick />
                     ))}
                   </ScrollView>
                 </View>
               ))
           : null}
-        {browsing
-          ? (tiles.data ?? []).map(({ category: item, products: items }) => (
-              <View key={item.slug} style={styles.tile}>
-                <Text style={styles.tileTitle} accessibilityRole="header">
-                  {localized(item.title, locale)}
-                </Text>
-                <View style={styles.tileGrid}>
-                  {items.slice(0, 4).map((product) => (
-                    <Pressable
-                      key={product.id}
-                      accessibilityRole="link"
-                      accessibilityLabel={localized(product.title, locale)}
-                      onPress={() => router.push(`/product/${product.slug}`)}
-                      style={styles.tilePart}
-                    >
-                      <Photo uri={imageUri(product.imageUrl, 'small')} style={styles.tileImage} />
-                      <Text style={styles.tileName} numberOfLines={1}>
-                        {localized(product.title, locale)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setCategory(item.slug)}
-                  style={styles.tileMore}
-                >
-                  <Text style={styles.tileMoreText}>
-                    {discover} {localized(item.title, locale)}
-                  </Text>
-                </Pressable>
-              </View>
-            ))
-          : null}
-        {browsing && recent.items && recent.items.length > 0 ? (
-          <>
-            <Text style={styles.section}>{t.home.recent}</Text>
+        {browsing && recent.products.length > 0 ? (
+          <View style={styles.block}>
+            <Heading title={t.home.recent} />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.recent}
+              style={styles.bleed}
+              contentContainerStyle={styles.rail}
             >
-              {recent.items.map((item) => (
-                <SummaryCard key={item.slug} item={item} compact />
-              ))}
+              {recent.products
+                .filter((item) => item.offers.length > 0)
+                .map((item) => (
+                  <ProductCard key={item.id} product={item} compact quick />
+                ))}
             </ScrollView>
-          </>
+          </View>
         ) : null}
         <Text style={styles.section} accessibilityRole="header">
           {category
             ? (categories.find(([slug]) => slug === category)?.[1] ?? t.home.catalog)
             : kind === 'import'
               ? say(locale, ['Import sur commande', 'استيراد حسب الطلب', 'Import to order'])
-              : t.home.catalog}
+              : kind === 'small'
+                ? say(locale, ['Petits prix', 'أسعار صغيرة', 'Small prices'])
+                : say(locale, ['À découvrir', 'اكتشف', 'Discover'])}
           {shown.data ? (
             <Text style={styles.sectionCount}> · {shown.data.total ?? products.length}</Text>
           ) : null}
         </Text>
+        <View style={styles.kinds} accessibilityRole="tablist">
+          {(
+            [
+              ['all', say(locale, ['Tout', 'الكل', 'All'])],
+              ['ready', say(locale, ['En stock', 'متوفر', 'In stock'])],
+              ['small', say(locale, ['Moins de 2 000 DA', 'أقل من 2.000 د.ج', 'Under 2,000 DA'])],
+              ['import', say(locale, ['✈️ Import', '✈️ استيراد', '✈️ Import'])],
+            ] as const
+          ).map(([value, label]) => (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: kind === value }}
+              onPress={() => setKind(value)}
+              style={[styles.kind, kind === value && styles.kindOn]}
+            >
+              <Text style={[styles.kindText, kind === value && styles.kindTextOn]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         {shown.data?.similar ? (
           <Text style={text.muted}>
             {say(locale, [
@@ -594,6 +679,7 @@ export default function HomeScreen() {
       <View style={{ height: insets.top, backgroundColor: colors.navy }} />
       <View style={styles.clip}>
         <Animated.FlatList
+          ref={list}
           style={styles.list}
           contentContainerStyle={[styles.content, { paddingBottom: 40 + 66 + insets.bottom }]}
           onScroll={onScroll}
@@ -610,7 +696,7 @@ export default function HomeScreen() {
               </View>
             ) : undefined
           }
-          renderItem={({ item }) => <ProductCard product={item} />}
+          renderItem={({ item }) => <ProductCard product={item} quick />}
           onEndReached={() => void shown.loadMore()}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
@@ -658,7 +744,7 @@ export default function HomeScreen() {
             <RefreshControl
               {...HIDDEN_SPINNER}
               refreshing={shown.loading && !!shown.data}
-              progressViewOffset={8 + brandH + 12 + searchH + 12}
+              progressViewOffset={8 + brandH + 12 + searchH + 14}
               onRefresh={() => {
                 void shown.reload();
                 void recent.reload();
@@ -668,15 +754,120 @@ export default function HomeScreen() {
         />
         <FennouRefreshing
           visible={shown.loading && !!shown.data}
-          top={8 + brandH + 12 + searchH + 12}
+          top={8 + brandH + 12 + searchH + 14}
         />
         {pinned}
       </View>
+      <CartReminderPopup />
+    </View>
+  );
+}
+
+const UNIVERSE_TINTS = ['#fbdfe8', '#ffe7bd', '#d9efe7', '#dfe6fb'] as const;
+
+function Heading({
+  title,
+  why,
+  more,
+  onMore,
+}: {
+  readonly title: string;
+  readonly why?: string;
+  readonly more?: string;
+  readonly onMore?: () => void;
+}) {
+  return (
+    <View style={styles.heading}>
+      <View style={styles.headingText}>
+        <Text style={styles.headingTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        {why ? <Text style={styles.why}>{why}</Text> : null}
+      </View>
+      {more ? (
+        <Pressable accessibilityRole="button" onPress={onMore} style={styles.headingMore}>
+          <Text style={styles.headingMoreText}>{more}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  topActions: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  place: {
+    flexShrink: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: colors.navySub,
+  },
+  placeText: { flexShrink: 1, color: '#fff', fontSize: 13, fontWeight: '700' },
+  categories: { paddingTop: 14 },
+  block: { gap: 12, marginTop: 6 },
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headingText: { flex: 1, gap: 2 },
+  headingTitle: { fontSize: 21, fontWeight: '800', color: colors.ink },
+  headingMore: { minHeight: 44, justifyContent: 'center' },
+  headingMoreText: { fontSize: 14, fontWeight: '700', color: colors.primaryDark },
+  why: { fontSize: 13, color: colors.muted },
+  bleed: { marginHorizontal: -gap },
+  rail: { gap: 10, paddingHorizontal: gap, paddingBottom: 2 },
+  allDeals: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 14,
+    backgroundColor: '#fff1f4',
+  },
+  allDealsText: { fontSize: 15, fontWeight: '800', color: '#b00d33' },
+  smallGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, columnGap: 10 },
+  smallPart: { flexGrow: 1, flexBasis: '30%', maxWidth: '32%', gap: 4 },
+  smallImage: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+  },
+  smallPrice: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  smallName: { fontSize: 12, color: colors.muted },
+  universes: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  universe: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    maxWidth: '50%',
+    gap: 10,
+    padding: 10,
+    borderRadius: 20,
+  },
+  universeHead: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  universeName: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '800',
+    color: colors.amberInk,
+  },
+  universeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  universeImage: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    aspectRatio: 1,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+  },
   kinds: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   kind: {
     paddingHorizontal: 14,
@@ -729,62 +920,38 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: gap },
   header: { gap: 0 },
   body: { gap: 14, padding: gap, paddingBottom: 0 },
-  navy: { backgroundColor: colors.navy, paddingHorizontal: gap, paddingBottom: 12, gap: 12 },
-  navySub: {
-    backgroundColor: colors.navySub,
+  navy: {
+    backgroundColor: colors.navy,
     paddingHorizontal: gap,
-    paddingTop: 2,
-    paddingBottom: 10,
-    gap: 2,
+    paddingBottom: 14,
+    gap: 12,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mark: { width: 34, height: 30, resizeMode: 'contain' },
   wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
-  flashHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  deals: {
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: '#f0d3da',
-    borderRadius: 14,
-    backgroundColor: '#fff1f4',
-    paddingTop: 10,
-    paddingHorizontal: 10,
-    paddingBottom: 4,
-  },
-  dealsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dealsTitle: { fontSize: 20, fontWeight: '800', color: '#b00d33' },
-  dealsCount: { fontSize: 15, color: '#4a5270', fontWeight: '700' },
-  dealsMore: { minHeight: 44, justifyContent: 'center' },
-  deliverTo: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40 },
-  deliverToText: { flexShrink: 1, color: '#fff', fontSize: 14, fontWeight: '700' },
-  flashMore: { fontSize: 14, fontWeight: '800', color: colors.primary },
   sectionCount: { color: colors.muted, fontWeight: '700' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 50,
-    borderRadius: 10,
+    borderRadius: 25,
     backgroundColor: colors.card,
     overflow: 'hidden',
   },
-  searchInput: { flex: 1, fontSize: 16, color: colors.ink, minHeight: 50, paddingHorizontal: 14 },
+  searchInput: { flex: 1, fontSize: 16, color: colors.ink, minHeight: 50, paddingHorizontal: 18 },
   searchClear: { paddingHorizontal: 8 },
   searchGo: {
-    width: 56,
-    alignSelf: 'stretch',
+    width: 42,
+    height: 42,
+    margin: 4,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.amber,
   },
-  tile: { backgroundColor: colors.card, borderRadius: 16, padding: 18, gap: 12 },
-  tileTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
-  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tilePart: { width: '47.5%', gap: 6 },
-  tileImage: { width: '100%', aspectRatio: 1, borderRadius: 8, backgroundColor: colors.surface },
-  tileName: { fontSize: 14, color: colors.ink },
-  tileMore: { minHeight: 44, justifyContent: 'center' },
-  tileMoreText: { fontSize: 15, fontWeight: '700', color: colors.primary },
   recent: { gap: 12, paddingVertical: 2 },
 });

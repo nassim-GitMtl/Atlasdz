@@ -19,7 +19,7 @@ import type { Locale } from '@/lib/types';
 type Request = ReturnType<typeof useSession>['request'];
 
 /** Registers this phone for the signed-in account (asking for permission only when `ask`). */
-async function registerPhone(request: Request, locale: Locale, ask: boolean): Promise<void> {
+export async function registerPhone(request: Request, locale: Locale, ask: boolean): Promise<void> {
   const token = await pushToken(ask);
   if (token === null) return;
   await request('/api/v1/push-devices', {

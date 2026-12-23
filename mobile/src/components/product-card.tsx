@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { FavoriteButton } from '@/components/favorite-button';
 import { Photo } from '@/components/photo';
+import { QuickAdd } from '@/components/quick-add';
 import { ShopMark } from '@/components/shop-mark';
 import { summarize, type ProductSummary } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
@@ -21,10 +23,13 @@ import { offerAvailable, packLabel } from '@/lib/packs';
 export function ProductCard({
   product,
   compact = false,
+  quick = false,
   onOpen,
 }: {
   readonly product: CatalogProduct;
   readonly compact?: boolean;
+  /** The home's white card with « + » (owner, 2026-12-23). */
+  readonly quick?: boolean;
   /** Called as the card opens the product (a sponsored card counts its click). */
   readonly onOpen?: () => void;
 }) {
@@ -32,16 +37,18 @@ export function ProductCard({
   // Every offer from a shop this customer blocked: the product does not show.
   if (product.offers.length > 0 && product.offers.every((o) => hidden.sellerBlocked(o.seller.id)))
     return null;
-  return <VisibleProductCard product={product} compact={compact} onOpen={onOpen} />;
+  return <VisibleProductCard product={product} compact={compact} quick={quick} onOpen={onOpen} />;
 }
 
 function VisibleProductCard({
   product,
   compact,
+  quick,
   onOpen,
 }: {
   readonly product: CatalogProduct;
   readonly compact: boolean;
+  readonly quick: boolean;
   readonly onOpen?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
@@ -74,6 +81,8 @@ function VisibleProductCard({
       compact={compact}
       autoPercent={product.offers.find((offer) => offer.autoDiscount)?.autoDiscount?.percentOff}
       importWindow={product.offers.find((offer) => offer.preorder)?.preorder ?? null}
+      action={quick && inStock ? <QuickAdd product={product} onOpen={onOpen} /> : undefined}
+      tile={quick}
       onOpen={onOpen}
     />
   );
@@ -90,6 +99,8 @@ export function SummaryCard({
   promotionEndsAt = null,
   autoPercent,
   importWindow = null,
+  action,
+  tile = false,
   onOpen,
 }: {
   readonly item: ProductSummary;
@@ -105,6 +116,10 @@ export function SummaryCard({
   readonly autoPercent?: number | undefined;
   /** An import to order (owner, 2026-12-21): « ✈️ Import · 20–35 j ». */
   readonly importWindow?: { readonly minDays: number; readonly maxDays: number } | null;
+  /** A button at the bottom corner of the card. */
+  readonly action?: ReactNode;
+  /** White card on the grey page: photo to the edges, text inside. */
+  readonly tile?: boolean;
   readonly onOpen?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
@@ -116,8 +131,13 @@ export function SummaryCard({
       ? discountPercent(item.priceMinor, regularPriceMinor)
       : null;
   const endsIn = cut !== null && !flash ? endsInLabel(promotionEndsAt, locale) : null;
+  const importBadge = importWindow ? (
+    <Text style={[styles.importBadge, tile && styles.importOnPhoto]}>
+      {`✈️ ${locale === 'ar' ? 'استيراد' : 'Import'} · ${importWindow.minDays}–${importWindow.maxDays} ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'd' : 'j'}`}
+    </Text>
+  ) : null;
   return (
-    <View style={[styles.card, compact && styles.compact]}>
+    <View style={[styles.card, compact && styles.compact, tile && styles.tile]}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={title}
@@ -128,10 +148,15 @@ export function SummaryCard({
         style={({ pressed }) => [styles.press, pressed && { opacity: 0.85 }]}
       >
         <View style={styles.visual}>
-          <Photo uri={imageUri(item.imageUrl, 'small')} style={styles.image} />
+          <Photo
+            uri={imageUri(item.imageUrl, 'small')}
+            style={[styles.image, tile && styles.tileImage]}
+          />
           {cut !== null ? <Text style={styles.dealBadge}>−{cut} %</Text> : null}
+          {/* On the photo: the « + » takes the corner below. */}
+          {tile ? importBadge : null}
         </View>
-        <View style={styles.body}>
+        <View style={[styles.body, tile && styles.tileBody, action ? styles.withAction : null]}>
           <Text style={styles.title} numberOfLines={2}>
             {title}
           </Text>
@@ -140,7 +165,9 @@ export function SummaryCard({
             {shop ? <ShopMark shop={shop} /> : null}
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </View>
-          <Text style={[styles.price, cut !== null && styles.dealPrice]}>
+          <Text
+            style={[styles.price, cut !== null && styles.dealPrice, action ? styles.beside : null]}
+          >
             {from
               ? fill(t.home.from, { price: formatMoney(item.priceMinor, locale) })
               : formatMoney(item.priceMinor, locale)}
@@ -159,11 +186,7 @@ export function SummaryCard({
           {flash && regularPriceMinor && regularPriceMinor > item.priceMinor ? (
             <FlashCountdown endsAt={flash} locale={locale} />
           ) : null}
-          {importWindow ? (
-            <Text style={styles.importBadge}>
-              {`✈️ ${locale === 'ar' ? 'استيراد' : 'Import'} · ${importWindow.minDays}–${importWindow.maxDays} ${locale === 'ar' ? 'يوم' : locale === 'en' ? 'd' : 'j'}`}
-            </Text>
-          ) : null}
+          {tile ? null : importBadge}
           {autoPercent ? (
             <Text style={styles.autoDiscount}>
               {locale === 'ar'
@@ -176,6 +199,7 @@ export function SummaryCard({
         </View>
       </Pressable>
       <FavoriteButton item={item} floating />
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -192,10 +216,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  importOnPhoto: { position: 'absolute', bottom: 8, start: 8, marginTop: 0 },
   autoDiscount: { fontSize: 12, fontWeight: '800', color: '#b02a17' },
   card: { flex: 1, backgroundColor: colors.card },
   // Grow, shrink and basis spelled out: on the web « flex: 0 » kept the 0 % basis of « flex: 1 ».
   compact: { width: 150, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  tile: { borderRadius: 18, overflow: 'hidden' },
+  tileImage: { borderRadius: 0 },
+  tileBody: { paddingHorizontal: 10, paddingBottom: 12 },
+  // The price keeps clear of the button at the corner.
+  withAction: { minHeight: 112 },
+  beside: { paddingEnd: 44, minHeight: 44, textAlignVertical: 'center' },
+  action: { position: 'absolute', end: 8, bottom: 8 },
   image: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: colors.surface },
   body: { paddingTop: 8, gap: 2 },
   title: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: colors.ink, minHeight: 40 },

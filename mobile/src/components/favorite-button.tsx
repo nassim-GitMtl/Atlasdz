@@ -4,6 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import type { ProductSummary } from '@/lib/collections';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/library';
+import { favoriteChanged } from '@/lib/price-alerts';
 import { colors } from '@/lib/theme';
 
 /** Heart toggle; favorites stay on this phone. */
@@ -23,7 +24,10 @@ export function FavoriteButton({
       accessibilityLabel={active ? t.product.favoriteRemove : t.product.favoriteAdd}
       accessibilityState={{ selected: active }}
       hitSlop={10}
-      onPress={() => library.toggle(item)}
+      onPress={() => {
+        library.toggle(item);
+        favoriteChanged(item, !active);
+      }}
       style={floating ? styles.floating : styles.plain}
     >
       <Ionicons

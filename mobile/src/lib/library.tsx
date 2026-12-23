@@ -301,6 +301,8 @@ export function useCurrentProducts(saved: readonly ProductSummary[]) {
   });
   return {
     items: key === '' ? [] : request.data ? currentSummaries(saved, request.data) : null,
+    /** The same products in full, in the saved order (their category, their offers). */
+    products: slugs.flatMap((slug) => request.data?.find((item) => item.slug === slug) ?? []),
     loading: request.loading,
     error: request.data ? undefined : request.error,
     reload: request.reload,

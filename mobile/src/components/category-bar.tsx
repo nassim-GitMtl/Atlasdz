@@ -29,6 +29,15 @@ const ICONS: readonly [RegExp, keyof typeof Ionicons.glyphMap][] = [
   [/auto|moto|voiture|car/, 'car-outline'],
   [/sante|health|pharma/, 'medkit-outline'],
 ];
+/** Pastel squares, each icon at least 4.5:1 on its own. */
+const TINTS = [
+  { background: '#f3e8ff', ink: '#7e3bb5' },
+  { background: '#dcf5ee', ink: '#0b6b57' },
+  { background: '#ffefd6', ink: '#8a4b00' },
+  { background: '#e3ebff', ink: '#1e40c8' },
+  { background: '#ffe4e6', ink: '#b3122c' },
+  { background: '#e3f2fa', ink: '#13698f' },
+] as const;
 const iconFor = (slug: string) =>
   ICONS.find(([test]) => test.test(slug))?.[1] ?? 'pricetag-outline';
 const say = (locale: Locale, fr: string, ar: string, en: string) =>
@@ -44,6 +53,7 @@ export function CategoryBar({
   onChange,
   locale,
   dark = false,
+  tiles = false,
 }: {
   readonly categories: readonly Category[];
   readonly current: string | null;
@@ -51,6 +61,8 @@ export function CategoryBar({
   readonly locale: Locale;
   /** On the navy header (redesign 2026-12-12): see-through chips with white text. */
   readonly dark?: boolean;
+  /** The home's coloured squares with the name below (owner, 2026-12-23). */
+  readonly tiles?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const busiest = [...categories]
@@ -65,51 +77,103 @@ export function CategoryBar({
     onChange(slug);
     setOpen(false);
   };
-  return (
-    <View style={styles.bar}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={allLabel}
-        onPress={() => setOpen(true)}
-        style={styles.menuButton}
-      >
-        <Ionicons name="menu" size={20} color="#fff" />
+  const row = tiles ? (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.tiles}
+    >
+      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.tile}>
+        <View style={[styles.square, { backgroundColor: colors.navy }]}>
+          <Ionicons name="grid-outline" size={24} color="#fff" />
+        </View>
+        <Text style={styles.tileName} numberOfLines={1}>
+          {say(locale, 'Toutes', 'الكل', 'All')}
+        </Text>
       </Pressable>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        {busiest.map((category) => {
-          const active = current === category.slug;
-          return (
-            <Pressable
-              key={category.slug}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => onChange(active ? null : category.slug)}
+      {busiest.map((category, at) => {
+        const active = current === category.slug;
+        const tint = TINTS[at % TINTS.length] ?? TINTS[0];
+        return (
+          <Pressable
+            key={category.slug}
+            accessibilityRole="button"
+            accessibilityLabel={localized(category.title, locale)}
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(active ? null : category.slug)}
+            style={styles.tile}
+          >
+            <View
               style={[
-                styles.chip,
-                active && styles.chipOn,
-                dark && styles.chipDark,
-                dark && active && styles.chipDarkOn,
+                styles.square,
+                { backgroundColor: tint.background },
+                active && styles.squareOn,
               ]}
             >
-              <Ionicons
-                name={iconFor(category.slug)}
-                size={16}
-                color={dark ? '#fff' : active ? colors.primaryDark : colors.ink}
-              />
-              <Text
-                style={[styles.chipText, active && styles.chipTextOn, dark && styles.chipTextDark]}
-                numberOfLines={1}
-              >
-                {localized(category.title, locale)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+              <Ionicons name={iconFor(category.slug)} size={24} color={tint.ink} />
+            </View>
+            <Text style={[styles.tileName, active && styles.tileNameOn]} numberOfLines={2}>
+              {localized(category.title, locale)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  ) : null;
+  return (
+    <View style={tiles ? undefined : styles.bar}>
+      {row}
+      {tiles ? null : (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={allLabel}
+            onPress={() => setOpen(true)}
+            style={styles.menuButton}
+          >
+            <Ionicons name="menu" size={20} color="#fff" />
+          </Pressable>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+          >
+            {busiest.map((category) => {
+              const active = current === category.slug;
+              return (
+                <Pressable
+                  key={category.slug}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => onChange(active ? null : category.slug)}
+                  style={[
+                    styles.chip,
+                    active && styles.chipOn,
+                    dark && styles.chipDark,
+                    dark && active && styles.chipDarkOn,
+                  ]}
+                >
+                  <Ionicons
+                    name={iconFor(category.slug)}
+                    size={16}
+                    color={dark ? '#fff' : active ? colors.primaryDark : colors.ink}
+                  />
+                  <Text
+                    style={[
+                      styles.chipText,
+                      active && styles.chipTextOn,
+                      dark && styles.chipTextDark,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {localized(category.title, locale)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </>
+      )}
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -166,6 +230,24 @@ export function CategoryBar({
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tiles: { gap: 4, paddingHorizontal: 8 },
+  tile: { width: 78, alignItems: 'center', gap: 6 },
+  square: {
+    width: 56,
+    height: 56,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  squareOn: { borderWidth: 2.5, borderColor: colors.navy },
+  tileName: {
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: '700',
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  tileNameOn: { fontWeight: '800', color: colors.navy },
   menuButton: {
     width: 44,
     height: 44,

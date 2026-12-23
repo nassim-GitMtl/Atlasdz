@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/animated-splash';
 import { NotificationBell, NotificationCenter } from '@/components/notification-center';
 import { HeaderActions } from '@/components/space-pill';
+import { PriceAlertPopup } from '@/components/price-alert-popup';
 import { PushNotifications } from '@/components/push-notifications';
 import { ShopTabBar } from '@/components/shop-tab-bar';
 import { CartProvider } from '@/lib/cart';
@@ -50,6 +51,7 @@ function Navigator() {
     <>
       <LocaleProvider direction={rtl ? 'rtl' : 'ltr'}>
         <PushNotifications />
+        <PriceAlertPopup />
         <NotificationCenter>
           <View style={{ flex: 1 }}>
             <Stack
