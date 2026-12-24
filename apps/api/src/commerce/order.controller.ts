@@ -15,6 +15,7 @@ import {
   type SellerOrder,
   RejectSellerOrderInputSchema,
   ProcessSellerOrderInputSchema,
+  ChangeShipmentInputSchema,
   ShopConfirmationInputSchema,
   UuidSchema,
   type DeskChoice,
@@ -415,6 +416,31 @@ export class SellerOrdersController {
           sellerId: actor.sellerId,
           actorId: actor.userId,
           edit: input.data,
+          correlationId: req.correlationId,
+        }),
+      ),
+    );
+  }
+  /** « Modifier le suivi » (owner, 2026-12-24), while the order is shipped. */
+  @Post(':sellerOrderId/tracking')
+  @HttpCode(200)
+  @RequirePermission('order.process', { minimumAssurance: 'MFA' })
+  @RateLimited('authenticated', 'commerce.seller_order.process')
+  async tracking(
+    @Req() req: OrderRequest,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Body() body: unknown,
+  ) {
+    const actor = seller(req);
+    const change = ChangeShipmentInputSchema.safeParse(body);
+    if (!change.success) throw new SafeApplicationError('VALIDATION_FAILED');
+    return mapped(async () =>
+      SellerOrderSchema.parse(
+        await this.orders.changeShipment({
+          sellerOrderId: id(sellerOrderId),
+          sellerId: actor.sellerId,
+          actorId: actor.userId,
+          change: change.data,
           correlationId: req.correlationId,
         }),
       ),

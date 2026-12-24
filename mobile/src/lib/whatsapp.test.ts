@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SellerOrder } from './types';
-import { confirmationMessage, whatsappLink, whatsappNumber } from './whatsapp';
+import { confirmationMessage, shippedMessage, whatsappLink, whatsappNumber } from './whatsapp';
 
 test('Algerian mobile numbers become WhatsApp numbers; others are refused', () => {
   assert.equal(whatsappNumber('0555 12 34 56'), '213555123456');
@@ -65,4 +65,23 @@ test('the link opens WhatsApp on the buyer with the message, or is absent withou
   assert.ok(link.startsWith('https://wa.me/213555123456?text='));
   assert.equal(decodeURIComponent(link.split('?text=')[1] ?? ''), confirmationMessage(order, 'fr'));
   assert.equal(whatsappLink({ ...order, deliveryContact: null } as SellerOrder, 'fr'), null);
+});
+
+test('« Commande expédiée » gives the number and the carrier’s page, when there are any', () => {
+  const sent = (carrier: string, trackingReference: string, locale: 'fr' | 'ar' = 'fr') =>
+    shippedMessage(
+      {
+        ...order,
+        id: '9b7c43e6-0000-4000-8000-000000000000',
+        shipment: { method: 'SELLER_ARRANGED', carrier, trackingReference },
+      } as SellerOrder,
+      locale,
+    );
+  const page = 'https://yalidine.com/suivre-un-colis/';
+  assert.ok(sent('Yalidine', 'YAL-1').includes(`suivi : *YAL-1*\n${page}\n`));
+  assert.ok(sent('Yalidine', 'YAL-1', 'ar').includes(`*YAL-1*\n${page}\n`));
+  assert.ok(sent('Karim taxi', 'K-12').includes('*K-12*'));
+  assert.ok(!sent('Karim taxi', 'K-12').includes('https:'));
+  // The shop delivers itself: neither a number nor a page.
+  assert.ok(!sent('Shop delivery', '9B7C43E6').includes('🔎'));
 });

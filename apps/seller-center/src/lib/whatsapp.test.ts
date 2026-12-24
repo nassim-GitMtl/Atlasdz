@@ -71,12 +71,21 @@ test('each step has its own message; closed orders have none', () => {
   const at = (status: string, extra = {}) =>
     stepMessage({ ...order, status, ...extra } as SellerOrder, 'fr') ?? '';
   assert.match(at('ACCEPTED'), /acceptée et en préparation.*13\u202f?\s?500 DA/su);
+  const id = '9b7c43e6-0000-4000-8000-000000000000';
   const shipped = at('SHIPPED', {
+    id,
     shipment: { method: 'SELLER_ARRANGED', carrier: 'Yalidine', trackingReference: 'YAL123' },
   });
   assert.ok(shipped.includes('votre commande est expédiée 🚚'));
   assert.ok(shipped.includes('📦 Transporteur : Yalidine\n🔎 Numéro de suivi : *YAL123*'));
   assert.ok(shipped.includes('🏠 Livraison à : Bab Ezzouar, Alger'));
+  // The order's own reference is not a tracking number (owner, 2026-12-24).
+  const own = { method: 'SELLER_ARRANGED', carrier: 'Shop', trackingReference: '9B7C43E6' };
+  assert.ok(!at('SHIPPED', { id, shipment: own }).includes('suivi'));
+  // The carrier's own page under the number; none for an unknown carrier.
+  assert.ok(shipped.includes('*YAL123*\nhttps://yalidine.com/suivre-un-colis/\n'));
+  const other = { method: 'SELLER_ARRANGED', carrier: 'Karim taxi', trackingReference: 'K-12' };
+  assert.ok(at('SHIPPED', { id, shipment: other }).includes('*K-12*\n🏠'));
   // Collected at an office: the office's name, address and Google Maps link.
   const desk = stepMessage(
     {

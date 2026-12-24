@@ -43,6 +43,7 @@ import {
   SupportListSchema,
   type SupportActionInput,
   type ProcessSellerOrderInput,
+  type ChangeShipmentInput,
   type SellerRejectionReason,
   SellerOrderNoteSchema,
   SellerCouponSchema,
@@ -574,7 +575,7 @@ export const getWaitingMessages = (token: string) =>
   request('/api/v1/seller/messages/waiting', SellerWaitingMessagesSchema, token);
 export const closeMessage = (
   token: string,
-  input: { kind: 'ORDER' | 'SHOP'; threadId: string; at?: string },
+  input: { kind: 'ORDER' | 'SHOP' | 'QUESTION'; threadId: string; at?: string },
 ) => request('/api/v1/seller/messages/close', z.object({ closed: z.boolean() }), token, input);
 export const readThread = (token: string, caseId: string) =>
   request(`/api/v1/messages/${encodeURIComponent(caseId)}/read`, z.unknown(), token, {});
@@ -653,6 +654,14 @@ export const createShopOrder = (token: string, input: CreateShopOrderInput) =>
   request('/api/v1/seller/orders', SellerOrderSchema, token, input);
 export const editSellerOrder = (token: string, id: string, input: EditSellerOrderInput) =>
   request(`/api/v1/seller/orders/${encodeURIComponent(id)}/edit`, SellerOrderSchema, token, input);
+/** « Modifier le suivi » (owner, 2026-12-24). */
+export const changeShipment = (token: string, id: string, input: ChangeShipmentInput) =>
+  request(
+    `/api/v1/seller/orders/${encodeURIComponent(id)}/tracking`,
+    SellerOrderSchema,
+    token,
+    input,
+  );
 export const processSellerOrder = (token: string, id: string, command: ProcessSellerOrderInput) =>
   request(
     `/api/v1/seller/orders/${encodeURIComponent(id)}/transition`,

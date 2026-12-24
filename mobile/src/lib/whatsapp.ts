@@ -1,4 +1,6 @@
+import { ownTracking } from './ship';
 import { customerDesk } from './shop-order';
+import { trackingLink } from './tracking-link';
 import type { SellerOrder } from './types';
 
 /** An Algerian phone as WhatsApp wants it (digits, country code, no plus): 213XXXXXXXXX. */
@@ -66,6 +68,8 @@ export function shippedMessage(order: SellerOrder, locale: 'fr' | 'ar', site = '
   const total = amount(order.snapshot.totalMinor);
   const parcel = order.shipment;
   const carrier = parcel?.carrier ?? order.carrier?.label ?? null;
+  const tracking = parcel ? ownTracking(order.id, parcel) : null;
+  const link = parcel ? trackingLink(parcel.carrier, parcel.trackingReference, order.id) : null;
   const picked = customerDesk(order.snapshot);
   const office =
     order.pickupOffice ??
@@ -87,7 +91,8 @@ export function shippedMessage(order: SellerOrder, locale: 'fr' | 'ar', site = '
         ...items,
         '',
         carrier ? `📦 شركة التوصيل: ${carrier}` : null,
-        parcel?.trackingReference ? `🔎 رقم التتبع: *${parcel.trackingReference}*` : null,
+        tracking ? `🔎 رقم التتبع: *${tracking}*` : null,
+        link ? link.url : null,
         ...(pickup
           ? office
             ? [
@@ -112,7 +117,8 @@ export function shippedMessage(order: SellerOrder, locale: 'fr' | 'ar', site = '
         ...items,
         '',
         carrier ? `📦 Transporteur : ${carrier}` : null,
-        parcel?.trackingReference ? `🔎 Numéro de suivi : *${parcel.trackingReference}*` : null,
+        tracking ? `🔎 Numéro de suivi : *${tracking}*` : null,
+        link ? link.url : null,
         ...(pickup
           ? office
             ? [

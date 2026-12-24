@@ -76,7 +76,22 @@ export class SellerMessagesController {
        ORDER BY w.created_at DESC, w.thread_id LIMIT 100`,
       [sellerId],
     );
+    // Closed, with nothing written since, by the customer or the shop (owner, 2026-12-24).
+    const closed = await this.database.pool.query<{ thread_id: string }>(
+      `SELECT x.thread_id FROM commerce.seller_message_closures x
+       WHERE x.seller_id = $1 AND CASE x.kind
+         WHEN 'ORDER' THEN NOT EXISTS (SELECT 1 FROM commerce.support_messages m
+           WHERE m.case_id = x.thread_id
+             AND date_trunc('milliseconds', m.created_at) > x.closed_until)
+         WHEN 'SHOP' THEN NOT EXISTS (SELECT 1 FROM commerce.shop_thread_messages m
+           WHERE m.thread_id = x.thread_id
+             AND date_trunc('milliseconds', m.created_at) > x.closed_until)
+         ELSE false END
+       ORDER BY x.closed_at DESC LIMIT 500`,
+      [sellerId],
+    );
     return {
+      closed: closed.rows.map((row) => row.thread_id),
       count: Number(rows.rows[0]?.total ?? 0),
       items: rows.rows.map((row) => ({
         kind: row.kind,
@@ -113,7 +128,11 @@ export class SellerMessagesController {
          WHEN 'ORDER' THEN EXISTS (SELECT 1 FROM commerce.support_cases c
            JOIN commerce.seller_orders so ON so.id = c.seller_order_id
            WHERE c.id = $3 AND so.seller_id = $1)
-         ELSE EXISTS (SELECT 1 FROM commerce.shop_threads t WHERE t.id = $3 AND t.seller_id = $1)
+         WHEN 'SHOP' THEN EXISTS (SELECT 1 FROM commerce.shop_threads t
+           WHERE t.id = $3 AND t.seller_id = $1)
+         ELSE EXISTS (SELECT 1 FROM catalog.product_questions q
+           JOIN offers.offers o ON o.product_id = q.product_id
+           WHERE q.id = $3 AND o.seller_id = $1)
        END
        ON CONFLICT (seller_id, kind, thread_id) DO UPDATE
          SET closed_until = GREATEST(x.closed_until, EXCLUDED.closed_until),

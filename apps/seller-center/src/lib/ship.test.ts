@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MYSELF, OTHER, companyName, shipChoices, shipmentOf } from './ship.ts';
+import { MYSELF, OTHER, companyName, draftOf, shipChoices, shipmentOf } from './ship.ts';
 
 const draft = {
   pick: 'ZR Express',
@@ -41,4 +41,13 @@ test('the company chosen for the order is ready', () => {
   assert.equal(own.pick, 'EcoTrack rapid.ecotrack.dz');
   assert.equal(own.companies[0], own.pick);
   assert.equal(companyName('Atlas DZ · Yalidine'), 'Atlas DZ Yalidine');
+});
+
+test('« Modifier le suivi » starts from what the parcel says', () => {
+  const id = draft.orderId;
+  const now = (carrier: string, trackingReference: string) =>
+    draftOf(id, { carrier, trackingReference });
+  assert.deepEqual(now('Shop delivery', '9B7C43E6'), { pick: MYSELF, other: '', tracking: '' });
+  assert.deepEqual(now('yalidine', 'YAL-1'), { pick: 'Yalidine', other: '', tracking: 'YAL-1' });
+  assert.deepEqual(now('yaledin', '9B7C43E6'), { pick: OTHER, other: 'yaledin', tracking: '' });
 });

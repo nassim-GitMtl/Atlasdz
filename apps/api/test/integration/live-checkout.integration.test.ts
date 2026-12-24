@@ -1671,6 +1671,17 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const inbox = await http().get('/api/v1/seller/questions').set(bearer(seller)).expect(200);
     assert.equal(inbox.body.items[0].id, asked.body.id);
     assert.equal(inbox.body.items[0].answer, null);
+    assert.equal(inbox.body.items[0].closed, undefined);
+    // « Fermer » without answering (owner, 2026-12-24); answering later is still possible.
+    const closeQuestion = (threadId: string) =>
+      http()
+        .post('/api/v1/seller/messages/close')
+        .set(bearer(seller))
+        .send({ kind: 'QUESTION', threadId });
+    await closeQuestion(randomUUID()).expect(404);
+    await closeQuestion(asked.body.id).expect(200);
+    const afterClose = await http().get('/api/v1/seller/questions').set(bearer(seller)).expect(200);
+    assert.equal(afterClose.body.items[0].closed, true);
     await http()
       .post(`/api/v1/seller/questions/${asked.body.id}/answer`)
       .set(bearer(seller))
@@ -2475,6 +2486,29 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         (await waiting()).items.some((i) => i.kind === 'ORDER' && i.threadId === order?.threadId),
         false,
       );
+      // An answered conversation closes too (owner, 2026-12-24); a new message opens it again.
+      const closed = async () =>
+        ((await waiting()) as unknown as { closed: string[] }).closed.includes(
+          order?.threadId ?? '',
+        );
+      assert.equal(await closed(), false);
+      await http()
+        .post('/api/v1/seller/messages/close')
+        .set(bearer(seller))
+        .send({ kind: 'ORDER', threadId: order?.threadId })
+        .expect(200);
+      assert.equal(await closed(), true);
+      await http()
+        .post(orderChat)
+        .set(bearer(customer))
+        .send({ requestId: randomUUID(), body: 'Merci, à demain.' })
+        .expect(200);
+      assert.equal(await closed(), false);
+      await http()
+        .post(orderChat)
+        .set(bearer(seller))
+        .send({ requestId: randomUUID(), body: 'À demain.' })
+        .expect(200);
     }
     // Private team notes on the order: call outcomes and free text, never shown to the customer.
     const notes = `/api/v1/seller/orders/${sellerOrder.id}/notes`;
@@ -3347,11 +3381,50 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       expectedVersion: 3,
       shipment: { method: 'SELLER_ARRANGED', carrier: 'Yalidine', trackingReference: 'YAL123' },
     });
-    await transition({ action: 'REPORT_DELIVERY', expectedVersion: 4 });
+    {
+      // « Modifier le suivi » (owner, 2026-12-24): while shipped, by the shop, kept in the history.
+      await flush();
+      const path = `/api/v1/seller/orders/${sellerOrder.id}/tracking`;
+      const change = (trackingReference: string, expectedVersion = 4, method = 'SELLER_ARRANGED') =>
+        http()
+          .post(path)
+          .set(bearer(seller))
+          .send({
+            expectedVersion,
+            shipment: { method, carrier: 'ZR Express', trackingReference },
+          });
+      await http().post(path).set(bearer(customer)).send({}).expect(403);
+      await change('').expect(422);
+      await change('ZR-9', 3).expect(409);
+      await change('ZR-9', 4, 'SELLER_ARRANGED_TEST').expect(409);
+      const changed = (await change('ZR-9').expect(200)).body;
+      assert.deepEqual(
+        [changed.status, changed.version, changed.shipment.carrier],
+        ['SHIPPED', 5, 'ZR Express'],
+      );
+      assert.equal(changed.shipment.trackingReference, 'ZR-9');
+      assert.equal(changed.history.at(-1).reason, 'TRACKING_CHANGED');
+      // Sent twice: nothing more happens.
+      assert.equal((await change('ZR-9').expect(200)).body.version, 5);
+      await flush();
+      await settle(() =>
+        mailer.sent.some((m) => m.to === 'client@example.dz' && /le suivi.*ZR-9/s.test(m.text)),
+      );
+    }
+    await transition({ action: 'REPORT_DELIVERY', expectedVersion: 5 });
+    // Reported delivered: the tracking no longer changes.
+    await http()
+      .post(`/api/v1/seller/orders/${sellerOrder.id}/tracking`)
+      .set(bearer(seller))
+      .send({
+        expectedVersion: 6,
+        shipment: { method: 'SELLER_ARRANGED', carrier: 'EMS', trackingReference: 'E-1' },
+      })
+      .expect(409);
     const confirmed = await http()
       .post(`/api/v1/orders/seller-orders/${sellerOrder.id}/confirm-delivery`)
       .set(bearer(customer))
-      .send({ expectedVersion: 5 })
+      .send({ expectedVersion: 6 })
       .expect(200);
     assert.equal(confirmed.body.status, 'DELIVERED');
     {

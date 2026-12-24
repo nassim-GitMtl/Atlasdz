@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useNotificationCenter } from '@/components/notification-center';
 import { Text } from '@/components/text';
 
 import { Badge, Card, Empty, LoadState, Screen, ScreenHeader, text } from '@/components/ui';
@@ -18,6 +19,8 @@ export default function SupportListScreen() {
   const cases = useRequest('support', () =>
     session.request<{ items: SupportCase[] }>('/api/v1/support'),
   );
+  // Closed by the shop (owner, 2026-12-24); empty for a customer.
+  const { closed } = useNotificationCenter();
   const { reload } = cases;
   useFocusEffect(
     useCallback(() => {
@@ -52,9 +55,17 @@ export default function SupportListScreen() {
             <View style={styles.row}>
               <Text style={[text.heading, styles.grow]}>{t.support[item.category]}</Text>
               <Badge
-                label={t.support[item.status]}
+                label={
+                  closed.includes(item.id)
+                    ? say(locale, ['Fermée', 'مغلقة', 'Closed'])
+                    : t.support[item.status]
+                }
                 tone={
-                  item.status === 'RESOLVED' ? 'good' : item.status === 'ESCALATED' ? 'bad' : 'wait'
+                  item.status === 'RESOLVED' || closed.includes(item.id)
+                    ? 'good'
+                    : item.status === 'ESCALATED'
+                      ? 'bad'
+                      : 'wait'
                 }
               />
             </View>

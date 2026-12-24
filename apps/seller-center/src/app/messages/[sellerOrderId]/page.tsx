@@ -31,11 +31,12 @@ export default async function Thread({
   if (result.detail) await readThread(token, result.detail.case.id).catch(() => null);
   const caseId = result.detail?.case.id;
   const last = result.detail?.messages.at(-1);
-  const waits =
-    last?.attribution === 'CUSTOMER' &&
-    (await getWaitingMessages(token)
-      .then((list) => list.items.some((item) => item.threadId === caseId))
-      .catch(() => false));
+  // Null when unknown (older API or an outage): no button rather than a wrong one.
+  const closed = caseId
+    ? await getWaitingMessages(token)
+        .then((list) => list.closed?.includes(caseId) ?? null)
+        .catch(() => null)
+    : null;
   const customer =
     result.order?.deliveryContact?.recipientName ??
     lang(locale, 'le client', 'الزبون', 'the customer');
@@ -69,8 +70,18 @@ export default async function Thread({
             shopName={customer}
             locale={locale}
           />
-          {waits && caseId && (
+          {closed === false && caseId && last && (
             <CloseMessage kind="ORDER" threadId={caseId} at={last.createdAt} locale={locale} />
+          )}
+          {closed && (
+            <p className="notice" role="status">
+              {lang(
+                locale,
+                'Conversation fermée. Un nouveau message la rouvre.',
+                'المحادثة مغلقة. رسالة جديدة تعيد فتحها.',
+                'Conversation closed. A new message opens it again.',
+              )}
+            </p>
           )}
         </>
       )}

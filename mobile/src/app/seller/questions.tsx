@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Text } from '@/components/text';
+import { CloseFailed, useCloseThread } from '@/components/close-message';
 import {
+  Badge,
   Button,
   Card,
   Empty,
@@ -14,6 +16,7 @@ import {
 import { errorCode } from '@/lib/api';
 import { formatDate, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
 import type { SellerQuestion } from '@/lib/types';
@@ -74,6 +77,9 @@ function QuestionCard({
   const [done, setDone] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
+  const { busy: closing, failed, close } = useCloseThread();
+  const closed = question.answer === null && question.closed === true;
+
   async function send() {
     setBusy(true);
     setFailure(null);
@@ -97,6 +103,7 @@ function QuestionCard({
       </Text>
       <Text style={text.body}>{question.body}</Text>
       <Text style={text.muted}>{formatDate(question.createdAt, locale)}</Text>
+      {closed ? <Badge label={say(locale, ['Fermée', 'مغلقة', 'Closed'])} tone="good" /> : null}
       <Field
         label={t.seller.answerLabel}
         value={draft}
@@ -116,6 +123,21 @@ function QuestionCard({
         disabled={draft.trim().length < 2}
         onPress={() => void send()}
       />
+      {question.answer === null && !closed ? (
+        <Button
+          label={say(locale, ['Fermer sans répondre', 'إغلاق دون رد', 'Close without answering'])}
+          variant="secondary"
+          busy={closing !== null}
+          onPress={() =>
+            void close({ kind: 'QUESTION', threadId: question.id, at: question.createdAt }).then(
+              (saved) => {
+                if (saved) onDone();
+              },
+            )
+          }
+        />
+      ) : null}
+      {failed ? <CloseFailed /> : null}
     </Card>
   );
 }

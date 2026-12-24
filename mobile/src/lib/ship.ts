@@ -52,3 +52,43 @@ export function shipmentOf(draft: {
   if (!/^[A-Za-z0-9_-]{3,80}$/.test(typed)) return 'TRACKING';
   return { carrier, trackingReference: typed };
 }
+
+export interface ShipDraft {
+  readonly pick: ShipPick;
+  readonly other: string;
+  readonly tracking: string;
+}
+/** « Livraison par la boutique », as saved in the shop's language. */
+const SHOP_LABELS: readonly string[] = [
+  'Livraison par la boutique',
+  'توصيل المتجر',
+  'Shop delivery',
+];
+export const shopDelivers = (carrier: string) => SHOP_LABELS.includes(carrier);
+
+/**
+ * The parcel's own tracking number, or null: a shop that delivers itself (or a carrier without a
+ * number) is saved with the order's reference, which tells the client nothing.
+ */
+export const ownTracking = (
+  orderId: string,
+  shipment: { readonly trackingReference: string },
+): string | null =>
+  shipment.trackingReference === orderId.slice(0, 8).toUpperCase()
+    ? null
+    : shipment.trackingReference;
+
+/** « Modifier le suivi »: what the parcel says now, ready to correct. */
+export function draftOf(
+  orderId: string,
+  shipment: { readonly carrier: string; readonly trackingReference: string },
+): ShipDraft {
+  const tracking = ownTracking(orderId, shipment) ?? '';
+  if (shopDelivers(shipment.carrier)) return { pick: MYSELF, other: '', tracking };
+  const known = COMPANIES.find(
+    (company) => company.toLowerCase() === shipment.carrier.toLowerCase(),
+  );
+  return known
+    ? { pick: known, other: '', tracking }
+    : { pick: OTHER, other: shipment.carrier, tracking };
+}

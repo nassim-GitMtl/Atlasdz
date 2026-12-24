@@ -559,6 +559,20 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
     if (await confirm.count()) await confirm.check();
     await button.click();
     await sp.waitForTimeout(1500);
+    // « Modifier le suivi » while the parcel travels (owner, 2026-12-24).
+    if (action === 'SHIP') {
+      await sp.locator('.tracking-edit > summary').click();
+      const form = sp.locator('.tracking-edit form');
+      if ((await form.locator('#test-tracking').inputValue()) !== `YAL-${tag}`)
+        throw new Error('the number is not ready to correct');
+      await form.locator('#ship-pick').selectOption('ZR Express');
+      await form.locator('#test-tracking').fill(`ZR-${tag}`);
+      await form.getByRole('button', { name: 'Enregistrer' }).click();
+      await sp.getByText('Suivi mis à jour').waitFor({ timeout: 15000 });
+      const link = sp.getByRole('link', { name: 'Suivre mon colis' });
+      if ((await link.getAttribute('href')) !== 'https://www.zrexpress.net/en/track')
+        throw new Error('wrong carrier page');
+    }
   }
 });
 
@@ -578,6 +592,11 @@ await step('buyer sets a password from the email and signs in', bp, async () => 
 });
 await step('buyer confirms receipt and rates the item', bp, async () => {
   await bp.goto(orderUrl);
+  // The new number, the carrier's page and the number to copy.
+  await bp.getByText(`ZR-${tag}`).waitFor({ timeout: 15000 });
+  const track = bp.getByRole('link', { name: /Suivre mon colis|تتبع طردي/ });
+  if ((await track.getAttribute('rel')) !== 'noopener noreferrer') throw new Error('unsafe link');
+  await bp.getByRole('button', { name: /Copier le numéro|نسخ الرقم/ }).waitFor();
   const receipt = bp
     .locator('form:has(input[name=sellerOrderId])', { hasText: /reçu|Confirmer/i })
     .first();
@@ -628,6 +647,9 @@ await step('a customer message waits until the shop answers or closes it', sp, a
   };
   const label = async () => {
     await sp.goto(`${SELLER}/messages?lang=fr`, { waitUntil: 'networkidle' });
+    // Closed conversations are kept apart, folded.
+    const folded = sp.locator('.closed-threads > summary');
+    if (await folded.count()) await folded.click();
     return sp
       .locator('.thread-list li', { hasText: sellerOrderId.slice(0, 8).toUpperCase() })
       .locator('.badge')
@@ -647,7 +669,7 @@ await step('a customer message waits until the shop answers or closes it', sp, a
   await sp.goto(thread, { waitUntil: 'networkidle' });
   await sp.getByRole('button', { name: /Fermer — c’est réglé/ }).click();
   await sp.locator('.chat__close').waitFor({ state: 'detached', timeout: 15000 });
-  await expectLabel('Réglé');
+  await expectLabel('Fermée');
   if (await sp.locator('.bell-panel .note-row--message', { hasText: 'livraison demain' }).count())
     throw new Error('still in the bell after closing');
   // The customer writes again: it comes back by itself; an answer settles it.
@@ -655,6 +677,13 @@ await step('a customer message waits until the shop answers or closes it', sp, a
   await expectLabel('À répondre');
   await write(sp, thread, `Oui, avant midi. ${tag}`);
   await expectLabel('Répondu');
+  // An answered conversation closes too, straight from the list (owner, 2026-12-24).
+  await sp
+    .locator('.thread-list li', { hasText: sellerOrderId.slice(0, 8).toUpperCase() })
+    .getByRole('button', { name: /Fermer/ })
+    .click();
+  await sp.locator('.closed-threads').waitFor({ timeout: 15000 });
+  await expectLabel('Fermée');
 });
 await step(
   'sold out: buyer asks for a back-in-stock alert; the restock email arrives',
@@ -705,7 +734,7 @@ await step('buyer asks about the product; the seller answers publicly', bp, asyn
   await sp.goto(`${SELLER}/questions?lang=fr`);
   const card = sp.locator('article', { hasText: question });
   await card.locator('textarea').fill('Non, couleurs naturelles grand teint.');
-  await card.getByRole('button', { name: 'Répondre' }).click();
+  await card.getByRole('button', { name: 'Répondre', exact: true }).click();
   await card.getByText('Réponse publiée.').waitFor({ timeout: 15000 });
   await bp.goto(productUrl);
   await bp.getByText('Non, couleurs naturelles grand teint.').waitFor({ timeout: 15000 });

@@ -1,3 +1,5 @@
+import { ownTracking, shopDelivers } from '@atlas/contracts';
+
 /**
  * « Expédier » (owner, 2026-12-24): the shop taps its delivery company and adds the tracking
  * number, or ships it itself, or writes another carrier's name.
@@ -51,4 +53,24 @@ export function shipmentOf(draft: {
   if (other && typed === '') return { carrier, trackingReference: reference };
   if (!/^[A-Za-z0-9_-]{3,80}$/.test(typed)) return 'TRACKING';
   return { carrier, trackingReference: typed };
+}
+
+export interface ShipDraft {
+  readonly pick: ShipPick;
+  readonly other: string;
+  readonly tracking: string;
+}
+/** « Modifier le suivi »: what the parcel says now, ready to correct. */
+export function draftOf(
+  orderId: string,
+  shipment: { readonly carrier: string; readonly trackingReference: string },
+): ShipDraft {
+  const tracking = ownTracking(orderId, shipment) ?? '';
+  if (shopDelivers(shipment.carrier)) return { pick: MYSELF, other: '', tracking };
+  const known = COMPANIES.find(
+    (company) => company.toLowerCase() === shipment.carrier.toLowerCase(),
+  );
+  return known
+    ? { pick: known, other: '', tracking }
+    : { pick: OTHER, other: shipment.carrier, tracking };
 }

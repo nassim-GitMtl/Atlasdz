@@ -27,12 +27,10 @@ export default async function ClientThread({
     .catch((error: unknown) => ({ thread: undefined, error }));
   const product = result.thread?.product;
   const last = result.thread?.messages.at(-1);
-  const waits =
-    last &&
-    !last.mine &&
-    (await getWaitingMessages(token)
-      .then((list) => list.items.some((item) => item.threadId === threadId))
-      .catch(() => false));
+  // Null when unknown (older API or an outage): no button rather than a wrong one.
+  const closed = await getWaitingMessages(token)
+    .then((list) => list.closed?.includes(threadId) ?? null)
+    .catch(() => null);
   return (
     <Shell locale={locale} currentPath="/messages" signedIn>
       <Link className="back-link" href={href('/messages', locale)}>
@@ -51,8 +49,18 @@ export default async function ClientThread({
       {result.thread ? (
         <>
           <ShopChat thread={result.thread} locale={locale} />
-          {waits && (
+          {closed === false && last && (
             <CloseMessage kind="SHOP" threadId={threadId} at={last.createdAt} locale={locale} />
+          )}
+          {closed && (
+            <p className="notice" role="status">
+              {lang(
+                locale,
+                'Conversation fermée. Un nouveau message la rouvre.',
+                'المحادثة مغلقة. رسالة جديدة تعيد فتحها.',
+                'Conversation closed. A new message opens it again.',
+              )}
+            </p>
           )}
         </>
       ) : (

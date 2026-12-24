@@ -11,6 +11,8 @@ export interface WaitingMessages {
   readonly count: number;
   /** Null on an API without the list: only the unread count is known. */
   readonly items: readonly WaitingMessage[] | null;
+  /** Conversations the shop closed, nothing new since; absent on an older API. */
+  readonly closed?: readonly string[];
 }
 
 type Request = <T>(path: string) => Promise<T>;
@@ -46,8 +48,10 @@ export function messageState(
   waiting: readonly WaitingMessage[] | null | undefined,
   threadId: string,
   shopWroteLast: boolean,
+  closed: readonly string[] = [],
 ): MessageState | null {
   if (!waiting) return null;
+  if (closed.includes(threadId)) return 'settled';
   if (waiting.some((item) => item.threadId === threadId)) return 'toAnswer';
   return shopWroteLast ? 'answered' : 'settled';
 }

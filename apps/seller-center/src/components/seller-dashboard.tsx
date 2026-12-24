@@ -368,7 +368,9 @@ export async function SellerDashboard({
                       'Unanswered product questions',
                     )}
                   </span>
-                  <strong>{questions.items.filter((item) => item.answer === null).length}</strong>
+                  <strong>
+                    {questions.items.filter((item) => item.answer === null && !item.closed).length}
+                  </strong>
                 </p>
                 <Link href={href('/questions', locale)}>
                   {lang(locale, 'Répondre aux questions', 'الرد على الأسئلة', 'Answer questions')}

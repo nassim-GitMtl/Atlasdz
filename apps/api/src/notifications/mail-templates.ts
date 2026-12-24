@@ -237,6 +237,7 @@ const statusText = {
     // The shop changed the order (owner, 2026-12-22).
     EDITED:
       'a modifié votre commande (produits, prix ou adresse). Voyez le détail ; vous pouvez lui écrire ou annuler avant l’expédition',
+    TRACKING_CHANGED: 'a mis à jour le suivi de votre colis',
   },
   en: {
     ACCEPTED: 'accepted your order',
@@ -250,6 +251,7 @@ const statusText = {
     ARRIVED: 'received your pre-order in Algeria; it will ship soon',
     EDITED:
       'changed your order (products, prices or address). See the details; you can write to them or cancel before it ships',
+    TRACKING_CHANGED: 'updated your parcel’s tracking',
   },
   ar: {
     ACCEPTED: 'قبل طلبك',
@@ -262,6 +264,7 @@ const statusText = {
     ARRIVED: 'استلم طلبك المسبق في الجزائر؛ سيُشحن قريبًا',
     EDITED:
       'عدّل طلبك (المنتجات أو الأسعار أو العنوان). اطّلع على التفاصيل؛ يمكنك مراسلته أو الإلغاء قبل الشحن',
+    TRACKING_CHANGED: 'حدّث تتبع طردك',
   },
 } as const;
 export type NotifiedStatus = keyof (typeof statusText)['fr'];
@@ -275,16 +278,19 @@ export function customerOrderStatusMail(
   status: NotifiedStatus,
   sellerName: string,
   link: string,
-  shipment: { carrier: string; trackingReference: string } | null,
+  /** No reference: the shop delivers itself, or the carrier gave no number. */
+  shipment: { carrier: string; trackingReference: string | null; url: string | null } | null,
 ): MailMessage {
-  const tracking =
+  const parcel =
     shipment === null
       ? ''
       : locale === 'en'
-        ? `\nCarrier: ${shipment.carrier} — tracking: ${shipment.trackingReference}`
+        ? `\nCarrier: ${shipment.carrier}${shipment.trackingReference ? ` — tracking: ${shipment.trackingReference}` : ''}`
         : locale === 'ar'
-          ? `\nالناقل: ${shipment.carrier} — مرجع التتبع: ${shipment.trackingReference}`
-          : `\nTransporteur : ${shipment.carrier} — suivi : ${shipment.trackingReference}`;
+          ? `\nالناقل: ${shipment.carrier}${shipment.trackingReference ? ` — مرجع التتبع: ${shipment.trackingReference}` : ''}`
+          : `\nTransporteur : ${shipment.carrier}${shipment.trackingReference ? ` — suivi : ${shipment.trackingReference}` : ''}`;
+  // « Suivre mon colis »: the carrier's own page, under the number.
+  const tracking = shipment?.url ? `${parcel}\n${shipment.url}` : parcel;
   if (locale === 'en')
     return {
       to,

@@ -51,7 +51,9 @@ export default function DashboardScreen() {
     session.request<SellerReviewPage>('/api/v1/seller/reviews'),
   );
   const questions = useRequest('seller-questions', () =>
-    session.request<{ items: { answer: string | null }[] }>('/api/v1/seller/questions'),
+    session.request<{ items: { answer: string | null; closed?: boolean }[] }>(
+      '/api/v1/seller/questions',
+    ),
   );
   const support = useRequest('seller-support', () =>
     session.request<{ items: SupportCase[]; nextCursor?: string | null }>('/api/v1/support'),
@@ -169,7 +171,9 @@ export default function DashboardScreen() {
       warn: toAccept > 0,
       go: () => router.push('/seller/preorders'),
     });
-  const openQuestions = (questions.data?.items ?? []).filter((item) => item.answer === null).length;
+  const openQuestions = (questions.data?.items ?? []).filter(
+    (item) => item.answer === null && !item.closed,
+  ).length;
   if (openQuestions > 0)
     todo.push({
       key: 'questions',

@@ -1,4 +1,4 @@
-import type { CustomerOrder, SellerOrder } from '@atlas/contracts';
+import { ownTracking, trackingLink, type CustomerOrder, type SellerOrder } from '@atlas/contracts';
 import type { Logger } from 'pino';
 
 import type { OrderConfirmationService } from '../commerce/order-confirmation.js';
@@ -431,8 +431,14 @@ export class MarketplaceNotifier {
         status,
         order.snapshot.sellerName,
         this.shopLink(`/orders/${contact.orderId}`, contact.locale),
-        status === 'SHIPPED' && order.shipment
-          ? { carrier: order.shipment.carrier, trackingReference: order.shipment.trackingReference }
+        (status === 'SHIPPED' || status === 'TRACKING_CHANGED') && order.shipment
+          ? {
+              carrier: order.shipment.carrier,
+              trackingReference: ownTracking(order.id, order.shipment),
+              url:
+                trackingLink(order.shipment.carrier, order.shipment.trackingReference, order.id)
+                  ?.url ?? null,
+            }
           : null,
       ),
     );

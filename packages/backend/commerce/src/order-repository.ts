@@ -16,6 +16,7 @@ import {
   SellerLegalSchema,
   SellerRejectionReasonSchema,
   ProcessSellerOrderInputSchema,
+  ChangeShipmentInputSchema,
   DELIVERY_AUTO_CONFIRM_DAYS,
   UuidSchema,
   type CheckoutQuote,
@@ -28,6 +29,7 @@ import {
   type SellerOrder,
   type SellerOrderSnapshot,
   type ProcessSellerOrderInput,
+  type ChangeShipmentInput,
   type SellerRejectionReason,
   type SetSellerDeliveryRateInput,
   type SetAllWilayaRatesInput,
@@ -559,11 +561,13 @@ async function evidence(
           ? 'seller_order.shop_created'
           : reason === 'EDITED'
             ? 'seller_order.edited'
-            : ['REJECTED', 'CANCELLED', 'EXPIRED', 'DELIVERED', 'DELIVERY_FAILED'].includes(
-                  order.status,
-                )
-              ? 'seller_order.closed'
-              : 'seller_order.progressed',
+            : reason === 'TRACKING_CHANGED'
+              ? 'seller_order.tracking_changed'
+              : ['REJECTED', 'CANCELLED', 'EXPIRED', 'DELIVERED', 'DELIVERY_FAILED'].includes(
+                    order.status,
+                  )
+                ? 'seller_order.closed'
+                : 'seller_order.progressed',
     eventVersion: 1,
     occurredAt,
     producer: 'atlas-api',
@@ -1385,6 +1389,69 @@ export class PostgresOrderRepository {
         { type: 'seller_user', id: actorId },
         input.correlationId,
         'EDITED',
+      );
+      return (await readSellerOrder(client, sellerId, id)) as SellerOrder;
+    });
+  }
+  /**
+   * « Modifier le suivi » (owner, 2026-12-24): the shop adds or corrects the delivery company and
+   * the tracking number while the parcel travels. The client is told; the history keeps the change.
+   */
+  async changeShipment(input: {
+    sellerOrderId: string;
+    sellerId: string;
+    actorId: string;
+    change: ChangeShipmentInput;
+    correlationId: string;
+  }): Promise<SellerOrder> {
+    if (!this.policy) throw new OrderWriteError('CHECKOUT_DISABLED');
+    const id = UuidSchema.parse(input.sellerOrderId);
+    const sellerId = UuidSchema.parse(input.sellerId);
+    const actorId = UuidSchema.parse(input.actorId);
+    CorrelationIdSchema.parse(input.correlationId);
+    const { expectedVersion, shipment } = ChangeShipmentInputSchema.parse(input.change);
+    return transaction(this.pool, async (client) => {
+      const located = await client.query<{
+        order_id: string;
+        customer_id: string;
+        payment_state: string;
+      }>(
+        `SELECT so.order_id,o.customer_id,o.payment_state FROM commerce.seller_orders so
+         JOIN commerce.orders o ON o.id=so.order_id WHERE so.id=$1 AND so.seller_id=$2`,
+        [id, sellerId],
+      );
+      const owner = located.rows[0];
+      if (!owner || !this.owns(owner.customer_id, owner.payment_state))
+        throw new OrderWriteError('ORDER_NOT_FOUND');
+      await client.query('SELECT id FROM commerce.orders WHERE id=$1 FOR UPDATE', [owner.order_id]);
+      await client.query('SELECT id FROM commerce.seller_orders WHERE id=$1 FOR UPDATE', [id]);
+      const current = await readSellerOrder(client, sellerId, id);
+      if (!current?.shipment) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      // Sent twice, or nothing changed.
+      if (
+        current.status === 'SHIPPED' &&
+        current.shipment.carrier === shipment.carrier &&
+        current.shipment.trackingReference === shipment.trackingReference
+      )
+        return current;
+      if (
+        current.status !== 'SHIPPED' ||
+        current.version !== expectedVersion ||
+        current.shipment.method !== shipment.method
+      )
+        throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      await client.query(
+        'UPDATE commerce.seller_orders SET shipment=$2,row_version=row_version+1 WHERE id=$1',
+        [id, JSON.stringify(shipment)],
+      );
+      const updated = await readSellerOrder(client, sellerId, id);
+      if (!updated) throw new Error('Order with new tracking missing');
+      await evidence(
+        client,
+        updated,
+        { type: 'seller_user', id: actorId },
+        input.correlationId,
+        'TRACKING_CHANGED',
       );
       return (await readSellerOrder(client, sellerId, id)) as SellerOrder;
     });

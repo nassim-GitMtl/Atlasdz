@@ -137,7 +137,7 @@ export default function ShopChatScreen() {
         )}
         {sending !== null ? <SendingBubble body={sending} /> : null}
       </View>
-      {seller && thread.data && last && !last.mine ? (
+      {seller && thread.data && last ? (
         <CloseMessage kind="SHOP" threadId={thread.data.id} at={last.createdAt} />
       ) : null}
     </Screen>

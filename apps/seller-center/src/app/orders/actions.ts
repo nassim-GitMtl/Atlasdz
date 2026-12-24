@@ -3,6 +3,7 @@ import {
   CreateShopOrderInputSchema,
   EditSellerOrderInputSchema,
   RejectSellerOrderInputSchema,
+  ChangeShipmentInputSchema,
   ProcessSellerOrderInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
@@ -13,6 +14,7 @@ import {
   SellerApiError,
   confirmForCustomer,
   rejectSellerOrder,
+  changeShipment,
   processSellerOrder,
   chooseOrderOffice,
   setPreorderStage,
@@ -48,6 +50,42 @@ export async function rejectOrderAction(_state: RejectState, form: FormData): Pr
   revalidatePath(`/orders/${id.data}`);
   return { rejected: true };
 }
+/** Who delivers, and the tracking number (owner, 2026-12-24), or what is missing. */
+const shipmentFrom = (form: FormData) =>
+  shipmentOf({
+    pick: String(form.get('shipPick') ?? ''),
+    other: String(form.get('shipOther') ?? ''),
+    tracking: String(form.get('trackingReference') ?? ''),
+    orderId: String(form.get('sellerOrderId') ?? ''),
+    shopLabel: 'Livraison par la boutique',
+  });
+
+/** « Modifier le suivi » (owner, 2026-12-24). */
+export async function changeTrackingAction(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const id = UuidSchema.safeParse(form.get('sellerOrderId'));
+  const shipment = shipmentFrom(form);
+  const input = ChangeShipmentInputSchema.safeParse({
+    expectedVersion: Number(form.get('version')),
+    shipment: { method: form.get('method'), ...(typeof shipment === 'object' ? shipment : {}) },
+  });
+  if (!id.success || !input.success) return { error: 'invalid' };
+  try {
+    await changeShipment(token, id.data, input.data);
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/orders');
+  revalidatePath(`/orders/${id.data}`);
+  return {};
+}
+
 export async function processOrderAction(
   _state: ActionState,
   form: FormData,
@@ -58,14 +96,8 @@ export async function processOrderAction(
   if (!token) return { error: 'unauthorized' };
   const id = UuidSchema.safeParse(form.get('sellerOrderId'));
   const action = form.get('action');
-  // Who delivers, and the tracking number (owner, 2026-12-24); a missing one is refused below.
-  const shipment = shipmentOf({
-    pick: String(form.get('shipPick') ?? ''),
-    other: String(form.get('shipOther') ?? ''),
-    tracking: String(form.get('trackingReference') ?? ''),
-    orderId: String(form.get('sellerOrderId') ?? ''),
-    shopLabel: 'Livraison par la boutique',
-  });
+  // A missing company or number is refused below.
+  const shipment = shipmentFrom(form);
   let version = Number(form.get('version'));
   const input = ProcessSellerOrderInputSchema.safeParse({
     action,

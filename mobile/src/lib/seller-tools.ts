@@ -1,4 +1,5 @@
 import { formatDate, formatMoney, localized } from './format';
+import { ownTracking } from './ship';
 import type { Strings } from './strings';
 import type { Locale, SellerOffer, SellerOrder } from './types';
 
@@ -132,7 +133,8 @@ export function deliverySlip(order: SellerOrder, t: Strings['slip'], locale: Loc
       : `${t.collect} : ${t.test}`,
   );
   if (order.shipment) {
-    lines.push(`${t.tracking} : ${order.shipment.carrier} ${order.shipment.trackingReference}`);
+    const number = ownTracking(order.id, order.shipment);
+    lines.push(`${t.tracking} : ${order.shipment.carrier}${number ? ` ${number}` : ''}`);
   }
   return lines.join('\n');
 }

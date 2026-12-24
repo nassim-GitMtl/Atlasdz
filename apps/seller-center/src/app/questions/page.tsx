@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { CloseMessage } from '@/components/close-message';
 import { AnswerForm } from '@/components/question-forms';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
@@ -46,7 +47,7 @@ export default async function Questions({
             },
             {
               label: lang(locale, 'À répondre', 'بانتظار الرد', 'Awaiting reply'),
-              value: result.items.filter((q) => q.answer === null).length,
+              value: result.items.filter((q) => q.answer === null && !q.closed).length,
               tone: 'wait',
             },
             {
@@ -74,9 +75,13 @@ export default async function Questions({
           <div className="question-list">
             {result.items.map((question) => (
               <article className="question-card" key={question.id}>
-                <span className={`badge badge--${question.answer === null ? 'wait' : 'good'}`}>
+                <span
+                  className={`badge badge--${question.answer === null && !question.closed ? 'wait' : 'good'}`}
+                >
                   {question.answer === null
-                    ? lang(locale, 'À répondre', 'بانتظار الرد', 'Awaiting reply')
+                    ? question.closed
+                      ? lang(locale, 'Fermée', 'مغلقة', 'Closed')
+                      : lang(locale, 'À répondre', 'بانتظار الرد', 'Awaiting reply')
                     : lang(locale, 'Répondu', 'تم الرد', 'Answered')}
                 </span>
                 <h2>{localized(question.product.title, locale)}</h2>
@@ -87,6 +92,14 @@ export default async function Questions({
                     ` · ${lang(locale, 'Sans réponse', 'دون رد', 'Unanswered')}`}
                 </small>
                 <AnswerForm questionId={question.id} current={question.answer} locale={locale} />
+                {question.answer === null && !question.closed && (
+                  <CloseMessage
+                    kind="QUESTION"
+                    threadId={question.id}
+                    at={question.createdAt}
+                    locale={locale}
+                  />
+                )}
               </article>
             ))}
           </div>

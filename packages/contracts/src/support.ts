@@ -128,10 +128,13 @@ export type SellerWaitingMessage = z.infer<typeof SellerWaitingMessageSchema>;
 export const SellerWaitingMessagesSchema = z.object({
   count: z.number().int().nonnegative(),
   items: z.array(SellerWaitingMessageSchema),
+  /** Conversations the shop closed, with nothing new since; absent on an older API. */
+  closed: z.array(UuidSchema).optional(),
 });
 export type SellerWaitingMessages = z.infer<typeof SellerWaitingMessagesSchema>;
 export const CloseSellerMessageInputSchema = z.object({
-  kind: SellerMessageKindSchema,
+  /** QUESTION: a public question on a product, closed without an answer. */
+  kind: z.enum(['ORDER', 'SHOP', 'QUESTION']),
   threadId: UuidSchema,
   /** Time of the last message the shop saw; a later one keeps the conversation open. */
   at: z.iso.datetime({ offset: true }).optional(),

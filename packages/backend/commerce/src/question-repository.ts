@@ -80,14 +80,17 @@ export class PostgresQuestionRepository {
       `SELECT jsonb_build_object('id', q.id, 'body', q.body, 'createdAt', ${ISO('q.created_at')},
          'product', jsonb_build_object('slug', p.slug,
            'title', jsonb_strip_nulls(jsonb_build_object('fr', p.title_fr, 'ar', p.title_ar, 'en', p.title_en))),
-         'answer', a.body) AS question
+         'answer', a.body) || CASE WHEN a.id IS NULL AND x.thread_id IS NOT NULL
+           THEN '{"closed": true}'::jsonb ELSE '{}'::jsonb END AS question
        FROM catalog.product_questions q
        JOIN catalog.products p ON p.id = q.product_id
        LEFT JOIN catalog.product_answers a ON a.question_id = q.id AND a.seller_id = $1
+       LEFT JOIN commerce.seller_message_closures x
+         ON x.seller_id = $1 AND x.kind = 'QUESTION' AND x.thread_id = q.id
        WHERE q.status = 'PUBLISHED' AND EXISTS (
          SELECT 1 FROM offers.offers o WHERE o.product_id = q.product_id AND o.seller_id = $1
            AND o.status IN ('APPROVED', 'PENDING_REVIEW'))
-       ORDER BY (a.id IS NULL) DESC, q.created_at DESC LIMIT 100`,
+       ORDER BY (a.id IS NULL AND x.thread_id IS NULL) DESC, q.created_at DESC LIMIT 100`,
       [sellerId],
     );
     return result.rows.map((row) => row.question);

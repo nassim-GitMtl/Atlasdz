@@ -2,6 +2,7 @@
 import { useActionState, useState } from 'react';
 import type { CarrierChoice, SellerCarriers, SellerOrder } from '@atlas/contracts';
 import {
+  changeTrackingAction,
   customerConfirmedAction,
   preorderStageAction,
   processOrderAction,
@@ -14,7 +15,7 @@ import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
 import { fill } from '@/lib/dashboard-copy';
 import { keepFields } from '@/lib/keep-fields';
-import { MYSELF, OTHER, shipChoices } from '@/lib/ship';
+import { COMPANIES, MYSELF, OTHER, draftOf, shipChoices, type ShipDraft } from '@/lib/ship';
 import { DELIVERY_AUTO_CONFIRM_DAYS } from '@atlas/contracts';
 /** When a reported delivery is confirmed automatically (7 days after the shop's report). */
 function autoConfirmDate(order: SellerOrder, locale: Locale) {
@@ -70,7 +71,7 @@ export function ProcessOrderForm({
       <input name="status" type="hidden" value={order.status} />
       {/* One click per step (owner, 2026-12-10); refusing keeps its own confirmation. */}
       <input name="confirm" type="hidden" value="yes" />
-      {next === 'SHIP' && <ShipFields order={order} locale={locale} defaults={shipDefaults} />}
+      {next === 'SHIP' && <ShipFields locale={locale} {...shipStart(order, shipDefaults)} />}
       {next === 'ACCEPT' && <ShopConfirmed order={order} locale={locale} />}
       {preorder && (
         <>
@@ -341,24 +342,74 @@ function ShopConfirmed({
   );
 }
 
-/** « Qui livre ce colis ? » (owner, 2026-12-24): a listed company, the shop itself, or another. */
-function ShipFields({
+/** The parcel's own courier, else the company chosen at acceptance, else the customer's. */
+function shipStart(
+  order: SellerOrder,
+  defaults: { readonly carrier: string; readonly trackingReference: string } | undefined,
+): { companies: readonly string[]; draft: ShipDraft } {
+  const { companies, pick } = shipChoices(
+    defaults && (defaults.trackingReference || order.carrier?.choice.kind !== 'SHOP')
+      ? defaults.carrier
+      : (order.snapshot.courier?.name ?? null),
+  );
+  return { companies, draft: { pick, other: '', tracking: defaults?.trackingReference ?? '' } };
+}
+
+/** « Modifier le suivi » (owner, 2026-12-24): while the parcel travels; the client is told. */
+export function TrackingForm({
   order,
   locale,
-  defaults,
 }: {
   readonly order: SellerOrder;
   readonly locale: Locale;
-  readonly defaults?: { readonly carrier: string; readonly trackingReference: string } | undefined;
+}) {
+  const [state, action, pending] = useActionState(changeTrackingAction, {});
+  if (!order.shipment) return null;
+  return (
+    <details className="tracking-edit">
+      <summary>{lang(locale, 'Modifier le suivi', 'تعديل التتبع', 'Change the tracking')}</summary>
+      <form action={action} onSubmit={keepFields(action)} className="order-reject-form">
+        <input name="sellerOrderId" type="hidden" value={order.id} />
+        <input name="version" type="hidden" value={order.version} />
+        <input name="method" type="hidden" value={order.shipment.method} />
+        <ShipFields
+          locale={locale}
+          companies={COMPANIES}
+          draft={draftOf(order.id, order.shipment)}
+        />
+        <small className="muted">
+          {lang(
+            locale,
+            'Le client recevra le nouveau suivi.',
+            'سيصل التتبع الجديد إلى الزبون.',
+            'The customer will get the new tracking.',
+          )}
+        </small>
+        <button className="button" type="submit" disabled={pending}>
+          {lang(locale, 'Enregistrer', 'حفظ', 'Save')}
+        </button>
+        {state.error && (
+          <p role="alert" className="notice error">
+            {copy[locale][state.error]}
+          </p>
+        )}
+      </form>
+    </details>
+  );
+}
+
+/** « Qui livre ce colis ? » (owner, 2026-12-24): a listed company, the shop itself, or another. */
+function ShipFields({
+  locale,
+  companies,
+  draft,
+}: {
+  readonly locale: Locale;
+  readonly companies: readonly string[];
+  readonly draft: ShipDraft;
 }) {
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
-  // The parcel's own courier, else the company chosen at acceptance, else the customer's.
-  const chosen =
-    defaults && (defaults.trackingReference || order.carrier?.choice.kind !== 'SHOP')
-      ? defaults.carrier
-      : (order.snapshot.courier?.name ?? null);
-  const choices = shipChoices(chosen);
-  const [pick, setPick] = useState(choices.pick);
+  const [pick, setPick] = useState(draft.pick);
   return (
     <>
       <label htmlFor="ship-pick">
@@ -374,7 +425,7 @@ function ShipFields({
         <option value="" disabled>
           {say('Choisir…', 'اختر…', 'Choose…')}
         </option>
-        {choices.companies.map((name) => (
+        {companies.map((name) => (
           <option key={name} value={name}>
             {name}
           </option>
@@ -389,7 +440,14 @@ function ShipFields({
           <label htmlFor="ship-other">
             {say('Nom du livreur', 'اسم الموصل', 'Carrier’s name')}
           </label>
-          <input id="ship-other" name="shipOther" required minLength={2} maxLength={80} />
+          <input
+            id="ship-other"
+            name="shipOther"
+            required
+            minLength={2}
+            maxLength={80}
+            defaultValue={draft.other}
+          />
         </>
       )}
       {pick !== '' && pick !== MYSELF && (
@@ -417,7 +475,7 @@ function ShipFields({
             minLength={3}
             maxLength={80}
             pattern="[A-Za-z0-9_\- ]+"
-            defaultValue={defaults?.trackingReference}
+            defaultValue={draft.tracking}
           />
         </>
       )}

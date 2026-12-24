@@ -811,3 +811,15 @@ textarea {
     display: none;
   }
 }
+
+/* « Suivre mon colis » on a shipped order. */
+.track-parcel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 8px;
+}
+.track-parcel small {
+  flex-basis: 100%;
+}

@@ -10,6 +10,7 @@ import { Fennou } from '@/components/fennou';
 import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { DiscountRow } from '@/components/discount-row';
 import { OrderEdits } from '@/components/order-edits';
+import { TrackParcel } from '@/components/track-parcel';
 import { SellerLegal } from '@/components/seller-legal';
 import { errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -26,6 +27,7 @@ import { PreorderNote } from '@/components/preorder-note';
 import { PreorderSteps } from '@/components/preorder-steps';
 import { simpleStep, withPack, withVariant } from '@/lib/collections';
 import { courierLine, pickupLine } from '@/lib/courier-status';
+import { ownTracking, shopDelivers } from '@/lib/ship';
 
 /** « Confirmez votre commande » on the order (2026-12-12); off since 2026-12-20 (owner). */
 const ASK_CLIENT_CONFIRMATION: boolean = false;
@@ -274,10 +276,20 @@ export default function OrderScreen() {
                 ) : null}
                 {sellerOrder.shipment ? (
                   <Text style={text.muted}>
-                    {fill(t.order.carrier, { carrier: sellerOrder.shipment.carrier })}
-                    {'\n'}
-                    {fill(t.order.tracking, { tracking: sellerOrder.shipment.trackingReference })}
+                    {shopDelivers(sellerOrder.shipment.carrier)
+                      ? words(
+                          'Livré par la boutique',
+                          'التوصيل من طرف المتجر',
+                          'Delivered by the shop',
+                        )
+                      : fill(t.order.carrier, { carrier: sellerOrder.shipment.carrier })}
+                    {ownTracking(sellerOrder.id, sellerOrder.shipment)
+                      ? `\n${fill(t.order.tracking, { tracking: sellerOrder.shipment.trackingReference })}`
+                      : ''}
                   </Text>
+                ) : null}
+                {sellerOrder.shipment ? (
+                  <TrackParcel orderId={sellerOrder.id} shipment={sellerOrder.shipment} customer />
                 ) : null}
                 {sellerOrder.pickupOffice ? (
                   // The office the shop chose, with its map (owner, 2026-12-19).
@@ -313,7 +325,11 @@ export default function OrderScreen() {
                           style={[styles.dot, index === history.length - 1 && styles.dotCurrent]}
                         />
                         <View style={styles.grow}>
-                          <Text style={text.body}>{t.status[entry.status]}</Text>
+                          <Text style={text.body}>
+                            {entry.reason === 'TRACKING_CHANGED'
+                              ? words('Suivi mis à jour', 'تم تحديث التتبع', 'Tracking updated')
+                              : t.status[entry.status]}
+                          </Text>
                           <Text style={styles.stepMeta}>
                             {formatDate(entry.occurredAt, locale, true)} ·{' '}
                             {t.attribution[entry.attribution]}

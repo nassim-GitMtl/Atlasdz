@@ -152,6 +152,29 @@ export const SellerCarriersSchema = z
   })
   .strict();
 export type SellerCarriers = z.infer<typeof SellerCarriersSchema>;
+/**
+ * The parcel's own tracking number, or null: a shop that delivers itself (or a carrier without a
+ * number) is saved with the order's reference, which tells the client nothing.
+ */
+export const ownTracking = (
+  sellerOrderId: string,
+  shipment: { readonly trackingReference: string },
+): string | null =>
+  shipment.trackingReference === sellerOrderId.slice(0, 8).toUpperCase()
+    ? null
+    : shipment.trackingReference;
+/** « Livraison par la boutique », as saved in the shop's own language. */
+const SHOP_LABELS: readonly string[] = [
+  'Livraison par la boutique',
+  'توصيل المتجر',
+  'Shop delivery',
+];
+export const shopDelivers = (carrier: string): boolean => SHOP_LABELS.includes(carrier);
+/** « Modifier le suivi » (owner, 2026-12-24): the parcel's company and tracking number, once shipped. */
+export const ChangeShipmentInputSchema = CloseSellerOrderInputSchema.extend({
+  shipment: TestShipmentSchema,
+}).strict();
+export type ChangeShipmentInput = z.infer<typeof ChangeShipmentInputSchema>;
 export const ProcessSellerOrderInputSchema = z.discriminatedUnion('action', [
   CloseSellerOrderInputSchema.extend({
     action: z.literal('ACCEPT'),

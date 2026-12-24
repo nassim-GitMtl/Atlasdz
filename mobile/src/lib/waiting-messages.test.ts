@@ -36,6 +36,8 @@ test('a conversation waits, was answered, or was closed', () => {
   assert.equal(messageState([item], 't1', false), 'toAnswer');
   assert.equal(messageState([item], 't2', true), 'answered');
   assert.equal(messageState([item], 't2', false), 'settled');
+  // Closed after the shop's answer (owner, 2026-12-24).
+  assert.equal(messageState([item], 't2', true, ['t2']), 'settled');
   assert.equal(messageState(null, 't1', false), null);
 });
 

@@ -134,7 +134,7 @@ export default function ThreadScreen() {
         )}
         {sending !== null ? <SendingBubble body={sending} /> : null}
       </View>
-      {seller && caseId && last?.attribution === 'CUSTOMER' ? (
+      {seller && caseId && last ? (
         <CloseMessage kind="ORDER" threadId={caseId} at={last.createdAt} />
       ) : null}
     </Screen>

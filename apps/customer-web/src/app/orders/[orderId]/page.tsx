@@ -1,6 +1,7 @@
 import { PreorderSteps } from '@/components/preorder-steps';
 import { OrderSteps } from '@/components/order-steps';
-import { shopPhoneLocal } from '@atlas/contracts';
+import { TrackParcel } from '@/components/track-parcel';
+import { ownTracking, shopDelivers, shopPhoneLocal, trackingLink } from '@atlas/contracts';
 import { OrderConfirmBox } from '@/components/order-confirm-box';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { OrderEdits } from '@/components/order-edits';
@@ -53,6 +54,22 @@ function autoConfirmOn(
     timeZone: 'Africa/Algiers',
   }).format(at);
 }
+/** The carrier's own page, or nothing (unknown carrier, no number, the shop delivers). */
+function ParcelLink({
+  sellerOrderId,
+  shipment,
+  locale,
+}: {
+  readonly sellerOrderId: string;
+  readonly shipment: { readonly carrier: string; readonly trackingReference: string };
+  readonly locale: Locale;
+}) {
+  const link = trackingLink(shipment.carrier, shipment.trackingReference, sellerOrderId);
+  return link ? (
+    <TrackParcel link={link} number={shipment.trackingReference} locale={locale} />
+  ) : null;
+}
+
 export default async function OrderDetail({
   params,
   searchParams,
@@ -263,11 +280,25 @@ export default async function OrderDetail({
                   {seller.shipment && (
                     <>
                       <p>
-                        {t.carrier}: {seller.shipment.carrier}
+                        {shopDelivers(seller.shipment.carrier)
+                          ? lang(
+                              locale,
+                              'Livré par la boutique',
+                              'التوصيل من طرف المتجر',
+                              'Delivered by the shop',
+                            )
+                          : `${t.carrier}: ${seller.shipment.carrier}`}
                       </p>
-                      <p>
-                        {t.tracking}: <bdi>{seller.shipment.trackingReference}</bdi>
-                      </p>
+                      {ownTracking(seller.id, seller.shipment) && (
+                        <p>
+                          {t.tracking}: <bdi>{seller.shipment.trackingReference}</bdi>
+                        </p>
+                      )}
+                      <ParcelLink
+                        sellerOrderId={seller.id}
+                        shipment={seller.shipment}
+                        locale={locale}
+                      />
                     </>
                   )}
                   {seller.courierStatus && (
@@ -376,7 +407,16 @@ export default async function OrderDetail({
                   <ol className="order-history">
                     {seller.history.map((entry) => (
                       <li key={entry.version}>
-                        <strong>{t[entry.status]}</strong>
+                        <strong>
+                          {entry.reason === 'TRACKING_CHANGED'
+                            ? lang(
+                                locale,
+                                'Suivi mis à jour',
+                                'تم تحديث التتبع',
+                                'Tracking updated',
+                              )
+                            : t[entry.status]}
+                        </strong>
                         <p>
                           {t[entry.attribution]} ·{' '}
                           <time dateTime={entry.occurredAt}>

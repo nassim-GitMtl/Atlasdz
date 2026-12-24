@@ -783,6 +783,8 @@ export const SellerQuestionSchema = z
     createdAt: IsoTimestampSchema,
     product: z.object({ slug: CatalogSlugSchema, title: CatalogLocalizedTextSchema }).strict(),
     answer: z.string().nullable(),
+    /** The shop closed it without answering (owner, 2026-12-24). */
+    closed: z.literal(true).optional(),
   })
   .strict();
 export const SellerQuestionListSchema = z

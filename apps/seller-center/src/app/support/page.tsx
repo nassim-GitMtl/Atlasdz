@@ -8,10 +8,11 @@ import { Shell } from '@/components/shell';
 import { WorkspaceSummary } from '@/components/workspace-summary';
 import { EmptyState } from '@/components/status-badge';
 import { Lifebuoy } from '@phosphor-icons/react/dist/ssr';
+import { CloseMessage } from '@/components/close-message';
 import { SupportForm } from '@/components/support-form';
 import { accessToken, accountKind } from '@/lib/session';
 import { localAccountsEnabled } from '@/lib/security';
-import { getSupport, getOrderSupport, listSupport } from '@/lib/api';
+import { getSupport, getOrderSupport, getWaitingMessages, listSupport } from '@/lib/api';
 import { supportCopy } from '@/lib/support-copy';
 import { orderDate } from '@/lib/orders-copy';
 import { href, localeFrom, type SearchParams, lang } from '@/lib/i18n';
@@ -66,6 +67,14 @@ export default async function Support({
     .then((data) => ({ ...data, error: undefined }))
     .catch((error: unknown) => ({ detail: null, list: null, error }));
   const item = result.detail?.case;
+  // A shop closes its own conversations (owner, 2026-12-24); null when unknown.
+  const closed = staff
+    ? null
+    : await getWaitingMessages(token)
+        .then((list) => list.closed ?? null)
+        .catch(() => null);
+  // The newest message, not on an older page of the conversation.
+  const last = result.detail?.messages.find((m) => m.version === item?.version);
   return (
     <Shell locale={locale} currentPath="/support" signedIn local={local}>
       <div className="page-heading">
@@ -128,7 +137,9 @@ export default async function Support({
           <h2>
             {item.sellerName} · {t[item.category]}
           </h2>
-          <p role="status">{t[item.status]}</p>
+          <p role="status">
+            {closed?.includes(item.id) ? lang(locale, 'Fermée', 'مغلقة', 'Closed') : t[item.status]}
+          </p>
           {staff ? (
             <p className="mono">{item.sellerOrderId}</p>
           ) : (
@@ -153,6 +164,9 @@ export default async function Support({
               </li>
             ))}
           </ol>
+          {closed && last && item.status !== 'RESOLVED' && !closed.includes(item.id) && (
+            <CloseMessage kind="ORDER" threadId={item.id} at={last.createdAt} locale={locale} />
+          )}
           {item.status !== 'RESOLVED' && (!staff || item.status === 'ESCALATED') && (
             <SupportForm
               key={item.version}
@@ -174,7 +188,13 @@ export default async function Support({
                       {c.sellerName} · {t[c.category]}
                     </Link>
                   </h2>
-                  <span className={`badge badge--${caseTone(c.status)}`}>{t[c.status]}</span>
+                  <span
+                    className={`badge badge--${closed?.includes(c.id) ? 'good' : caseTone(c.status)}`}
+                  >
+                    {closed?.includes(c.id)
+                      ? lang(locale, 'Fermée', 'مغلقة', 'Closed')
+                      : t[c.status]}
+                  </span>
                 </div>
               </article>
             ))

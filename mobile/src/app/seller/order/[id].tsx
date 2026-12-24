@@ -53,11 +53,19 @@ import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
 import { DiscountRow } from '@/components/discount-row';
 import { YalidineShipCard } from '@/components/simple-delivery-cards';
-import { MYSELF, OTHER, shipChoices, shipmentOf } from '@/lib/ship';
-import { OptionChips } from '@/components/option-chips';
+import {
+  draftOf,
+  ownTracking,
+  shipChoices,
+  shipmentOf,
+  shopDelivers,
+  type ShipDraft,
+} from '@/lib/ship';
+import { ShipFields } from '@/components/ship-fields';
+import { TrackParcel } from '@/components/track-parcel';
 
 type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL' | 'RISKY_CUSTOMER';
-type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT';
+type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT' | 'TRACKING';
 
 /** The company chosen when accepting the order, or by the customer; null when there is none. */
 const orderCompany = (data: SellerOrder) =>
@@ -95,10 +103,8 @@ export default function SellerOrderScreen() {
     ),
   );
   const [pending, setPending] = useState<Pending | null>(null);
-  // « Expédier »: null until tapped, the company chosen at acceptance is then ready.
-  const [shipPick, setShipPick] = useState<string | null>(null);
-  const [shipOther, setShipOther] = useState('');
-  const [tracking, setTracking] = useState('');
+  // « Expédier » and « Modifier le suivi »: null until the shop changes something.
+  const [typedShip, setTypedShip] = useState<ShipDraft | null>(null);
   const [reason, setReason] = useState<Reason>('OUT_OF_STOCK');
   // 2+ failed deliveries in 90 days (account or phone): warning and free cancel (2026-12-20).
   const risky = (signal.data?.recentFailedDeliveries ?? 0) >= 2;
@@ -132,6 +138,14 @@ export default function SellerOrderScreen() {
       if (action === 'REJECT') {
         await session.request(`/api/v1/seller/orders/${data.id}/reject`, {
           body: { expectedVersion: data.version, reasonCode: reason },
+        });
+      } else if (action === 'TRACKING') {
+        if (typeof shipment !== 'object') return;
+        await session.request(`/api/v1/seller/orders/${data.id}/tracking`, {
+          body: {
+            expectedVersion: data.version,
+            shipment: { method: data.shipment?.method, ...shipment },
+          },
         });
       } else {
         let version = data.version;
@@ -170,6 +184,7 @@ export default function SellerOrderScreen() {
         });
       }
       setPending(null);
+      setTypedShip(null);
     } catch (error) {
       setFailure(errorCode(error));
     } finally {
@@ -244,11 +259,13 @@ export default function SellerOrderScreen() {
   const contact = data?.deliveryContact;
   const destination = data?.snapshot.deliveryRate?.destination;
   const ship = shipChoices(data ? orderCompany(data) : null);
-  const shipWith = shipPick ?? ship.pick;
+  const shipDraft: ShipDraft =
+    typedShip ??
+    (pending === 'TRACKING' && data?.shipment
+      ? draftOf(data.id, data.shipment)
+      : { pick: ship.pick, other: '', tracking: '' });
   const shipment = shipmentOf({
-    pick: shipWith,
-    other: shipOther,
-    tracking,
+    ...shipDraft,
     orderId: data?.id ?? '',
     shopLabel: words('Livraison par la boutique', 'توصيل المتجر', 'Shop delivery'),
   });
@@ -305,60 +322,17 @@ export default function SellerOrderScreen() {
               <YalidineShipCard
                 order={data}
                 onCreated={(reference) => {
-                  setShipPick('Yalidine');
-                  setTracking(reference);
+                  setTypedShip({ pick: 'Yalidine', other: '', tracking: reference });
                 }}
               />
               {pending ? (
                 <Card>
-                  {pending === 'SHIP' ? (
-                    <>
-                      <Text style={text.heading}>
-                        {words('Qui livre ce colis ?', 'من يوصل هذا الطرد؟', 'Who delivers it?')}
-                      </Text>
-                      <OptionChips
-                        variants={[
-                          ...ship.companies.map((name) => ({ id: name, label: name })),
-                          {
-                            id: MYSELF,
-                            label: words('Je livre moi-même', 'أوصل بنفسي', 'I deliver it myself'),
-                          },
-                          { id: OTHER, label: words('Autre', 'أخرى', 'Other') },
-                        ]}
-                        selected={shipWith}
-                        onSelect={setShipPick}
-                      />
-                      {shipWith === OTHER ? (
-                        <Field
-                          label={words('Nom du livreur', 'اسم الموصل', 'Carrier’s name')}
-                          value={shipOther}
-                          onChangeText={setShipOther}
-                          maxLength={80}
-                        />
-                      ) : null}
-                      {shipWith !== '' && shipWith !== MYSELF ? (
-                        <Field
-                          label={
-                            shipWith === OTHER
-                              ? words(
-                                  'Numéro de suivi (s’il y en a un)',
-                                  'رقم التتبع (إن وُجد)',
-                                  'Tracking number (if any)',
-                                )
-                              : words('Numéro de suivi', 'رقم التتبع', 'Tracking number')
-                          }
-                          hint={words(
-                            'Écrit sur le bordereau du colis. Le client le verra.',
-                            'مكتوب على وصل الطرد. سيراه الزبون.',
-                            'Written on the parcel slip. The customer will see it.',
-                          )}
-                          value={tracking}
-                          onChangeText={setTracking}
-                          autoCapitalize="characters"
-                          maxLength={80}
-                        />
-                      ) : null}
-                    </>
+                  {pending === 'SHIP' || pending === 'TRACKING' ? (
+                    <ShipFields
+                      companies={ship.companies}
+                      draft={shipDraft}
+                      onChange={setTypedShip}
+                    />
                   ) : null}
                   {pending === 'CONFIRM_DELIVERY' ? (
                     <>
@@ -482,7 +456,17 @@ export default function SellerOrderScreen() {
                       }
                     />
                   ) : null}
-                  <Notice>{pending === 'REJECT' ? t.seller.reject : t.seller[pending]}</Notice>
+                  <Notice>
+                    {pending === 'TRACKING'
+                      ? words(
+                          'Le client recevra le nouveau suivi.',
+                          'سيصل التتبع الجديد إلى الزبون.',
+                          'The customer will get the new tracking.',
+                        )
+                      : pending === 'REJECT'
+                        ? t.seller.reject
+                        : t.seller[pending]}
+                  </Notice>
                   <Button
                     label={t.common.confirm}
                     variant={
@@ -499,16 +483,19 @@ export default function SellerOrderScreen() {
                         currentCarrier() === 'OTHER' &&
                         chosenCarrier().kind === 'OTHER' &&
                         (chosenCarrier() as { name: string }).name.length < 2) ||
-                      (pending === 'SHIP' && shipMissing !== null) ||
+                      ((pending === 'SHIP' || pending === 'TRACKING') && shipMissing !== null) ||
                       (pending === 'CONFIRM_DELIVERY' && !verified)
                     }
-                    why={pending === 'SHIP' ? shipMissing : null}
+                    why={pending === 'SHIP' || pending === 'TRACKING' ? shipMissing : null}
                     onPress={() => void confirm(data, pending)}
                   />
                   <Button
                     label={t.common.cancel}
                     variant="secondary"
-                    onPress={() => setPending(null)}
+                    onPress={() => {
+                      setPending(null);
+                      setTypedShip(null);
+                    }}
                   />
                 </Card>
               ) : (
@@ -587,6 +574,13 @@ export default function SellerOrderScreen() {
                       variant="strong"
                       label={t.seller[next]}
                       onPress={() => setPending(next)}
+                    />
+                  ) : null}
+                  {data.status === 'SHIPPED' && data.shipment ? (
+                    <Button
+                      label={words('Modifier le suivi', 'تعديل التتبع', 'Change the tracking')}
+                      variant="secondary"
+                      onPress={() => setPending('TRACKING')}
                     />
                   ) : null}
                   {canReportFailure(data.status) ? (
@@ -863,11 +857,20 @@ export default function SellerOrderScreen() {
               {data.shipment ? (
                 <Card>
                   <Text style={text.body}>
-                    {fill(t.order.carrier, { carrier: data.shipment.carrier })}
+                    {shopDelivers(data.shipment.carrier)
+                      ? words(
+                          'Vous livrez vous-même.',
+                          'أنت من يوصل الطلب.',
+                          'You deliver it yourself.',
+                        )
+                      : fill(t.order.carrier, { carrier: data.shipment.carrier })}
                   </Text>
-                  <Text style={text.body}>
-                    {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
-                  </Text>
+                  {ownTracking(data.id, data.shipment) ? (
+                    <Text style={text.body}>
+                      {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
+                    </Text>
+                  ) : null}
+                  <TrackParcel orderId={data.id} shipment={data.shipment} />
                   {data.courierPickup ? (
                     <Text style={text.body}>{pickupLine(data.courierPickup, t)}</Text>
                   ) : null}

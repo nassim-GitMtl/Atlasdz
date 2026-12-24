@@ -210,6 +210,7 @@ describe('route access inventory', () => {
       'SellerOrdersController.process:permission-protected',
       'SellerOrdersController.reject:permission-protected',
       'SellerOrdersController.signal:permission-protected',
+      'SellerOrdersController.tracking:permission-protected',
       'SellerPreordersController.list:permission-protected',
       'SellerPreordersController.stage:permission-protected',
       'SellerProductsController.autoApprove:permission-protected',

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { remainingToCollectMinor, UuidSchema } from '@atlas/contracts';
+import { ownTracking, remainingToCollectMinor, trackingLink, UuidSchema } from '@atlas/contracts';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -8,7 +8,7 @@ import { deliveryCopy } from '@/lib/delivery-copy';
 import { ServiceState } from '@/components/states';
 import { RejectOrderForm } from '@/components/reject-order-form';
 import { OrderSteps } from '@/components/order-steps';
-import { ProcessOrderForm } from '@/components/process-order-form';
+import { ProcessOrderForm, TrackingForm } from '@/components/process-order-form';
 import { CustomerSignalPanel } from '@/components/customer-signal';
 import { OrderNotes } from '@/components/order-notes';
 import { customerSignal } from '@/lib/auth';
@@ -110,6 +110,9 @@ export default async function OrderDetail({
     : order?.carrier
       ? { carrier: order.carrier.label, trackingReference: '' }
       : undefined;
+  const parcelLink = order?.shipment
+    ? trackingLink(order.shipment.carrier, order.shipment.trackingReference, order.id)
+    : null;
   return (
     <Shell locale={locale} currentPath={path} signedIn local={local}>
       <Link href={href('/orders', locale)}>{t.inbox}</Link>
@@ -566,9 +569,25 @@ export default async function OrderDetail({
               <p>
                 {t.carrier}: {result.order.shipment.carrier}
               </p>
-              <p>
-                {t.tracking}: <bdi>{result.order.shipment.trackingReference}</bdi>
-              </p>
+              {ownTracking(result.order.id, result.order.shipment) && (
+                <p>
+                  {t.tracking}: <bdi>{result.order.shipment.trackingReference}</bdi>
+                </p>
+              )}
+              {parcelLink && (
+                <p>
+                  <a href={parcelLink.url} target="_blank" rel="noopener noreferrer">
+                    {lang(locale, 'Suivre mon colis', 'تتبع طردي', 'Track my parcel')}
+                  </a>
+                </p>
+              )}
+              {result.order.status === 'SHIPPED' && (
+                <TrackingForm
+                  key={`tracking-${result.order.version}`}
+                  order={result.order}
+                  locale={locale}
+                />
+              )}
             </>
           )}
           <div id="order-parcel">
@@ -586,7 +605,11 @@ export default async function OrderDetail({
           <ol className="order-history">
             {result.order.history.map((entry) => (
               <li key={entry.version}>
-                <strong>{t[entry.status]}</strong>
+                <strong>
+                  {entry.reason === 'TRACKING_CHANGED'
+                    ? lang(locale, 'Suivi mis à jour', 'تم تحديث التتبع', 'Tracking updated')
+                    : t[entry.status]}
+                </strong>
                 <p>
                   {t[entry.attribution]} ·{' '}
                   <time dateTime={entry.occurredAt}>{orderDate(entry.occurredAt, locale)}</time>

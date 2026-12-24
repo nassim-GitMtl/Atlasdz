@@ -94,6 +94,8 @@ interface CenterState {
   readonly messages: number;
   /** Those conversations, newest first; null while unknown. */
   readonly waiting: readonly WaitingMessage[] | null;
+  /** Conversations the shop closed. */
+  readonly closed: readonly string[];
   readonly open: () => void;
   readonly refresh: () => Promise<void>;
 }
@@ -102,6 +104,7 @@ const Center = createContext<CenterState>({
   ordersWaiting: 0,
   messages: 0,
   waiting: null,
+  closed: [],
   open: () => undefined,
   refresh: () => Promise.resolve(),
 });
@@ -126,6 +129,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
   const [inbox, setInbox] = useState<InboxPage | null>(null);
   const [messages, setMessages] = useState(0);
   const [toAnswer, setToAnswer] = useState<readonly WaitingMessage[] | null>(null);
+  const [closed, setClosed] = useState<readonly string[]>([]);
   const [ordersWaiting, setOrdersWaiting] = useState(0);
   const { request } = session;
 
@@ -151,6 +155,7 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
       if (answer.status === 'fulfilled') {
         setMessages(answer.value.count);
         setToAnswer(answer.value.items);
+        setClosed(answer.value.closed ?? []);
       }
       if (waiting.status === 'fulfilled') setOrdersWaiting(waiting.value.items.length);
     }
@@ -189,10 +194,11 @@ export function NotificationCenter({ children }: { readonly children: ReactNode 
       ordersWaiting: waiting,
       messages: messageCount,
       waiting: waitingMessages,
+      closed,
       open,
       refresh,
     }),
-    [unread, waiting, messageCount, waitingMessages, open, refresh],
+    [unread, waiting, messageCount, waitingMessages, closed, open, refresh],
   );
   const entries = mergeEntries(orders?.items ?? [], client ? (inbox?.items ?? []) : []);
 

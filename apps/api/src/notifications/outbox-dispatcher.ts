@@ -309,6 +309,20 @@ export class OutboxDispatcher {
       });
       return;
     }
+    // « Modifier le suivi » (owner, 2026-12-24): the client gets the new number.
+    if (claim.eventType === 'seller_order.tracking_changed') {
+      const shipped = await this.orders.getSellerOrder(sellerId, sellerOrderId);
+      if (!shipped) return;
+      await this.deliver(claim, {
+        customerEmail: async () => {
+          await this.notifier?.customerOrderStatus(shipped, 'TRACKING_CHANGED');
+        },
+        customerPush: async () => {
+          await this.push?.customerOrderStatus(sellerOrderId, 'TRACKING_CHANGED');
+        },
+      });
+      return;
+    }
     if (claim.eventType !== 'seller_order.progressed' && claim.eventType !== 'seller_order.closed')
       return;
     if (typeof status !== 'string') return;

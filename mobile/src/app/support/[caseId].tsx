@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { CloseMessage } from '@/components/close-message';
 import { Text } from '@/components/text';
 
 import { Badge, Button, Field, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -61,6 +62,7 @@ export default function SupportCaseScreen() {
 
   const data = detail.data;
   const open = data && data.case.status !== 'RESOLVED';
+  const last = data && [...data.messages].sort((a, b) => b.version - a.version)[0];
   return (
     <Screen refreshing={detail.loading && !!data} onRefresh={() => void detail.reload()}>
       <LoadState
@@ -94,6 +96,9 @@ export default function SupportCaseScreen() {
               );
             })}
           {failure ? <Notice tone="error">{errorMessage(t, failure)}</Notice> : null}
+          {session.actor === 'seller' && open && last ? (
+            <CloseMessage kind="ORDER" threadId={data.case.id} at={last.createdAt} />
+          ) : null}
           {open ? (
             <>
               <Field

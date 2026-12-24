@@ -1,3 +1,4 @@
+import { ownTracking, trackingLink } from '@atlas/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
@@ -6,6 +7,7 @@ import { AdminApiError, getAdminOrder } from '@/lib/admin';
 import { adminOrdersCopy, statusTone } from '@/lib/admin-orders-copy';
 import {
   href,
+  lang,
   localeFrom,
   localized,
   money,
@@ -51,6 +53,9 @@ export default async function AdminOrder({
       ) : (
         (() => {
           const { order, seller, buyerEmail, late } = result.data;
+          const parcelLink =
+            order.shipment &&
+            trackingLink(order.shipment.carrier, order.shipment.trackingReference, order.id);
           const contact = order.deliveryContact;
           return (
             <>
@@ -154,8 +159,22 @@ export default async function AdminOrder({
                       <>
                         <dt>{t.shipment}</dt>
                         <dd>
-                          {order.shipment.carrier} ·{' '}
-                          <span dir="ltr">{order.shipment.trackingReference}</span>
+                          {order.shipment.carrier}
+                          {ownTracking(order.id, order.shipment) && (
+                            <>
+                              {' '}
+                              · <span dir="ltr">{order.shipment.trackingReference}</span>
+                            </>
+                          )}
+                          {parcelLink && (
+                            <>
+                              {' '}
+                              ·{' '}
+                              <a href={parcelLink.url} target="_blank" rel="noopener noreferrer">
+                                {lang(locale, 'Suivre mon colis', 'تتبع طردي', 'Track my parcel')}
+                              </a>
+                            </>
+                          )}
                         </dd>
                       </>
                     )}
@@ -189,7 +208,11 @@ export default async function AdminOrder({
                 <ol className="plain-list">
                   {order.history.map((entry) => (
                     <li key={entry.version}>
-                      <strong>{statusLabel(entry.status)}</strong>
+                      <strong>
+                        {entry.reason === 'TRACKING_CHANGED'
+                          ? lang(locale, 'Suivi mis à jour', 'تم تحديث التتبع', 'Tracking updated')
+                          : statusLabel(entry.status)}
+                      </strong>
                       <span>
                         {orderDate(entry.occurredAt, locale)} · {t.by[entry.attribution]}
                         {/* Reason codes are already said by the status; a seller's text is shown. */}
