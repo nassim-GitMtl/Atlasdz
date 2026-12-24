@@ -100,3 +100,13 @@ export function preorderTab(order: SellerOrder): 'ACCEPT' | 'IMPORT' | 'ARRIVED'
   if (order.status === 'AWAITING_SELLER') return 'ACCEPT';
   return order.preorderImport?.stage === 'ARRIVED' ? 'ARRIVED' : 'IMPORT';
 }
+
+/**
+ * The import step an accepted pre-order still waits for, or null: it cannot ship before it
+ * arrived in Algeria (the API refuses).
+ */
+export function importStep(order: SellerOrder): 'BOUGHT' | 'ARRIVED' | null {
+  if (order.status !== 'ACCEPTED') return null;
+  const stage = order.preorderImport?.stage;
+  return stage === 'TO_BUY' ? 'BOUGHT' : stage === 'BOUGHT' ? 'ARRIVED' : null;
+}

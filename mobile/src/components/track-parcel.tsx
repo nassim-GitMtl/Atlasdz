@@ -14,7 +14,7 @@ export function TrackParcel({
 }: {
   readonly orderId: string;
   readonly shipment: { readonly carrier: string; readonly trackingReference: string };
-  /** The customer also gets the number to paste when the site does not open on the parcel. */
+  /** The customer's own parcel, else the shop's view of it. */
   readonly customer?: boolean;
 }) {
   const { locale } = useI18n();
@@ -23,11 +23,15 @@ export function TrackParcel({
   return (
     <>
       <Button
-        label={say(locale, ['Suivre mon colis', 'تتبع طردي', 'Track my parcel'])}
+        label={
+          customer
+            ? say(locale, ['Suivre mon colis', 'تتبع طردي', 'Track my parcel'])
+            : say(locale, ['Suivre le colis', 'تتبع الطرد', 'Track the parcel'])
+        }
         variant={customer ? 'primary' : 'secondary'}
         onPress={() => void Linking.openURL(link.url).catch(() => undefined)}
       />
-      {customer && !link.direct ? (
+      {!link.direct ? (
         <>
           {/* The phone's share sheet has « Copier »; the app has no clipboard module. */}
           <Button

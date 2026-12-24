@@ -47,7 +47,7 @@ import type {
 } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { contactEditable, customerDesk } from '@/lib/shop-order';
-import { askedDeposit, isPreorderOrder } from '@/lib/preorder';
+import { askedDeposit, isPreorderOrder, importStep } from '@/lib/preorder';
 import { dinarsText, parseDinars } from '@/lib/collections';
 import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
@@ -63,6 +63,7 @@ import {
 } from '@/lib/ship';
 import { ShipFields } from '@/components/ship-fields';
 import { TrackParcel } from '@/components/track-parcel';
+import { ImportStep } from '@/components/import-step';
 
 type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL' | 'RISKY_CUSTOMER';
 type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT' | 'TRACKING';
@@ -255,7 +256,9 @@ export default function SellerOrderScreen() {
   }
   const officeWords = (fr: string, ar: string, en: string) =>
     locale === 'ar' ? ar : locale === 'en' ? en : fr;
-  const next = data ? nextSellerAction(data.status) : null;
+  // A pre-order still abroad has an import step first, not « Expédier ».
+  const abroad = data ? importStep(data) !== null : false;
+  const next = data && !abroad ? nextSellerAction(data.status) : null;
   const contact = data?.deliveryContact;
   const destination = data?.snapshot.deliveryRate?.destination;
   const ship = shipChoices(data ? orderCompany(data) : null);
@@ -317,14 +320,17 @@ export default function SellerOrderScreen() {
               </Text>
             ) : null}
           </Card>
-          {pending || next || canReportFailure(data.status) || canReject(data.status) ? (
+          {pending || abroad || next || canReportFailure(data.status) || canReject(data.status) ? (
             <Section title={words('À faire', 'المطلوب الآن', 'To do')}>
-              <YalidineShipCard
-                order={data}
-                onCreated={(reference) => {
-                  setTypedShip({ pick: 'Yalidine', other: '', tracking: reference });
-                }}
-              />
+              <ImportStep order={data} onDone={() => order.reload()} />
+              {abroad ? null : (
+                <YalidineShipCard
+                  order={data}
+                  onCreated={(reference) => {
+                    setTypedShip({ pick: 'Yalidine', other: '', tracking: reference });
+                  }}
+                />
+              )}
               {pending ? (
                 <Card>
                   {pending === 'SHIP' || pending === 'TRACKING' ? (
@@ -601,6 +607,35 @@ export default function SellerOrderScreen() {
               )}
             </Section>
           ) : null}
+          {data.shipment ? (
+            <Section title={words('Suivi', 'التتبع', 'Tracking')}>
+              {data.shipment ? (
+                <Card>
+                  <Text style={text.body}>
+                    {shopDelivers(data.shipment.carrier)
+                      ? words(
+                          'Vous livrez vous-même.',
+                          'أنت من يوصل الطلب.',
+                          'You deliver it yourself.',
+                        )
+                      : fill(t.order.carrier, { carrier: data.shipment.carrier })}
+                  </Text>
+                  {ownTracking(data.id, data.shipment) ? (
+                    <Text style={text.body}>
+                      {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
+                    </Text>
+                  ) : null}
+                  <TrackParcel orderId={data.id} shipment={data.shipment} />
+                  {data.courierPickup ? (
+                    <Text style={text.body}>{pickupLine(data.courierPickup, t)}</Text>
+                  ) : null}
+                  {data.courierStatus ? (
+                    <Text style={text.body}>{courierLine(data.courierStatus, t, locale)}</Text>
+                  ) : null}
+                </Card>
+              ) : null}
+            </Section>
+          ) : null}
           <Section title={words('Articles et paiement', 'المنتجات والدفع', 'Items and payment')}>
             <Card>
               {data.snapshot.items.map((item) => (
@@ -852,35 +887,6 @@ export default function SellerOrderScreen() {
             {/* Call notes right after « Appeler le client », before confirming (owner, 2026-12-20). */}
             <OrderNotes sellerOrderId={data.id} />
           </Section>
-          {data.shipment ? (
-            <Section title={words('Suivi', 'التتبع', 'Tracking')}>
-              {data.shipment ? (
-                <Card>
-                  <Text style={text.body}>
-                    {shopDelivers(data.shipment.carrier)
-                      ? words(
-                          'Vous livrez vous-même.',
-                          'أنت من يوصل الطلب.',
-                          'You deliver it yourself.',
-                        )
-                      : fill(t.order.carrier, { carrier: data.shipment.carrier })}
-                  </Text>
-                  {ownTracking(data.id, data.shipment) ? (
-                    <Text style={text.body}>
-                      {fill(t.order.tracking, { tracking: data.shipment.trackingReference })}
-                    </Text>
-                  ) : null}
-                  <TrackParcel orderId={data.id} shipment={data.shipment} />
-                  {data.courierPickup ? (
-                    <Text style={text.body}>{pickupLine(data.courierPickup, t)}</Text>
-                  ) : null}
-                  {data.courierStatus ? (
-                    <Text style={text.body}>{courierLine(data.courierStatus, t, locale)}</Text>
-                  ) : null}
-                </Card>
-              ) : null}
-            </Section>
-          ) : null}
           {contactEditable(data) ? (
             <Section title={words('Plus d’actions', 'إجراءات أخرى', 'More actions')}>
               {contactEditable(data) ? (

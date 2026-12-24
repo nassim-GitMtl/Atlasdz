@@ -8,6 +8,7 @@ import {
   parsePreorder,
   preorderDates,
   preorderSpan,
+  importStep,
   preorderTab,
   preorderText,
 } from './preorder';
@@ -110,5 +111,13 @@ describe('seller pre-orders', () => {
     assert.equal(preorderTab(order('ACCEPTED', 'TO_BUY')), 'IMPORT');
     assert.equal(preorderTab(order('ACCEPTED', 'BOUGHT')), 'IMPORT');
     assert.equal(preorderTab(order('ACCEPTED', 'ARRIVED')), 'ARRIVED');
+  });
+
+  it('has an import step until it arrived in Algeria', () => {
+    assert.equal(importStep(order('ACCEPTED', 'TO_BUY')), 'BOUGHT');
+    assert.equal(importStep(order('ACCEPTED', 'BOUGHT')), 'ARRIVED');
+    assert.equal(importStep(order('ACCEPTED', 'ARRIVED')), null);
+    assert.equal(importStep(order('ACCEPTED')), null);
+    assert.equal(importStep(order('SHIPPED', 'ARRIVED')), null);
   });
 });
