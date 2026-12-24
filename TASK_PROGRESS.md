@@ -506,3 +506,9 @@ Shop: support.manage seller_user; staff: support.escalations. Template: shop-cha
 - [~] T5 API integration 58/58, verify OK; 000123 NOT applied live; release blocked by Vercel
 
 ## Cloudflare migration (owner brief 2026-12-22): branch cloudflare-migration only; ask before spend/deploy/DNS. Phase 1 audit first, then wait.
+
+## Retours + Bilan vendeur (owner, 2026-12-24)
+
+- [~] R « Retours » built and tested (staging 32/32): reason at failure, separate list, bulk collect with the fee, restock, lost, buyer notice, admin page. Needs migration 000131 (owner), then API, site, seller deploy and app install
+- [ ] B « Bilan »: the shop's purchase price per product, expenses (ads, packaging, transport…), return fees, commission → sales, costs and profit per period, per product; app + Seller Center
+- [ ] A Late orders: repeat reminders (e-mail + phone) and call/WhatsApp for the team (9 of 26 orders expired; 6 of 10 shops have no phone saved)
