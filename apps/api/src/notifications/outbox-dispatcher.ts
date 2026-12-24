@@ -629,6 +629,15 @@ export class OutboxDispatcher {
     return sent;
   }
 
+  /**
+   * Everything that reminds a person of something, never at night (reminderHour). The one entry
+   * for both ways of running: this process's timer and the scheduler's tick (vercel.ts).
+   */
+  public async reminders(now = new Date()): Promise<number> {
+    if (!reminderHour(now)) return 0;
+    return (await this.remind()) + (await this.cartReminders()) + (await this.lateReturns());
+  }
+
   public start(intervalMs = 5_000): void {
     let ticks = 0;
     this.timer = setInterval(() => {
@@ -638,11 +647,9 @@ export class OutboxDispatcher {
       const work = async () => {
         await this.drain();
         if (ticks % Math.max(1, Math.round(60_000 / intervalMs)) === 0) {
-          if (reminderHour()) await this.remind();
+          await this.reminders();
           await this.staffAlerts();
-          if (reminderHour()) await this.cartReminders();
           await this.lowStock();
-          if (reminderHour()) await this.lateReturns();
         }
       };
       this.running = work()

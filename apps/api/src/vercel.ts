@@ -94,8 +94,7 @@ async function build(): Promise<Ready> {
     whatsAppFromEnv(app.get(SharedDatabasePool).pool, logger),
   );
   // Scan for hour-scale reminders less often. Immediate events still drain on every tick.
-  const reminders = periodicScan(() => dispatcher.remind(), 5 * 60_000);
-  const carts = periodicScan(() => dispatcher.cartReminders(), 5 * 60_000);
+  const reminders = periodicScan(() => dispatcher.reminders(), 5 * 60_000);
   const stock = periodicScan(() => dispatcher.lowStock(), 5 * 60_000);
   // Unanswered orders expire (48 h real, 24 h pilot).
   const couriers = app.get<CourierService>(COURIER_SERVICE);
@@ -104,7 +103,6 @@ async function build(): Promise<Ready> {
     tick: async () => ({
       emails: await dispatcher.drain(),
       reminders: await reminders(),
-      cartReminders: await carts(),
       lowStock: await stock(),
       staffAlerts: await dispatcher.staffAlerts(),
       expired: live || pilot ? await orders.expireDue() : 0,
