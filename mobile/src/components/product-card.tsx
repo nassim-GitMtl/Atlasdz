@@ -176,10 +176,12 @@ export function SummaryCard({
             <Text style={styles.meta}>{packLabel(item.packSize, locale)}</Text>
           ) : null}
           {cut !== null && regularPriceMinor ? (
-            <Text style={styles.regular}>{formatMoney(regularPriceMinor, locale)}</Text>
+            <Text style={[styles.regular, action ? styles.clear : null]}>
+              {formatMoney(regularPriceMinor, locale)}
+            </Text>
           ) : null}
           {endsIn ? (
-            <Text style={styles.ends}>
+            <Text style={[styles.ends, action ? styles.clear : null]}>
               {locale === 'ar' ? 'ينتهي خلال' : locale === 'en' ? 'Ends in' : 'Fin dans'} {endsIn}
             </Text>
           ) : null}
@@ -227,6 +229,7 @@ const styles = StyleSheet.create({
   // The price keeps clear of the button at the corner.
   withAction: { minHeight: 112 },
   beside: { paddingEnd: 44, minHeight: 44, textAlignVertical: 'center' },
+  clear: { paddingEnd: 40 },
   action: { position: 'absolute', end: 8, bottom: 8 },
   image: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: colors.surface },
   body: { paddingTop: 8, gap: 2 },

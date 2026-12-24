@@ -98,7 +98,8 @@ interface Session {
   readonly register: (email: string, password: string, locale: Locale) => Promise<void>;
   /** Buy without an account: the API creates it and emails a link to choose a password. */
   /** Without an email (null), the order is followed in the app and through its private link. */
-  readonly signInGuest: (email: string | null, locale: Locale) => Promise<void>;
+  /** Returns the new session's token, for a call made before the next render. */
+  readonly signInGuest: (email: string | null, locale: Locale) => Promise<string>;
   readonly registerSeller: (input: SellerRegistration) => Promise<SignInStep>;
   readonly signOut: () => Promise<void>;
   readonly refreshAccount: () => Promise<void>;
@@ -323,6 +324,7 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
         body: { ...(email ? { email } : {}), locale, origin: SHOP_URL },
       });
       await keep({ token: result.accessToken, actor: 'customer' });
+      return result.accessToken;
     },
     [keep],
   );

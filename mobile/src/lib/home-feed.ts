@@ -1,69 +1,32 @@
 import { offerAvailable } from './packs';
-import type { CatalogProduct, Localized } from './types';
+import type { SponsoredItem } from './sponsored';
+import type { CatalogProduct } from './types';
 
 /** « Petits prix »: 2 000 DA at most, in centimes. */
 export const SMALL_PRICE_MINOR = 200_000;
-/** Banners at most, so the last one is still seen. */
-const SLIDES = 6;
+/** Paid ads at the top at most (rule approved with canvas AUSBq5b2AN5nG175oMzi8v). */
+const PAID = 3;
 
-type Category = {
-  readonly slug: string;
-  readonly title: Localized;
-  readonly productCount: number;
-};
-export type HomeSlide =
-  | { readonly kind: 'deal'; readonly key: string; readonly product: CatalogProduct }
-  | {
-      readonly kind: 'small';
-      readonly key: string;
-      readonly fromMinor: number;
-      readonly imageUrl: string;
-    }
-  | {
-      readonly kind: 'category';
-      readonly key: string;
-      readonly category: Category;
-      readonly imageUrl: string;
-    };
-
-const lowest = (product: CatalogProduct) =>
-  Math.min(...product.offers.filter(offerAvailable).map((offer) => offer.priceMinor));
+/** The cheapest offer a buyer can order now, from a shop they did not block. */
+export const bestOffer = (
+  product: CatalogProduct,
+  blocked: (sellerId: string) => boolean = () => false,
+) =>
+  product.offers
+    .filter((offer) => offerAvailable(offer) && !blocked(offer.seller.id))
+    .sort((a, b) => a.priceMinor - b.priceMinor)[0];
 
 /**
- * The home banners (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY): running promotions first,
- * the soonest end first; then small prices and the busiest categories, so the banner never
- * depends on how many promotions run. Every price and count comes from the catalogue.
+ * The top of the home (owner, 2026-12-23: « the top should be accepted by admin, they need to pay
+ * for it »): only the shops' « Accueil » ads, which start once the team accepts them. `rest`: the
+ * ads past the third, for the « Sponsorisé » row below (the API picks their order at random).
  */
 export function homeSlides(
-  deals: readonly CatalogProduct[],
-  small: readonly CatalogProduct[],
-  categories: readonly {
-    readonly category: Category;
-    readonly products: readonly CatalogProduct[];
-  }[],
-): HomeSlide[] {
-  const slides: HomeSlide[] = deals
-    .slice(0, SLIDES)
-    .map((product) => ({ kind: 'deal', key: `deal-${product.id}`, product }));
-  const cheapest = small[0];
-  if (cheapest && Number.isFinite(lowest(cheapest)))
-    slides.push({
-      kind: 'small',
-      key: 'small',
-      fromMinor: lowest(cheapest),
-      imageUrl: cheapest.imageUrl,
-    });
-  for (const { category, products } of categories) {
-    const first = products[0];
-    if (first && slides.length < Math.max(4, deals.length + 1))
-      slides.push({
-        kind: 'category',
-        key: `category-${category.slug}`,
-        category,
-        imageUrl: first.imageUrl,
-      });
-  }
-  return slides.slice(0, SLIDES);
+  ads: readonly SponsoredItem[],
+  blocked: (sellerId: string) => boolean = () => false,
+): { readonly slides: readonly SponsoredItem[]; readonly rest: readonly SponsoredItem[] } {
+  const shown = ads.filter(({ product }) => bestOffer(product, blocked));
+  return { slides: shown.slice(0, PAID), rest: shown.slice(PAID) };
 }
 
 /**

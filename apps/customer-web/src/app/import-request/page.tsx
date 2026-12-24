@@ -39,8 +39,7 @@ export default async function ImportRequestPage({
   if (!shop) notFound();
   const token = await customerToken();
   const profile = token ? await getAccount(token).catch(() => null) : null;
-  // The price comes back in Messages: a guest order's account is finished first, as for
-  // « Contactez-nous ».
+  // The price comes back in Messages; a guest finishes the account after sending.
   const account: ImportAccount =
     profile === null ? 'signedOut' : profile.guest === true ? 'guest' : 'ready';
   const contact = token && profile ? await lastContact(token, profile.signInPhone) : null;

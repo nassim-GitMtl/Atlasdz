@@ -1,4 +1,5 @@
 import { FennouRefreshing, FennouSeason, HIDDEN_SPINNER } from '@/components/fennou';
+import { ImportHero } from '@/components/ad-hero';
 import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -30,18 +31,20 @@ import { CommuneFilter } from '@/components/commune-filter';
 import { CommuneSheet, useHomeCommune } from '@/components/commune-sheet';
 import { CartReminderPopup } from '@/components/cart-reminder-popup';
 import { HomeBanners } from '@/components/home-banners';
+import { ImportCard } from '@/components/import-card';
 import { SponsoredRow } from '@/components/sponsored-row';
 import { useSponsored } from '@/lib/sponsored';
 import { HeaderActions } from '@/components/space-pill';
 import type { Place } from '@/components/place-picker';
 import { SearchSuggestions } from '@/components/search-suggestions';
 import { api } from '@/lib/api';
-import { byEndingSoon } from '@/lib/promotion';
+import { useHidden } from '@/lib/hidden';
 import { summarize, type SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { formatMoney, localized } from '@/lib/format';
-import { favouriteCategory, homeSlides, SMALL_PRICE_MINOR } from '@/lib/home-feed';
+import { bestOffer, favouriteCategory, homeSlides, SMALL_PRICE_MINOR } from '@/lib/home-feed';
 import { useI18n } from '@/lib/i18n';
+import { byEndingSoon } from '@/lib/promotion';
 import { onListScroll } from '@/lib/tab-bar-scroll';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { NotificationBell } from '@/components/notification-center';
@@ -101,7 +104,7 @@ export default function HomeScreen() {
   // prices (owner, 2026-12-23).
   const [kind, setKind] = useState<'all' | 'ready' | 'import' | 'small'>('all');
   const browsing = !query && !category && kind === 'all';
-  const importShop = useRequest(kind === 'import' ? 'import-shop' : null, () =>
+  const importShop = useRequest('import-shop', () =>
     api<{ shop: { slug: string; name: string } | null }>('/api/v1/catalog/import-shop'),
   );
   const activeFilters =
@@ -167,13 +170,23 @@ export default function HomeScreen() {
         ),
       ),
   );
-  // Promotions (owner, 2026-12-23, canvas QMz1gBAU1oMFZ5rHyQ6cPY): every running price
-  // promotion, the soonest end first, right under the commune line.
-  const flash = useRequest('promotions', () =>
+  // The running promotions, the soonest end first, right under the paid banners (owner,
+  // 2026-12-23): real price cuts only. All of them are on their own page.
+  const promos = useRequest('promotions', () =>
     api<CatalogProductList>('/api/v1/catalog/products?promo=true&limit=12'),
   );
-  const deals = byEndingSoon(flash.data?.items ?? []);
-  const sponsored = useSponsored('HOME');
+  const hidden = useHidden();
+  const deals = byEndingSoon(promos.data?.items ?? []).filter((item) =>
+    bestOffer(item, hidden.sellerBlocked),
+  );
+  const promoCount = promos.data?.total ?? deals.length;
+  // The top of the home: the shops' paid ads, accepted by the team.
+  const ads = useSponsored('HOME');
+  const importShopName = importShop.data?.shop?.name ?? null;
+  const { slides, rest: otherAds } = homeSlides(ads, hidden.sellerBlocked);
+  const imports = useRequest('home-imports', () =>
+    api<CatalogProductList>('/api/v1/catalog/products?importOnly=true&limit=10'),
+  );
   // « Petits prix » (owner, 2026-12-23): the cheapest products in stock, a fixed grid.
   const small = useRequest('small-prices', () =>
     api<CatalogProductList>(
@@ -181,7 +194,6 @@ export default function HomeScreen() {
     ),
   );
   const smallItems = small.data?.items ?? [];
-  const slides = homeSlides(deals, smallItems, tiles.data ?? []);
   // « Pour vous » (owner, 2026-12-23): from the category this phone looks at most. Nothing is
   // sent about it, and nothing shows before the first products are seen.
   const liked = favouriteCategory(recent.products);
@@ -335,36 +347,52 @@ export default function HomeScreen() {
             onChange={setCategory}
             locale={locale}
             tiles
+            extras={[
+              ...(deals.length > 0
+                ? [
+                    {
+                      icon: 'pricetag' as const,
+                      label: say(locale, ['Promos', 'عروض', 'Deals']),
+                      background: '#ffe4e6',
+                      ink: '#b3122c',
+                      onPress: () => router.push('/flash'),
+                    },
+                  ]
+                : []),
+              {
+                icon: 'airplane' as const,
+                label: say(locale, ['Importation', 'استيراد', 'Import']),
+                background: '#dfe6fb',
+                ink: colors.navy,
+                active: kind === 'import',
+                onPress: () => setKind(kind === 'import' ? 'all' : 'import'),
+              },
+            ]}
           />
         </View>
       ) : null}
       <View style={styles.body}>
         <CommuneSheet forced={picking} onClose={() => setPicking(false)} />
         <FennouSeason locale={locale} />
-        {browsing ? (
-          <HomeBanners
-            slides={slides}
-            onSmallPrices={() => browse(() => setKind('small'))}
-            onCategory={(slug) => browse(() => setCategory(slug))}
-          />
-        ) : null}
-        {browsing && deals.length > 1 ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push('/flash')}
-            style={styles.allDeals}
-          >
-            <Ionicons name="pricetag" size={18} color="#b00d33" />
-            <Text style={styles.allDealsText}>
-              {say(locale, ['Toutes les promos', 'كل العروض', 'All deals'])} ·{' '}
-              {flash.data?.total ?? deals.length}
-            </Text>
-            <Ionicons
-              name={locale === 'ar' ? 'chevron-back' : 'chevron-forward'}
-              size={18}
-              color="#b00d33"
+        {browsing ? <HomeBanners slides={slides} /> : null}
+        {browsing && deals.length > 0 ? (
+          <View style={styles.block}>
+            <Heading
+              title={say(locale, ['Promos du moment', 'عروض الآن', 'Deals right now'])}
+              more={`${say(locale, ['Tout voir', 'عرض الكل', 'See all'])} · ${promoCount}`}
+              onMore={() => router.push('/flash')}
             />
-          </Pressable>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.bleed}
+              contentContainerStyle={styles.rail}
+            >
+              {deals.map((item) => (
+                <ProductCard key={item.id} product={item} compact quick />
+              ))}
+            </ScrollView>
+          </View>
         ) : null}
         {browsing && liked && (forYou.data?.items.length ?? 0) > 1 ? (
           <View style={styles.block}>
@@ -455,8 +483,61 @@ export default function HomeScreen() {
             </View>
           </View>
         ) : null}
+        {/* The import products with « Importer un produit » under them (owner, 2026-12-23). */}
+        {browsing && (imports.data?.items.length ?? 0) > 0 ? (
+          <View style={styles.block}>
+            <Heading
+              title={say(locale, ['Importation', 'استيراد', 'Import'])}
+              why={say(locale, [
+                'Sur commande, délai affiché sur chaque produit',
+                'حسب الطلب، المدة ظاهرة على كل منتج',
+                'Made to order, the delay shows on each product',
+              ])}
+              more={say(locale, ['Tout voir', 'عرض الكل', 'See all'])}
+              onMore={() => browse(() => setKind('import'))}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.bleed}
+              contentContainerStyle={styles.rail}
+            >
+              {(imports.data?.items ?? []).map((item) => (
+                <ProductCard key={item.id} product={item} compact quick />
+              ))}
+            </ScrollView>
+            {importShopName ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push('/import-request')}
+                style={styles.importBar}
+              >
+                <View style={styles.importIcon}>
+                  <Ionicons name="airplane" size={22} color={colors.amber} />
+                </View>
+                <View style={styles.headingText}>
+                  <Text style={styles.importTitle}>
+                    {say(locale, ['Importer un produit', 'استيراد منتج', 'Import a product'])}
+                  </Text>
+                  <Text style={styles.importNote}>
+                    {say(locale, [
+                      'Un lien ou une description suffit',
+                      'رابط أو وصف يكفي',
+                      'A link or a few words is enough',
+                    ])}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={locale === 'ar' ? 'chevron-back' : 'chevron-forward'}
+                  size={20}
+                  color="#fff"
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {/* The shops' paid promotions (owner, 2026-12-23), marked « Sponsorisé ». */}
-        {browsing ? <SponsoredRow items={sponsored} /> : null}
+        {browsing ? <SponsoredRow items={otherAds} /> : null}
         {browsing
           ? nearRows
               .filter((row) => row.items.length > 0)
@@ -498,7 +579,7 @@ export default function HomeScreen() {
           {category
             ? (categories.find(([slug]) => slug === category)?.[1] ?? t.home.catalog)
             : kind === 'import'
-              ? say(locale, ['Import sur commande', 'استيراد حسب الطلب', 'Import to order'])
+              ? say(locale, ['Importation', 'استيراد', 'Import'])
               : kind === 'small'
                 ? say(locale, ['Petits prix', 'أسعار صغيرة', 'Small prices'])
                 : say(locale, ['À découvrir', 'اكتشف', 'Discover'])}
@@ -526,6 +607,7 @@ export default function HomeScreen() {
             </Pressable>
           ))}
         </View>
+        {kind === 'import' && importShopName ? <ImportHero shopName={importShopName} /> : null}
         {shown.data?.similar ? (
           <Text style={text.muted}>
             {say(locale, [
@@ -711,31 +793,10 @@ export default function HomeScreen() {
                   />
                 </View>
               ) : null}
-              {kind === 'import' && importShop.data?.shop ? (
-                // « Produit introuvable ? » (owner, 2026-12-21): ask the import shop.
-                <View style={[styles.pad, styles.importCard]}>
-                  <Text style={styles.importTitle}>
-                    {say(locale, [
-                      '📦 Produit introuvable ?',
-                      '📦 لم تجد المنتج؟',
-                      '📦 Can’t find a product?',
-                    ])}
-                  </Text>
-                  <Text style={styles.importText}>
-                    {say(locale, [
-                      'Demandez-nous de l’importer : prix et délai dans vos Messages.',
-                      'اطلب منا استيراده: السعر والمدة في رسائلك.',
-                      'Ask us to import it: price and delay in your Messages.',
-                    ])}
-                  </Text>
-                  <Button
-                    label={say(locale, [
-                      'Demander une importation',
-                      'اطلب استيراد منتج',
-                      'Request an import',
-                    ])}
-                    onPress={() => router.push('/import-request')}
-                  />
+              {/* Under every search, an empty one included. */}
+              {importShopName && query ? (
+                <View style={styles.pad}>
+                  <ImportCard shopName={importShopName} query={query} />
                 </View>
               ) : null}
             </>
@@ -816,16 +877,25 @@ const styles = StyleSheet.create({
   why: { fontSize: 13, color: colors.muted },
   bleed: { marginHorizontal: -gap },
   rail: { gap: 10, paddingHorizontal: gap, paddingBottom: 2 },
-  allDeals: {
-    minHeight: 48,
+  importBar: {
+    minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 14,
-    backgroundColor: '#fff1f4',
+    gap: 12,
+    padding: 14,
+    borderRadius: 20,
+    backgroundColor: colors.navy,
   },
-  allDealsText: { fontSize: 15, fontWeight: '800', color: '#b00d33' },
+  importIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.navySub,
+  },
+  importTitle: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  importNote: { fontSize: 13, fontWeight: '600', color: '#c7d0e6' },
   smallGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, columnGap: 10 },
   smallPart: { flexGrow: 1, flexBasis: '30%', maxWidth: '32%', gap: 4 },
   smallImage: {
@@ -881,16 +951,6 @@ const styles = StyleSheet.create({
   kindOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   kindText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   kindTextOn: { color: colors.card },
-  importCard: {
-    gap: 8,
-    margin: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
-  },
-  importTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  importText: { color: colors.muted, fontSize: 14 },
   filterToggle: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { completeAccountAction, type AccountState } from '@/app/account/actions';
+import { accountPhoneHint } from '@/lib/account-phone-hint';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
 
 /**
@@ -21,6 +22,10 @@ export function CompleteAccountForm({
     completeAccountAction,
     {},
   );
+  const phone = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (phone.current && phone.current.value === '') phone.current.value = accountPhoneHint();
+  }, []);
   if (state.step === 'done')
     return (
       <p role="status">
@@ -71,9 +76,9 @@ export function CompleteAccountForm({
       <p>
         {lang(
           locale,
-          'Vous avez commandé sans compte. Choisissez un mot de passe pour retrouver vos commandes depuis n’importe quel appareil, avec votre e-mail, votre mobile ou les deux.',
-          'طلبت بدون حساب. اختر كلمة مرور لتجد طلباتك من أي جهاز، ببريدك أو هاتفك أو كليهما.',
-          'You ordered without an account. Choose a password to find your orders from any device, with your email, your mobile or both.',
+          'Choisissez un mot de passe pour retrouver vos commandes et vos demandes depuis n’importe quel appareil, avec votre e-mail, votre mobile ou les deux.',
+          'اختر كلمة مرور لتجد طلباتك من أي جهاز، ببريدك أو هاتفك أو كليهما.',
+          'Choose a password to find your orders and requests from any device, with your email, your mobile or both.',
         )}
       </p>
       <label>
@@ -83,6 +88,7 @@ export function CompleteAccountForm({
       <label>
         {lang(locale, 'Mobile (facultatif)', 'الهاتف (اختياري)', 'Mobile (optional)')}
         <input
+          ref={phone}
           name="phone"
           type="tel"
           inputMode="tel"
@@ -98,18 +104,22 @@ export function CompleteAccountForm({
         {lang(locale, 'Confirmer le mot de passe', 'تأكيد كلمة المرور', 'Confirm password')}
         <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
       </label>
-      <label>
-        <input name="acceptedTerms" type="checkbox" required />{' '}
-        {lang(
-          locale,
-          'J’accepte les conditions d’utilisation',
-          'أوافق على شروط الاستخدام',
-          'I accept the terms of use',
-        )}{' '}
+      <div className="auth-terms">
+        <label htmlFor="complete-terms">
+          <input id="complete-terms" name="acceptedTerms" type="checkbox" required />
+          <span>
+            {lang(
+              locale,
+              'J’accepte les conditions d’utilisation',
+              'أوافق على شروط الاستخدام',
+              'I accept the terms of use',
+            )}
+          </span>
+        </label>
         <Link href={localizedHref('/legal/conditions', locale)} target="_blank">
-          {lang(locale, '(lire)', '(اقرأ)', '(read)')}
+          {lang(locale, 'Lire les conditions', 'قراءة الشروط', 'Read the terms')}
         </Link>
-      </label>
+      </div>
       <button className="button button--primary" type="submit" disabled={pending}>
         {lang(locale, 'Finaliser mon compte', 'إتمام حسابي', 'Finish my account')}
       </button>

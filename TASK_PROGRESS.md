@@ -52,9 +52,10 @@ atlasdz.shop/delivery-destinations answers 503 (commune pickers say « indisponi
 Owner: "better solution to attract people and keep them, like a questionnaire". Owner said ok to
 plan B (my pick) in two deliveries; mockup canvas MyLWzqzJw6Xp7tYZ67z2hH approved (« oui »).
 
-- [~] L1 site done and pushed (6fe7f7d, verified locally: 35 checks, message format exact); name +
-  phone on step 5 (8fdf879, owner: « need name and phone number as well »; 40 checks). App part
-  (copy of rules incl. name/phone + screen + search card + home tile) still to do
+- [x] L1 site (6fe7f7d, 8fdf879) and app (2026-12-23: 5 questions, search card, « Importation »
+  category and home section). Sent without an account (guest session, as a checkout), then invited
+  to finish it with the request's mobile. A new account on ANOTHER phone does not find the request:
+  no SMS check exists, so a typed mobile proves nothing
 - [ ] L2 (API table + migration, Seller Center, site, app): photos (≤3, as team tickets), offer
       (price, delivery, deposit, delay, valid until), accept/refuse, « Mes demandes », a notification
       per step, « Refaire une demande »; deposit paid offline, marked received by the shop
@@ -66,7 +67,9 @@ home carousel 5 places max, 3 paid max, 1 kept for Atlas; « Sponsorisé » on p
 
 - [x] 1 Shop site: /promotions page, phone buy bar saving, added panel saving, shop's other promos, cart/checkout savings + free-shipping bar (98afb32)
 - [x] 2 Seller « Mettre en promo » + 5 %/30-day rules (a26c631). Needs: migration 000127 on prod, then API + seller deploy (owner yes)
-- [ ] 3 Home carousel: paid home banner (product/shop), admin queue/order/price, Atlas announcements
+- [~] 3 Home carousel. App done (owner, 2026-12-23: « the top should be accepted by admin, they need
+      to pay for it »): top = paid « Accueil » ads only (existing HOME place, team accepts each, 3 max),
+      then « Promos du moment ». Left: shop banners with their own text, ordering, the same on the site
 - [ ] 4 App: same screens
       Paused: staging seed for the order product picker needs a photo per product (mobile files uncommitted).
 

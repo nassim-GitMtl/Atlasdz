@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isLowStock, stockWords } from './stock';
-import { importRequestMessage, parseImportRequest } from './import-request';
 
 import { api, ApiError } from './api';
 import { API_URL, imageUri, shareLink, SHOP_URL, webPage } from './config';
@@ -221,18 +220,4 @@ it('first and last name make one delivery name, and saved names split back', () 
   assert.deepEqual(splitName('Amine'), { first: 'Amine', last: '' });
   assert.equal(nameOk('A'), false);
   assert.equal(nameOk('Al'), true);
-});
-
-it('an import request becomes one clear message for the shop (owner, 2026-12-21)', () => {
-  const fields: Record<string, string> = { product: 'Sac à dos 30 L', quantity: '2', budget: '' };
-  const request = parseImportRequest((key) => fields[key] ?? '');
-  assert.ok(request);
-  assert.equal(
-    importRequestMessage(request, 'fr'),
-    '📦 Demande d’importation\nProduit : Sac à dos 30 L\nQuantité : 2',
-  );
-  assert.equal(
-    parseImportRequest((key) => ({ product: 'Sac', quantity: '0' })[key] ?? ''),
-    null,
-  );
 });

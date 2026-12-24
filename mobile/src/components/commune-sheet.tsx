@@ -48,7 +48,7 @@ export function usePlaces() {
 }
 
 /** The register writes French names in capitals: « SOUR » reads « Sour ». */
-const pretty = (name: string) =>
+export const pretty = (name: string) =>
   name === name.toUpperCase()
     ? name
         .toLowerCase()

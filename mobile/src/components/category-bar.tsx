@@ -54,6 +54,7 @@ export function CategoryBar({
   locale,
   dark = false,
   tiles = false,
+  extras = [],
 }: {
   readonly categories: readonly Category[];
   readonly current: string | null;
@@ -63,6 +64,15 @@ export function CategoryBar({
   readonly dark?: boolean;
   /** The home's coloured squares with the name below (owner, 2026-12-23). */
   readonly tiles?: boolean;
+  /** Tiles before the categories: « Promos » and « Importation » (owner, 2026-12-23). */
+  readonly extras?: readonly {
+    readonly icon: keyof typeof Ionicons.glyphMap;
+    readonly label: string;
+    readonly background: string;
+    readonly ink: string;
+    readonly active?: boolean;
+    readonly onPress: () => void;
+  }[];
 }) {
   const [open, setOpen] = useState(false);
   const busiest = [...categories]
@@ -91,6 +101,29 @@ export function CategoryBar({
           {say(locale, 'Toutes', 'الكل', 'All')}
         </Text>
       </Pressable>
+      {extras.map((extra) => (
+        <Pressable
+          key={extra.label}
+          accessibilityRole="button"
+          accessibilityLabel={extra.label}
+          accessibilityState={{ selected: extra.active === true }}
+          onPress={extra.onPress}
+          style={styles.tile}
+        >
+          <View
+            style={[
+              styles.square,
+              { backgroundColor: extra.background },
+              extra.active && styles.squareOn,
+            ]}
+          >
+            <Ionicons name={extra.icon} size={24} color={extra.ink} />
+          </View>
+          <Text style={[styles.tileName, extra.active && styles.tileNameOn]} numberOfLines={1}>
+            {extra.label}
+          </Text>
+        </Pressable>
+      ))}
       {busiest.map((category, at) => {
         const active = current === category.slug;
         const tint = TINTS[at % TINTS.length] ?? TINTS[0];

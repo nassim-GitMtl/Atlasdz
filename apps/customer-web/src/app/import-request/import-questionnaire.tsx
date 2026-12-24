@@ -48,10 +48,11 @@ import {
   type ImportQuestion,
   type ImportStep,
 } from '@/lib/import-request';
+import { keepAccountPhone } from '@/lib/account-phone-hint';
 import { pretty } from '@/lib/place-name';
 import { sendImportRequest } from './actions';
 
-/** `guest`: ordered without an account, finished on « Mon compte » before writing. */
+/** `guest`: ordered or asked without an account; it can write, and finish it on « Mon compte ». */
 export type ImportAccount = 'signedOut' | 'guest' | 'ready';
 
 type Place = {
@@ -132,6 +133,8 @@ export function ImportQuestionnaire({
   const [problem, setProblem] = useState<ImportProblem | null>(null);
   const [failure, setFailure] = useState<'invalid' | 'failed' | 'auth' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  /** Sent without an account: the mobile to finish it with. */
+  const [invite, setInvite] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [linkAsked, setLinkAsked] = useState(false);
   const [otherSize, setOtherSize] = useState(false);
@@ -242,6 +245,10 @@ export function ImportQuestionnaire({
         if (result.sent) {
           store.clear();
           moved.current = true;
+          // « Mon compte » offers this mobile to sign in with.
+          const phone = importPhone(draft.phone);
+          keepAccountPhone(phone);
+          setInvite(result.guest || account === 'guest' ? phone : null);
           setSentTo(result.href);
           return;
         }
@@ -256,7 +263,6 @@ export function ImportQuestionnaire({
     });
   };
 
-  const access: ImportAccount = failure === 'auth' ? 'signedOut' : account;
   const login = localizedHref('/login', locale, { next: '/import-request' });
 
   if (sentTo) {
@@ -321,9 +327,36 @@ export function ImportQuestionnaire({
               </li>
             ))}
           </ol>
+          {invite !== null && (
+            <div className="iq__card iq__account">
+              <b>
+                {say(
+                  'Créez votre compte pour ne rien manquer',
+                  'أنشئ حسابك حتى لا يفوتك شيء',
+                  'Create your account and miss nothing',
+                )}
+              </b>
+              <span>
+                {say(
+                  `Pour l’instant, la réponse n’arrive que dans ce navigateur. Avec un compte au ${invite}, vous suivez le prix et la livraison depuis n’importe quel appareil, et vous commandez plus vite.`,
+                  `حاليًا يصل الرد إلى هذا المتصفح فقط. بحساب على الرقم ${invite} تتابع السعر والتوصيل من أي جهاز، وتطلب أسرع.`,
+                  `For now, the answer only comes to this browser. With an account on ${invite}, you follow the price and the delivery from any device, and order faster.`,
+                )}
+              </span>
+              <Link
+                className="button button--primary"
+                href={`${localizedHref('/account', locale)}#finish`}
+              >
+                {say('Créer mon compte', 'إنشاء حسابي', 'Create my account')}
+              </Link>
+            </div>
+          )}
         </div>
         <div className="iq__foot">
-          <Link className="button button--primary" href={sentTo}>
+          <Link
+            className={`button ${invite !== null ? 'button--secondary' : 'button--primary'}`}
+            href={sentTo}
+          >
             {say('Suivre ma demande', 'تتبع طلبي', 'Follow my request')}
           </Link>
           <Link className="button button--secondary" href={localizedHref('/', locale)}>
@@ -395,37 +428,20 @@ export function ImportQuestionnaire({
       'Enter an Algerian mobile: 05, 06 or 07 then 8 digits.',
     ),
   };
-  const accountCard = access !== 'ready' && (
-    <div className="iq__card iq__account">
-      <b>{say('Pour recevoir le prix', 'لاستلام السعر', 'To get the price')}</b>
-      <span>
-        {access === 'guest'
-          ? say(
-              'Vous avez commandé sans compte : choisissez un mot de passe pour recevoir la réponse dans vos Messages. Vos réponses sont gardées.',
-              'طلبت دون حساب: اختر كلمة مرور لتستلم الرد في رسائلك. إجاباتك محفوظة.',
-              'You ordered without an account: choose a password to get the answer in your Messages. Your answers are kept.',
-            )
-          : say(
-              'Connectez-vous ou créez un compte. Vos réponses sont gardées.',
-              'سجّل الدخول أو أنشئ حسابًا. إجاباتك محفوظة.',
-              'Sign in or create an account. Your answers are kept.',
-            )}
-      </span>
-      {access === 'guest' ? (
-        <Link className="button button--primary" href={localizedHref('/account', locale)}>
-          {say('Finaliser mon compte', 'إكمال حسابي', 'Finish my account')}
-        </Link>
-      ) : (
-        <div className="iq__two">
-          <Link className="button button--primary" href={login}>
-            {say('Se connecter', 'تسجيل الدخول', 'Sign in')}
-          </Link>
-          <Link className="button button--secondary" href={`${login}#register`}>
-            {say('Créer un compte', 'إنشاء حساب', 'Create an account')}
-          </Link>
-        </div>
-      )}
-    </div>
+  // No account needed (owner, 2026-12-23): signing in is only offered, or asked when it expired.
+  const signIn = (account === 'signedOut' || failure === 'auth') && (
+    <p className="iq__signin">
+      {failure === 'auth'
+        ? null
+        : say(
+            'Pas besoin de compte pour envoyer. Déjà client ?',
+            'لا تحتاج إلى حساب للإرسال. لديك حساب؟',
+            'No account needed to send. Already a client?',
+          )}{' '}
+      <Link className="iq__link" href={login}>
+        {say('Se connecter', 'تسجيل الدخول', 'Sign in')}
+      </Link>
+    </p>
   );
   const summary: readonly {
     key: string;
@@ -950,7 +966,6 @@ export function ImportQuestionnaire({
                 )}
               </small>
             </div>
-            {accountCard}
           </>
         )}
         {step === 6 && (
@@ -986,7 +1001,7 @@ export function ImportQuestionnaire({
                 )}
               </span>
             </p>
-            {accountCard}
+            {signIn}
           </>
         )}
         {problem && (
@@ -1019,28 +1034,26 @@ export function ImportQuestionnaire({
           </p>
         )}
       </div>
-      {(step < 6 || access === 'ready') && (
-        <div className="iq__foot">
-          {step < 6 ? (
-            <button type="button" className="button button--primary" onClick={forward}>
-              {step === 5
-                ? say('Voir le récapitulatif', 'عرض الملخص', 'See the summary')
-                : say('Continuer', 'متابعة', 'Continue')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={pending}
-              onClick={send}
-            >
-              {pending
-                ? say('Envoi…', 'جارٍ الإرسال…', 'Sending…')
-                : say('Envoyer ma demande', 'إرسال طلبي', 'Send my request')}
-            </button>
-          )}
-        </div>
-      )}
+      <div className="iq__foot">
+        {step < 6 ? (
+          <button type="button" className="button button--primary" onClick={forward}>
+            {step === 5
+              ? say('Voir le récapitulatif', 'عرض الملخص', 'See the summary')
+              : say('Continuer', 'متابعة', 'Continue')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={pending}
+            onClick={send}
+          >
+            {pending
+              ? say('Envoi…', 'جارٍ الإرسال…', 'Sending…')
+              : say('Envoyer ma demande', 'إرسال طلبي', 'Send my request')}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

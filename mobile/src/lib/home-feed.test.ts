@@ -22,33 +22,26 @@ const product = (id: string, offers: object[] = [offer()], over: object = {}) =>
     offers,
     ...over,
   }) as unknown as CatalogProduct;
-const group = (slug: string) => ({
-  category: { slug, title: { fr: slug, ar: slug }, productCount: 9 },
-  products: [product(`${slug}-1`)],
+const ad = (id: string, over: object = {}) => ({
+  promotionId: `ad-${id}`,
+  product: product(id, [offer(over)]),
 });
 
-test('one promotion: the banner is filled with small prices and categories', () => {
-  const slides = homeSlides(
-    [product('d1')],
-    [product('c1', [offer({ priceMinor: 25_000 })])],
-    [group('beaute'), group('mode'), group('maison')],
-  );
-  assert.deepEqual(
-    slides.map((s) => s.kind),
-    ['deal', 'small', 'category', 'category'],
-  );
-  assert.equal(slides[1]?.kind === 'small' && slides[1].fromMinor, 25_000);
+test('the top holds the paid ads, three at most; the others stay in the sponsored row', () => {
+  const { slides, rest } = homeSlides([ad('a'), ad('b'), ad('c'), ad('d')]);
+  const ids = (items: readonly { promotionId: string }[]) => items.map((item) => item.promotionId);
+  assert.deepEqual(ids(slides), ['ad-a', 'ad-b', 'ad-c']);
+  assert.deepEqual(ids(rest), ['ad-d']);
 });
 
-test('many promotions: they take the places, six at most', () => {
-  const deals = Array.from({ length: 9 }, (_, i) => product(`d${i}`));
-  const slides = homeSlides(deals, [product('c1')], [group('mode')]);
-  assert.equal(slides.length, 6);
-  assert.ok(slides.every((s) => s.kind === 'deal'));
+test('no paid ad: no banner, never a promotion nobody paid for', () => {
+  assert.deepEqual(homeSlides([]), { slides: [], rest: [] });
 });
 
-test('nothing to show: no banner', () => {
-  assert.deepEqual(homeSlides([], [], []), []);
+test('an ad whose shop is blocked or sold out is not shown', () => {
+  const blocked = (id: string) => id === 's1';
+  assert.deepEqual(homeSlides([ad('a')], blocked).slides, []);
+  assert.deepEqual(homeSlides([ad('a', { availableQuantity: 0 })]).slides, []);
 });
 
 test('« + » adds the cheapest offer in stock', () => {

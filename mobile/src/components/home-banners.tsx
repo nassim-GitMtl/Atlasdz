@@ -10,44 +10,27 @@ import {
   View,
 } from 'react-native';
 
-import { BANNER, BANNER_TALL, DealHero } from '@/components/deal-hero';
-import { Photo } from '@/components/photo';
-import { Text } from '@/components/text';
-import { imageUri } from '@/lib/config';
-import { formatMoney, localized } from '@/lib/format';
-import type { HomeSlide } from '@/lib/home-feed';
+import { AdHero } from '@/components/ad-hero';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
+import type { SponsoredItem } from '@/lib/sponsored';
 import { colors, gap } from '@/lib/theme';
 
 const EVERY_MS = 5_000;
 const SPACE = 10;
-const TINTS = [
-  { background: '#e9d8fb', ink: '#2b1040', soft: '#5f2c8c' },
-  { background: '#c9efe4', ink: '#0b2f27', soft: '#0b5c4b' },
-  { background: '#fbdfe8', ink: '#3d0b1e', soft: '#8a1f47' },
-] as const;
 
 /**
  * The home banners (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY): they move on every five
  * seconds and by hand; the next one shows at the edge. They stop while a finger holds them, on
  * the pause button, when another screen is open and with « Réduire les animations ».
  */
-export function HomeBanners({
-  slides,
-  onSmallPrices,
-  onCategory,
-}: {
-  readonly slides: readonly HomeSlide[];
-  readonly onSmallPrices: () => void;
-  readonly onCategory: (slug: string) => void;
-}) {
+export function HomeBanners({ slides }: { readonly slides: readonly SponsoredItem[] }) {
   const { locale } = useI18n();
   const { width } = useWindowDimensions();
   // The next banner shows at the edge; a wide screen keeps a phone-sized card.
   const card = Math.min(width - gap * 2 - (slides.length > 1 ? 46 : 0), 420);
   const step = card + SPACE;
-  const list = useRef<FlatList<HomeSlide>>(null);
+  const list = useRef<FlatList<SponsoredItem>>(null);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [calm, setCalm] = useState(false);
@@ -99,8 +82,8 @@ export function HomeBanners({
       <FlatList
         ref={list}
         horizontal
-        data={slides as HomeSlide[]}
-        keyExtractor={(slide) => slide.key}
+        data={slides as SponsoredItem[]}
+        keyExtractor={(slide) => slide.promotionId}
         showsHorizontalScrollIndicator={false}
         snapToInterval={step}
         decelerationRate="fast"
@@ -116,12 +99,7 @@ export function HomeBanners({
         }}
         renderItem={({ item, index: at }) => (
           <View style={{ width: card }}>
-            <Slide
-              slide={item}
-              tint={TINTS[at % TINTS.length] ?? TINTS[0]}
-              onSmallPrices={onSmallPrices}
-              onCategory={onCategory}
-            />
+            <AdHero item={item} at={at} />
           </View>
         )}
       />
@@ -129,9 +107,9 @@ export function HomeBanners({
         <View style={styles.dots}>
           {slides.map((slide, at) => (
             <Pressable
-              key={slide.key}
+              key={slide.promotionId}
               accessibilityRole="button"
-              accessibilityLabel={`${say(locale, ['Offre', 'عرض', 'Offer'])} ${at + 1} / ${count}`}
+              accessibilityLabel={`${say(locale, ['Bannière', 'لافتة', 'Banner'])} ${at + 1} / ${count}`}
               accessibilityState={{ selected: at === index }}
               onPress={() => show(at)}
               style={styles.dotTap}
@@ -159,69 +137,6 @@ export function HomeBanners({
 
 const VIEWABLE = { itemVisiblePercentThreshold: 70 };
 
-function Slide({
-  slide,
-  tint,
-  onSmallPrices,
-  onCategory,
-}: {
-  readonly slide: HomeSlide;
-  readonly tint: (typeof TINTS)[number];
-  readonly onSmallPrices: () => void;
-  readonly onCategory: (slug: string) => void;
-}) {
-  const { locale } = useI18n();
-  if (slide.kind === 'deal') return <DealHero product={slide.product} />;
-  const small = slide.kind === 'small';
-  const name = small ? '' : localized(slide.category.title, locale);
-  const count = small ? 0 : slide.category.productCount;
-  const ink = small ? '#ffffff' : tint.ink;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => (small ? onSmallPrices() : onCategory(slide.category.slug))}
-      style={[
-        styles.card,
-        { backgroundColor: small ? colors.navy : tint.background },
-        locale === 'ar' && { height: BANNER_TALL },
-      ]}
-    >
-      <View style={styles.copy}>
-        <Text style={[styles.tag, { color: small ? '#c7d0e6' : tint.soft }]}>
-          {small
-            ? say(locale, ['Petits prix', 'أسعار صغيرة', 'Small prices'])
-            : say(locale, ['À découvrir', 'اكتشف', 'Discover'])}
-        </Text>
-        <Text style={[styles.title, { color: ink }]} numberOfLines={2}>
-          {small
-            ? say(locale, [
-                'Des idées à moins de 2 000 DA',
-                'أفكار بأقل من 2.000 د.ج',
-                'Ideas under 2,000 DA',
-              ])
-            : name}
-        </Text>
-        <Text style={[styles.figure, { color: small ? colors.amber : ink }]}>
-          {small
-            ? say(locale, ['dès {p}', 'ابتداءً من {p}', 'from {p}']).replace(
-                '{p}',
-                formatMoney(slide.fromMinor, locale),
-              )
-            : count === 1
-              ? say(locale, ['1 produit', 'منتج واحد', '1 product'])
-              : `${count} ${say(locale, ['produits', 'منتجات', 'products'])}`}
-        </Text>
-        <View style={[styles.cta, small && { backgroundColor: colors.amber }]}>
-          <Text style={[styles.ctaText, small && { color: colors.amberInk }]}>
-            {say(locale, ['Voir tout', 'عرض الكل', 'See all'])}
-          </Text>
-        </View>
-      </View>
-      <Photo uri={imageUri(slide.imageUrl, 'small')} style={styles.photo} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   // Edge to edge inside the padded page, so the next banner reaches the screen's side.
   wrap: { marginHorizontal: -gap },
@@ -231,26 +146,4 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#aab4c6' },
   dotOn: { width: 20, backgroundColor: colors.navy },
   pause: { width: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
-  card: {
-    height: BANNER,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderRadius: 22,
-  },
-  copy: { flex: 1, gap: 5 },
-  tag: { fontSize: 12, fontWeight: '800' },
-  title: { fontSize: 17, lineHeight: 23, fontWeight: '800' },
-  figure: { fontSize: 19, fontWeight: '800' },
-  cta: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    borderRadius: 999,
-    backgroundColor: colors.navy,
-  },
-  ctaText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  photo: { width: 116, height: 116, borderRadius: 18, backgroundColor: colors.card },
 });

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { Text } from '@/components/text';
@@ -19,7 +19,9 @@ export default function FinishAccountScreen() {
   const session = useSession();
   const own = session.account?.email ?? '';
   const [email, setEmail] = useState(own.endsWith('.invalid') ? '' : own);
-  const [phone, setPhone] = useState('');
+  // The mobile of an import request sent without an account (owner, 2026-12-23).
+  const given = useLocalSearchParams<{ phone?: string }>().phone;
+  const [phone, setPhone] = useState(typeof given === 'string' ? given : '');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [terms, setTerms] = useState(false);
@@ -81,9 +83,9 @@ export default function FinishAccountScreen() {
     <Screen>
       <Text style={text.body}>
         {say(locale, [
-          'Vous avez commandé sans compte. Choisissez un mot de passe pour retrouver vos commandes depuis n’importe quel appareil, avec votre e-mail, votre mobile ou les deux.',
-          'طلبت بدون حساب. اختر كلمة مرور لتجد طلباتك من أي جهاز، ببريدك أو هاتفك أو كليهما.',
-          'You ordered without an account. Choose a password to find your orders from any device, with your email, your mobile or both.',
+          'Choisissez un mot de passe pour retrouver vos commandes et vos demandes depuis n’importe quel appareil, avec votre e-mail, votre mobile ou les deux.',
+          'اختر كلمة مرور لتجد طلباتك من أي جهاز، ببريدك أو هاتفك أو كليهما.',
+          'Choose a password to find your orders and requests from any device, with your email, your mobile or both.',
         ])}
       </Text>
       <Field
