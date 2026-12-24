@@ -641,11 +641,13 @@ textarea {
 .is-later .cart-tick {
   color: var(--border);
 }
-.is-later > img,
-.is-later h3,
+.is-later > img {
+  opacity: 0.5;
+}
+.is-later h3 a,
 .is-later .cart-line__total,
 .is-later .cart-line-body > p {
-  opacity: 0.5;
+  color: var(--muted);
 }
 .cart-later {
   display: inline-block;

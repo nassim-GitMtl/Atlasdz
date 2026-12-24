@@ -724,7 +724,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.page,
   },
   tickHit: { width: 32, minHeight: 84, justifyContent: 'center' },
-  dim: { opacity: 0.5 },
+  dim: { opacity: 0.65 },
   thumb: { width: 84, height: 84, borderRadius: 16, backgroundColor: colors.surface },
   lineBody: { flex: 1, gap: 6 },
   title: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.ink },
