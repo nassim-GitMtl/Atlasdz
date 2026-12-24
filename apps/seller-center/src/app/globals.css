@@ -1772,6 +1772,9 @@ button[data-sending]::after {
   gap: 12px;
   min-height: 44px;
 }
+.free-shipping__form .free-shipping__places label {
+  flex-wrap: nowrap;
+}
 .free-shipping__places .free-shipping__wilayas {
   max-height: none;
   padding: 4px 0 12px 24px;
