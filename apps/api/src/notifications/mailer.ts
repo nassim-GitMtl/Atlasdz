@@ -2,6 +2,8 @@ import { isPlaceholderEmail } from '@atlas/contracts';
 import type { RuntimeConfig } from '@atlas/platform';
 import nodemailer, { type Transporter } from 'nodemailer';
 import type { Logger } from 'pino';
+import { LOGO_CID, mailHtml } from './mail-html.js';
+import { MAIL_LOGO } from './mail-logo.js';
 
 export const MAILER = Symbol('atlas.mailer');
 
@@ -42,7 +44,22 @@ export class SmtpMailer implements Mailer {
 
   public async send(message: MailMessage): Promise<void> {
     const { to, subject, text } = message;
-    await this.transport.sendMail({ from: this.from, to, subject, text });
+    await this.transport.sendMail({
+      from: this.from,
+      to,
+      subject,
+      // The plain text stays: some readers show only it, and it helps the message arrive.
+      text,
+      html: mailHtml(message),
+      attachments: [
+        {
+          filename: 'atlas-dz.png',
+          content: MAIL_LOGO,
+          cid: LOGO_CID,
+          contentDisposition: 'inline',
+        },
+      ],
+    });
   }
 }
 
