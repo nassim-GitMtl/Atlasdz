@@ -1,4 +1,5 @@
 'use client';
+import { DaysSelect } from '@/components/days-select';
 import { keepFields } from '@/lib/keep-fields';
 
 import { useActionState, useState } from 'react';
@@ -134,11 +135,11 @@ export function DeliveryCoverage({
                   <div className="coverage-days">
                     <label>
                       {t.daysMin}
-                      <input name="minDays" type="number" min="1" max="30" />
+                      <DaysSelect locale={locale} name="minDays" min={1} max={30} optional />
                     </label>
                     <label>
                       {t.daysMax}
-                      <input name="maxDays" type="number" min="1" max="30" />
+                      <DaysSelect locale={locale} name="maxDays" min={1} max={30} optional />
                     </label>
                   </div>
                 </details>

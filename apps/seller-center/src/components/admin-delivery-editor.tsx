@@ -1,4 +1,5 @@
 'use client';
+import { DaysRangeSelect } from '@/components/days-select';
 import { useActionState, useMemo, useState } from 'react';
 import { deliveryBulkAction, type DeliveryBulkState } from '@/app/admin/actions';
 import { lang, money, type Locale } from '@/lib/i18n';
@@ -228,12 +229,11 @@ export function AdminDeliveryEditor({
         </label>
         <label>
           {say('Délai', 'المدة', 'Delay')}
-          <input
+          <DaysRangeSelect
+            locale={locale}
+            label={say('Délai', 'المدة', 'Delay')}
             value={bulkDays}
-            onChange={(event) => setBulkDays(event.target.value)}
-            placeholder="2-4"
-            dir="ltr"
-            size={4}
+            onChange={setBulkDays}
           />{' '}
           {say('j', 'يوم', 'd')}
         </label>
@@ -346,14 +346,11 @@ export function AdminDeliveryEditor({
                   </td>
                   <td>
                     {w && v && (
-                      <input
+                      <DaysRangeSelect
+                        locale={locale}
+                        label={`${say('Délai', 'المدة', 'Delay')} · ${g.name}`}
                         value={v.days}
-                        onChange={(event) => edit(w.destinationId, { days: event.target.value })}
-                        placeholder="2-4"
-                        dir="ltr"
-                        size={4}
-                        aria-invalid={parseDays(v.days) === undefined}
-                        aria-label={`${say('Délai', 'المدة', 'Delay')} · ${g.name}`}
+                        onChange={(days) => edit(w.destinationId, { days })}
                       />
                     )}
                   </td>

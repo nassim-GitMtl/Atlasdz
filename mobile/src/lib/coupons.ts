@@ -18,6 +18,8 @@ export interface CouponDraft {
   readonly minimum: string;
   readonly maxUses: string;
   readonly days: CouponDuration;
+  /** The last day, picked on the calendar (« yyyy-mm-dd »); it wins over `days`. */
+  readonly until?: string;
 }
 
 export interface CouponInput {
@@ -30,10 +32,12 @@ export interface CouponInput {
   readonly endsAt?: string;
 }
 
+/** The end of a « yyyy-mm-dd » day, Algiers time (UTC+1), as an ISO timestamp. */
+export const endOfDay = (day: string) => new Date(`${day}T23:59:00+01:00`).toISOString();
+
 /** End of the day `days` from `now`, Algiers time (UTC+1), as an ISO timestamp. */
 export function endOfDayIn(days: number, now = Date.now()): string {
-  const day = new Date(now + days * 86_400_000).toISOString().slice(0, 10);
-  return new Date(`${day}T23:59:00+01:00`).toISOString();
+  return endOfDay(new Date(now + days * 86_400_000).toISOString().slice(0, 10));
 }
 
 /** The create request for a draft, or undefined when the API would refuse it. */
@@ -57,7 +61,11 @@ export function couponInput(draft: CouponDraft, now = Date.now()): CouponInput |
     ...(byAmount ? { amountOffMinor } : { percentOff }),
     minSubtotalMinor: minimum,
     ...(maxUses === undefined ? {} : { maxUses }),
-    ...(draft.days === null ? {} : { endsAt: endOfDayIn(draft.days, now) }),
+    ...(draft.until
+      ? { endsAt: endOfDay(draft.until) }
+      : draft.days === null
+        ? {}
+        : { endsAt: endOfDayIn(draft.days, now) }),
   };
 }
 

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { DayField } from '@/components/day-field';
 import { Text } from '@/components/text';
 
 import { Button, Notice, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
+import { addDays, daysBetween } from '@/lib/calendar';
 import { formatDate, formatMoney } from '@/lib/format';
 import { say } from '@/lib/notification-copy';
 import { planPromotion, PROMO_DAYS, PROMO_PERCENTS, promoWindow } from '@/lib/promotion';
@@ -39,7 +41,7 @@ export function PromoSheet({
   const [result, setResult] = useState<{ done: number; failed: Map<string, Reason> } | null>(null);
   const plans = offers.map((offer) => ({ offer, plan: planPromotion(offer, percent, days) }));
   const skipped = plans.filter((row) => typeof row.plan === 'string');
-  const end = promoWindow(new Date(), days).end;
+  const { start, end } = promoWindow(new Date(), days);
 
   const reasonText = (reason: Reason) =>
     reason === 'tooSmall'
@@ -118,9 +120,9 @@ export function PromoSheet({
         <ScrollView contentContainerStyle={styles.body}>
           <Text style={text.title}>
             {words(
-              'Promo sur {n} produits',
-              'تخفيض على {n} منتجات',
-              'Promotion on {n} products',
+              offers.length === 1 ? 'Promo sur 1 produit' : 'Promo sur {n} produits',
+              offers.length === 1 ? 'تخفيض على منتج واحد' : 'تخفيض على {n} منتجات',
+              offers.length === 1 ? 'Promotion on 1 product' : 'Promotion on {n} products',
             ).replace('{n}', String(offers.length))}
           </Text>
           <Text style={styles.small}>{words('Remise', 'التخفيض', 'Discount')}</Text>
@@ -143,6 +145,15 @@ export function PromoSheet({
               ),
             )}
           </View>
+          {result ? null : (
+            <DayField
+              label={words('Dernier jour', 'اليوم الأخير', 'Last day')}
+              value={end}
+              min={start}
+              max={addDays(start, 89)}
+              onChange={(day) => setDays(daysBetween(start, day))}
+            />
+          )}
           {plans.map(({ offer, plan }) => {
             const failure = result?.failed.get(offer.id);
             return (

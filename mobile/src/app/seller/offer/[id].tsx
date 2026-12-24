@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useSaved } from '@/lib/use-saved';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { DayField, DaysField } from '@/components/day-field';
 import { Text } from '@/components/text';
 
 import {
@@ -18,6 +19,7 @@ import {
   text,
 } from '@/components/ui';
 import { errorCode } from '@/lib/api';
+import { addDays } from '@/lib/calendar';
 import { dinarsText, parseDinars } from '@/lib/collections';
 import { fill, formatDate, formatMoney, localized } from '@/lib/format';
 import {
@@ -280,6 +282,7 @@ function OfferForm({
   const endsIn = shownPromo ? endsInLabel(shownPromo.endsAt, locale) : null;
   // A new promotion (not saved yet) gets the red « Lancer la promo » of the approved canvas.
   const launching = isPromo && !offer?.promotion && !saveState.saved;
+  const today = algiersDay(new Date().toISOString());
   const setWindow = (days: number) => {
     const w = promoWindow(new Date(), days);
     setPromoStart(w.start);
@@ -321,11 +324,12 @@ function OfferForm({
             keyboardType="number-pad"
             error={showErrors && quantity === null}
           />
-          <Field
+          <DaysField
             label={t.catalog.handling}
             value={handling}
-            onChangeText={setHandling}
-            keyboardType="number-pad"
+            onChange={setHandling}
+            min={0}
+            max={30}
             error={showErrors && days === null}
           />
         </Card>
@@ -430,20 +434,26 @@ function OfferForm({
               {showDates ? (
                 <View style={styles.pair}>
                   <View style={styles.grow}>
-                    <Field
+                    <DayField
                       label={t.promo.start}
                       value={promoStart}
-                      onChangeText={setPromoStart}
-                      placeholder="2026-12-01"
+                      min={today}
+                      onChange={(day) => {
+                        setPromoStart(day);
+                        // The last day follows: never before the first, 90 days at most.
+                        if (promoEnd < day) setPromoEnd(day);
+                        else if (promoEnd > addDays(day, 89)) setPromoEnd(addDays(day, 89));
+                      }}
                       error={showErrors && promotion === 'invalid'}
                     />
                   </View>
                   <View style={styles.grow}>
-                    <Field
+                    <DayField
                       label={t.promo.end}
                       value={promoEnd}
-                      onChangeText={setPromoEnd}
-                      placeholder="2026-12-15"
+                      min={promoStart > today ? promoStart : today}
+                      max={addDays(promoStart || today, 89)}
+                      onChange={setPromoEnd}
                       error={showErrors && promotion === 'invalid'}
                     />
                   </View>
@@ -576,18 +586,23 @@ function OfferForm({
             {isPreorder ? (
               <>
                 <Text style={text.muted}>{t.preorder.help}</Text>
-                <Field
+                <DaysField
                   label={t.preorder.minDays}
                   value={preMin}
-                  onChangeText={setPreMin}
-                  keyboardType="number-pad"
+                  onChange={(value) => {
+                    setPreMin(value);
+                    if (preMax && Number(preMax) < Number(value)) setPreMax(value);
+                  }}
+                  min={1}
+                  max={180}
                   error={showErrors && preorder === 'invalid'}
                 />
-                <Field
+                <DaysField
                   label={t.preorder.maxDays}
                   value={preMax}
-                  onChangeText={setPreMax}
-                  keyboardType="number-pad"
+                  onChange={setPreMax}
+                  min={Number(preMin) || 1}
+                  max={180}
                   error={showErrors && preorder === 'invalid'}
                 />
                 <Field

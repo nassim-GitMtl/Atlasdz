@@ -5,6 +5,8 @@ export class ApiError extends Error {
   public constructor(
     public readonly code: string,
     public readonly status: number,
+    /** Why a request was refused, when the API says it (e.g. PLACE_FULL). */
+    public readonly reason?: string,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -75,7 +77,9 @@ export async function api<T>(
         : response.status === 401
           ? 'AUTHENTICATION_REQUIRED'
           : `HTTP_${response.status}`;
-    throw new ApiError(code, response.status);
+    const reason = (data as { details?: { fields?: { reason?: unknown }[] } } | undefined)?.details
+      ?.fields?.[0]?.reason;
+    throw new ApiError(code, response.status, typeof reason === 'string' ? reason : undefined);
   }
   return data as T;
 }

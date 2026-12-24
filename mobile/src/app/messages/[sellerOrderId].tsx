@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CloseMessage } from '@/components/close-message';
+import { MessageBox } from '@/components/message-box';
 import { useNotificationCenter } from '@/components/notification-center';
+import { OrderLink } from '@/components/order-link';
 import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
-import { Button, Field, LoadState, Screen, text } from '@/components/ui';
+import { LoadState, Screen, text } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
@@ -22,7 +24,11 @@ const newId = () =>
 
 /** One order's conversation (owner, 2026-12-10); opening it marks it read. */
 export default function ThreadScreen() {
-  const { sellerOrderId } = useLocalSearchParams<{ sellerOrderId: string }>();
+  const { sellerOrderId, order } = useLocalSearchParams<{
+    sellerOrderId: string;
+    /** The client's order, when they come from it: the first message has no thread yet. */
+    order?: string;
+  }>();
   const { locale } = useI18n();
   const session = useSession();
   const seller = session.actor === 'seller';
@@ -74,6 +80,16 @@ export default function ThreadScreen() {
     : (thread.data?.case.sellerName ?? say(locale, ['Boutique', 'المتجر', 'Shop']));
   return (
     <Screen
+      chat
+      footer={
+        <MessageBox
+          value={body}
+          onChange={setBody}
+          onSend={() => void send()}
+          sending={sending !== null}
+          failed={failed}
+        />
+      }
       refreshing={thread.loading && thread.data !== undefined}
       onRefresh={() => void thread.reload()}
     >
@@ -82,10 +98,7 @@ export default function ThreadScreen() {
         error={thread.data === undefined ? thread.error : undefined}
         onRetry={() => void thread.reload()}
       />
-      <Text style={text.muted}>
-        {say(locale, ['Commande', 'طلب', 'Order'])} #
-        {String(sellerOrderId).slice(0, 8).toUpperCase()}
-      </Text>
+      <OrderLink sellerOrderId={sellerOrderId} orderId={thread.data?.case.orderId ?? order} />
       <View style={styles.messages}>
         {(!thread.data || thread.data.messages.length === 0) && sending === null ? (
           <Text style={[text.muted, styles.center]}>
@@ -121,27 +134,6 @@ export default function ThreadScreen() {
         )}
         {sending !== null ? <SendingBubble body={sending} /> : null}
       </View>
-      <Field
-        label={say(locale, ['Votre message', 'رسالتك', 'Your message'])}
-        value={body}
-        onChangeText={setBody}
-        multiline
-        maxLength={2000}
-      />
-      {failed ? (
-        <Text style={styles.error}>
-          {say(locale, [
-            'Message non envoyé. Réessayez.',
-            'لم تُرسل الرسالة.',
-            'Not sent. Try again.',
-          ])}
-        </Text>
-      ) : null}
-      <Button
-        label={say(locale, ['Envoyer', 'إرسال', 'Send'])}
-        disabled={!body.trim() || sending !== null}
-        onPress={() => void send()}
-      />
       {seller && caseId && last?.attribution === 'CUSTOMER' ? (
         <CloseMessage kind="ORDER" threadId={caseId} at={last.createdAt} />
       ) : null}
@@ -174,5 +166,4 @@ const styles = StyleSheet.create({
   staff: { borderColor: '#f5c27a', backgroundColor: '#fff8ee' },
   who: { fontSize: 12, fontWeight: '700', color: colors.muted },
   body: { fontSize: 15, color: colors.ink },
-  error: { color: colors.danger },
 });

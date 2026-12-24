@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { DayField } from '@/components/day-field';
 import { Text } from '@/components/text';
 import {
   Badge,
@@ -22,6 +23,7 @@ import {
   couponState,
   type CouponDuration,
 } from '@/lib/coupons';
+import { algiersDay } from '@/lib/promotion';
 import { fill, formatDate, formatMoney } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -164,10 +166,11 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
   const [minimum, setMinimum] = useState('');
   const [maxUses, setMaxUses] = useState('');
   const [days, setDays] = useState<CouponDuration>(null);
+  const [until, setUntil] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
-  const input = couponInput({ automatic, code, percent, amount, minimum, maxUses, days });
+  const input = couponInput({ automatic, code, percent, amount, minimum, maxUses, days, until });
   const edit = (set: (value: string) => void) => (value: string) => {
     set(value);
     setCreated(null);
@@ -186,6 +189,7 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
       setMinimum('');
       setMaxUses('');
       setDays(null);
+      setUntil('');
       onDone();
     } catch (error) {
       setFailure(errorCode(error));
@@ -272,11 +276,18 @@ function NewCouponCard({ full, onDone }: { readonly full: boolean; readonly onDo
           String(value),
           value === null ? t.coupons.noEnd : fill(t.coupons.days, { days: value }),
         ])}
-        value={String(days)}
+        value={until ? '' : String(days)}
         onChange={(value) => {
           setDays(value === 'null' ? null : (Number(value) as CouponDuration));
+          setUntil('');
           setCreated(null);
         }}
+      />
+      <DayField
+        label={words('Ou jusqu’au (inclus)', 'أو حتى يوم (ضمنًا)', 'Or until (included)')}
+        value={until}
+        min={algiersDay(new Date().toISOString())}
+        onChange={edit(setUntil)}
       />
       {created ? (
         <Notice tone="success">{fill(t.coupons.created, { code: created })}</Notice>

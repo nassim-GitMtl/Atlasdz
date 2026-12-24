@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { DaysField } from '@/components/day-field';
 import { Text } from '@/components/text';
 import {
   Button,
@@ -218,22 +219,31 @@ function WilayaRate({
           />
           <View style={styles.pair}>
             <View style={styles.grow}>
-              <Field
+              <DaysField
                 label={t.delivery.daysMin}
                 value={minDays}
-                onChangeText={setMinDays}
-                keyboardType="number-pad"
-                maxLength={2}
+                onChange={(value) => {
+                  setMinDays(value);
+                  // Both or neither, and never the wrong way round.
+                  if (!value || !maxDays || Number(maxDays) < Number(value)) setMaxDays(value);
+                }}
+                min={1}
+                max={30}
+                optional
                 error={days === undefined}
               />
             </View>
             <View style={styles.grow}>
-              <Field
+              <DaysField
                 label={t.delivery.daysMax}
                 value={maxDays}
-                onChangeText={setMaxDays}
-                keyboardType="number-pad"
-                maxLength={2}
+                onChange={(value) => {
+                  setMaxDays(value);
+                  if (!value || !minDays) setMinDays(value);
+                }}
+                min={Number(minDays) || 1}
+                max={30}
+                optional
                 error={days === undefined}
               />
             </View>

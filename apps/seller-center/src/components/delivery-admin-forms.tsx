@@ -1,4 +1,5 @@
 'use client';
+import { DaysSelect } from '@/components/days-select';
 import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 
@@ -254,9 +255,9 @@ export function DeliveryFeesForm({
           'إيقاف عرض الناقل إذا كانت أسعاره أقدم من (أيام)',
           'Stop offering a courier whose prices are older than (days)',
         )}
-        <input
+        <DaysSelect
+          locale={locale}
           name="staleDays"
-          type="number"
           min={1}
           max={60}
           defaultValue={String(fees.staleDays)}

@@ -185,6 +185,26 @@ function Navigator() {
                   options={{ title: t.seller.delivery }}
                 />
                 <Stack.Screen name="seller/coupons" options={{ title: t.coupons.title }} />
+                <Stack.Screen
+                  name="seller/promotions"
+                  options={{ title: say(locale, ['Promotions', 'التخفيضات', 'Sales']) }}
+                />
+                <Stack.Screen
+                  name="seller/promote"
+                  options={{
+                    title: say(locale, ['Mettre en avant', 'إبراز المنتجات', 'Promote']),
+                  }}
+                />
+                <Stack.Screen
+                  name="seller/billing"
+                  options={{
+                    title: say(locale, [
+                      'Abonnement et factures',
+                      'الاشتراك والفواتير',
+                      'Plan and bills',
+                    ]),
+                  }}
+                />
                 <Stack.Screen name="seller/team" options={{ title: t.team.title }} />
                 <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
                 <Stack.Screen name="seller/preorders" options={{ title: t.seller.preorders }} />

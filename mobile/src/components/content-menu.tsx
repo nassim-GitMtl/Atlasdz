@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { KeyboardRoom } from '@/components/keyboard-room';
 import { Text } from '@/components/text';
 import { Button, Field, Notice, text } from '@/components/ui';
 import { errorCode } from '@/lib/api';
@@ -33,11 +34,13 @@ function Sheet({
 }) {
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="×" />
-      <View style={styles.sheet}>
-        <View style={styles.handle} />
-        <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
-      </View>
+      <KeyboardRoom>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="×" />
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
+          <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        </View>
+      </KeyboardRoom>
     </Modal>
   );
 }

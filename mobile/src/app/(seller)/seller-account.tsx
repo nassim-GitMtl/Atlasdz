@@ -6,11 +6,12 @@ import { Text } from '@/components/text';
 
 import { HolidayCard } from '@/components/holiday-card';
 import { LogoCard } from '@/components/logo-card';
+import { useNotificationCenter } from '@/components/notification-center';
 import { PushCard } from '@/components/push-notifications';
 import { ShopHeader } from '@/components/shop-header';
 import { SpaceRow } from '@/components/space-row';
 import { Button, Card, ListRow, Notice, Screen, Section, Tile, TileGrid } from '@/components/ui';
-import { SELLER_CENTER_URL, webPage } from '@/lib/config';
+import { webPage } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
 import { hubTiles, type HubTileKey, type NextStep } from '@/lib/seller-hub';
 import { useSession } from '@/lib/session';
@@ -33,6 +34,7 @@ export default function SellerAccountScreen() {
   const { t, locale, setLocale } = useI18n();
   const session = useSession();
   const seller = session.seller;
+  const { messages } = useNotificationCenter();
   const owner = seller?.role !== 'STAFF';
   const words = (fr: string, ar: string, en: string) =>
     locale === 'ar' ? ar : locale === 'en' ? en : fr;
@@ -97,16 +99,21 @@ export default function SellerAccountScreen() {
       label: t.seller.preorders,
       onPress: () => router.push('/seller/preorders'),
     },
-    ...(SELLER_CENTER_URL
-      ? {
-          promote: {
-            icon: 'megaphone-outline' as const,
-            label: words('Mise en avant', 'الترويج', 'Promotion'),
-            onPress: () =>
-              void WebBrowser.openBrowserAsync(`${SELLER_CENTER_URL}/promote?lang=${locale}`),
-          },
-        }
-      : {}),
+    promotions: {
+      icon: 'trending-down-outline',
+      label: words('Promotions', 'التخفيضات', 'Sales'),
+      onPress: () => router.push('/seller/promotions'),
+    },
+    promote: {
+      icon: 'megaphone-outline',
+      label: words('Mettre en avant', 'إبراز المنتجات', 'Promote'),
+      onPress: () => router.push('/seller/promote'),
+    },
+    billing: {
+      icon: 'card-outline',
+      label: words('Abonnement et factures', 'الاشتراك والفواتير', 'Plan and bills'),
+      onPress: () => router.push('/seller/billing'),
+    },
     team: {
       icon: 'people-outline',
       label: t.team.title,
@@ -137,7 +144,9 @@ export default function SellerAccountScreen() {
   const shopKeys: HubTileKey[] = approved
     ? ['profile', 'phones', 'socials', 'delivery']
     : ['profile', 'phones', 'socials', 'delivery', 'preorders'];
-  const sellMore = approved ? grid(['coupons', 'preorders', 'promote', 'team']) : null;
+  const sellMore = approved
+    ? grid(['promotions', 'promote', 'coupons', 'preorders', 'billing', 'team'])
+    : null;
   return (
     <Screen>
       {seller ? (
@@ -157,7 +166,33 @@ export default function SellerAccountScreen() {
       {sellMore ? (
         <Section title={words('Vendre plus', 'بيع المزيد', 'Sell more')}>{sellMore}</Section>
       ) : null}
-      <Section title={words('Aide et messages', 'المساعدة والرسائل', 'Help & messages')}>
+      {/* Same entries and names as the Seller Center's menu (owner, 2026-12-24). */}
+      <Section title={words('Mes clients', 'زبائني', 'My customers')}>
+        <Card>
+          <ListRow
+            icon="chatbubble-ellipses-outline"
+            label={words('Messages', 'الرسائل', 'Messages')}
+            badge={messages || undefined}
+            onPress={() => router.push('/messages')}
+          />
+          <ListRow
+            icon="star-outline"
+            label={words('Avis clients', 'آراء الزبائن', 'Customer reviews')}
+            onPress={() => router.push('/seller/reviews')}
+          />
+          <ListRow
+            icon="help-circle-outline"
+            label={words('Questions clients', 'أسئلة الزبائن', 'Customer questions')}
+            onPress={() => router.push('/seller/questions')}
+          />
+          <ListRow
+            icon="help-buoy-outline"
+            label={words('Aide et retours', 'المساعدة والإرجاع', 'Help and returns')}
+            onPress={() => router.push('/support')}
+          />
+        </Card>
+      </Section>
+      <Section title="Atlas">
         <Card>
           <ListRow
             icon="chatbubbles-outline"
@@ -167,19 +202,9 @@ export default function SellerAccountScreen() {
             onPress={() => router.push('/seller/help')}
           />
           <ListRow
-            icon="chatbubble-ellipses-outline"
-            label={words('Messages clients', 'رسائل العملاء', 'Customer messages')}
-            onPress={() => router.push('/messages')}
-          />
-          <ListRow
             icon="notifications-outline"
             label={t.account.notifications}
             onPress={() => router.push('/notifications')}
-          />
-          <ListRow
-            icon="help-buoy-outline"
-            label={t.account.help}
-            onPress={() => router.push('/support')}
           />
         </Card>
       </Section>

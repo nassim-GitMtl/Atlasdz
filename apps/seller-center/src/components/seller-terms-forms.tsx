@@ -1,4 +1,5 @@
 'use client';
+import { DaysSelect } from '@/components/days-select';
 import { keepFields } from '@/lib/keep-fields';
 import { SaveButton } from '@/components/save-button';
 
@@ -220,7 +221,7 @@ export function GiftPromotionForm({
       )}
       <label>
         {lang(locale, 'Jours', 'الأيام', 'Days')}
-        <input name="days" type="number" min={1} max={90} defaultValue={7} inputMode="numeric" />
+        <DaysSelect locale={locale} name="days" min={1} max={90} defaultValue={7} />
       </label>
       <button className="button secondary" type="submit" disabled={pending}>
         {lang(locale, 'Offrir', 'إهداء', 'Offer')}

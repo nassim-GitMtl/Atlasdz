@@ -53,13 +53,13 @@ describe('hubTiles', () => {
   });
   it('hides selling tools until the shop is approved', () => {
     const tiles = hubTiles({ role: 'OWNER', status: 'PENDING_REVIEW' });
-    for (const key of ['coupons', 'promote', 'team'] as const) {
+    for (const key of ['promotions', 'coupons', 'promote', 'billing', 'team'] as const) {
       assert.ok(!tiles.includes(key), key);
     }
     assert.ok(tiles.includes('logo'));
   });
-  it('shows all ten tiles to the owner of an approved shop', () => {
-    assert.equal(hubTiles({ role: 'OWNER', status: 'APPROVED' }).length, 10);
+  it('shows all twelve tiles to the owner of an approved shop', () => {
+    assert.equal(hubTiles({ role: 'OWNER', status: 'APPROVED' }).length, 12);
   });
   it('puts « Réseaux sociaux » next to the phones, for every owner (owner, 2026-12-23)', () => {
     for (const status of ['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'SUSPENDED']) {

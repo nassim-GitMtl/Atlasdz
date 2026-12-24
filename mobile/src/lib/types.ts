@@ -49,6 +49,12 @@ export type {
   SupportDetail,
 } from '../../../packages/contracts/src/support';
 export type {
+  Promotion as AdPromotion,
+  SellerBilling,
+  Statement,
+  StatementLine,
+} from '../../../packages/contracts/src/billing';
+export type {
   CatalogCategoryList,
   OfferPromotion,
   Preorder,

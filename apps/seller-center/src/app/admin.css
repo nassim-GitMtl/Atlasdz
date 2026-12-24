@@ -1894,3 +1894,14 @@ a.chip {
     white-space: nowrap;
   }
 }
+
+/* « 2 – 4 » days: two short lists side by side in the delivery table. */
+.days-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.days-range select {
+  width: auto;
+  min-width: 62px;
+}

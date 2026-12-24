@@ -11,6 +11,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
+import { DateFields } from '@/components/date-fields';
 import { ServiceWorker } from '@/components/pwa';
 import { SpeedReporter } from '@/components/speed-reporter';
 
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
       <body>
         {children}
         <ServiceWorker />
+        <DateFields />
         <SpeedReporter app="SELLER" />
       </body>
     </html>

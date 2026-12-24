@@ -1,10 +1,11 @@
 import { Fennou } from '@/components/fennou';
 import type { FennouVariant } from '@/lib/fennou';
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,20 +16,26 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusedField, useKeyboardRoom } from '@/components/keyboard-room';
 import { Text, TextInput } from '@/components/text';
 
 import { useI18n } from '@/lib/i18n';
+import { scrollToField } from '@/lib/keyboard-space';
 import { loaderLift } from '@/lib/loader-position';
 import { errorMessage } from '@/lib/strings';
 import { colors, gap } from '@/lib/theme';
 
-/** Scrollable page with pull-to-refresh when `onRefresh` is given. */
+/**
+ * Scrollable page with pull-to-refresh when `onRefresh` is given. The page, its footer and the
+ * field being typed in stay above the keyboard (owner, 2026-12-24).
+ */
 export function Screen({
   children,
   refreshing = false,
   onRefresh,
   direction,
   footer,
+  chat = false,
 }: {
   readonly children: ReactNode;
   readonly refreshing?: boolean;
@@ -36,27 +43,59 @@ export function Screen({
   readonly direction?: 'ltr' | 'rtl';
   /** Fixed under the scrolling page (e.g. a SaveBar); the page leaves room for it. */
   readonly footer?: ReactNode;
+  /** A conversation: opens on the last message and stays on it. */
+  readonly chat?: boolean;
 }) {
-  const page = (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        footer ? styles.contentWithFooter : null,
-        direction && { direction },
-      ]}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined
-      }
-    >
-      {children}
-    </ScrollView>
-  );
-  if (!footer) return page;
+  const { box, room } = useKeyboardRoom();
+  const focusedField = useFocusedField();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  // iOS does it itself on a page without a footer, popups included.
+  const native = Platform.OS === 'ios' && !footer;
+  const space = native ? 0 : room;
+  useEffect(() => {
+    if (space === 0) return;
+    // Once the page has its new height.
+    const timer = setTimeout(() => {
+      if (chat) return scroll.current?.scrollToEnd({ animated: true });
+      box.current?.measureInWindow((_x, y, _width, height) =>
+        focusedField((field) => {
+          const to = scrollToField(field, { top: y, bottom: y + height - space }, offset.current);
+          if (to !== null) scroll.current?.scrollTo({ y: to, animated: true });
+        }),
+      );
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [space, chat, box, focusedField]);
   return (
-    <View style={[styles.screen, direction && { direction }]}>
-      {page}
+    <View
+      ref={box}
+      collapsable={false}
+      style={[styles.screen, direction && { direction }, { paddingBottom: space }]}
+    >
+      <ScrollView
+        ref={scroll}
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          footer ? (chat ? styles.contentChat : styles.contentWithFooter) : null,
+          direction && { direction },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={native}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.y;
+        }}
+        onContentSizeChange={
+          chat ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined
+        }
+        refreshControl={
+          onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined
+        }
+      >
+        {children}
+      </ScrollView>
       {footer}
     </View>
   );
@@ -611,6 +650,7 @@ const styles = StyleSheet.create({
   why: { fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
   screen: { flex: 1, backgroundColor: colors.page },
   content: { padding: gap, gap, paddingBottom: 40 },
+  contentChat: { paddingBottom: gap },
   /** Room for the SaveBar (50 px button + 2 × 12 padding) so it never hides the last field. */
   contentWithFooter: { paddingBottom: 40 + 74 },
   header: {

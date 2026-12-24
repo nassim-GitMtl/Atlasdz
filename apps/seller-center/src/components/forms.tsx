@@ -1,4 +1,5 @@
 'use client';
+import { DaysSelect } from '@/components/days-select';
 import { keepFields } from '@/lib/keep-fields';
 
 import { useActionState, useState } from 'react';
@@ -244,16 +245,14 @@ export function OfferForm({
           </div>
           <div className="field">
             <label htmlFor="handlingDays">{t.handling}</label>
-            <input
+            <DaysSelect
+              locale={locale}
               id="handlingDays"
               name="handlingDays"
-              type="number"
-              min="0"
-              max="30"
-              step="1"
+              min={0}
+              max={30}
               required
               defaultValue={values.handlingDays || '2'}
-              placeholder="2"
               aria-describedby="handling-help"
             />
             <small id="handling-help">{t.handlingHelp}</small>
@@ -289,28 +288,26 @@ export function OfferForm({
           {preorder && (
             <>
               <label htmlFor="preorderMin">{t.preorderMin}</label>
-              <input
+              <DaysSelect
+                locale={locale}
                 id="preorderMin"
                 name="preorderMin"
-                type="number"
-                min="1"
-                max="180"
-                step="1"
+                min={1}
+                max={180}
                 required
+                optional
                 defaultValue={preorderMin}
-                placeholder="20"
               />
               <label htmlFor="preorderMax">{t.preorderMax}</label>
-              <input
+              <DaysSelect
+                locale={locale}
                 id="preorderMax"
                 name="preorderMax"
-                type="number"
-                min="1"
-                max="180"
-                step="1"
+                min={1}
+                max={180}
                 required
+                optional
                 defaultValue={preorderMax}
-                placeholder="35"
               />
               <label htmlFor="preorderOrigin">{t.preorderOrigin}</label>
               <input

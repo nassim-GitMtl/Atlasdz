@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CloseMessage } from '@/components/close-message';
+import { MessageBox } from '@/components/message-box';
 import { useNotificationCenter } from '@/components/notification-center';
 import { SendingBubble } from '@/components/sending-bubble';
 import { Text } from '@/components/text';
-import { Button, Field, LoadState, Screen, text } from '@/components/ui';
+import { LoadState, Screen, text } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
@@ -92,6 +93,16 @@ export default function ShopChatScreen() {
   const last = messages.at(-1);
   return (
     <Screen
+      chat
+      footer={
+        <MessageBox
+          value={body}
+          onChange={setBody}
+          onSend={() => void send()}
+          sending={sending !== null}
+          failed={failed}
+        />
+      }
       refreshing={thread.loading && thread.data !== undefined}
       onRefresh={() => void thread.reload()}
     >
@@ -126,27 +137,6 @@ export default function ShopChatScreen() {
         )}
         {sending !== null ? <SendingBubble body={sending} /> : null}
       </View>
-      <Field
-        label={say(locale, ['Votre message', 'رسالتك', 'Your message'])}
-        value={body}
-        onChangeText={setBody}
-        multiline
-        maxLength={2000}
-      />
-      {failed ? (
-        <Text style={styles.error}>
-          {say(locale, [
-            'Message non envoyé. Réessayez.',
-            'لم تُرسل الرسالة.',
-            'Not sent. Try again.',
-          ])}
-        </Text>
-      ) : null}
-      <Button
-        label={say(locale, ['Envoyer', 'إرسال', 'Send'])}
-        disabled={!body.trim() || sending !== null}
-        onPress={() => void send()}
-      />
       {seller && thread.data && last && !last.mine ? (
         <CloseMessage kind="SHOP" threadId={thread.data.id} at={last.createdAt} />
       ) : null}
@@ -178,5 +168,4 @@ const styles = StyleSheet.create({
   },
   who: { fontSize: 12, fontWeight: '700', color: colors.muted },
   body: { fontSize: 15, color: colors.ink },
-  error: { color: colors.danger },
 });

@@ -27,6 +27,13 @@ const coupon = (overrides: Partial<SellerCoupon> = {}): SellerCoupon => ({
 });
 
 describe('coupon form', () => {
+  it('ends at the end of the day picked on the calendar, whatever the length chosen before', () => {
+    assert.equal(
+      couponInput(draft({ days: 7, until: '2027-01-15' }), now)?.endsAt,
+      '2027-01-15T22:59:00.000Z',
+    );
+  });
+
   it('builds the request: upper-case code, centimes, optional fields left out', () => {
     assert.deepEqual(couponInput(draft(), now), {
       code: 'BIENVENUE10',

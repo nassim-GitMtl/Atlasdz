@@ -10,9 +10,11 @@ export type HubTileKey =
   | 'socials'
   | 'delivery'
   | 'holiday'
+  | 'promotions'
   | 'coupons'
   | 'preorders'
   | 'promote'
+  | 'billing'
   | 'team';
 
 const NOT_COUNTED = new Set(['APPROVED', 'LEGAL']);
@@ -34,8 +36,8 @@ export function hubTiles(seller: { readonly role: string; readonly status: strin
   const tiles: HubTileKey[] = ['profile'];
   if (approved || seller.status === 'PENDING_REVIEW') tiles.push('logo');
   tiles.push('phones', 'socials', 'delivery', 'holiday');
-  if (approved) tiles.push('coupons');
+  if (approved) tiles.push('promotions', 'coupons');
   tiles.push('preorders');
-  if (approved) tiles.push('promote', 'team');
+  if (approved) tiles.push('promote', 'billing', 'team');
   return tiles;
 }

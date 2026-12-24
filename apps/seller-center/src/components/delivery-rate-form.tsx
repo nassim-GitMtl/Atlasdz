@@ -1,4 +1,5 @@
 'use client';
+import { DaysSelect } from '@/components/days-select';
 import { keepFields } from '@/lib/keep-fields';
 import { useActionState, useState } from 'react';
 import type { DeliveryDestination, SellerDeliveryRate } from '@atlas/contracts';
@@ -93,25 +94,31 @@ export function DeliveryRateForm({
           <span>{t.days}</span>
           <div className="delivery-days">
             <label htmlFor={`days-min-${suffix}`}>{t.daysMin}</label>
-            <input
+            <DaysSelect
+              locale={locale}
               id={`days-min-${suffix}`}
               name="minDays"
-              type="number"
               min={1}
               max={30}
-              inputMode="numeric"
+              optional
               required={maxDays !== ''}
               value={minDays}
-              onChange={(e) => setMinDays(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setMinDays(value);
+                // Both or neither, and never the wrong way round.
+                if (value === '' || maxDays === '' || Number(maxDays) < Number(value))
+                  setMaxDays(value);
+              }}
             />
             <label htmlFor={`days-max-${suffix}`}>{t.daysMax}</label>
-            <input
+            <DaysSelect
+              locale={locale}
               id={`days-max-${suffix}`}
               name="maxDays"
-              type="number"
               min={minDays === '' ? 1 : Number(minDays)}
               max={30}
-              inputMode="numeric"
+              optional
               required={minDays !== ''}
               value={maxDays}
               onChange={(e) => setMaxDays(e.target.value)}

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardRoom } from '@/components/keyboard-room';
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
 import { Button, text } from '@/components/ui';
@@ -54,7 +55,7 @@ export function ShopProductPicker({
 
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.screen}>
+      <KeyboardRoom style={styles.screen}>
         <View style={styles.bar}>
           <Pressable
             accessibilityRole="button"
@@ -164,7 +165,7 @@ export function ShopProductPicker({
             }}
           />
         ) : null}
-      </View>
+      </KeyboardRoom>
     </Modal>
   );
 }

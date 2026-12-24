@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardRoom } from '@/components/keyboard-room';
 import { Text, TextInput } from '@/components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -51,49 +52,51 @@ export function PlacePicker({
         <Ionicons name="chevron-down" size={20} color={colors.muted} />
       </Pressable>
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <SafeAreaView style={styles.modal}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>{label}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.common.close}
-              onPress={() => setOpen(false)}
-              hitSlop={12}
-            >
-              <Ionicons name="close" size={28} color={colors.ink} />
-            </Pressable>
-          </View>
-          <TextInput
-            accessibilityLabel={t.checkout.filter}
-            placeholder={t.checkout.filter}
-            placeholderTextColor={colors.muted}
-            value={filter}
-            onChangeText={setFilter}
-            style={styles.search}
-            autoCorrect={false}
-          />
-          <FlatList
-            data={shown}
-            keyExtractor={(place) => place.id}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => (
+        <KeyboardRoom style={styles.modal}>
+          <SafeAreaView style={styles.modal}>
+            <View style={styles.header}>
+              <Text style={styles.headerTitle}>{label}</Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => {
-                  onChange(item);
-                  setFilter('');
-                  setOpen(false);
-                }}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.soft }]}
+                accessibilityLabel={t.common.close}
+                onPress={() => setOpen(false)}
+                hitSlop={12}
               >
-                <Text style={styles.rowText}>{item.label}</Text>
-                {item.id === value?.id ? (
-                  <Ionicons name="checkmark" size={22} color={colors.olive} />
-                ) : null}
+                <Ionicons name="close" size={28} color={colors.ink} />
               </Pressable>
-            )}
-          />
-        </SafeAreaView>
+            </View>
+            <TextInput
+              accessibilityLabel={t.checkout.filter}
+              placeholder={t.checkout.filter}
+              placeholderTextColor={colors.muted}
+              value={filter}
+              onChangeText={setFilter}
+              style={styles.search}
+              autoCorrect={false}
+            />
+            <FlatList
+              data={shown}
+              keyExtractor={(place) => place.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    onChange(item);
+                    setFilter('');
+                    setOpen(false);
+                  }}
+                  style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.soft }]}
+                >
+                  <Text style={styles.rowText}>{item.label}</Text>
+                  {item.id === value?.id ? (
+                    <Ionicons name="checkmark" size={22} color={colors.olive} />
+                  ) : null}
+                </Pressable>
+              )}
+            />
+          </SafeAreaView>
+        </KeyboardRoom>
       </Modal>
     </View>
   );

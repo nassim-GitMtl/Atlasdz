@@ -22,6 +22,21 @@ export function formatDate(iso: string, locale: Locale, withTime = false): strin
   return withTime ? `${date}, ${formatTime(iso, locale)}` : date;
 }
 
+/** A « yyyy-mm-dd » day on its own (no time zone): « 12 janv. 2027 », or its weekday « jeu. ». */
+export const dayText = (day: string, locale: Locale, part: 'date' | 'weekday' = 'date') =>
+  new Intl.DateTimeFormat(region(locale), {
+    ...(part === 'date' ? { dateStyle: 'medium' } : { weekday: 'short' }),
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+
+/** « janvier 2027 » for « 2027-01 ». */
+export const monthText = (month: string, locale: Locale) =>
+  new Intl.DateTimeFormat(region(locale), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
+
 export function formatTime(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(region(locale), {
     hour: '2-digit',

@@ -393,7 +393,7 @@ export default function OrderScreen() {
                             ? 'Message the shop'
                             : 'Écrire à la boutique'
                       }
-                      onPress={() => router.push(`/messages/${sellerOrder.id}`)}
+                      onPress={() => router.push(`/messages/${sellerOrder.id}?order=${data.id}`)}
                     />
                     {sellerOrder.carrier ? (
                       // The courier the shop chose when accepting (owner, 2026-12-12).

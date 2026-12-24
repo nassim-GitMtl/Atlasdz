@@ -1,4 +1,5 @@
 'use client';
+import { DaysSelect } from '@/components/days-select';
 import { SaveButton } from '@/components/save-button';
 
 export { AutoApproveForm } from './auto-approve-form';
@@ -804,14 +805,26 @@ export function BillingSettingsForm({
         {fields.map(([name, label, value]) => (
           <div className="field" key={name}>
             <label htmlFor={`bs-${name}`}>{label}</label>
-            <input
-              id={`bs-${name}`}
-              name={name}
-              defaultValue={value}
-              inputMode="decimal"
-              dir="ltr"
-              required
-            />
+            {name === 'graceDays' ? (
+              <DaysSelect
+                locale={locale}
+                id={`bs-${name}`}
+                name={name}
+                min={1}
+                max={90}
+                defaultValue={value}
+                required
+              />
+            ) : (
+              <input
+                id={`bs-${name}`}
+                name={name}
+                defaultValue={value}
+                inputMode="decimal"
+                dir="ltr"
+                required
+              />
+            )}
           </div>
         ))}
       </div>
