@@ -511,5 +511,5 @@ Shop: support.manage seller_user; staff: support.escalations. Template: shop-cha
 
 - [x] R « Retours »: live 2026-12-24 (000131, API afcf2d86, seller d14c6935, app installed)
 - [x] B « Bilan »: live 2026-12-24 (000132, API b99b3170, seller 57c33e17, app installed)
-- [~] A Late orders: live 2026-12-24, first reminders sent at 15:43 (Algiers). Left: API deploy of the fix that keeps reminders between 9 and 21 h and runs late returns in production (vercel.ts tick, not main.ts)
-- [~] M Account e-mails (confirmation, passwords, invitations) through Resend with fallback to the usual SMTP: owner verifies atlasdz.shop in Resend, runs tools/deployment/account-mail-key.mjs, then API deploy
+- [x] A Late orders: live 2026-12-24; reminders only 9–21 h and late returns run in production (420c363, vercel.ts tick)
+- [~] M Account e-mails through Resend: key installed (ACCOUNT_SMTP_URL), falls back to the usual SMTP until the owner verifies atlasdz.shop on resend.com/domains. Atlas DZ look with logo for every e-mail built (55c217f, mail-html.ts): API deploy waits for a yes
