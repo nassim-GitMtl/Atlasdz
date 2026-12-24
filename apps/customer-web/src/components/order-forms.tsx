@@ -18,6 +18,7 @@ import { preorderCopy } from '@/lib/preorder';
 import { formatMoney } from '@/lib/catalog-view';
 import { deliveryDaysLabel, deliveryDaysNote, type DeliveryDays } from '@/lib/delivery-days';
 import { joinName, splitName } from '@/lib/contact-name';
+import { noOfficeNote } from '@/lib/no-office-note';
 
 const feeCopy = {
   fr: {
@@ -476,6 +477,14 @@ export function OrderForm({
                 <span className="mode-card__name">{c.home}</span>
                 <bdi className="mode-card__price">{priceOrFree(modeTotal('HOME'))}</bdi>
               </label>
+              <p className="mode-card__hint">
+                {noOfficeNote(
+                  sellers
+                    .filter((seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor !== 'number')
+                    .map((seller) => seller.name),
+                  locale,
+                )}
+              </p>
             </fieldset>
           )}
           <fieldset

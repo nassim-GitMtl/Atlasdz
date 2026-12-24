@@ -21,6 +21,7 @@ import { Stepper } from '@/components/stepper';
 import { Button, Card, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
 import { ShopPanel } from '@/components/shop-mark';
+import { announceAdded } from '@/lib/added-to-cart';
 import { useCart } from '@/lib/cart';
 import { OptionChips } from '@/components/option-chips';
 import { VariantAxes } from '@/components/variant-axes';
@@ -101,6 +102,8 @@ export default function ProductScreen() {
     try {
       await cart.add(offerId, quantity, slug, false, packOf(offerId));
       setAdded(offerId);
+      // The cart opens in a popup: order now or keep shopping (owner, 2026-12-23).
+      announceAdded(offerId);
       // Fennou cheers the first add of the app session only, after the cart confirmed it.
       if (firstAddCheer()) setCheer(true);
     } catch (error) {

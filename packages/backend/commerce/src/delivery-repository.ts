@@ -346,8 +346,8 @@ export async function readDeliveryCoverage(
   }));
 }
 /**
- * Stop desk to a destination: the seller's wilaya rate, enabled and offering it, priced at its
- * stop desk fee (a commune's own home-delivery settings do not apply to the courier's office).
+ * Stop desk to a destination: the seller's wilaya rate, enabled and offering it (an office price,
+ * or free shipping that covers the office), priced at its stop desk fee (a commune's own home-delivery settings do not apply to the courier's office).
  */
 export async function resolveSellerStopDesk(
   db: Pool | PoolClient,
@@ -359,9 +359,19 @@ export async function resolveSellerStopDesk(
   const wilaya = (await readSellerDeliveryRates(db, sellerId)).find(
     (r) => r.destination.kind === 'WILAYA' && r.destination.id === destination.wilaya?.id,
   );
-  return wilaya?.enabled && wilaya.stopDeskFeeMinor !== undefined
-    ? { ...wilaya, destination, shippingFeeMinor: wilaya.stopDeskFeeMinor }
-    : undefined;
+  if (!wilaya?.enabled) return undefined;
+  if (wilaya.stopDeskFeeMinor !== undefined)
+    return { ...wilaya, destination, shippingFeeMinor: wilaya.stopDeskFeeMinor };
+  // Free shipping that covers the office offers the office (owner, 2026-12-23: « when one of
+  // items has free shipping, it wont let u send to office »): the shop chose it but left its
+  // office price empty. Until the free amount is reached, the shop's price for the wilaya applies.
+  const free = await db.query(
+    `SELECT 1 FROM sellers.free_shipping WHERE seller_id = $1 AND enabled
+       AND modes IN ('BOTH', 'DESK')
+       AND (cardinality(wilaya_ids) = 0 OR $2::uuid = ANY(wilaya_ids))`,
+    [sellerId, destination.wilaya.id],
+  );
+  return free.rowCount ? { ...wilaya, destination } : undefined;
 }
 const sameDays = (a: DeliveryDays | null, b: DeliveryDays | null) =>
   a === null || b === null ? a === b : a.min === b.min && a.max === b.max;

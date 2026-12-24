@@ -72,6 +72,18 @@ export function parseDeliveryFees(
   return items;
 }
 
+/** A shop's home delivery fee for its items: 0 once its free shipping is reached, as at checkout. */
+export function homeFeeMinor(
+  fee: DeliveryFees['items'][number] | undefined,
+  subtotalMinor: number,
+): number | null {
+  if (!fee?.available || fee.shippingFeeMinor === null) return null;
+  const free = fee.freeShipping;
+  return free && free.modes !== 'DESK' && subtotalMinor >= free.minSubtotalMinor
+    ? 0
+    : fee.shippingFeeMinor;
+}
+
 export function cartDeliveryTotal(
   groups: readonly SellerCartGroup[],
   fees: DeliveryFees['items'] | undefined,
@@ -79,15 +91,12 @@ export function cartDeliveryTotal(
   if (!groups.length || !fees || groups.some((group) => !group.valid || !group.seller)) return null;
   let total = 0;
   for (const group of groups) {
-    const fee = fees.find((item) => item.sellerId === group.id);
-    if (
-      !fee?.available ||
-      fee.shippingFeeMinor === null ||
-      !Number.isSafeInteger(fee.shippingFeeMinor) ||
-      fee.shippingFeeMinor < 0
-    )
-      return null;
-    total += group.subtotalMinor + fee.shippingFeeMinor;
+    const fee = homeFeeMinor(
+      fees.find((item) => item.sellerId === group.id),
+      group.subtotalMinor,
+    );
+    if (fee === null || !Number.isSafeInteger(fee) || fee < 0) return null;
+    total += group.subtotalMinor + fee;
   }
   return Number.isSafeInteger(total) ? total : null;
 }

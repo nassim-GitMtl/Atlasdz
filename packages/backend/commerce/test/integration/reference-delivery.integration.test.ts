@@ -310,6 +310,42 @@ describe('reference wilayas and commune shipping', () => {
     const home = await d.orders.createQuote(d.customerId, d.version, commune.id, contact);
     assert.equal('mode' in (home.sellers[0]?.deliveryRate ?? {}), false);
   });
+  it('offers the office when free shipping covers it, even without an office price', async () => {
+    const wilaya = commune.wilaya?.id as string;
+    await set(wilaya, { shippingFeeMinor: 40000, stopDeskFeeMinor: null });
+    await set(commune.id, { useWilayaRate: true });
+    const c = await customer();
+    const stopDesk = () =>
+      c.orders.createQuote(c.customerId, c.version, commune.id, contact, false, [], 'STOP_DESK');
+    const free = (min: number, modes: string, wilayas: readonly string[] = []) =>
+      pool.query(
+        `INSERT INTO sellers.free_shipping (seller_id, enabled, min_subtotal_minor, modes, wilaya_ids)
+         VALUES ($1, true, $2, $3, $4) ON CONFLICT (seller_id) DO UPDATE
+         SET min_subtotal_minor = $2, modes = $3, wilaya_ids = $4`,
+        [seller, min, modes, wilayas],
+      );
+    const fee = async () => (await rates.sellerFees(commune.id, [seller]))[0];
+    try {
+      // The live case (Mostaganem, 2026-12-23): free at home and at the office, no office price.
+      await free(0, 'BOTH', [wilaya]);
+      assert.equal((await fee())?.stopDeskFeeMinor, 40000);
+      const quote = await stopDesk();
+      assert.equal(quote.sellers[0]?.shippingFeeMinor, 0);
+      assert.equal(quote.sellers[0]?.freeShipping, true);
+      assert.equal(quote.sellers[0]?.deliveryRate?.mode, 'STOP_DESK');
+      // The amount not reached: the shop's own price for the wilaya, never a made-up one.
+      await free(2_000_000_000, 'DESK');
+      assert.equal((await stopDesk()).sellers[0]?.shippingFeeMinor, 40000);
+      // Free at home only, or in another wilaya: still no office.
+      await free(0, 'HOME');
+      await assert.rejects(stopDesk(), unavailable);
+      assert.equal('stopDeskFeeMinor' in ((await fee()) ?? {}), false);
+      await free(0, 'BOTH', [randomUUID()]);
+      await assert.rejects(stopDesk(), unavailable);
+    } finally {
+      await pool.query('DELETE FROM sellers.free_shipping WHERE seller_id = $1', [seller]);
+    }
+  });
   it('opens delivery settings with checkout off (test copy) but never quotes', async () => {
     const closed = new PostgresOrderRepository(pool, null);
     await assert.rejects(closed.listDestinations(), (e: unknown) => {

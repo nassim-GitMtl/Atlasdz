@@ -232,16 +232,8 @@ export default function HomeScreen() {
   const nearShops = useRequest(home ? `near-shops-${home}` : null, () =>
     api<CatalogProductList>(`/api/v1/catalog/products?deliversTo=${home}&near=LOCAL_SHOPS&limit=8`),
   );
+  const nearFreeItems = nearFree.data?.items ?? [];
   const nearRows = [
-    {
-      key: 'free',
-      title: say(locale, [
-        'Livraison gratuite chez vous',
-        'توصيل مجاني إليك',
-        'Free delivery to you',
-      ]),
-      items: nearFree.data?.items ?? [],
-    },
     {
       key: 'shops',
       title: say(locale, ['Boutiques de votre wilaya', 'متاجر ولايتك', 'Shops in your wilaya']),
@@ -389,6 +381,28 @@ export default function HomeScreen() {
               contentContainerStyle={styles.rail}
             >
               {deals.map((item) => (
+                <ProductCard key={item.id} product={item} compact quick />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+        {/* Free delivery comes right after the deals (owner, 2026-12-23). */}
+        {browsing && nearFreeItems.length > 0 ? (
+          <View style={styles.block}>
+            <Heading
+              title={say(locale, [
+                'Livraison gratuite chez vous',
+                'توصيل مجاني إليك',
+                'Free delivery to you',
+              ])}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.bleed}
+              contentContainerStyle={styles.rail}
+            >
+              {nearFreeItems.map((item) => (
                 <ProductCard key={item.id} product={item} compact quick />
               ))}
             </ScrollView>

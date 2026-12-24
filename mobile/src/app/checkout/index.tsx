@@ -33,7 +33,7 @@ import { useDeliveryFees } from '@/lib/use-delivery-fees';
 import { courierChoicesOf, type ParcelChoice } from '@/components/courier-picker';
 import { useRequest } from '@/lib/use-request';
 import { ShopDeskPicker } from '@/components/shop-desk-picker';
-import { deskChoicesFor, deskNotice } from '@/lib/shop-desks';
+import { deskChoicesFor, deskNotice, noOfficeNote } from '@/lib/shop-desks';
 
 const TEST_GROUP = 'test';
 
@@ -558,6 +558,18 @@ export default function CheckoutScreen() {
                           />
                         </View>
                       ))
+                    : null}
+                  {!stopDeskOffered && currentFees
+                    ? ((why) => (why ? <Text style={text.muted}>{why}</Text> : null))(
+                        noOfficeNote(
+                          (sellerList.data ?? [])
+                            .filter(
+                              (seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor !== 'number',
+                            )
+                            .map((seller) => seller.name),
+                          locale,
+                        ),
+                      )
                     : null}
                   {stopDeskOffered && sellerIds.some((id) => !deskLists[id]?.connected) ? (
                     <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>

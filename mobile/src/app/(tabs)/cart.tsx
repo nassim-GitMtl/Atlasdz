@@ -11,7 +11,12 @@ import { useSponsored } from '@/lib/sponsored';
 import { byEndingSoon } from '@/lib/promotion';
 import { PreorderPayment } from '@/components/preorder-payment';
 import { CartDestination } from '@/components/cart-destination';
-import { cartDeliveryKey, cartDeliveryTotal, sellerCartGroups } from '@/lib/cart-delivery';
+import {
+  cartDeliveryKey,
+  cartDeliveryTotal,
+  homeFeeMinor,
+  sellerCartGroups,
+} from '@/lib/cart-delivery';
 import { cartDeliveryCopy } from '@/lib/cart-delivery-copy';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
 import { Badge, Button, Card, Empty, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -162,14 +167,29 @@ export default function CartScreen() {
   const recent = useCurrentProducts(empty ? library.recent : []);
   const sponsored = useSponsored('CART', undefined, !!data);
   const valid = groups.length > 0 && groups.every((group) => group.valid);
+  // Without a commune, the checkout asks for it; with one, its delivery must be known.
   const ready =
-    totalMinor !== null &&
     valid &&
     !busy &&
     !source.loading &&
     !source.error &&
-    !fees.loading &&
-    !fees.error;
+    (!destinationId || (totalMinor !== null && !fees.loading && !fees.error));
+  const itemsMinor = groups.reduce((sum, group) => sum + group.subtotalMinor, 0);
+  function order() {
+    if (!ready || !data) return;
+    if (destinationId && !fees.isFresh()) {
+      fees.reload();
+      return;
+    }
+    // Pre-order items: checkout asks the buyer to accept the widest delivery window.
+    const span = preorderSpan(data.items.map((line) => ({ preorder: line.offer?.preorder })));
+    const query = new URLSearchParams(destinationId ? { destinationId } : {});
+    if (span) {
+      query.set('preorderMin', String(span.min));
+      query.set('preorderMax', String(span.max));
+    }
+    router.push(`/checkout?${query}`);
+  }
   return (
     <Screen
       direction={locale === 'ar' ? 'rtl' : 'ltr'}
@@ -178,6 +198,45 @@ export default function CartScreen() {
         fees.reload();
         void reload();
       }}
+      footer={
+        // Always in view (owner, 2026-12-23): the total, what is saved, and « Commander ».
+        data && data.items.length > 0 ? (
+          <View style={styles.orderBar}>
+            <View style={styles.orderText}>
+              <Text style={styles.orderLabel} numberOfLines={1}>
+                {totalMinor !== null
+                  ? say(locale, [
+                      'Total, livraison comprise',
+                      'المجموع مع التوصيل',
+                      'Total with delivery',
+                    ])
+                  : say(locale, ['Articles', 'المنتجات', 'Items'])}
+              </Text>
+              <Text style={styles.orderTotal} numberOfLines={1} adjustsFontSizeToFit>
+                {formatMoney(totalMinor ?? itemsMinor, locale)}
+              </Text>
+              {saved > 0 ? (
+                <Text style={styles.orderSaved} numberOfLines={1} adjustsFontSizeToFit>
+                  {say(locale, [
+                    `Vous économisez ${formatMoney(saved, locale)}`,
+                    `توفّر ${formatMoney(saved, locale)}`,
+                    `You save ${formatMoney(saved, locale)}`,
+                  ])}
+                </Text>
+              ) : null}
+            </View>
+            <View style={styles.orderButton}>
+              <Button
+                variant="strong"
+                label={t.cart.checkout}
+                disabled={!ready}
+                busy={fees.loading && !!destinationId}
+                onPress={order}
+              />
+            </View>
+          </View>
+        ) : undefined
+      }
     >
       <LoadState
         loading={source.loading && !data}
@@ -247,6 +306,7 @@ export default function CartScreen() {
       )}
       {groups.map((group) => {
         const fee = fees.items?.find((item) => item.sellerId === group.id);
+        const homeFee = homeFeeMinor(fee, group.subtotalMinor);
         return (
           <Card key={group.id}>
             <Text style={text.heading}>
@@ -378,8 +438,10 @@ export default function CartScreen() {
             <View style={styles.total}>
               <Text style={text.muted}>{deliveryCopy.shipping}</Text>
               <Text style={text.body}>
-                {fee?.available && fee.shippingFeeMinor !== null
-                  ? formatMoney(fee.shippingFeeMinor, locale)
+                {homeFee !== null
+                  ? homeFee === 0
+                    ? say(locale, ['Gratuite', 'مجاني', 'Free'])
+                    : formatMoney(homeFee, locale)
                   : fee?.available === false
                     ? deliveryCopy.invalid
                     : deliveryCopy.unknown}
@@ -392,18 +454,16 @@ export default function CartScreen() {
               </View>
             ) : null}
             {fee?.available === false && <Notice tone="error">{deliveryCopy.unsupported}</Notice>}
-            {group.valid && fee?.available && fee.shippingFeeMinor !== null && (
+            {group.valid && homeFee !== null && (
               <View style={styles.total}>
                 <Text style={text.body}>{deliveryCopy.payable}</Text>
-                <Text style={text.price}>
-                  {formatMoney(group.subtotalMinor + fee.shippingFeeMinor, locale)}
-                </Text>
+                <Text style={text.price}>{formatMoney(group.subtotalMinor + homeFee, locale)}</Text>
               </View>
             )}
             {group.hasPreorder && (
               <PreorderPayment
                 subtotalMinor={group.subtotalMinor}
-                shippingFeeMinor={fee?.available ? fee.shippingFeeMinor : null}
+                shippingFeeMinor={homeFee}
                 depositMinor={group.depositMinor}
               />
             )}
@@ -437,27 +497,6 @@ export default function CartScreen() {
               : deliveryCopy.estimate}
           </Text>
           {!valid && <Notice tone="error">{deliveryCopy.incomplete}</Notice>}
-          <Button
-            label={t.cart.checkout}
-            disabled={!ready}
-            onPress={() => {
-              if (!ready || !destinationId) return;
-              if (!fees.isFresh()) {
-                fees.reload();
-                return;
-              }
-              // Pre-order items: checkout asks the buyer to accept the widest delivery window.
-              const span = preorderSpan(
-                data.items.map((line) => ({ preorder: line.offer?.preorder })),
-              );
-              const query = new URLSearchParams({ destinationId });
-              if (span) {
-                query.set('preorderMin', String(span.min));
-                query.set('preorderMax', String(span.max));
-              }
-              router.push(`/checkout?${query}`);
-            }}
-          />
         </Card>
       ) : null}
       {/* The shops' paid promotions (owner, 2026-12-23), after the order button. */}
@@ -502,6 +541,21 @@ function struck(line: CartLine): number | null {
 }
 
 const styles = StyleSheet.create({
+  orderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  orderText: { flex: 1, gap: 1 },
+  orderLabel: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  orderTotal: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: colors.ink },
+  orderSaved: { fontSize: 13, fontWeight: '800', color: colors.success },
+  orderButton: { minWidth: 150 },
   rail: { gap: 12, paddingVertical: 2 },
   more: {
     gap: 8,

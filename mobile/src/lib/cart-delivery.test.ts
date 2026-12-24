@@ -44,6 +44,17 @@ describe('seller-grouped cart delivery', () => {
       assert.equal(cartDeliveryTotal(groups, fees), null);
     }
   });
+  it('takes off the shop’s free shipping once its items reach the amount', () => {
+    const groups = sellerCartGroups([line('s1', 2), line('s2')]);
+    const free = (minSubtotalMinor: number, modes: 'BOTH' | 'HOME' | 'DESK' = 'BOTH') => [
+      { ...fee(), freeShipping: { minSubtotalMinor, modes } },
+      fee('s2'),
+    ];
+    assert.equal(cartDeliveryTotal(groups, free(2000)), 3500);
+    // Not reached, or free at the office only: the cart counts home delivery.
+    assert.equal(cartDeliveryTotal(groups, free(2001)), 4000);
+    assert.equal(cartDeliveryTotal(groups, free(0, 'DESK')), 4000);
+  });
   it('blocks the whole checkout when one seller is unsupported', () => {
     const groups = sellerCartGroups([line(), line('s2')]);
     assert.equal(cartDeliveryTotal(groups, [fee(), fee('s2', null, false)]), null);
