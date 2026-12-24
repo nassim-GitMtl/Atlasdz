@@ -55,15 +55,20 @@ describe('billing placements with isolated PostgreSQL', () => {
     assert.equal('paymentDetails' in plans, false);
   });
   it('starts product and cart ads, excludes the viewed product and pauses sold-out ads', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(
+      new Date(),
+    );
     for (const kind of ['PRODUCT', 'CART'] as const) {
       const promotion = await service.requestPromotion(
         offer.seller_id,
-        { kind, offerId: offer.id, days: 7 },
+        { kind, offerId: offer.id, days: 7, startsOn: today },
         actor,
         randomUUID(),
       );
       // Staff approve every promotion (billing restructure, 2026-12-10).
       assert.equal(promotion?.status, 'REQUESTED');
+      // Today is a chosen day too: staff see it.
+      assert.equal(promotion.startsOn, today);
       await service.decidePromotion(
         promotion?.promotionId as string,
         true,

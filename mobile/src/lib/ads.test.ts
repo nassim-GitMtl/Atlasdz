@@ -54,9 +54,22 @@ test('places left are counted in the product’s own category', () => {
 });
 
 test('the request says only what the API takes for that place', () => {
-  const draft = { offerId: 'o1', days: 7, startsOn: '', autoRenew: false, headline: ' Soldes ' };
-  assert.deepEqual(adRequest('SHOP', draft), { kind: 'SHOP', days: 7, autoRenew: false });
-  assert.deepEqual(adRequest('HOME', { ...draft, startsOn: '2027-01-02' }), {
+  const draft = {
+    offerId: 'o1',
+    days: 7,
+    startsOn: '2027-01-02',
+    autoRenew: false,
+    headline: ' Soldes ',
+  };
+  assert.deepEqual(adRequest('SHOP', draft), {
+    kind: 'SHOP',
+    days: 7,
+    startsOn: '2027-01-02',
+    autoRenew: false,
+  });
+  // The start day is chosen, never left out (owner, 2026-12-24).
+  assert.equal(adRequest('SHOP', { ...draft, startsOn: '' }), null);
+  assert.deepEqual(adRequest('HOME', draft), {
     kind: 'HOME',
     days: 7,
     offerId: 'o1',

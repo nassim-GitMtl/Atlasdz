@@ -126,6 +126,7 @@ try {
       kind: 'PRODUCT',
       offerId: offer.id,
       days: 3,
+      startsOn: new Date().toISOString().slice(0, 10),
     });
     const other = await shopPage
       .locator('a[href*="/product/"]')

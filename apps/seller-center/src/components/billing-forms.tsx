@@ -292,6 +292,11 @@ export function PromoteForm({
       : remaining(kind) === 0;
   const total = free ? 0 : Math.round(perDay * chosenDays);
   const day = lang(locale, 'jour', 'يوم', 'day');
+  const week = lang(locale, 'semaine', 'أسبوع', 'week');
+  // A place whose price is 0 (set in the admin) is simply free.
+  const gratis = lang(locale, 'Gratuit', 'مجاني', 'Free');
+  const cost = (minor: number, unit: string) =>
+    minor === 0 ? gratis : `${money(minor, locale)} / ${unit}`;
   const latest = new Date(Date.parse(`${today}T12:00:00Z`) + 60 * 86_400_000)
     .toISOString()
     .slice(0, 10);
@@ -311,7 +316,7 @@ export function PromoteForm({
         'على صفحات منتجات الفئة نفسها',
         'On product pages in the same category',
       ),
-      price: `${money(prices.PRODUCT, locale)} / ${day}`,
+      price: cost(prices.PRODUCT, day),
     },
     {
       kind: 'CART',
@@ -322,7 +327,7 @@ export function PromoteForm({
         'اقتراحات أسفل السلة دون مقاطعة الطلب',
         'Suggestions below the cart, without interrupting checkout',
       ),
-      price: `${money(prices.CART, locale)} / ${day}`,
+      price: cost(prices.CART, day),
     },
     {
       kind: 'BANNER',
@@ -333,19 +338,19 @@ export function PromoteForm({
         'نص قصير يراجعه فريقنا دائمًا',
         'A short headline, always reviewed by our team',
       ),
-      price: `${money(prices.BANNER, locale)} / ${lang(locale, 'semaine', 'أسبوع', 'week')}`,
+      price: cost(prices.BANNER, week),
     },
     {
       kind: 'PACK',
       title: lang(locale, 'Pack visibilité', 'باقة الظهور', 'Visibility pack'),
       hint: lang(
         locale,
-        'Recherche + Catégorie + Accueil en même temps, à prix réduit',
-        'البحث + الفئة + الرئيسية معًا، بسعر مخفّض',
-        'Search + Category + Home page together, at a lower price',
+        'Recherche + Catégorie + Accueil en même temps',
+        'البحث + الفئة + الرئيسية معًا',
+        'Search + Category + Home page together',
       ),
-      price: `${money(packDay, locale)} / ${day}`,
-      tag: `−${packDiscountBps / 100} %`,
+      price: cost(packDay, day),
+      ...(packDay > 0 ? { tag: `−${packDiscountBps / 100} %` } : {}),
     },
     {
       kind: 'SEARCH',
@@ -356,7 +361,7 @@ export function PromoteForm({
         'في أعلى النتائج عند البحث عن كلمة من منتجك',
         'At the top of results when people search a word of your product',
       ),
-      price: `${money(prices.SEARCH, locale)} / ${day}`,
+      price: cost(prices.SEARCH, day),
     },
     {
       kind: 'CATEGORY',
@@ -369,7 +374,7 @@ export function PromoteForm({
             `At the top of “${category}”`,
           )
         : lang(locale, 'En tête de sa catégorie', 'في أعلى فئته', 'At the top of its category'),
-      price: `${money(prices.CATEGORY, locale)} / ${day}`,
+      price: cost(prices.CATEGORY, day),
     },
     {
       kind: 'HOME',
@@ -380,7 +385,7 @@ export function PromoteForm({
         'في « منتجات مموّلة » بالصفحة الرئيسية',
         'In “Sponsored products” on the home page',
       ),
-      price: `${money(prices.HOME, locale)} / ${day}`,
+      price: cost(prices.HOME, day),
     },
     {
       kind: 'SHOP',
@@ -391,7 +396,7 @@ export function PromoteForm({
         'متجرك في أعلى الصفحة الرئيسية مع صورك',
         'Your shop at the top of the home page, with your photos',
       ),
-      price: `${money(prices.SHOP, locale)} / ${lang(locale, 'semaine', 'أسبوع', 'week')}`,
+      price: cost(prices.SHOP, week),
     },
   ];
   return (
@@ -492,9 +497,9 @@ export function PromoteForm({
       <div className="promote-when">
         <div className="field">
           <label htmlFor="promote-start">
-            {lang(locale, 'Début (facultatif)', 'البداية (اختياري)', 'Start (optional)')}
+            {lang(locale, 'Jour de début', 'يوم البداية', 'Start day')}
           </label>
-          <input id="promote-start" type="date" name="startsOn" min={today} max={latest} />
+          <input id="promote-start" type="date" name="startsOn" min={today} max={latest} required />
         </div>
         <label className="promote-check">
           <input type="checkbox" name="autoRenew" value="yes" />
@@ -516,7 +521,7 @@ export function PromoteForm({
           )}
         </span>
         <strong>
-          {money(total, locale)}
+          {total === 0 && !free ? gratis : money(total, locale)}
           {free && (
             <small>
               {' '}
@@ -550,9 +555,9 @@ export function PromoteForm({
             )
           : lang(
               locale,
-              'Elle démarre dès que l’équipe la valide (souvent dans la journée). Si le produit est épuisé, elle se met en pause et vos jours ne sont pas décomptés.',
-              'يبدأ بعد موافقة الفريق (غالبًا في اليوم نفسه). إذا نفد المنتج يتوقف ولا تُحسب أيامك.',
-              'It starts once the team approves it (usually the same day). If the product sells out, it pauses and your days are not counted.',
+              'Elle démarre le jour choisi, une fois validée par l’équipe. Si le produit est épuisé, elle se met en pause et vos jours ne sont pas décomptés.',
+              'يبدأ في اليوم المختار بعد موافقة الفريق. إذا نفد المنتج يتوقف ولا تُحسب أيامك.',
+              'It starts on the day you chose, once the team approves it. If the product sells out, it pauses and your days are not counted.',
             )}
       </p>
       <Feedback state={state} locale={locale} />

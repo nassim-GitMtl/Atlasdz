@@ -19,7 +19,13 @@ test('offline credit declarations are bounded and confirmation cannot be omitted
   assert.equal(ProBannerInputSchema.safeParse({ text: 'a'.repeat(161) }).success, false);
 });
 test('banner requires a bounded headline, an offer and whole weeks', () => {
-  const input = { kind: 'BANNER', offerId, days: 7, headline: 'Une sélection à découvrir' };
+  const input = {
+    kind: 'BANNER',
+    offerId,
+    days: 7,
+    startsOn: '2027-01-02',
+    headline: 'Une sélection à découvrir',
+  };
   assert.equal(RequestPromotionInputSchema.safeParse(input).success, true);
   for (const invalid of [
     { ...input, headline: '' },
@@ -27,17 +33,29 @@ test('banner requires a bounded headline, an offer and whole weeks', () => {
     { ...input, days: 3 },
     { ...input, offerId: undefined },
     { ...input, kind: 'HOME' },
+    // The start day is chosen, never left out (owner, 2026-12-24).
+    { ...input, startsOn: undefined },
+    { ...input, startsOn: '' },
   ]) {
     assert.equal(RequestPromotionInputSchema.safeParse(invalid).success, false);
   }
 });
 test('product and cart placements require an offer and reject banner copy', () => {
+  const startsOn = '2027-01-02';
   for (const kind of ['PRODUCT', 'CART']) {
-    assert.equal(RequestPromotionInputSchema.safeParse({ kind, offerId, days: 7 }).success, true);
-    assert.equal(RequestPromotionInputSchema.safeParse({ kind, days: 7 }).success, false);
     assert.equal(
-      RequestPromotionInputSchema.safeParse({ kind, offerId, days: 7, headline: 'not a banner' })
-        .success,
+      RequestPromotionInputSchema.safeParse({ kind, offerId, days: 7, startsOn }).success,
+      true,
+    );
+    assert.equal(RequestPromotionInputSchema.safeParse({ kind, days: 7, startsOn }).success, false);
+    assert.equal(
+      RequestPromotionInputSchema.safeParse({
+        kind,
+        offerId,
+        days: 7,
+        startsOn,
+        headline: 'not a banner',
+      }).success,
       false,
     );
   }

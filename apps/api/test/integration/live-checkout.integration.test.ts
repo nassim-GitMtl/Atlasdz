@@ -4212,7 +4212,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const sponsoredOffer = await http()
       .post('/api/v1/seller/billing/promotions')
       .set(bearer(seller))
-      .send({ kind: 'SEARCH', offerId: offer.body.id, days: 3 })
+      .send({
+        kind: 'SEARCH',
+        offerId: offer.body.id,
+        days: 3,
+        startsOn: new Date().toISOString().slice(0, 10),
+      })
       .expect(200);
     assert.equal(
       sponsoredOffer.body.priceMinor,
@@ -4222,7 +4227,12 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     await http()
       .post('/api/v1/seller/billing/promotions')
       .set(bearer(seller))
-      .send({ kind: 'SEARCH', offerId: offer.body.id, days: 3 })
+      .send({
+        kind: 'SEARCH',
+        offerId: offer.body.id,
+        days: 3,
+        startsOn: new Date().toISOString().slice(0, 10),
+      })
       .expect(422);
     const waitingPromotions = (
       await http().get('/api/v1/admin/billing').set(bearer(staff)).expect(200)
@@ -4280,7 +4290,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const featured = await http()
       .post('/api/v1/seller/billing/promotions')
       .set(bearer(seller))
-      .send({ kind: 'SHOP', days: 7 })
+      .send({ kind: 'SHOP', days: 7, startsOn: new Date().toISOString().slice(0, 10) })
       .expect(200);
     assert.equal(featured.body.priceMinor, 700_000);
     await http()
@@ -4438,7 +4448,13 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     const live = await http()
       .post('/api/v1/seller/billing/promotions')
       .set(bearer(seller))
-      .send({ kind: 'HOME', offerId: offer.body.id, days: 2, autoRenew: true })
+      .send({
+        kind: 'HOME',
+        offerId: offer.body.id,
+        days: 2,
+        autoRenew: true,
+        startsOn: new Date().toISOString().slice(0, 10),
+      })
       .expect(200);
     assert.equal(live.body.status, 'REQUESTED');
     await http()

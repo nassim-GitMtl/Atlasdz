@@ -57,6 +57,9 @@ const STATES: Record<
   CANCELLED: { words: ['Annulée', 'أُلغي', 'Cancelled'], tone: 'neutral' },
 };
 /** Why shoppers don't see it now, said with what to do. */
+/** A place whose price is 0 (set in the admin) is simply free. */
+const FREE: Words = ['Gratuit', 'مجاني', 'Free'];
+
 const HIDDEN: Record<NonNullable<AdPromotion['notShownReason']>, Words> = {
   NO_STOCK: [
     'Aucun produit en stock : votre boutique n’apparaît plus. Ajoutez du stock.',
@@ -278,11 +281,20 @@ function NewAd({
           {kinds.map((item) => {
             const on = item === kind;
             const left = freePlaces(ads, item, offer?.categorySlug ?? null);
+            const unit = adUnitMinor(ads, item);
+            const cost =
+              unit === 0
+                ? say(locale, FREE)
+                : `${formatMoney(unit, locale)} / ${
+                    byWeek(item)
+                      ? say(locale, ['semaine', 'أسبوع', 'week'])
+                      : say(locale, ['jour', 'يوم', 'day'])
+                  }`;
             return (
               <Pressable
                 key={item}
                 accessibilityRole="radio"
-                accessibilityLabel={`${say(locale, AD_NAMES[item])}, ${say(locale, AD_HINTS[item])}, ${formatMoney(adUnitMinor(ads, item), locale)}`}
+                accessibilityLabel={`${say(locale, AD_NAMES[item])}, ${say(locale, AD_HINTS[item])}, ${cost}`}
                 accessibilityState={{ checked: on }}
                 aria-checked={on}
                 onPress={() => {
@@ -299,15 +311,12 @@ function NewAd({
                 <View style={styles.grow}>
                   <Text style={styles.placeName}>
                     {say(locale, AD_NAMES[item])}
-                    {item === 'PACK' ? ` · −${ads.settings.packDiscountBps / 100} %` : ''}
+                    {item === 'PACK' && unit > 0
+                      ? ` · −${ads.settings.packDiscountBps / 100} %`
+                      : ''}
                   </Text>
                   <Text style={styles.hint}>{say(locale, AD_HINTS[item])}</Text>
-                  <Text style={styles.price}>
-                    {formatMoney(adUnitMinor(ads, item), locale)} /{' '}
-                    {byWeek(item)
-                      ? say(locale, ['semaine', 'أسبوع', 'week'])
-                      : say(locale, ['jour', 'يوم', 'day'])}
-                  </Text>
+                  <Text style={styles.price}>{cost}</Text>
                   {left !== null ? (
                     <Text style={left === 0 ? styles.full : styles.hint}>
                       {left === 0
@@ -350,11 +359,11 @@ function NewAd({
           }}
         />
         <DayField
-          label={say(locale, ['Début (facultatif)', 'البداية (اختياري)', 'Start (optional)'])}
+          label={say(locale, ['Jour de début', 'يوم البداية', 'Start day'])}
           hint={say(locale, [
-            'Sinon, dès que l’équipe Atlas la valide.',
-            'وإلا فمباشرة بعد موافقة فريق أطلس.',
-            'Otherwise, as soon as the Atlas team approves it.',
+            'Elle démarre ce jour-là, une fois validée par l’équipe Atlas.',
+            'يبدأ في هذا اليوم بعد موافقة فريق أطلس.',
+            'It starts that day, once the Atlas team approves it.',
           ])}
           value={startsOn}
           min={today}
@@ -383,7 +392,9 @@ function NewAd({
           <Text style={styles.totalPrice}>
             {quote.free
               ? say(locale, ['Offerte avec Pro', 'مجانية مع Pro', 'Free with Pro'])
-              : formatMoney(quote.totalMinor, locale)}
+              : quote.totalMinor === 0
+                ? say(locale, FREE)
+                : formatMoney(quote.totalMinor, locale)}
           </Text>
         </View>
         {sent ? (
@@ -407,13 +418,19 @@ function NewAd({
                   'هذا الموضع ممتلئ. اختر موضعًا آخر.',
                   'This place is full. Choose another.',
                 ])
-              : !request
-                ? say(locale, [
-                    'Écrivez le texte de la bannière (3 à 80 caractères).',
-                    'اكتب نص اللافتة (من 3 إلى 80 حرفًا).',
-                    'Write the banner text (3 to 80 characters).',
-                  ])
-                : null
+              : request || sent
+                ? null
+                : !startsOn
+                  ? say(locale, [
+                      'Choisissez le jour de début.',
+                      'اختر يوم البداية.',
+                      'Choose the start day.',
+                    ])
+                  : say(locale, [
+                      'Écrivez le texte de la bannière (3 à 80 caractères).',
+                      'اكتب نص اللافتة (من 3 إلى 80 حرفًا).',
+                      'Write the banner text (3 to 80 characters).',
+                    ])
           }
           onPress={() => void send()}
         />

@@ -353,10 +353,8 @@ export const RequestPromotionInputSchema = z
     offerId: UuidSchema.optional(),
     /** Days; a featured shop is sold by the week (7, 14, 21 or 28). */
     days: z.number().int().min(1).max(90),
-    startsOn: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
+    /** First day (Algiers), always chosen by the shop (owner, 2026-12-24). */
+    startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     autoRenew: z.boolean().optional(),
     /** BANNER only: its line of text. */
     headline: z.string().trim().min(3).max(80).optional(),

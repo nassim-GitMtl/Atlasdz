@@ -53,7 +53,10 @@ for (const request of [
   { kind: 'SEARCH', offerId: offer.id, days: 3 },
   { kind: 'SHOP', days: 7 },
 ]) {
-  const asked = await call(seller, '/api/v1/seller/billing/promotions', request);
+  const asked = await call(seller, '/api/v1/seller/billing/promotions', {
+    ...request,
+    startsOn: new Date().toISOString().slice(0, 10),
+  });
   // With automatic start on, it is already running; otherwise staff start it.
   if (asked && asked.status === 'REQUESTED')
     await call(admin, `/api/v1/admin/billing/promotions/${asked.promotionId}`, { approve: true });

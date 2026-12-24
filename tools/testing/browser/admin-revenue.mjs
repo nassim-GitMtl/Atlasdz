@@ -66,6 +66,7 @@ try {
       kind: 'SEARCH',
       offerId: offer.id,
       days: 3,
+      startsOn: new Date().toISOString().slice(0, 10),
     }).catch(() => null);
     await page.goto(`${SC}/admin/revenue?lang=fr&promos=requests`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Revenus', exact: true }).waitFor();
@@ -100,6 +101,7 @@ try {
       kind: 'CATEGORY',
       offerId: offer.id,
       days: 3,
+      startsOn: new Date().toISOString().slice(0, 10),
     });
     await call(admin, `/api/v1/admin/billing/promotions/${asked.promotionId}`, { approve: true });
     await page.goto(`${SC}/admin/revenue?lang=fr&promos=active`, { waitUntil: 'networkidle' });

@@ -918,7 +918,11 @@ export class BillingService {
     if ((input.kind === 'BANNER') !== (input.headline !== undefined))
       throw new BillingError('INVALID');
     // A start day from today up to two months ahead.
-    const startsOn = input.startsOn && input.startsOn > shop.today ? input.startsOn : null;
+    const startsOn = input.startsOn
+      ? input.startsOn > shop.today
+        ? input.startsOn
+        : shop.today
+      : null;
     if (startsOn && Date.parse(startsOn) - Date.parse(shop.today) > 62 * 86_400_000)
       throw new BillingError('INVALID');
     const kinds: Placement[] =

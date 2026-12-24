@@ -411,7 +411,7 @@ export const requestPromotion = (
     kind: 'SEARCH' | 'CATEGORY' | 'HOME' | 'SHOP' | 'PACK' | 'PRODUCT' | 'CART' | 'BANNER';
     offerId?: string | undefined;
     days: number;
-    startsOn?: string | undefined;
+    startsOn: string;
     autoRenew?: boolean | undefined;
     headline?: string | undefined;
   },

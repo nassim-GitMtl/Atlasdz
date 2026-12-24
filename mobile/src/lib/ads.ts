@@ -34,9 +34,9 @@ export const AD_NAMES: Record<AdKind, Words> = {
 };
 export const AD_HINTS: Record<AdKind, Words> = {
   PACK: [
-    'Recherche + Catégorie + Accueil en même temps, à prix réduit',
-    'البحث + الفئة + الرئيسية معًا، بسعر مخفّض',
-    'Search + Category + Home page together, at a lower price',
+    'Recherche + Catégorie + Accueil en même temps',
+    'البحث + الفئة + الرئيسية معًا',
+    'Search + Category + Home page together',
   ],
   SEARCH: [
     'En tête des résultats quand on cherche un mot de votre produit',
@@ -129,12 +129,13 @@ export function adRequest(
 ) {
   const headline = draft.headline.trim();
   if (kind !== 'SHOP' && !draft.offerId) return null;
+  if (!draft.startsOn) return null;
   if (kind === 'BANNER' && (headline.length < 3 || headline.length > 80)) return null;
   return {
     kind,
     days: draft.days,
     ...(kind !== 'SHOP' && draft.offerId ? { offerId: draft.offerId } : {}),
-    ...(draft.startsOn ? { startsOn: draft.startsOn } : {}),
+    startsOn: draft.startsOn,
     autoRenew: draft.autoRenew,
     ...(kind === 'BANNER' ? { headline } : {}),
   };

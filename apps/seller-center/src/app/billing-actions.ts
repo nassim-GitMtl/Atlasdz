@@ -87,12 +87,11 @@ export async function promoteAction(_s: BillingState, form: FormData): Promise<B
     return { error: 'invalid' };
   if (!Number.isInteger(days) || days < 1 || days > 90) return { error: 'invalid' };
   if (kind !== 'SHOP' && !offer.success) return { error: 'invalid' };
-  if (startsOn && !/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) return { error: 'invalid' };
   const parsed = RequestPromotionInputSchema.safeParse({
     kind,
     days,
     ...(kind !== 'SHOP' && offer.success ? { offerId: offer.data } : {}),
-    ...(startsOn ? { startsOn } : {}),
+    startsOn,
     autoRenew: form.get('autoRenew') === 'yes',
     ...(kind === 'BANNER' ? { headline: String(form.get('headline') ?? '') } : {}),
   });
