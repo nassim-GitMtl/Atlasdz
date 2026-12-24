@@ -129,6 +129,9 @@ export default async function Delivery({
           wilayas={wilayas.map((w) => ({
             id: w.id,
             label: `${w.code} ${localized(w.name, locale)}`,
+            communes: (result.destinations ?? [])
+              .filter((d) => d.wilaya?.id === w.id)
+              .map((d) => ({ id: d.id, label: localized(d.name, locale) ?? d.code })),
           }))}
         />
       )}
@@ -274,11 +277,13 @@ export default async function Delivery({
               baseRate={baseRate}
               locale={locale}
               initialQuery={query}
-              freeFromMinor={
-                freeShipping?.enabled &&
-                (freeShipping.wilayaIds.length === 0 || freeShipping.wilayaIds.includes(selected))
-                  ? freeShipping.minSubtotalMinor
-                  : null
+              freeFromMinor={freeShipping?.enabled ? freeShipping.minSubtotalMinor : null}
+              freeCommunes={
+                !freeShipping ||
+                freeShipping.wilayaIds.includes(selected) ||
+                freeShipping.wilayaIds.length + (freeShipping.communeIds?.length ?? 0) === 0
+                  ? null
+                  : (freeShipping.communeIds ?? [])
               }
             />
           </div>

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
 
+import { FreePlacesPicker, type WilayaPlaces } from '@/components/free-places-picker';
 import { CourierSection } from '@/components/courier-section';
 import type { Place } from '@/components/place-picker';
 import { Text, TextInput } from '@/components/text';
@@ -27,6 +28,7 @@ import { localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
+import type { FreePlaces } from '@/lib/free-places';
 import { errorMessage } from '@/lib/strings';
 import { colors } from '@/lib/theme';
 import type { DeliveryDestination, SellerDeliveryRate } from '@/lib/types';
@@ -38,8 +40,9 @@ type FreeShipping = {
   minSubtotalMinor: number;
   modes: Modes;
   wilayaIds: string[];
+  communeIds?: string[];
 };
-type WilayaRow = { id: string; code: string; label: string };
+type WilayaRow = WilayaPlaces & { code: string };
 
 /**
  * « Livraison » (approved mockup « Livraison simple », 2026-12-22): the courier, the prices
@@ -72,14 +75,20 @@ export default function DeliveryScreen() {
 
   const items = useMemo(() => destinations.data?.items ?? [], [destinations.data]);
   const wilayas = useMemo(() => {
-    const byId = new Map<string, WilayaRow>();
+    const byId = new Map<
+      string,
+      { id: string; code: string; label: string; communes: { id: string; label: string }[] }
+    >();
     for (const d of items) {
-      if (d.wilaya)
-        byId.set(d.wilaya.id, {
-          id: d.wilaya.id,
-          code: d.wilaya.code,
-          label: `${d.wilaya.code} — ${localized(d.wilaya.name, locale)}`,
-        });
+      if (!d.wilaya) continue;
+      const row = byId.get(d.wilaya.id) ?? {
+        id: d.wilaya.id,
+        code: d.wilaya.code,
+        label: `${d.wilaya.code} — ${localized(d.wilaya.name, locale)}`,
+        communes: [],
+      };
+      row.communes.push({ id: d.id, label: localized(d.name, locale) });
+      byId.set(d.wilaya.id, row);
     }
     return [...byId.values()].sort((a, b) => a.code.localeCompare(b.code));
   }, [items, locale]);
@@ -168,21 +177,45 @@ function DeliveryBody({
     free && free.minSubtotalMinor > 0 ? dinarsText(free.minSubtotalMinor) : '',
   );
   const [modes, setModes] = useState<Modes>(free?.modes ?? 'BOTH');
+  const savedPlaces: FreePlaces = {
+    wilayaIds: free?.wilayaIds ?? [],
+    communeIds: free?.communeIds ?? [],
+  };
+  const [places, setPlaces] = useState<FreePlaces>(savedPlaces);
+  const [someOnly, setSomeOnly] = useState(
+    savedPlaces.wilayaIds.length + savedPlaces.communeIds.length > 0,
+  );
+  const [picking, setPicking] = useState(false);
+  const chosenPlaces = someOnly ? places : { wilayaIds: [], communeIds: [] };
+  const placesEmpty = places.wilayaIds.length + places.communeIds.length === 0;
+  const sameList = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((id) => b.includes(id));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   const rateOf = (id: string) => rates.find((r) => r.destination.id === id);
+  // Wilayas delivered without an office price (free at the office: no difference to work out).
+  const noDeskPrice = rates.some(
+    (r) => r.destination.kind === 'WILAYA' && r.enabled && r.stopDeskFeeMinor === undefined,
+  );
   const homeMinor = parseDinars(home);
   const deskMinor = desk.trim() === '' ? null : parseDinars(desk);
   const sameValid = homeMinor !== null && (desk.trim() === '' || deskMinor !== null);
   const sameDirty = same && (!shared || home !== sharedHome || desk !== sharedDesk);
   const saves = same ? [] : wilayaSaves(rates, edits);
-  const minimum = amount.trim() === '' ? (freeOn ? null : 0) : parseDinars(amount);
+  // Empty: free from the first item.
+  const minimum = amount.trim() === '' ? 0 : parseDinars(amount);
   const freeDirty =
     !!free &&
-    (freeOn !== free.enabled || modes !== free.modes || (minimum ?? -1) !== free.minSubtotalMinor);
+    (freeOn !== free.enabled ||
+      modes !== free.modes ||
+      (minimum ?? -1) !== free.minSubtotalMinor ||
+      !sameList(chosenPlaces.wilayaIds, savedPlaces.wilayaIds) ||
+      !sameList(chosenPlaces.communeIds, savedPlaces.communeIds));
   const invalid =
-    (same && !sameValid) || saves === 'invalid' || (freeOn && (minimum === null || minimum <= 0));
+    (same && !sameValid) ||
+    saves === 'invalid' ||
+    (freeOn && (minimum === null || (someOnly && placesEmpty)));
   const dirty = sameDirty || (saves !== 'invalid' && saves.length > 0) || freeDirty;
   const edited = (change: () => void) => {
     onEdit();
@@ -211,12 +244,11 @@ function DeliveryBody({
       }
       if (freeDirty) {
         await session.request('/api/v1/seller/delivery/free-shipping', {
-          // The wilayas chosen on the website stay as they are.
           body: {
             enabled: freeOn,
             minSubtotalMinor: minimum ?? 0,
             modes,
-            wilayaIds: free.wilayaIds,
+            ...chosenPlaces,
           },
         });
       }
@@ -385,27 +417,122 @@ function DeliveryBody({
                     onChangeText={(v) => edited(() => setAmount(v))}
                     keyboardType="decimal-pad"
                     placeholder="8000"
+                    hint={words(
+                      'Vide : gratuit dès le premier article',
+                      'فارغ: مجاني من أول منتج',
+                      'Empty: free from the first item',
+                    )}
                     maxLength={12}
-                    error={amount !== '' && (minimum === null || minimum <= 0)}
+                    error={minimum === null}
                   />
-                  <Segmented<Modes>
-                    options={[
-                      ['BOTH', words('Domicile + bureau', 'منزل + مكتب', 'Home + office')],
-                      ['HOME', words('Domicile', 'المنزل', 'Home')],
-                      ['DESK', words('Bureau', 'المكتب', 'Office')],
-                    ]}
-                    value={modes}
-                    onChange={(v) => edited(() => setModes(v))}
-                  />
-                  {free && free.wilayaIds.length > 0 ? (
-                    <Text style={text.muted}>
+                  <Text style={styles.label}>
+                    {words('Ce qui est gratuit', 'ما هو مجاني', 'What is free')}
+                  </Text>
+                  <View accessibilityRole="radiogroup" style={styles.choices}>
+                    {(
+                      [
+                        [
+                          'DESK',
+                          words('Le bureau', 'المكتب', 'The office'),
+                          words(
+                            'À domicile, le client paie seulement la différence.',
+                            'إلى المنزل، يدفع الزبون الفرق فقط.',
+                            'At home, the customer pays only the difference.',
+                          ),
+                        ],
+                        [
+                          'BOTH',
+                          words('Le bureau et le domicile', 'المكتب والمنزل', 'Office and home'),
+                          words(
+                            'Le client ne paie aucune livraison.',
+                            'لا يدفع الزبون أي توصيل.',
+                            'The customer pays no delivery at all.',
+                          ),
+                        ],
+                        [
+                          'HOME',
+                          words('Le domicile seulement', 'المنزل فقط', 'Home only'),
+                          words(
+                            'Le bureau garde son prix.',
+                            'يبقى المكتب بسعره.',
+                            'The office keeps its price.',
+                          ),
+                        ],
+                      ] as const
+                    ).map(([value, name, detail]) => {
+                      const on = modes === value;
+                      return (
+                        <Pressable
+                          key={value}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`${name}. ${detail}`}
+                          accessibilityState={{ checked: on }}
+                          aria-checked={on}
+                          onPress={() => edited(() => setModes(value))}
+                          style={[styles.choice, on && styles.choiceOn]}
+                        >
+                          <Ionicons
+                            name={on ? 'radio-button-on' : 'radio-button-off'}
+                            size={22}
+                            color={on ? colors.primary : colors.muted}
+                          />
+                          <View style={styles.grow}>
+                            <Text style={styles.choiceName}>{name}</Text>
+                            <Text style={text.muted}>{detail}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {modes === 'DESK' && (same ? deskMinor === null : noDeskPrice) ? (
+                    <Notice>
                       {words(
-                        `Seulement dans ${free.wilayaIds.length} wilaya(s), choisies sur l’Espace vendeur.`,
-                        `فقط في ${free.wilayaIds.length} ولاية، تم اختيارها في فضاء البائع.`,
-                        `Only in ${free.wilayaIds.length} wilaya(s), chosen on the Seller Center.`,
+                        'Sans prix bureau, il n’y a pas de différence à calculer : le client paie le prix domicile entier.',
+                        'بدون سعر المكتب لا يوجد فرق يُحسب: يدفع الزبون سعر المنزل كاملًا.',
+                        'Without an office price there is no difference to work out: the customer pays the full home price.',
                       )}
-                    </Text>
+                    </Notice>
                   ) : null}
+                  <Text style={styles.label}>{words('Où', 'أين', 'Where')}</Text>
+                  <Segmented<'all' | 'some'>
+                    options={[
+                      ['all', words('Partout', 'في كل مكان', 'Everywhere')],
+                      ['some', words('Endroits choisis', 'أماكن مختارة', 'Chosen places')],
+                    ]}
+                    value={someOnly ? 'some' : 'all'}
+                    onChange={(v) =>
+                      edited(() => {
+                        setSomeOnly(v === 'some');
+                        if (v === 'some' && placesEmpty) setPicking(true);
+                      })
+                    }
+                  />
+                  {someOnly ? (
+                    <Button
+                      label={
+                        placesEmpty
+                          ? words(
+                              'Choisir wilayas et communes',
+                              'اختر الولايات والبلديات',
+                              'Choose wilayas and communes',
+                            )
+                          : words(
+                              `${places.wilayaIds.length} wilaya(s) + ${places.communeIds.length} commune(s) — modifier`,
+                              `${places.wilayaIds.length} ولاية + ${places.communeIds.length} بلدية — تعديل`,
+                              `${places.wilayaIds.length} wilaya(s) + ${places.communeIds.length} commune(s) — change`,
+                            )
+                      }
+                      variant="secondary"
+                      onPress={() => setPicking(true)}
+                    />
+                  ) : null}
+                  <FreePlacesPicker
+                    open={picking}
+                    wilayas={wilayas}
+                    places={places}
+                    onChange={(next) => edited(() => setPlaces(next))}
+                    onClose={() => setPicking(false)}
+                  />
                 </>
               ) : null}
             </Card>
@@ -488,6 +615,18 @@ function WilayaLine({
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  label: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  choices: { gap: 8 },
+  choice: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 12,
+  },
+  choiceOn: { borderColor: colors.primary, backgroundColor: '#f5f8ff' },
+  choiceName: { fontSize: 15, lineHeight: 21, fontWeight: '800', color: colors.ink },
   pair: { flexDirection: 'row', gap: 10 },
   tableHead: { flexDirection: 'row', gap: 8, paddingBottom: 6 },
   headText: { fontSize: 12, fontWeight: '700', color: colors.muted },

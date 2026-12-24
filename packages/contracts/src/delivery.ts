@@ -131,6 +131,8 @@ export const DeliveryFeesSchema = z
               .object({
                 minSubtotalMinor: z.number().int().min(0),
                 modes: z.enum(['BOTH', 'HOME', 'DESK']),
+                /** DESK, once the amount is reached: what home costs then (home − office price). */
+                homeFeeMinor: z.number().int().min(0).max(2_000_000_000).optional(),
               })
               .strict()
               .optional(),
@@ -144,7 +146,9 @@ export type DeliveryFees = z.infer<typeof DeliveryFeesSchema>;
 
 /**
  * A shop's free shipping (owner, 2026-12-12): « Livraison gratuite dès X DA » on home delivery,
- * office (stop desk) delivery or both, in every wilaya (empty list) or chosen ones.
+ * office (stop desk) delivery or both. DESK: the office is free and a client who prefers home
+ * pays only the difference (owner, 2026-12-24). Everywhere when both lists are empty, else in the
+ * chosen wilayas and communes.
  */
 export const FreeShippingSchema = z
   .object({
@@ -152,6 +156,8 @@ export const FreeShippingSchema = z
     minSubtotalMinor: z.number().int().min(0).max(2_000_000_000),
     modes: z.enum(['BOTH', 'HOME', 'DESK']),
     wilayaIds: z.array(UuidSchema).max(69),
+    /** Left out when saving: the communes already chosen stay (apps older than 2026-12-24). */
+    communeIds: z.array(UuidSchema).max(2000).optional(),
   })
   .strict();
 export type FreeShipping = z.infer<typeof FreeShippingSchema>;

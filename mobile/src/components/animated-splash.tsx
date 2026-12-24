@@ -6,13 +6,14 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet } from 'react-native';
 import { FENNOU_ANIMATED, FENNOU_STILL } from '@/lib/fennou-assets';
 
 /**
- * Moments in the opening (owner's « atlas-flight », 2026-12-23, timed as in its own preview):
- * Fennou throws the knot, catches it, and the knot flies at the screen. The fade into the app
- * starts while it flies; from FLOWN_MS the file shows only white.
+ * Moments in the opening (owner's « Fennou-HD », 2026-12-24): Fennou throws the knot, it comes back
+ * at the screen and vanishes into white by 2,640 ms. Phones draw these large pictures up to 300 ms
+ * late (filmed on iOS), so the fade into the app waits that long. The file ends on white until
+ * 3,720 ms: a replay can never show.
  */
-const FADE_AT_MS = 2660;
+const FADE_AT_MS = 2940;
 const FADE_MS = 440;
-const FLOWN_MS = 2920;
+const FLOWN_MS = 3400;
 /** If the animation never loads, the app still opens after this. */
 const LATEST_MS = 5000;
 

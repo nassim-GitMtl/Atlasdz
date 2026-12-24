@@ -5,7 +5,7 @@
 
 /** Every animation in assets/fennou/. `loops` is baked into the file: true plays forever. */
 export const FENNOU = {
-  'app-opening': { width: 360, height: 580, ms: 3040, loops: false },
+  'app-opening': { width: 1080, height: 1920, ms: 3720, loops: false },
   'page-loading': { width: 160, height: 160, ms: 1560, loops: true },
   search: { width: 224, height: 224, ms: 920, loops: true },
   'empty-cart': { width: 224, height: 224, ms: 600, loops: true },

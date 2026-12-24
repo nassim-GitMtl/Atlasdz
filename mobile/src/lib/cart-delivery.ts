@@ -72,17 +72,33 @@ export function parseDeliveryFees(
   return items;
 }
 
-/** A shop's home delivery fee for its items: 0 once its free shipping is reached, as at checkout. */
-export function homeFeeMinor(
+/**
+ * What a shop's delivery costs the client, one way, for its items: free once its free shipping is
+ * reached; free at the office only, home costs the difference (owner, 2026-12-24). As the quote.
+ */
+export function wayFeeMinor(
   fee: DeliveryFees['items'][number] | undefined,
   subtotalMinor: number,
+  way: 'HOME' | 'STOP_DESK',
 ): number | null {
-  if (!fee?.available || fee.shippingFeeMinor === null) return null;
+  if (!fee) return null;
+  const base =
+    way === 'STOP_DESK'
+      ? (fee.stopDeskFeeMinor ?? null)
+      : fee.available
+        ? fee.shippingFeeMinor
+        : null;
   const free = fee.freeShipping;
-  return free && free.modes !== 'DESK' && subtotalMinor >= free.minSubtotalMinor
-    ? 0
-    : fee.shippingFeeMinor;
+  if (base === null || !free || subtotalMinor < free.minSubtotalMinor) return base;
+  if (free.modes === 'BOTH' || (free.modes === 'DESK') === (way === 'STOP_DESK')) return 0;
+  return free.modes === 'DESK' ? (free.homeFeeMinor ?? base) : base;
 }
+
+/** A shop's home delivery fee for its items, as at checkout. */
+export const homeFeeMinor = (
+  fee: DeliveryFees['items'][number] | undefined,
+  subtotalMinor: number,
+) => wayFeeMinor(fee, subtotalMinor, 'HOME');
 
 export function cartDeliveryTotal(
   groups: readonly SellerCartGroup[],

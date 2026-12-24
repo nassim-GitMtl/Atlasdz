@@ -90,7 +90,12 @@ export function FreeShippingNote({
     free.modes === 'HOME'
       ? lang(locale, ' (à domicile)', ' (إلى المنزل)', ' (home delivery)')
       : free.modes === 'DESK'
-        ? lang(locale, ' (au bureau)', ' (في المكتب)', ' (office pickup)')
+        ? lang(
+            locale,
+            ' au bureau ; à domicile, payez la différence',
+            ' في المكتب؛ وإلى المنزل ادفع الفرق',
+            ' at the office; at home, pay the difference',
+          )
         : '';
   return (
     <div className="free-shipping-note" role="note">

@@ -458,10 +458,10 @@ export default function ProductScreen() {
                               : ' (à domicile)'
                           : f.modes === 'DESK'
                             ? locale === 'ar'
-                              ? ' (في المكتب)'
+                              ? ' في المكتب؛ وإلى المنزل ادفع الفرق،'
                               : locale === 'en'
-                                ? ' (office)'
-                                : ' (au bureau)'
+                                ? ' at the office (at home, pay the difference)'
+                                : ' au bureau (à domicile, payez la différence)'
                             : '';
                       const some = f.someWilayas
                         ? locale === 'ar'

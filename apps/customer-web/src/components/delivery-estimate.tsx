@@ -1,4 +1,5 @@
 'use client';
+import { wayFeeMinor, type ShopFee } from '@/lib/shop-fee';
 import type { DeliveryOption } from '@atlas/contracts';
 import { useEffect, useState } from 'react';
 import { rememberCommune, savedCommune } from '@/lib/commune-cookie';
@@ -11,13 +12,7 @@ type Place = {
   name: { fr: string; ar: string };
   wilaya: { id: string; code: string; name: { fr: string; ar: string } } | null;
 };
-type Fee = {
-  sellerId: string;
-  available: boolean;
-  shippingFeeMinor: number | null;
-  deliveryDays?: DeliveryDays | null;
-  freeShipping?: { minSubtotalMinor: number; modes: 'BOTH' | 'HOME' | 'DESK' };
-};
+type Fee = ShopFee & { deliveryDays?: DeliveryDays | null };
 const KEY = 'atlas.commune';
 const copy = {
   fr: {
@@ -210,12 +205,16 @@ export function DeliveryEstimate({
                     <strong>
                       {fee?.available && fee.shippingFeeMinor !== null ? (
                         // The shop's free shipping for this wilaya (owner, 2026-12-17).
-                        fee.freeShipping &&
-                        fee.freeShipping.modes !== 'DESK' &&
-                        (seller.priceMinor ?? 0) >= fee.freeShipping.minSubtotalMinor ? (
+                        wayFeeMinor(fee, seller.priceMinor ?? 0, 'HOME') === 0 ? (
                           lang(locale, 'Gratuite', 'مجاني', 'Free')
                         ) : (
-                          <bdi>{formatMoney(fee.shippingFeeMinor, locale)}</bdi>
+                          <bdi>
+                            {formatMoney(
+                              wayFeeMinor(fee, seller.priceMinor ?? 0, 'HOME') ??
+                                fee.shippingFeeMinor,
+                              locale,
+                            )}
+                          </bdi>
                         )
                       ) : (
                         t.none
@@ -227,6 +226,18 @@ export function DeliveryEstimate({
                         <small className="fee-days">
                           {lang(locale, 'Gratuite dès ', 'مجاني ابتداءً من ', 'Free from ')}
                           <bdi>{formatMoney(fee.freeShipping.minSubtotalMinor, locale)}</bdi>
+                        </small>
+                      )}
+                    {typeof fee?.stopDeskFeeMinor === 'number' &&
+                      fee.freeShipping?.modes === 'DESK' &&
+                      wayFeeMinor(fee, seller.priceMinor ?? 0, 'STOP_DESK') === 0 && (
+                        <small className="fee-days">
+                          {lang(
+                            locale,
+                            'Gratuite au bureau ; à domicile, vous payez la différence.',
+                            'مجاني في المكتب؛ وإلى المنزل تدفع الفرق.',
+                            'Free at the office; at home you pay the difference.',
+                          )}
                         </small>
                       )}
                     {fee?.available && fee.deliveryDays && (

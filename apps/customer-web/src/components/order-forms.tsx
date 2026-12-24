@@ -1,4 +1,5 @@
 'use client';
+import { wayFeeMinor, type ShopFee } from '@/lib/shop-fee';
 import { keepFields } from '@/lib/keep-fields';
 import type { ParcelChoice } from './courier-picker';
 import { Fennou } from './fennou';
@@ -60,16 +61,7 @@ const feeCopy = {
       'تستلم الطرد من مكتب شركة التوصيل في ولايتك وتدفع عند الاستلام. يختار البائع المكتب ويُظهره في الطلب.',
   },
 } as const;
-type Fee = {
-  sellerId: string;
-  available: boolean;
-  shippingFeeMinor: number | null;
-  deliveryDays?: DeliveryDays | null;
-  /** Present only when the seller offers stop desk in the commune's wilaya. */
-  stopDeskFeeMinor?: number | null;
-  /** The shop's free shipping when the commune qualifies (owner, 2026-12-12). */
-  freeShipping?: { minSubtotalMinor: number; modes: 'BOTH' | 'HOME' | 'DESK' };
-};
+type Fee = ShopFee & { deliveryDays?: DeliveryDays | null };
 
 export function OrderForm({
   kind,
@@ -207,31 +199,22 @@ export function OrderForm({
   // Clients only pick home or office (owner, 2026-12-12); no Atlas DZ courier per parcel.
   const parcels: Readonly<Record<string, ParcelChoice>> = {};
   // A shop's fee for one way of delivery, after its free shipping (the quote applies it too).
-  const shopFeeFor = (sellerId: string, mode: 'HOME' | 'STOP_DESK'): number | null => {
-    const fee = feeOf(sellerId);
-    if (!fee) return null;
-    const base =
-      mode === 'STOP_DESK'
-        ? (fee.stopDeskFeeMinor ?? null)
-        : fee.available
-          ? fee.shippingFeeMinor
-          : null;
-    // Free shipping once this shop's items reach its amount (the quote applies it too).
-    const free = fee.freeShipping;
-    const subtotal = sellers.find((seller) => seller.id === sellerId)?.subtotalMinor ?? 0;
-    if (
-      base !== null &&
-      free &&
-      subtotal >= free.minSubtotalMinor &&
-      (free.modes === 'BOTH' || free.modes === (mode === 'STOP_DESK' ? 'DESK' : 'HOME'))
-    )
-      return 0;
-    return base;
-  };
+  const shopFeeFor = (sellerId: string, mode: 'HOME' | 'STOP_DESK'): number | null =>
+    wayFeeMinor(
+      feeOf(sellerId),
+      sellers.find((seller) => seller.id === sellerId)?.subtotalMinor ?? 0,
+      mode,
+    );
   const shopFee = (sellerId: string) => shopFeeFor(sellerId, chosenMode);
   // Each way's total as the client will pay it: free shipping included (owner, 2026-12-17).
   const modeTotal = (mode: 'HOME' | 'STOP_DESK') =>
     sellers.reduce((sum, seller) => sum + (shopFeeFor(seller.id, mode) ?? 0), 0);
+  // Free at the office: the home price shown is the difference (owner, 2026-12-24).
+  const onlyDifference = sellers.some((seller) => {
+    const home = shopFeeFor(seller.id, 'HOME');
+    const usual = feeOf(seller.id)?.shippingFeeMinor ?? null;
+    return home !== null && usual !== null && home > 0 && home < usual;
+  });
   const priceOrFree = (amount: number) =>
     amount === 0 ? lang(locale, 'Gratuite', 'مجاني', 'Free') : formatMoney(amount, locale);
   const byCourier = (sellerId: string) => {
@@ -378,7 +361,9 @@ export function OrderForm({
                             shopFee(seller.id) === 0 && fee.freeShipping ? (
                               lang(locale, 'Gratuite', 'مجاني', 'Free')
                             ) : (
-                              <bdi>{formatMoney(fee.shippingFeeMinor, locale)}</bdi>
+                              <bdi>
+                                {formatMoney(shopFee(seller.id) ?? fee.shippingFeeMinor, locale)}
+                              </bdi>
                             )
                           ) : (
                             c.unavailable
@@ -423,6 +408,16 @@ export function OrderForm({
                 <span className="mode-card__name">{c.home}</span>
                 {!homeBlocked && (
                   <bdi className="mode-card__price">{priceOrFree(modeTotal('HOME'))}</bdi>
+                )}
+                {!homeBlocked && !noDesk && onlyDifference && (
+                  <small className="mode-card__hint">
+                    {lang(
+                      locale,
+                      'Vous payez seulement la différence avec le bureau.',
+                      'تدفع فقط الفرق مع المكتب.',
+                      'You pay only the difference with the office.',
+                    )}
+                  </small>
                 )}
               </label>
               <label className="mode-card">

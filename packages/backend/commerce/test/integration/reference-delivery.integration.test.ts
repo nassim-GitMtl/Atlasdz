@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import { seedSyntheticCatalog, SYNTHETIC_CATALOG_IDS as ids } from '@atlas/catalog';
 import { runMigrations, seedSyntheticData } from '@atlas/database';
 import { Client, Pool } from 'pg';
-import type { DeliveryDestination } from '@atlas/contracts';
+import type { DeliveryDestination, FreeShipping } from '@atlas/contracts';
 import { contact } from '../delivery-contact.fixture.js';
 function required<T>(value: T | undefined): T {
   assert.ok(value);
@@ -342,6 +342,65 @@ describe('reference wilayas and commune shipping', () => {
       assert.equal('stopDeskFeeMinor' in ((await fee()) ?? {}), false);
       await free(0, 'BOTH', [randomUUID()]);
       await assert.rejects(stopDesk(), unavailable);
+    } finally {
+      await pool.query('DELETE FROM sellers.free_shipping WHERE seller_id = $1', [seller]);
+    }
+  });
+  it('free at the office: home costs only the difference, in chosen wilayas or communes', async () => {
+    const wilaya = commune.wilaya?.id as string;
+    await set(wilaya, { shippingFeeMinor: 60000, stopDeskFeeMinor: 40000 });
+    await set(commune.id, { useWilayaRate: true });
+    const c = await customer();
+    const quote = async (mode: 'HOME' | 'STOP_DESK') =>
+      (await c.orders.createQuote(c.customerId, c.version, commune.id, contact, false, [], mode))
+        .sellers[0];
+    const free = (input: Partial<FreeShipping>) =>
+      c.orders.setFreeShipping(
+        seller,
+        { enabled: true, minSubtotalMinor: 0, modes: 'DESK', wilayaIds: [], ...input },
+        { type: 'seller_user', id: actor },
+        randomUUID(),
+      );
+    const fee = async () => (await rates.sellerFees(commune.id, [seller]))[0];
+    try {
+      // One commune chosen: the office is free there, home is 600 − 400 DA.
+      assert.deepEqual((await free({ communeIds: [commune.id] })).communeIds, [commune.id]);
+      assert.deepEqual((await c.orders.getFreeShipping(seller)).communeIds, [commune.id]);
+      assert.equal((await quote('STOP_DESK'))?.shippingFeeMinor, 0);
+      const home = await quote('HOME');
+      assert.equal(home?.shippingFeeMinor, 20000);
+      assert.equal(home?.totalMinor, (home?.itemsSubtotalMinor ?? 0) + 20000);
+      assert.equal(home?.freeShipping, undefined);
+      assert.deepEqual((await fee())?.freeShipping, {
+        minSubtotalMinor: 0,
+        modes: 'DESK',
+        homeFeeMinor: 20000,
+      });
+      // An older app saves without the communes: they stay chosen.
+      assert.deepEqual((await free({})).communeIds, [commune.id]);
+      // Another commune only: the usual prices here.
+      const elsewhere = (await rates.listDestinations()).find(
+        (d) => d.kind === 'COMMUNE' && d.wilaya && d.wilaya.id !== wilaya,
+      );
+      await free({ communeIds: [elsewhere?.id as string] });
+      assert.equal((await quote('HOME'))?.shippingFeeMinor, 60000);
+      assert.equal((await quote('STOP_DESK'))?.shippingFeeMinor, 40000);
+      // The amount not reached: the usual prices too.
+      await free({ communeIds: [], wilayaIds: [wilaya], minSubtotalMinor: 2_000_000_000 });
+      assert.equal((await quote('HOME'))?.shippingFeeMinor, 60000);
+      // A cheaper home than the office is free, never negative.
+      await free({ communeIds: [], wilayaIds: [wilaya] });
+      await set(wilaya, { shippingFeeMinor: 30000, stopDeskFeeMinor: 40000 });
+      const cheap = await quote('HOME');
+      assert.equal(cheap?.shippingFeeMinor, 0);
+      assert.equal(cheap?.freeShipping, true);
+      // No office price: no difference to work out, home keeps its price and the office is free.
+      await set(wilaya, { shippingFeeMinor: 60000, stopDeskFeeMinor: null });
+      assert.equal((await quote('HOME'))?.shippingFeeMinor, 60000);
+      assert.equal((await quote('STOP_DESK'))?.shippingFeeMinor, 0);
+      assert.equal((await fee())?.freeShipping?.homeFeeMinor, 60000);
+      // Unknown places are refused.
+      await assert.rejects(free({ communeIds: [randomUUID()] }));
     } finally {
       await pool.query('DELETE FROM sellers.free_shipping WHERE seller_id = $1', [seller]);
     }

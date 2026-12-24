@@ -2,6 +2,7 @@
 import { SaveButton } from '@/components/save-button';
 import type { FreeShipping } from '@atlas/contracts';
 import { useActionState, useState } from 'react';
+import { toggleCommune, toggleWilaya, wilayaState, type FreePlaces } from '@/lib/free-places';
 import { freeShippingAction } from '@/app/delivery/actions';
 import { copy, lang, type Locale } from '@/lib/i18n';
 
@@ -17,10 +18,19 @@ export function FreeShippingForm({
 }: {
   readonly locale: Locale;
   readonly current: FreeShipping;
-  readonly wilayas: readonly { readonly id: string; readonly label: string }[];
+  readonly wilayas: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly communes: readonly { readonly id: string; readonly label: string }[];
+  }[];
 }) {
   const [state, action, pending] = useActionState(freeShippingAction, {});
-  const [some, setSome] = useState(current.wilayaIds.length > 0);
+  const [places, setPlaces] = useState<FreePlaces>({
+    wilayaIds: current.wilayaIds,
+    communeIds: current.communeIds ?? [],
+  });
+  const [some, setSome] = useState(places.wilayaIds.length + places.communeIds.length > 0);
+  const [open, setOpen] = useState<string | null>(null);
   const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
   const amount =
     current.minSubtotalMinor % 100 === 0
@@ -54,39 +64,63 @@ export function FreeShippingForm({
             defaultValue={amount === '0' ? '' : amount}
             placeholder="5000"
           />
+          <small className="muted">
+            {say(
+              'Vide : gratuit dès le premier article',
+              'فارغ: مجاني من أول منتج',
+              'Empty: free from the first item',
+            )}
+          </small>
         </label>
-        <fieldset>
-          <legend>{say('Pour', 'لـ', 'For')}</legend>
-          <label>
-            <input
-              type="radio"
-              name="modes"
-              value="BOTH"
-              defaultChecked={current.modes === 'BOTH'}
-            />{' '}
-            {say('Domicile et bureau', 'المنزل والمكتب', 'Home and office')}
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="modes"
-              value="HOME"
-              defaultChecked={current.modes === 'HOME'}
-            />{' '}
-            {say('Domicile seulement', 'المنزل فقط', 'Home only')}
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="modes"
-              value="DESK"
-              defaultChecked={current.modes === 'DESK'}
-            />{' '}
-            {say('Bureau seulement', 'المكتب فقط', 'Office only')}
-          </label>
+        <fieldset className="free-shipping__modes">
+          <legend>{say('Ce qui est gratuit', 'ما هو مجاني', 'What is free')}</legend>
+          {(
+            [
+              [
+                'DESK',
+                say('Le bureau', 'المكتب', 'The office'),
+                say(
+                  'À domicile, le client paie seulement la différence (prix domicile − prix bureau). Sans prix bureau, il paie le prix domicile entier.',
+                  'إلى المنزل، يدفع الزبون الفرق فقط (سعر المنزل − سعر المكتب). بدون سعر المكتب يدفع سعر المنزل كاملًا.',
+                  'At home, the customer pays only the difference (home price − office price). Without an office price, the full home price.',
+                ),
+              ],
+              [
+                'BOTH',
+                say('Le bureau et le domicile', 'المكتب والمنزل', 'Office and home'),
+                say(
+                  'Le client ne paie aucune livraison.',
+                  'لا يدفع الزبون أي توصيل.',
+                  'The customer pays no delivery at all.',
+                ),
+              ],
+              [
+                'HOME',
+                say('Le domicile seulement', 'المنزل فقط', 'Home only'),
+                say(
+                  'Le bureau garde son prix.',
+                  'يبقى المكتب بسعره.',
+                  'The office keeps its price.',
+                ),
+              ],
+            ] as const
+          ).map(([value, name, detail]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="modes"
+                value={value}
+                defaultChecked={current.modes === value}
+              />
+              <span>
+                <strong>{name}</strong>
+                <small>{detail}</small>
+              </span>
+            </label>
+          ))}
         </fieldset>
         <fieldset>
-          <legend>{say('Wilayas', 'الولايات', 'Wilayas')}</legend>
+          <legend>{say('Où', 'أين', 'Where')}</legend>
           <label>
             <input
               type="radio"
@@ -95,7 +129,7 @@ export function FreeShippingForm({
               checked={!some}
               onChange={() => setSome(false)}
             />{' '}
-            {say('Toutes', 'كلها', 'All')}
+            {say('Partout', 'في كل مكان', 'Everywhere')}
           </label>
           <label>
             <input
@@ -105,22 +139,70 @@ export function FreeShippingForm({
               checked={some}
               onChange={() => setSome(true)}
             />{' '}
-            {say('Choisir…', 'اختيار…', 'Choose…')}
+            {say(
+              'Wilayas ou communes choisies',
+              'ولايات أو بلديات مختارة',
+              'Chosen wilayas or communes',
+            )}
           </label>
           {some && (
-            <div className="free-shipping__wilayas">
-              {wilayas.map((wilaya) => (
-                <label key={wilaya.id}>
-                  <input
-                    type="checkbox"
-                    name="wilaya"
-                    value={wilaya.id}
-                    defaultChecked={current.wilayaIds.includes(wilaya.id)}
-                  />{' '}
-                  {wilaya.label}
-                </label>
+            <ul className="free-shipping__places">
+              {places.wilayaIds.map((id) => (
+                <input key={id} type="hidden" name="wilaya" value={id} />
               ))}
-            </div>
+              {places.communeIds.map((id) => (
+                <input key={id} type="hidden" name="commune" value={id} />
+              ))}
+              {wilayas.map((wilaya) => {
+                const ids = wilaya.communes.map((commune) => commune.id);
+                const state = wilayaState(places, wilaya.id, ids);
+                const expanded = open === wilaya.id;
+                const chosen = ids.filter((id) => places.communeIds.includes(id)).length;
+                return (
+                  <li key={wilaya.id}>
+                    <div className="free-shipping__wilaya">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={state === 'all'}
+                          ref={(box) => {
+                            if (box) box.indeterminate = state === 'some';
+                          }}
+                          onChange={() => setPlaces(toggleWilaya(places, wilaya.id, ids))}
+                        />
+                        {wilaya.label}
+                      </label>
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-expanded={expanded}
+                        onClick={() => setOpen(expanded ? null : wilaya.id)}
+                      >
+                        {state === 'some'
+                          ? `${chosen} / ${ids.length} ${say('communes', 'بلديات', 'communes')}`
+                          : say('Communes', 'البلديات', 'Communes')}
+                      </button>
+                    </div>
+                    {expanded && (
+                      <div className="free-shipping__wilayas">
+                        {wilaya.communes.map((commune) => (
+                          <label key={commune.id}>
+                            <input
+                              type="checkbox"
+                              checked={state === 'all' || places.communeIds.includes(commune.id)}
+                              onChange={() =>
+                                setPlaces(toggleCommune(places, wilaya.id, ids, commune.id))
+                              }
+                            />
+                            {commune.label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </fieldset>
         <SaveButton
@@ -145,9 +227,9 @@ export function FreeShippingForm({
           <p className="notice error" role="alert">
             {state.error === 'invalid'
               ? say(
-                  'Indiquez un montant en DA et, si vous choisissez des wilayas, au moins une.',
-                  'أدخل مبلغًا بالدينار، وإن اخترت ولايات فواحدة على الأقل.',
-                  'Enter an amount in DA and, if you choose wilayas, at least one.',
+                  'Vérifiez le montant et, pour des endroits choisis, cochez au moins une wilaya ou une commune.',
+                  'تحقق من المبلغ، وللأماكن المختارة حدّد ولاية أو بلدية واحدة على الأقل.',
+                  'Check the amount and, for chosen places, tick at least one wilaya or commune.',
                 )
               : copy[locale][state.error]}
           </p>

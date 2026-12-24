@@ -16,14 +16,17 @@ export function DeliveryCoverage({
   locale,
   initialQuery,
   freeFromMinor = null,
+  freeCommunes = null,
 }: {
   destinations: DeliveryDestination[];
   rates: SellerDeliveryRate[];
   baseRate?: SellerDeliveryRate | undefined;
   locale: Locale;
   initialQuery: string;
-  /** The shop's free shipping covers this wilaya from this amount (null: not covered). */
+  /** The shop's free shipping, from this amount (null: off). */
   freeFromMinor?: number | null;
+  /** The only communes it covers here (null: the whole wilaya). */
+  freeCommunes?: readonly string[] | null;
 }) {
   const t = deliveryCopy[locale];
   const tr = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
@@ -217,14 +220,16 @@ export function DeliveryCoverage({
                 <span className="coverage-price">
                   {effective?.enabled ? money(effective.shippingFeeMinor, locale) : ''}
                 </span>
-                {effective?.enabled && freeFromMinor !== null && (
-                  // Same free shipping the client sees (owner, 2026-12-17).
-                  <span className="badge badge--good coverage-free">
-                    {freeFromMinor === 0
-                      ? tr('Livraison gratuite', 'توصيل مجاني', 'Free delivery')
-                      : `${tr('Gratuite dès', 'مجاني ابتداءً من', 'Free from')} ${money(freeFromMinor, locale)}`}
-                  </span>
-                )}
+                {effective?.enabled &&
+                  freeFromMinor !== null &&
+                  (freeCommunes === null || freeCommunes.includes(d.id)) && (
+                    // Same free shipping the client sees (owner, 2026-12-17).
+                    <span className="badge badge--good coverage-free">
+                      {freeFromMinor === 0
+                        ? tr('Livraison gratuite', 'توصيل مجاني', 'Free delivery')
+                        : `${tr('Gratuite dès', 'مجاني ابتداءً من', 'Free from')} ${money(freeFromMinor, locale)}`}
+                    </span>
+                  )}
                 <button
                   type="button"
                   className="button secondary small"

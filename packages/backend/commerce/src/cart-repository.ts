@@ -83,7 +83,7 @@ export async function readCartSnapshot(
             ORDER BY ac.percent_off DESC, ac.min_subtotal_minor LIMIT 1),
           -- The shop's free shipping, shown in the cart (owner, 2026-12-12).
           'freeShipping', (SELECT jsonb_build_object('minSubtotalMinor', fs.min_subtotal_minor, 'modes', fs.modes,
-          'someWilayas', cardinality(fs.wilaya_ids) > 0)
+          'someWilayas', cardinality(fs.wilaya_ids) + cardinality(fs.commune_ids) > 0)
         FROM sellers.free_shipping fs WHERE fs.seller_id = o.seller_id AND fs.enabled)
         ) ELSE NULL END,
         'lineSubtotalMinor', CASE WHEN ${PUBLIC} THEN ci.quantity::bigint * ${ITEM_PRICE} ELSE NULL END

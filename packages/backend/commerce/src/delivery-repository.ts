@@ -12,6 +12,7 @@ import {
   type DeliveryDestination,
   type SellerDeliveryRate,
   type SetSellerDeliveryRateInput,
+  type FreeShipping,
 } from '@atlas/contracts';
 import type { Pool, PoolClient } from 'pg';
 import { readReferenceDeliveryTargets } from './reference-destinations.js';
@@ -368,11 +369,37 @@ export async function resolveSellerStopDesk(
   const free = await db.query(
     `SELECT 1 FROM sellers.free_shipping WHERE seller_id = $1 AND enabled
        AND modes IN ('BOTH', 'DESK')
-       AND (cardinality(wilaya_ids) = 0 OR $2::uuid = ANY(wilaya_ids))`,
-    [sellerId, destination.wilaya.id],
+       AND sellers.free_shipping_covers(wilaya_ids, commune_ids, $2::uuid, $3::uuid)`,
+    [sellerId, destination.wilaya.id, destination.id],
   );
   return free.rowCount ? { ...wilaya, destination } : undefined;
 }
+/** The shop's free shipping when it covers this place, whatever the amount spent. */
+export async function resolveFreeShipping(
+  db: Pool | PoolClient,
+  sellerId: string,
+  destination: DeliveryDestination,
+): Promise<{ minSubtotalMinor: number; modes: FreeShipping['modes'] } | undefined> {
+  const row = (
+    await db.query<{ min: string; modes: FreeShipping['modes'] }>(
+      `SELECT min_subtotal_minor AS min, modes FROM sellers.free_shipping
+       WHERE seller_id = $1 AND enabled
+         AND sellers.free_shipping_covers(wilaya_ids, commune_ids, $2::uuid, $3::uuid)`,
+      [
+        sellerId,
+        destination.kind === 'WILAYA' ? destination.id : (destination.wilaya?.id ?? null),
+        destination.id,
+      ],
+    )
+  ).rows[0];
+  return row && { minSubtotalMinor: Number(row.min), modes: row.modes };
+}
+/**
+ * Free at the office: a client who prefers home pays only the difference (owner, 2026-12-24).
+ * Without an office price there is no difference to work out: home keeps its price.
+ */
+export const homeDifferenceMinor = (homeMinor: number, deskMinor: number | undefined) =>
+  deskMinor === undefined ? homeMinor : Math.max(0, homeMinor - deskMinor);
 const sameDays = (a: DeliveryDays | null, b: DeliveryDays | null) =>
   a === null || b === null ? a === b : a.min === b.min && a.max === b.max;
 /** Prices imported from a seller's courier, as planned by the API (minor units). */
@@ -420,19 +447,19 @@ export class PostgresDeliveryRepository {
         // Only when offered (older clients see the same reply as before).
         const stopDesk = desk ? { stopDeskFeeMinor: desk.shippingFeeMinor } : {};
         // The shop's free shipping when this destination qualifies (owner, 2026-12-12).
-        const wilayaId =
-          destination.kind === 'WILAYA' ? destination.id : (destination.wilaya?.id ?? null);
-        const free = await this.pool.query<{ min: string; modes: 'BOTH' | 'HOME' | 'DESK' }>(
-          `SELECT min_subtotal_minor AS min, modes FROM sellers.free_shipping
-           WHERE seller_id = $1 AND enabled
-             AND (cardinality(wilaya_ids) = 0 OR $2::uuid = ANY(wilaya_ids))`,
-          [sellerId, wilayaId],
-        );
-        const freeShipping = free.rows[0]
+        const free = await resolveFreeShipping(this.pool, sellerId, destination);
+        const freeShipping = free
           ? {
               freeShipping: {
-                minSubtotalMinor: Number(free.rows[0].min),
-                modes: free.rows[0].modes,
+                ...free,
+                ...(free.modes === 'DESK' && rate?.enabled
+                  ? {
+                      homeFeeMinor: homeDifferenceMinor(
+                        rate.shippingFeeMinor,
+                        desk?.stopDeskFeeMinor,
+                      ),
+                    }
+                  : {}),
               },
             }
           : {};

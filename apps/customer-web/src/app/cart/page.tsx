@@ -319,12 +319,19 @@ export default async function CartPage({
                                   <span style={{ width: `${done}%` }} />
                                 </span>
                                 {missing <= 0
-                                  ? lang(
-                                      locale,
-                                      'Livraison gratuite chez cette boutique',
-                                      'توصيل مجاني لدى هذا المتجر',
-                                      'Free shipping at this shop',
-                                    )
+                                  ? free.modes === 'DESK'
+                                    ? lang(
+                                        locale,
+                                        'Livraison gratuite au bureau ; à domicile, payez la différence',
+                                        'توصيل مجاني في المكتب؛ وإلى المنزل ادفع الفرق',
+                                        'Free at the office; at home, pay the difference',
+                                      )
+                                    : lang(
+                                        locale,
+                                        'Livraison gratuite chez cette boutique',
+                                        'توصيل مجاني لدى هذا المتجر',
+                                        'Free shipping at this shop',
+                                      )
                                   : lang(
                                       locale,
                                       `Plus que ${formatMoney(missing, locale)} pour la livraison gratuite`,

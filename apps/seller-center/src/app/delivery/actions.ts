@@ -323,18 +323,25 @@ export async function freeShippingAction(
   if (!token) return { error: 'unauthorized' };
   const enabled = form.get('enabled') === 'on';
   const amount = String(form.get('min') ?? '').trim();
-  const minSubtotalMinor = amount === '' ? (enabled ? undefined : 0) : moneyToMinor(amount);
+  const minSubtotalMinor = amount === '' ? 0 : moneyToMinor(amount);
   const modes = String(form.get('modes') ?? 'BOTH');
   const everywhere = form.get('where') !== 'some';
   const wilayaIds = everywhere ? [] : form.getAll('wilaya').map(String);
+  const communeIds = everywhere ? [] : form.getAll('commune').map(String);
   if (
     minSubtotalMinor === undefined ||
     (modes !== 'BOTH' && modes !== 'HOME' && modes !== 'DESK') ||
-    (!everywhere && wilayaIds.length === 0)
+    (!everywhere && wilayaIds.length + communeIds.length === 0)
   )
     return { error: 'invalid' };
   try {
-    await setFreeShipping(token, { enabled, minSubtotalMinor, modes, wilayaIds });
+    await setFreeShipping(token, {
+      enabled,
+      minSubtotalMinor,
+      modes,
+      wilayaIds,
+      communeIds,
+    });
   } catch (error) {
     return {
       error:

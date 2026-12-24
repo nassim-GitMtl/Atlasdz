@@ -47,6 +47,8 @@ import {
   type SellerRatePlan,
   readDeliveryDestinations,
   resolveSellerDeliveryRate,
+  homeDifferenceMinor,
+  resolveFreeShipping,
   resolveSellerStopDesk,
 } from './delivery-repository.js';
 import { realInventory, validateCheckoutPolicy, type CheckoutPolicy } from './checkout-policy.js';
@@ -433,22 +435,18 @@ async function lockedTerms(
         : await resolveSellerDeliveryRate(client, group.sellerId, destinationId);
     if (!rate?.enabled) throw new DeliveryWriteError('DELIVERY_UNAVAILABLE');
     // The shop's free shipping « dès X DA » (owner, 2026-12-12): its fee is 0 once reached.
-    const free = await client.query<{ ok: boolean }>(
-      `SELECT $2::bigint >= fs.min_subtotal_minor
-         AND (fs.modes = 'BOTH' OR fs.modes = $3)
-         AND (cardinality(fs.wilaya_ids) = 0 OR $4::uuid = ANY(fs.wilaya_ids)) AS ok
-       FROM sellers.free_shipping fs WHERE fs.seller_id = $1 AND fs.enabled`,
-      [
-        group.sellerId,
-        group.itemsSubtotalMinor,
-        mode === 'STOP_DESK' ? 'DESK' : 'HOME',
-        rate.destination.kind === 'WILAYA'
-          ? rate.destination.id
-          : (rate.destination.wilaya?.id ?? null),
-      ],
-    );
-    const freeShipping = free.rows[0]?.ok === true;
-    const fee = freeShipping ? 0 : rate.shippingFeeMinor;
+    const free = await resolveFreeShipping(client, group.sellerId, rate.destination);
+    const reached = free !== undefined && group.itemsSubtotalMinor >= free.minSubtotalMinor;
+    let fee = rate.shippingFeeMinor;
+    if (reached && (free.modes === 'BOTH' || (free.modes === 'DESK') === (mode === 'STOP_DESK')))
+      fee = 0;
+    else if (reached && free.modes === 'DESK')
+      // Free at the office, but the client prefers home: only the difference (2026-12-24).
+      fee = homeDifferenceMinor(
+        fee,
+        (await resolveSellerStopDesk(client, group.sellerId, destinationId))?.stopDeskFeeMinor,
+      );
+    const freeShipping = reached && fee === 0;
     group.shippingFeeMinor = fee;
     group.totalMinor = group.itemsSubtotalMinor + fee;
     group.deliveryRate = {
@@ -2058,8 +2056,9 @@ export class PostgresOrderRepository {
       min: string;
       modes: 'BOTH' | 'HOME' | 'DESK';
       wilaya_ids: string[];
+      commune_ids: string[];
     }>(
-      `SELECT enabled, min_subtotal_minor AS min, modes, wilaya_ids
+      `SELECT enabled, min_subtotal_minor AS min, modes, wilaya_ids, commune_ids
        FROM sellers.free_shipping WHERE seller_id = $1`,
       [sellerId],
     );
@@ -2070,6 +2069,7 @@ export class PostgresOrderRepository {
           minSubtotalMinor: Number(found.min),
           modes: found.modes,
           wilayaIds: found.wilaya_ids,
+          communeIds: found.commune_ids,
         }
       : { enabled: false, minSubtotalMinor: 0, modes: 'BOTH', wilayaIds: [] };
   }
@@ -2092,13 +2092,26 @@ export class PostgresOrderRepository {
         );
         if (known.rows[0]?.n !== wilayas.length) throw new OrderWriteError('ORDER_STATE_CONFLICT');
       }
-      await client.query(
-        `INSERT INTO sellers.free_shipping (seller_id, enabled, min_subtotal_minor, modes, wilaya_ids)
-         VALUES ($1, $2, $3, $4, $5::uuid[])
+      const communes = data.communeIds && [...new Set(data.communeIds)];
+      if (communes && communes.length > 0) {
+        const known = await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM locations.communes WHERE id = ANY($1::uuid[])',
+          [communes],
+        );
+        if (known.rows[0]?.n !== communes.length) throw new OrderWriteError('ORDER_STATE_CONFLICT');
+      }
+      const saved = await client.query<{ commune_ids: string[] }>(
+        `INSERT INTO sellers.free_shipping
+           (seller_id, enabled, min_subtotal_minor, modes, wilaya_ids, commune_ids)
+         VALUES ($1, $2, $3, $4, $5::uuid[], COALESCE($6::uuid[], '{}'))
          ON CONFLICT (seller_id) DO UPDATE SET enabled = EXCLUDED.enabled,
            min_subtotal_minor = EXCLUDED.min_subtotal_minor, modes = EXCLUDED.modes,
-           wilaya_ids = EXCLUDED.wilaya_ids, updated_at = clock_timestamp()`,
-        [sellerId, data.enabled, data.minSubtotalMinor, data.modes, wilayas],
+           wilaya_ids = EXCLUDED.wilaya_ids,
+           -- An app that does not know the communes leaves them as they are.
+           commune_ids = COALESCE($6::uuid[], free_shipping.commune_ids),
+           updated_at = clock_timestamp()
+         RETURNING commune_ids`,
+        [sellerId, data.enabled, data.minSubtotalMinor, data.modes, wilayas, communes ?? null],
       );
       await client.query(
         `INSERT INTO platform.audit_events
@@ -2115,7 +2128,7 @@ export class PostgresOrderRepository {
           JSON.stringify(data),
         ],
       );
-      return { ...data, wilayaIds: wilayas };
+      return { ...data, wilayaIds: wilayas, communeIds: saved.rows[0]?.commune_ids ?? [] };
     });
   }
 

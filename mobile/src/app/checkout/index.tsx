@@ -1,3 +1,4 @@
+import { wayFeeMinor } from '@/lib/cart-delivery';
 import { cartItemPrice } from '@/lib/packs';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -242,27 +243,12 @@ export default function CheckoutScreen() {
   // A shop's fee for one way of delivery, free once its items reach its free-shipping amount
   // (the quote applies it too; owner, 2026-12-17).
   const shopFeeFor = useCallback(
-    (sellerId: string, way: 'HOME' | 'STOP_DESK'): number | null => {
-      const fee = currentFees?.find((item) => item.sellerId === sellerId);
-      if (!fee) return null;
-      const base =
-        way === 'STOP_DESK'
-          ? (fee.stopDeskFeeMinor ?? null)
-          : fee.available
-            ? fee.shippingFeeMinor
-            : null;
-      const free = fee.freeShipping;
-      const subtotal =
-        sellerList.data?.find((seller) => seller.id === sellerId)?.subtotalMinor ?? 0;
-      if (
-        base !== null &&
-        free &&
-        subtotal >= free.minSubtotalMinor &&
-        (free.modes === 'BOTH' || free.modes === (way === 'STOP_DESK' ? 'DESK' : 'HOME'))
-      )
-        return 0;
-      return base;
-    },
+    (sellerId: string, way: 'HOME' | 'STOP_DESK'): number | null =>
+      wayFeeMinor(
+        currentFees?.find((item) => item.sellerId === sellerId),
+        sellerList.data?.find((seller) => seller.id === sellerId)?.subtotalMinor ?? 0,
+        way,
+      ),
     [currentFees, sellerList.data],
   );
   const shopFee = useCallback(
@@ -271,6 +257,12 @@ export default function CheckoutScreen() {
   );
   const modeTotal = (way: 'HOME' | 'STOP_DESK') =>
     sellerIds.reduce((sum, id) => sum + (shopFeeFor(id, way) ?? 0), 0);
+  // Free at the office: the home price shown is the difference (owner, 2026-12-24).
+  const onlyDifference = sellerIds.some((id) => {
+    const home = shopFeeFor(id, 'HOME');
+    const usual = currentFees?.find((item) => item.sellerId === id)?.shippingFeeMinor ?? null;
+    return home !== null && usual !== null && home > 0 && home < usual;
+  });
   const freeWord = locale === 'ar' ? 'مجاني' : locale === 'en' ? 'Free' : 'Gratuite';
   const priceOrFree = (amount: number) => (amount === 0 ? freeWord : formatMoney(amount, locale));
   const [noteOpen, setNoteOpen] = useState(false);
@@ -529,6 +521,15 @@ export default function CheckoutScreen() {
                       );
                     })}
                   </View>
+                  {stopDeskOffered && !homeBlocked && !noDesk && onlyDifference ? (
+                    <Text style={text.muted}>
+                      {locale === 'ar'
+                        ? 'المكتب مجاني؛ وإلى المنزل تدفع الفرق فقط.'
+                        : locale === 'en'
+                          ? 'The office is free; at home you pay only the difference.'
+                          : 'Le bureau est gratuit ; à domicile, vous payez seulement la différence.'}
+                    </Text>
+                  ) : null}
                   {stopDeskOffered && commune
                     ? (sellerList.data ?? []).map((seller) => (
                         <View

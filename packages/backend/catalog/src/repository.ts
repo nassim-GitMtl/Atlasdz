@@ -159,7 +159,7 @@ const NEAR = (product: string, commune: string, near: string) => `
     AND CASE ${near}
       WHEN 'FREE_SHIPPING' THEN EXISTS (SELECT 1 FROM sellers.free_shipping fs
         WHERE fs.seller_id = nro.seller_id AND fs.enabled
-          AND (cardinality(fs.wilaya_ids) = 0 OR home.wilaya_id = ANY(fs.wilaya_ids))
+          AND sellers.free_shipping_covers(fs.wilaya_ids, fs.commune_ids, home.wilaya_id, home.id)
           AND fs.min_subtotal_minor <= ${STARTING_PRICE('nro')})
       WHEN 'LOCAL_SHOPS' THEN EXISTS (SELECT 1 FROM locations.communes pc
         WHERE pc.id = nrs.pickup_commune_id AND pc.wilaya_id = home.wilaya_id)
@@ -199,7 +199,7 @@ const publicProducts = (offerLimit = 50, similarParameter?: string) => `
         ORDER BY ac.percent_off DESC, ac.min_subtotal_minor LIMIT 1),
       -- The shop's free shipping, shown on its products (owner, 2026-12-12).
       'freeShipping', (SELECT jsonb_build_object('minSubtotalMinor', fs.min_subtotal_minor, 'modes', fs.modes,
-          'someWilayas', cardinality(fs.wilaya_ids) > 0)
+          'someWilayas', cardinality(fs.wilaya_ids) + cardinality(fs.commune_ids) > 0)
         FROM sellers.free_shipping fs WHERE fs.seller_id = o.seller_id AND fs.enabled)
     -- Only when it differs (owner, 2026-12-23): sites built before it never see the key.
     ) || CASE WHEN o.promo_active AND ${RAISED('o')} < o.price_minor
@@ -1318,7 +1318,8 @@ export class PostgresCatalogRepository {
       AND ($13::boolean IS NOT TRUE OR ${LIVE_OFFER(`EXISTS (SELECT 1 FROM sellers.free_shipping fsh
         WHERE fsh.seller_id = fo.seller_id AND fsh.enabled
           AND fsh.min_subtotal_minor <= ${STARTING_PRICE('fo')}
-          AND (cardinality(fsh.wilaya_ids) = 0 OR (SELECT wilaya_id FROM locations.communes WHERE id = $7::uuid) = ANY(fsh.wilaya_ids)))`)})
+          AND sellers.free_shipping_covers(fsh.wilaya_ids, fsh.commune_ids,
+            (SELECT wilaya_id FROM locations.communes WHERE id = $7::uuid), $7::uuid))`)})
       AND ($14::boolean IS NOT TRUE OR ${LIVE_OFFER(`EXISTS (SELECT 1 FROM sellers.wilaya_delivery_rates sdr
         WHERE sdr.seller_id = fo.seller_id AND sdr.enabled AND sdr.stop_desk_fee_minor IS NOT NULL
           AND ($7::uuid IS NULL OR sdr.wilaya_id = (SELECT wilaya_id FROM locations.communes WHERE id = $7::uuid)))`)})
