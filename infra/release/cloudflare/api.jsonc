@@ -7,7 +7,13 @@
   "routes": [{ "pattern": "api.atlasdz.shop", "custom_domain": true }],
   // Supabase's session pooler allows 15 connections for atlas_app; 10 here + 2 for the health
   // check leaves room (2026-12-22: 16 caused random « signed out » on the shop app).
-  "vars": { "CONTAINER_INSTANCE": "basic", "DATABASE_POOL_MAX": "10" },
+  // MAIL_SCOPE: « account » = address confirmation and forgotten password only; « all » = every e-mail.
+  "vars": {
+    "CONTAINER_INSTANCE": "basic",
+    "DATABASE_POOL_MAX": "10",
+    "MAIL_FROM": "Atlas DZ <no-reply@atlasdz.shop>",
+    "MAIL_SCOPE": "account",
+  },
   "version_metadata": { "binding": "VERSION" },
   "containers": [
     {

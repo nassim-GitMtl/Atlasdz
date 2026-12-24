@@ -51,6 +51,8 @@ const environmentSchema = z
       .refine((value) => /^smtps?:\/\//.test(value), 'SMTP_URL must use smtp:// or smtps://')
       .optional(),
     MAIL_FROM: z.string().min(3).max(200).optional(),
+    // « account »: only address confirmation and forgotten password leave (owner, 2026-12-24).
+    MAIL_SCOPE: z.enum(['all', 'account']).default('all'),
     // E-mails that open an account (address confirmation, password links) through their own
     // provider (Resend: smtps://resend:<key>@smtp.resend.com:465); SMTP_URL otherwise.
     ACCOUNT_SMTP_URL: z
@@ -90,6 +92,7 @@ const environmentSchema = z
         : Buffer.from(value.IDENTITY_SECRET_KEY, 'base64'),
     smtpUrl: value.SMTP_URL ?? null,
     accountSmtpUrl: value.ACCOUNT_SMTP_URL ?? null,
+    mailScope: value.MAIL_SCOPE,
     mailFrom: value.MAIL_FROM ?? 'Atlas DZ <no-reply@localhost>',
     databaseCa: value.DATABASE_CA ?? null,
     databasePoolMax: value.DATABASE_POOL_MAX,
@@ -120,6 +123,7 @@ export function loadRuntimeConfig(source: NodeJS.ProcessEnv): RuntimeConfig {
     IDENTITY_SECRET_KEY: source['IDENTITY_SECRET_KEY'],
     SMTP_URL: source['SMTP_URL'],
     MAIL_FROM: source['MAIL_FROM'],
+    MAIL_SCOPE: source['MAIL_SCOPE'],
     ACCOUNT_SMTP_URL: source['ACCOUNT_SMTP_URL'],
     DATABASE_CA: source['DATABASE_CA'],
     DATABASE_POOL_MAX: source['DATABASE_POOL_MAX'],

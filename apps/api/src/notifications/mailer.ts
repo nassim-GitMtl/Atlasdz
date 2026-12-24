@@ -106,12 +106,26 @@ export class AccountMailer implements Mailer {
   }
 }
 
+/** MAIL_SCOPE=account: every other e-mail is left out, and the log says so. */
+export class AccountOnlyMailer implements Mailer {
+  public constructor(
+    private readonly inner: Mailer,
+    private readonly logger: Logger,
+  ) {}
+  public async send(message: MailMessage): Promise<void> {
+    if (message.account) return this.inner.send(message);
+    this.logger.info({ code: 'MAIL_OUT_OF_SCOPE' }, 'only account e-mails are on; not sent');
+  }
+}
+
 export function createMailer(config: RuntimeConfig, logger: Logger): Mailer {
   if (config.smtpUrl !== null) {
     const usual = new SmtpMailer(config.smtpUrl, config.mailFrom);
-    return config.accountSmtpUrl === null
-      ? usual
-      : new AccountMailer(new SmtpMailer(config.accountSmtpUrl, config.mailFrom), usual, logger);
+    const mailer =
+      config.accountSmtpUrl === null
+        ? usual
+        : new AccountMailer(new SmtpMailer(config.accountSmtpUrl, config.mailFrom), usual, logger);
+    return config.mailScope === 'account' ? new AccountOnlyMailer(mailer, logger) : mailer;
   }
   return ['local', 'test'].includes(config.nodeEnv)
     ? new LogMailer(logger)

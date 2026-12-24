@@ -8,7 +8,12 @@ import {
   sellerInvitationMail,
   verifyEmailMail,
 } from '../src/notifications/mail-templates.js';
-import { AccountMailer, LogMailer, type Mailer } from '../src/notifications/mailer.js';
+import {
+  AccountMailer,
+  AccountOnlyMailer,
+  LogMailer,
+  type Mailer,
+} from '../src/notifications/mailer.js';
 
 const logger = pino({ level: 'silent' });
 const link = 'https://shop.example/x';
@@ -48,4 +53,16 @@ test('when their provider refuses, the usual one sends them', async () => {
   const usual = new LogMailer();
   await new AccountMailer(refuses, usual, logger).send(verifyEmailMail('a@example.dz', 'fr', link));
   assert.equal(usual.sent.length, 1);
+});
+
+test('with the account scope, no other e-mail leaves', async () => {
+  const inner = new LogMailer();
+  const mailer = new AccountOnlyMailer(inner, logger);
+  await mailer.send(verifyEmailMail('a@example.dz', 'fr', link));
+  await mailer.send(guestAccountMail('b@example.dz', 'fr', link));
+  await mailer.send({ to: 'c@example.dz', subject: 'Commande', text: 'x' });
+  assert.deepEqual(
+    inner.sent.map((mail) => mail.to),
+    ['a@example.dz'],
+  );
 });

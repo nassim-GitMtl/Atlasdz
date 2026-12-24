@@ -27,6 +27,10 @@ export class AtlasService extends DurableObject {
           ...(this.env.DATABASE_POOL_MAX ? { DATABASE_POOL_MAX: this.env.DATABASE_POOL_MAX } : {}),
           // Its own secret (Resend), so it changes without rebuilding RUNTIME_JSON.
           ...(this.env.ACCOUNT_SMTP_URL ? { ACCOUNT_SMTP_URL: this.env.ACCOUNT_SMTP_URL } : {}),
+          // The usual sender (Cloudflare Email Sending): a secret and two settings of its own.
+          ...(this.env.SMTP_URL ? { SMTP_URL: this.env.SMTP_URL } : {}),
+          ...(this.env.MAIL_FROM ? { MAIL_FROM: this.env.MAIL_FROM } : {}),
+          ...(this.env.MAIL_SCOPE ? { MAIL_SCOPE: this.env.MAIL_SCOPE } : {}),
           NODE_ENV: 'production',
           HOSTNAME: '0.0.0.0',
           PORT: '3000',
