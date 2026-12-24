@@ -13,6 +13,8 @@ import { copy, href, intlLocale, lang, money, type Locale } from '@/lib/i18n';
 import { orderText } from '@/lib/orders-copy';
 import { orderNextStep } from '@/lib/order-next-step';
 import { fill } from '@/lib/dashboard-copy';
+import { keepFields } from '@/lib/keep-fields';
+import { MYSELF, OTHER, shipChoices } from '@/lib/ship';
 import { DELIVERY_AUTO_CONFIRM_DAYS } from '@atlas/contracts';
 /** When a reported delivery is confirmed automatically (7 days after the shop's report). */
 function autoConfirmDate(order: SellerOrder, locale: Locale) {
@@ -61,54 +63,14 @@ export function ProcessOrderForm({
   const preorder = next === 'ACCEPT' && isPreorder(order);
   const asked = preorder ? askedDeposit(order) : null;
   return (
-    <form action={action} className="order-reject-form">
+    <form action={action} onSubmit={keepFields(action)} className="order-reject-form">
       <input name="sellerOrderId" type="hidden" value={order.id} />
       <input name="version" type="hidden" value={order.version} />
       <input name="dataClass" type="hidden" value={order.dataClass} />
       <input name="status" type="hidden" value={order.status} />
       {/* One click per step (owner, 2026-12-10); refusing keeps its own confirmation. */}
       <input name="confirm" type="hidden" value="yes" />
-      {next === 'SHIP' && (
-        <>
-          <p>{t.shippingHint}</p>
-          <label htmlFor="test-carrier">{t.carrier}</label>
-          <input
-            id="test-carrier"
-            name="carrier"
-            required
-            minLength={2}
-            maxLength={80}
-            defaultValue={
-              shipDefaults?.carrier ??
-              order.snapshot.courier?.name ??
-              (live
-                ? lang(locale, 'Livraison par la boutique', 'توصيل المتجر', 'Shop delivery')
-                : undefined)
-            }
-            placeholder={live ? undefined : 'TEST Carrier'}
-          />
-          <label htmlFor="test-tracking">
-            {t.tracking}
-            <small className="muted label-hint">
-              {lang(
-                locale,
-                '(facultatif : sinon la référence de la commande)',
-                '(اختياري: وإلا مرجع الطلب)',
-                '(optional: else the order reference)',
-              )}
-            </small>
-          </label>
-          <input
-            id="test-tracking"
-            name="trackingReference"
-            minLength={3}
-            maxLength={80}
-            pattern="[A-Za-z0-9_\-]+"
-            defaultValue={shipDefaults?.trackingReference}
-            placeholder={live ? undefined : 'TEST-001'}
-          />
-        </>
-      )}
+      {next === 'SHIP' && <ShipFields order={order} locale={locale} defaults={shipDefaults} />}
       {next === 'ACCEPT' && <ShopConfirmed order={order} locale={locale} />}
       {preorder && (
         <>
@@ -376,6 +338,90 @@ function ShopConfirmed({
         : lang(locale, 'Confirmée par téléphone', 'مؤكَّد هاتفيًا', 'Confirmed by phone')}{' '}
       · {when}
     </p>
+  );
+}
+
+/** « Qui livre ce colis ? » (owner, 2026-12-24): a listed company, the shop itself, or another. */
+function ShipFields({
+  order,
+  locale,
+  defaults,
+}: {
+  readonly order: SellerOrder;
+  readonly locale: Locale;
+  readonly defaults?: { readonly carrier: string; readonly trackingReference: string } | undefined;
+}) {
+  const say = (fr: string, ar: string, en: string) => lang(locale, fr, ar, en);
+  // The parcel's own courier, else the company chosen at acceptance, else the customer's.
+  const chosen =
+    defaults && (defaults.trackingReference || order.carrier?.choice.kind !== 'SHOP')
+      ? defaults.carrier
+      : (order.snapshot.courier?.name ?? null);
+  const choices = shipChoices(chosen);
+  const [pick, setPick] = useState(choices.pick);
+  return (
+    <>
+      <label htmlFor="ship-pick">
+        {say('Qui livre ce colis ?', 'من يوصل هذا الطرد؟', 'Who delivers it?')}
+      </label>
+      <select
+        id="ship-pick"
+        name="shipPick"
+        required
+        value={pick}
+        onChange={(event) => setPick(event.target.value)}
+      >
+        <option value="" disabled>
+          {say('Choisir…', 'اختر…', 'Choose…')}
+        </option>
+        {choices.companies.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+        <option value={MYSELF}>
+          {say('Je livre moi-même', 'أوصل بنفسي', 'I deliver it myself')}
+        </option>
+        <option value={OTHER}>{say('Autre', 'أخرى', 'Other')}</option>
+      </select>
+      {pick === OTHER && (
+        <>
+          <label htmlFor="ship-other">
+            {say('Nom du livreur', 'اسم الموصل', 'Carrier’s name')}
+          </label>
+          <input id="ship-other" name="shipOther" required minLength={2} maxLength={80} />
+        </>
+      )}
+      {pick !== '' && pick !== MYSELF && (
+        <>
+          <label htmlFor="test-tracking">
+            {pick === OTHER
+              ? say(
+                  'Numéro de suivi (s’il y en a un)',
+                  'رقم التتبع (إن وُجد)',
+                  'Tracking number (if any)',
+                )
+              : say('Numéro de suivi', 'رقم التتبع', 'Tracking number')}
+            <small className="muted label-hint">
+              {say(
+                'Écrit sur le bordereau du colis. Le client le verra.',
+                'مكتوب على وصل الطرد. سيراه الزبون.',
+                'Written on the parcel slip. The customer will see it.',
+              )}
+            </small>
+          </label>
+          <input
+            id="test-tracking"
+            name="trackingReference"
+            required={pick !== OTHER}
+            minLength={3}
+            maxLength={80}
+            pattern="[A-Za-z0-9_\- ]+"
+            defaultValue={defaults?.trackingReference}
+          />
+        </>
+      )}
+    </>
   );
 }
 

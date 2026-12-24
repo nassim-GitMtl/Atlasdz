@@ -119,10 +119,9 @@ try {
       await page
         .locator('.order-steps li[aria-current=step]', { hasText: 'Acceptée' })
         .waitFor({ timeout: 15000 });
-      // Test orders have no default carrier (real ones show the courier or the shop).
-      const carrier = page.locator('#test-carrier');
-      if (!(await carrier.inputValue())) await carrier.fill('Transport test');
-      expect((await page.locator('#test-tracking').inputValue()) === '', 'tracking prefilled');
+      // A shop that delivers itself needs no company and no tracking number.
+      await page.locator('#ship-pick').selectOption('SHOP');
+      expect((await page.locator('#test-tracking').count()) === 0, 'tracking asked');
       await page
         .locator('#order-next')
         .getByRole('button', { name: /expédition/i })

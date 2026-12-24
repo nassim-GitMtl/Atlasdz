@@ -53,19 +53,17 @@ import { PreorderNote } from '@/components/preorder-note';
 import { OrderNotes } from '@/components/order-notes';
 import { DiscountRow } from '@/components/discount-row';
 import { YalidineShipCard } from '@/components/simple-delivery-cards';
+import { MYSELF, OTHER, shipChoices, shipmentOf } from '@/lib/ship';
+import { OptionChips } from '@/components/option-chips';
 
 type Reason = 'OUT_OF_STOCK' | 'DELIVERY_UNAVAILABLE' | 'UNABLE_TO_FULFILL' | 'RISKY_CUSTOMER';
 type Pending = SellerAction | 'REPORT_DELIVERY_FAILED' | 'REJECT';
-const TRACKING = /^[A-Za-z0-9_-]{3,80}$/;
 
-/** The carrier shown by default: the customer's chosen courier, else the shop itself. */
-const defaultCarrier = (data: SellerOrder, locale: string) =>
-  data.snapshot.courier?.name ??
-  (locale === 'ar'
-    ? 'توصيل المتجر'
-    : locale === 'en'
-      ? 'Shop delivery'
-      : 'Livraison par la boutique');
+/** The company chosen when accepting the order, or by the customer; null when there is none. */
+const orderCompany = (data: SellerOrder) =>
+  data.carrier && data.carrier.choice.kind !== 'SHOP'
+    ? data.carrier.label
+    : (data.snapshot.courier?.name ?? null);
 
 /** The day a reported delivery is confirmed automatically (7 days after the report). */
 function autoConfirmOn(data: SellerOrder, locale: 'fr' | 'ar' | 'en') {
@@ -97,7 +95,9 @@ export default function SellerOrderScreen() {
     ),
   );
   const [pending, setPending] = useState<Pending | null>(null);
-  const [carrier, setCarrier] = useState('');
+  // « Expédier »: null until tapped, the company chosen at acceptance is then ready.
+  const [shipPick, setShipPick] = useState<string | null>(null);
+  const [shipOther, setShipOther] = useState('');
   const [tracking, setTracking] = useState('');
   const [reason, setReason] = useState<Reason>('OUT_OF_STOCK');
   // 2+ failed deliveries in 90 days (account or phone): warning and free cancel (2026-12-20).
@@ -147,14 +147,12 @@ export default function SellerOrderScreen() {
           body: {
             action,
             expectedVersion: version,
-            ...(action === 'SHIP'
+            ...(action === 'SHIP' && typeof shipment === 'object'
               ? {
                   shipment: {
                     // Live orders use the real method; local test orders the test one.
                     method: data.dataClass === 'live' ? 'SELLER_ARRANGED' : 'SELLER_ARRANGED_TEST',
-                    carrier: (carrier.trim() || defaultCarrier(data, locale)).trim(),
-                    // Without a reference (the shop delivers itself): the order's reference.
-                    trackingReference: tracking.trim() || data.id.slice(0, 8).toUpperCase(),
+                    ...shipment,
                   },
                 }
               : {}),
@@ -245,9 +243,27 @@ export default function SellerOrderScreen() {
   const next = data ? nextSellerAction(data.status) : null;
   const contact = data?.deliveryContact;
   const destination = data?.snapshot.deliveryRate?.destination;
-  const shipReady =
-    (carrier.trim() || (data ? defaultCarrier(data, locale) : '')).length >= 2 &&
-    (tracking.trim() === '' || TRACKING.test(tracking.trim()));
+  const ship = shipChoices(data ? orderCompany(data) : null);
+  const shipWith = shipPick ?? ship.pick;
+  const shipment = shipmentOf({
+    pick: shipWith,
+    other: shipOther,
+    tracking,
+    orderId: data?.id ?? '',
+    shopLabel: words('Livraison par la boutique', 'توصيل المتجر', 'Shop delivery'),
+  });
+  const shipMissing =
+    shipment === 'PICK'
+      ? words('Choisissez qui livre.', 'اختر من يوصل.', 'Choose who delivers.')
+      : shipment === 'NAME'
+        ? words('Écrivez le nom du livreur.', 'اكتب اسم الموصل.', 'Write the carrier’s name.')
+        : shipment === 'TRACKING'
+          ? words(
+              'Ajoutez le numéro de suivi (lettres, chiffres et tirets).',
+              'أضف رقم التتبع (حروف لاتينية وأرقام وشرطات).',
+              'Add the tracking number (letters, digits and dashes).',
+            )
+          : null;
 
   return (
     <Screen refreshing={order.loading && !!data} onRefresh={() => void order.reload()}>
@@ -289,7 +305,7 @@ export default function SellerOrderScreen() {
               <YalidineShipCard
                 order={data}
                 onCreated={(reference) => {
-                  setCarrier('Yalidine');
+                  setShipPick('Yalidine');
                   setTracking(reference);
                 }}
               />
@@ -297,27 +313,51 @@ export default function SellerOrderScreen() {
                 <Card>
                   {pending === 'SHIP' ? (
                     <>
-                      <Field
-                        label={t.seller.carrier}
-                        placeholder={data ? defaultCarrier(data, locale) : undefined}
-                        value={carrier}
-                        onChangeText={setCarrier}
-                        maxLength={80}
+                      <Text style={text.heading}>
+                        {words('Qui livre ce colis ?', 'من يوصل هذا الطرد؟', 'Who delivers it?')}
+                      </Text>
+                      <OptionChips
+                        variants={[
+                          ...ship.companies.map((name) => ({ id: name, label: name })),
+                          {
+                            id: MYSELF,
+                            label: words('Je livre moi-même', 'أوصل بنفسي', 'I deliver it myself'),
+                          },
+                          { id: OTHER, label: words('Autre', 'أخرى', 'Other') },
+                        ]}
+                        selected={shipWith}
+                        onSelect={setShipPick}
                       />
-                      <Field
-                        label={t.seller.tracking}
-                        hint={
-                          locale === 'ar'
-                            ? 'اختياري: وإلا مرجع الطلب'
-                            : locale === 'en'
-                              ? 'Optional: else the order reference'
-                              : 'Facultatif : sinon la référence de la commande'
-                        }
-                        value={tracking}
-                        onChangeText={setTracking}
-                        autoCapitalize="characters"
-                        maxLength={80}
-                      />
+                      {shipWith === OTHER ? (
+                        <Field
+                          label={words('Nom du livreur', 'اسم الموصل', 'Carrier’s name')}
+                          value={shipOther}
+                          onChangeText={setShipOther}
+                          maxLength={80}
+                        />
+                      ) : null}
+                      {shipWith !== '' && shipWith !== MYSELF ? (
+                        <Field
+                          label={
+                            shipWith === OTHER
+                              ? words(
+                                  'Numéro de suivi (s’il y en a un)',
+                                  'رقم التتبع (إن وُجد)',
+                                  'Tracking number (if any)',
+                                )
+                              : words('Numéro de suivi', 'رقم التتبع', 'Tracking number')
+                          }
+                          hint={words(
+                            'Écrit sur le bordereau du colis. Le client le verra.',
+                            'مكتوب على وصل الطرد. سيراه الزبون.',
+                            'Written on the parcel slip. The customer will see it.',
+                          )}
+                          value={tracking}
+                          onChangeText={setTracking}
+                          autoCapitalize="characters"
+                          maxLength={80}
+                        />
+                      ) : null}
                     </>
                   ) : null}
                   {pending === 'CONFIRM_DELIVERY' ? (
@@ -459,9 +499,10 @@ export default function SellerOrderScreen() {
                         currentCarrier() === 'OTHER' &&
                         chosenCarrier().kind === 'OTHER' &&
                         (chosenCarrier() as { name: string }).name.length < 2) ||
-                      (pending === 'SHIP' && !shipReady) ||
+                      (pending === 'SHIP' && shipMissing !== null) ||
                       (pending === 'CONFIRM_DELIVERY' && !verified)
                     }
+                    why={pending === 'SHIP' ? shipMissing : null}
                     onPress={() => void confirm(data, pending)}
                   />
                   <Button

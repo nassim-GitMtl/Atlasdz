@@ -550,7 +550,7 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
       await sp.getByPlaceholder(/ZR Express/).fill('Yalidine');
     }
     if (action === 'SHIP') {
-      await sp.fill('#test-carrier', 'Yalidine');
+      await sp.locator('#ship-pick').selectOption('Yalidine');
       await sp.fill('#test-tracking', `YAL-${tag}`);
     }
     const confirm = sp.locator(

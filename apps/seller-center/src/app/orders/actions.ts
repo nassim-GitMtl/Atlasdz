@@ -23,6 +23,7 @@ import { href, localeFrom } from '@/lib/i18n';
 import { parseDinars } from '@/lib/quick-edit';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
+import { shipmentOf } from '@/lib/ship';
 import type { ActionState } from '@/app/actions';
 export interface RejectState extends ActionState {
   readonly rejected?: boolean;
@@ -57,12 +58,14 @@ export async function processOrderAction(
   if (!token) return { error: 'unauthorized' };
   const id = UuidSchema.safeParse(form.get('sellerOrderId'));
   const action = form.get('action');
-  // Without a tracking reference (the shop delivers itself), the order's reference is used.
-  const tracking =
-    String(form.get('trackingReference') ?? '').trim() ||
-    String(form.get('sellerOrderId') ?? '')
-      .slice(0, 8)
-      .toUpperCase();
+  // Who delivers, and the tracking number (owner, 2026-12-24); a missing one is refused below.
+  const shipment = shipmentOf({
+    pick: String(form.get('shipPick') ?? ''),
+    other: String(form.get('shipOther') ?? ''),
+    tracking: String(form.get('trackingReference') ?? ''),
+    orderId: String(form.get('sellerOrderId') ?? ''),
+    shopLabel: 'Livraison par la boutique',
+  });
   let version = Number(form.get('version'));
   const input = ProcessSellerOrderInputSchema.safeParse({
     action,
@@ -72,8 +75,7 @@ export async function processOrderAction(
           shipment: {
             // The API also refuses a method that does not match the order's data class.
             method: form.get('dataClass') === 'live' ? 'SELLER_ARRANGED' : 'SELLER_ARRANGED_TEST',
-            carrier: form.get('carrier'),
-            trackingReference: tracking,
+            ...(typeof shipment === 'object' ? shipment : {}),
           },
         }
       : {}),
