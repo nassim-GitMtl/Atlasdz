@@ -1,18 +1,22 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 import { Fennou } from '@/components/fennou';
+import { Photo } from '@/components/photo';
 
 import { Button, Card, Checkbox, LoadState, Notice, Screen, text } from '@/components/ui';
 import { DiscountRow } from '@/components/discount-row';
 import { errorCode } from '@/lib/api';
-import { webPage } from '@/lib/config';
+import { imageUri, webPage } from '@/lib/config';
 import { fill, formatMoney, formatTime, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
+import { colors } from '@/lib/theme';
 import type { CheckoutQuote, CustomerOrder } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
@@ -74,8 +78,55 @@ export default function ReviewScreen() {
   }
 
   const destination = data?.destination;
+  const words = (fr: string, ar: string, en: string) => say(locale, [fr, ar, en]);
+  const expired = failure === 'QUOTE_EXPIRED' || failure === 'QUOTE_CHANGED';
+  const shippingMinor = (data?.sellers ?? []).reduce((n, one) => n + one.shippingFeeMinor, 0);
+  const itemsMinor = (data?.totalMinor ?? 0) - shippingMinor;
+  const pieces = (data?.sellers ?? []).reduce(
+    (n, one) => n + one.items.reduce((m, item) => m + item.quantity, 0),
+    0,
+  );
+  const office = data?.sellers[0]?.deliveryRate?.mode === 'STOP_DESK';
+  /** Back to the address with the same products still chosen. */
+  const change = () =>
+    router.replace({
+      pathname: '/checkout',
+      params: {
+        only: (data?.sellers ?? [])
+          .flatMap((one) => one.items.map((item) => item.offerId))
+          .join(','),
+      },
+    });
   return (
-    <Screen>
+    <Screen
+      footer={
+        data && !expired ? (
+          <View style={styles.bar}>
+            <View style={styles.barText}>
+              <Text style={styles.barLabel} numberOfLines={1}>
+                {!live
+                  ? t.review.total
+                  : accepted
+                    ? words('À payer à la réception', 'تدفع عند الاستلام', 'To pay on delivery')
+                    : words('Acceptez les conditions', 'اقبل الشروط', 'Accept the terms')}
+              </Text>
+              <Text style={styles.barTotal} numberOfLines={1} adjustsFontSizeToFit>
+                {formatMoney(data.totalMinor, locale)}
+              </Text>
+            </View>
+            <View style={styles.barButton}>
+              <Button
+                variant="strong"
+                label={words('Confirmer', 'تأكيد', 'Confirm')}
+                busy={placing}
+                disabled={live && !accepted}
+                onPress={() => void place()}
+              />
+            </View>
+          </View>
+        ) : undefined
+      }
+    >
       <LoadState
         loading={quote.loading && !data}
         error={data ? undefined : quote.error}
@@ -83,30 +134,91 @@ export default function ReviewScreen() {
       />
       {data ? (
         <>
+          {destination || data.deliveryContact ? (
+            <Card>
+              <View style={styles.row}>
+                <View style={styles.icon}>
+                  <Ionicons
+                    name={office ? 'business-outline' : 'home-outline'}
+                    size={20}
+                    color={colors.primary}
+                  />
+                </View>
+                <View style={styles.grow}>
+                  <Text style={text.heading}>{data.deliveryContact?.recipientName}</Text>
+                  <Text style={text.body}>
+                    {[
+                      data.deliveryContact?.addressLine,
+                      destination ? localized(destination.name, locale) : undefined,
+                      destination?.wilaya ? localized(destination.wilaya.name, locale) : undefined,
+                    ]
+                      .filter((part, index, all) => part && all.indexOf(part) === index)
+                      .join(', ')}
+                  </Text>
+                  <Text style={text.muted}>
+                    {office
+                      ? t.checkout.stopDeskChosen
+                      : words('Livraison à domicile', 'التوصيل إلى المنزل', 'Home delivery')}
+                    {data.deliveryContact?.phone
+                      ? ` · \u2066${data.deliveryContact.phone}\u2069`
+                      : ''}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={words(
+                    'Modifier la livraison',
+                    'تعديل التوصيل',
+                    'Change the delivery',
+                  )}
+                  onPress={change}
+                  hitSlop={12}
+                >
+                  <Text style={text.link}>{words('Modifier', 'تعديل', 'Change')}</Text>
+                </Pressable>
+              </View>
+            </Card>
+          ) : null}
           {data.sellers.map((seller) => (
             <Card key={seller.sellerId}>
-              <Text style={text.heading}>{seller.sellerName}</Text>
-              {seller.items.map((item) => (
-                <Fragment key={item.offerId}>
-                  <View style={styles.row}>
-                    <Text style={[text.body, styles.grow]}>
-                      {withPack(
-                        withVariant(localized(item.title, locale), item.variantLabel),
-                        item.packSize,
-                        locale,
-                      )}{' '}
-                      × {item.quantity}
-                    </Text>
-                    <Text style={text.body}>
-                      {formatMoney(item.unitPriceMinor * item.quantity, locale)}
-                    </Text>
-                  </View>
-                  {item.preorder ? <PreorderNote preorder={item.preorder} /> : null}
-                </Fragment>
-              ))}
-              <View style={styles.row}>
+              <View style={styles.shop}>
+                <Ionicons name="storefront-outline" size={18} color={colors.muted} />
+                <Text style={[text.heading, styles.grow]} numberOfLines={1}>
+                  {seller.sellerName}
+                </Text>
+              </View>
+              {seller.items.map((item) => {
+                const title = localized(item.title, locale);
+                const option = withPack(withVariant('', item.variantLabel), item.packSize, locale)
+                  .replace(/^\s*—\s*/, '')
+                  .trim();
+                return (
+                  <Fragment key={item.offerId}>
+                    <View style={styles.row}>
+                      <Photo uri={imageUri(item.imageUrl, 'small')} style={styles.photo} />
+                      <View style={styles.grow}>
+                        <Text style={styles.title} numberOfLines={2}>
+                          {title}
+                        </Text>
+                        <Text style={text.muted}>
+                          {option ? `${option} · ` : ''}× {item.quantity}
+                        </Text>
+                      </View>
+                      <Text style={styles.price}>
+                        {formatMoney(item.unitPriceMinor * item.quantity, locale)}
+                      </Text>
+                    </View>
+                    {item.preorder ? <PreorderNote preorder={item.preorder} /> : null}
+                  </Fragment>
+                );
+              })}
+              <View style={[styles.row, styles.fee]}>
                 <Text style={[text.muted, styles.grow]}>{t.review.shipping}</Text>
-                <Text style={text.muted}>{formatMoney(seller.shippingFeeMinor, locale)}</Text>
+                <Text style={seller.shippingFeeMinor === 0 ? styles.free : text.muted}>
+                  {seller.shippingFeeMinor === 0
+                    ? words('Gratuite', 'مجانية', 'Free')
+                    : formatMoney(seller.shippingFeeMinor, locale)}
+                </Text>
               </View>
               <DiscountRow discount={seller.discount} />
               {seller.items.some((item) => !!item.preorder) && (
@@ -126,26 +238,27 @@ export default function ReviewScreen() {
           ))}
           <Card>
             <View style={styles.row}>
+              <Text style={[text.body, styles.grow]}>
+                {words(`Articles (${pieces})`, `المنتجات (${pieces})`, `Items (${pieces})`)}
+              </Text>
+              <Text style={text.body}>{formatMoney(itemsMinor, locale)}</Text>
+            </View>
+            <View style={styles.row}>
+              <Text style={[text.body, styles.grow]}>{t.review.shipping}</Text>
+              <Text style={text.body}>
+                {shippingMinor === 0
+                  ? words('Gratuite', 'مجانية', 'Free')
+                  : formatMoney(shippingMinor, locale)}
+              </Text>
+            </View>
+            <View style={[styles.row, styles.fee]}>
               <Text style={[text.heading, styles.grow]}>{t.review.total}</Text>
               <Text style={text.price}>{formatMoney(data.totalMinor, locale)}</Text>
             </View>
-            <Text style={text.body}>{live ? t.review.cod : t.review.test}</Text>
-            {destination || data.deliveryContact ? (
-              <Text style={text.muted}>
-                {t.review.deliverTo} :{' '}
-                {[
-                  data.deliveryContact?.recipientName,
-                  data.deliveryContact?.addressLine,
-                  destination ? localized(destination.name, locale) : undefined,
-                  destination?.wilaya ? localized(destination.wilaya.name, locale) : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              </Text>
-            ) : null}
-            {data.sellers[0]?.deliveryRate?.mode === 'STOP_DESK' ? (
-              <Text style={text.body}>{t.checkout.stopDeskChosen}</Text>
-            ) : null}
+            <View style={styles.shop}>
+              <Ionicons name="cash-outline" size={18} color={colors.muted} />
+              <Text style={[text.muted, styles.grow]}>{live ? t.review.cod : t.review.test}</Text>
+            </View>
             <Text style={text.muted}>
               {fill(t.review.validUntil, {
                 time: formatTime(data.expiresAt, locale),
@@ -185,7 +298,7 @@ export default function ReviewScreen() {
               onPress={() => router.push('/phone')}
             />
           ) : null}
-          {failure === 'QUOTE_EXPIRED' || failure === 'QUOTE_CHANGED' ? (
+          {expired ? (
             <Button
               label={t.review.restart}
               variant="secondary"
@@ -194,23 +307,13 @@ export default function ReviewScreen() {
                 router.navigate('/cart');
               }}
             />
-          ) : (
-            <>
-              {/* While the order is sent: success is only shown by the order screen, once the
-                server has confirmed it. */}
-              {placing ? (
-                <View style={styles.placing}>
-                  <Fennou variant="checkout" size={88} />
-                </View>
-              ) : null}
-              <Button
-                label={t.review.place}
-                busy={placing}
-                disabled={live && !accepted}
-                onPress={() => void place()}
-              />
-            </>
-          )}
+          ) : placing ? (
+            // While the order is sent: success is only shown by the order screen, once the
+            // server has confirmed it.
+            <View style={styles.placing}>
+              <Fennou variant="checkout" size={88} />
+            </View>
+          ) : null}
         </>
       ) : null}
     </Screen>
@@ -218,7 +321,36 @@ export default function ReviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   grow: { flex: 1 },
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.soft,
+  },
+  shop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  photo: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.soft },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.ink },
+  price: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.ink },
+  fee: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  free: { fontSize: 14, fontWeight: '700', color: colors.olive },
   placing: { alignItems: 'center' },
+  // The same bar as on the address page.
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  barText: { flex: 1, gap: 1 },
+  barLabel: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  barTotal: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: colors.ink },
+  barButton: { minWidth: 150 },
 });

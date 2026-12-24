@@ -62,6 +62,8 @@ function Navigator() {
                 headerStyle: { backgroundColor: colors.navy },
                 headerShadowVisible: false,
                 headerTintColor: '#fff',
+                // White clock and battery on the navy header: on iPhone each screen sets its own.
+                statusBarStyle: 'light',
                 headerTitleStyle: { fontFamily: fontFor(700, rtl), color: '#fff', fontSize: 17 },
                 headerBackTitle: t.common.back,
                 contentStyle: { backgroundColor: colors.cream },
@@ -117,7 +119,10 @@ function Navigator() {
                 <Stack.Screen name="seller-register" options={{ title: t.register.title }} />
               </Stack.Protected>
               <Stack.Protected guard={seller}>
-                <Stack.Screen name="(seller)" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="(seller)"
+                  options={{ headerShown: false, statusBarStyle: 'dark' }}
+                />
                 <Stack.Screen name="seller/order/[id]" options={{ title: t.order.title }} />
                 <Stack.Screen
                   name="seller/help/index"
