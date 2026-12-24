@@ -103,6 +103,9 @@ const ACTIONS: Record<string, Words> = {
     'استيراد أسعار شركة التوصيل',
     'Courier prices imported',
   ],
+  'parcel_return.received': ['Colis récupéré', 'استرجاع طرد', 'Returned parcel collected'],
+  'parcel_return.lost': ['Colis déclaré perdu', 'التصريح بفقدان طرد', 'Parcel marked lost'],
+  'seller_order.tracking_changed': ['Suivi modifié', 'تعديل التتبع', 'Tracking changed'],
   'seller_order.closed': ['Commande clôturée', 'إغلاق طلب', 'Order closed'],
   'seller_order.note_added': [
     'Note ajoutée à une commande',

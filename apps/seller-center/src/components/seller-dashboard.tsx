@@ -12,6 +12,7 @@ import {
   listOfferProducts,
   listOffers,
   listSellerOrders,
+  listReturns,
   listSellerQuestions,
   listSupport,
 } from '@/lib/api';
@@ -67,7 +68,7 @@ export async function SellerDashboard({
 }) {
   const t = dashboardCopy[locale];
   // Each block degrades on its own: one failing call never hides the others.
-  const [orders, offers, products, support, questions, onboarding, account, messages] =
+  const [orders, offers, products, support, questions, returns, onboarding, account, messages] =
     await Promise.all([
       listSellerOrders(token)
         .then((r) => r.items)
@@ -81,6 +82,7 @@ export async function SellerDashboard({
       listSupport(token, false).catch(() => null),
       // Optional: an outage only hides the question count.
       listSellerQuestions(token).catch(() => null),
+      listReturns(token, 'RETURNING').catch(() => null),
       // Shop set-up progress; hidden when unavailable or complete.
       getOnboarding(token).catch(() => null),
       // « Voir ma boutique »: the shop's public page once approved.
@@ -110,6 +112,7 @@ export async function SellerDashboard({
     toAccept: waiting.length,
     toShip: count('ACCEPTED', 'PREPARING'),
     unread: messages?.count ?? null,
+    returns: returns?.totals ?? null,
     lowStock: low.map((offer) => ({
       title: withVariant(titleOf(offer.productId), offer.variantLabel),
       left: offer.availableQuantity,
@@ -123,6 +126,15 @@ export async function SellerDashboard({
         : t.nothingToAccept,
     ],
     ship: [lang(locale, 'À expédier', 'للشحن', 'To ship'), t.preparingBody],
+    returns: [
+      lang(locale, 'Colis à récupérer', 'طرود للاسترجاع', 'Parcels to collect'),
+      lang(
+        locale,
+        'Non livrés, à remettre en stock',
+        'غير مسلّمة، لإعادتها إلى المخزون',
+        'Not delivered, to restock',
+      ),
+    ],
     messages: [
       lang(locale, 'Messages clients', 'رسائل العملاء', 'Customer messages'),
       lang(locale, 'Sans réponse', 'دون رد', 'Unanswered'),

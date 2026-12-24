@@ -44,6 +44,11 @@ import {
   type SupportActionInput,
   type ProcessSellerOrderInput,
   type ChangeShipmentInput,
+  ParcelReturnListSchema,
+  ParcelReturnSchema,
+  type LostReturnInput,
+  type ReceiveReturnInput,
+  type ReturnView,
   type SellerRejectionReason,
   SellerOrderNoteSchema,
   SellerCouponSchema,
@@ -649,6 +654,25 @@ export const setPreorderStage = (
   stage: 'BOUGHT' | 'ARRIVED',
 ) =>
   request('/api/v1/seller/preorders/stage', PreorderListSchema, token, { sellerOrderIds, stage });
+/** « Retours » (owner, 2026-12-24): parcels the customer did not take, back to the shop. */
+export const listReturns = (token: string, view: ReturnView) =>
+  request(`/api/v1/seller/returns?view=${view}`, ParcelReturnListSchema, token);
+export const getReturn = (token: string, sellerOrderId: string) =>
+  request(`/api/v1/seller/returns/${encodeURIComponent(sellerOrderId)}`, ParcelReturnSchema, token);
+export const receiveReturn = (token: string, sellerOrderId: string, input: ReceiveReturnInput) =>
+  request(
+    `/api/v1/seller/returns/${encodeURIComponent(sellerOrderId)}/receive`,
+    ParcelReturnSchema,
+    token,
+    input,
+  );
+export const loseReturn = (token: string, sellerOrderId: string, input: LostReturnInput) =>
+  request(
+    `/api/v1/seller/returns/${encodeURIComponent(sellerOrderId)}/lost`,
+    ParcelReturnSchema,
+    token,
+    input,
+  );
 /** An order the shop records itself, and its edits (owner, 2026-12-22). */
 export const createShopOrder = (token: string, input: CreateShopOrderInput) =>
   request('/api/v1/seller/orders', SellerOrderSchema, token, input);

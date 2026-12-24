@@ -29,6 +29,21 @@ test('a count that could not be read is left out, never shown as 0', () => {
   );
 });
 
+test('parcels to collect have a card, in red when some are late', () => {
+  const card = (returning: number, late: number) =>
+    todoTiles({
+      toAccept: 0,
+      toShip: 0,
+      unread: null,
+      lowStock: [],
+      returns: { returning, late },
+    }).find((tile) => tile.key === 'returns');
+  assert.equal(card(0, 0), undefined);
+  assert.deepEqual(card(2, 0), { key: 'returns', count: 2, warn: false });
+  assert.equal(card(2, 1)?.warn, true);
+  assert.equal(todoHref('returns', 'fr'), '/returns?lang=fr');
+});
+
 test('each order status has a colour family', () => {
   assert.equal(orderTone('AWAITING_SELLER'), 'blue');
   assert.equal(orderTone('PREPARING'), 'amber');

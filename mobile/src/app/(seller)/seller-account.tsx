@@ -99,6 +99,11 @@ export default function SellerAccountScreen() {
       label: t.seller.preorders,
       onPress: () => router.push('/seller/preorders'),
     },
+    returns: {
+      icon: 'return-down-back-outline',
+      label: words('Retours', 'المرتجعات', 'Returns'),
+      onPress: () => router.push('/seller/returns'),
+    },
     promotions: {
       icon: 'trending-down-outline',
       label: words('Promotions', 'التخفيضات', 'Sales'),
@@ -143,9 +148,9 @@ export default function SellerAccountScreen() {
   // « Vendre plus » is for an approved shop; before that, pre-orders stay under « Ma boutique ».
   const shopKeys: HubTileKey[] = approved
     ? ['profile', 'phones', 'socials', 'delivery']
-    : ['profile', 'phones', 'socials', 'delivery', 'preorders'];
+    : ['profile', 'phones', 'socials', 'delivery', 'preorders', 'returns'];
   const sellMore = approved
-    ? grid(['promotions', 'promote', 'coupons', 'preorders', 'billing', 'team'])
+    ? grid(['promotions', 'promote', 'coupons', 'preorders', 'returns', 'billing', 'team'])
     : null;
   return (
     <Screen>

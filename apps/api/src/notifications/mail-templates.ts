@@ -228,7 +228,8 @@ const statusText = {
     SHIPPED: 'a expédié votre commande',
     DELIVERY_REPORTED:
       'indique avoir livré votre commande. Confirmez la réception sur le site si vous l’avez reçue',
-    DELIVERY_FAILED: 'signale un échec de livraison',
+    DELIVERY_FAILED:
+      'n’a pas pu vous livrer ; le colis lui revient et vous n’avez rien à payer. Si c’est une erreur, écrivez-lui depuis la commande',
     REJECTED: 'n’a pas pu accepter votre commande (aucun paiement n’est dû)',
     EXPIRED: 'n’a pas répondu à temps ; la commande est annulée (aucun paiement n’est dû)',
     // Pre-order import stages (owner, 2026-12-20).
@@ -244,7 +245,8 @@ const statusText = {
     SHIPPED: 'shipped your order',
     DELIVERY_REPORTED:
       'says your order was delivered. Confirm receipt on the website if you received it',
-    DELIVERY_FAILED: 'reports a failed delivery',
+    DELIVERY_FAILED:
+      'could not deliver your order; the parcel goes back to them and you owe nothing. If this is a mistake, write to them from the order',
     REJECTED: 'could not accept your order (nothing is owed)',
     EXPIRED: 'did not answer in time; the order is cancelled (nothing is owed)',
     BOUGHT: 'bought your pre-order',
@@ -257,7 +259,8 @@ const statusText = {
     ACCEPTED: 'قبل طلبك',
     SHIPPED: 'شحن طلبك',
     DELIVERY_REPORTED: 'يصرّح بأنه سلّم طلبك. أكّد الاستلام على الموقع إذا استلمته',
-    DELIVERY_FAILED: 'يبلّغ عن تعذر التوصيل',
+    DELIVERY_FAILED:
+      'لم يتمكن من توصيل طلبك؛ يعود الطرد إليه ولا يُستحق عليك أي دفع. إن كان هناك خطأ، راسله من صفحة الطلب',
     REJECTED: 'لم يتمكن من قبول طلبك (لا يُستحق أي دفع)',
     EXPIRED: 'لم يرد في الوقت المحدد؛ أُلغي الطلب (لا يُستحق أي دفع)',
     BOUGHT: 'اشترى طلبك المسبق',
@@ -460,6 +463,33 @@ export function lowStockMail(
         to,
         subject: `Atlas DZ — Stock bas : ${items.length} offre(s)`,
         text: `Bonjour,\n\nCes offres arrivent bientôt en rupture (articles restants) :\n${list}\n\nAjoutez du stock avant la rupture :\n${link}\n\nVous choisissez quand être prévenu sur la même page (0 = jamais).\n\nAtlas DZ`,
+      };
+}
+
+/** The shop: a parcel the customer did not take is still not back (owner, 2026-12-24). */
+export function lateReturnMail(
+  to: string,
+  locale: Locale,
+  parcel: { readonly ref: string; readonly carrier: string; readonly days: number },
+  link: string,
+): MailMessage {
+  const { ref, carrier, days } = parcel;
+  if (locale === 'en')
+    return {
+      to,
+      subject: `Atlas DZ — Parcel #${ref} is still not back`,
+      text: `Hello,\n\nThe parcel of order #${ref} (${carrier}) was not delivered ${days} days ago and is not marked as received.\n\nIf you have it, put its products back in stock. If not, claim it from the carrier:\n${link}\n\nAtlas DZ`,
+    };
+  return locale === 'ar'
+    ? {
+        to,
+        subject: `أطلس دي زد — الطرد #${ref} لم يعد بعد`,
+        text: `مرحبًا،\n\nطرد الطلب #${ref} (${carrier}) لم يُسلَّم منذ ${days} يومًا ولم يُسجَّل استلامه.\n\nإن كان لديك، أعد منتجاته إلى المخزون. وإلا فطالب به شركة التوصيل:\n${link}\n\nأطلس دي زد`,
+      }
+    : {
+        to,
+        subject: `Atlas DZ — Le colis #${ref} n’est pas encore revenu`,
+        text: `Bonjour,\n\nLe colis de la commande #${ref} (${carrier}) n’a pas été livré il y a ${days} jours et n’est pas marqué comme reçu.\n\nSi vous l’avez, remettez ses produits en stock. Sinon, réclamez-le au transporteur :\n${link}\n\nAtlas DZ`,
       };
 }
 

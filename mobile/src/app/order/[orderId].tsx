@@ -11,6 +11,7 @@ import { Badge, Button, Card, LoadState, Notice, Screen, text } from '@/componen
 import { DiscountRow } from '@/components/discount-row';
 import { OrderEdits } from '@/components/order-edits';
 import { TrackParcel } from '@/components/track-parcel';
+import { NotDelivered } from '@/components/not-delivered';
 import { SellerLegal } from '@/components/seller-legal';
 import { errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -221,6 +222,9 @@ export default function OrderScreen() {
                   detail={t.status[sellerOrder.status]}
                 />
                 <OrderEdits order={sellerOrder} />
+                {sellerOrder.status === 'DELIVERY_FAILED' ? (
+                  <NotDelivered order={sellerOrder} />
+                ) : null}
                 {sellerOrder.snapshot.sellerLegal ? (
                   <SellerLegal
                     legal={sellerOrder.snapshot.sellerLegal}

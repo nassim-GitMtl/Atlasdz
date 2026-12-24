@@ -12,6 +12,7 @@ import { Card, ListRow, Notice, Screen, Section, text } from '@/components/ui';
 import { sellerSummary, withVariant } from '@/lib/collections';
 import { fill, formatDate, formatMoney, formatTime, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { say } from '@/lib/notification-copy';
 import { preorderTab } from '@/lib/preorder';
 import {
   dailySales,
@@ -29,6 +30,7 @@ import type {
   SellerOrder,
   SellerReviewPage,
   SupportCase,
+  ParcelReturnList,
 } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 
@@ -62,6 +64,10 @@ export default function DashboardScreen() {
   const preorders = useRequest('seller-preorders', () =>
     session.request<{ items: SellerOrder[] }>('/api/v1/seller/preorders'),
   );
+  // Parcels coming back to the shop (owner, 2026-12-24).
+  const returns = useRequest('seller-returns:RETURNING', () =>
+    session.request<ParcelReturnList>('/api/v1/seller/returns?view=RETURNING'),
+  );
   const { messages } = useNotificationCenter();
   const { refreshAccount } = session;
   const reloadOrders = orders.reload;
@@ -71,8 +77,10 @@ export default function DashboardScreen() {
   const reloadSupport = support.reload;
   const reloadQuestions = questions.reload;
   const reloadPreorders = preorders.reload;
+  const reloadReturns = returns.reload;
   const reload = useCallback(() => {
     void reloadPreorders();
+    void reloadReturns();
     void reloadSupport();
     void reloadQuestions();
     void refreshAccount();
@@ -89,6 +97,7 @@ export default function DashboardScreen() {
     reloadSupport,
     reloadQuestions,
     reloadPreorders,
+    reloadReturns,
   ]);
   useFocusEffect(reload);
 
@@ -170,6 +179,28 @@ export default function DashboardScreen() {
       count: String(toAccept + toBuyPieces),
       warn: toAccept > 0,
       go: () => router.push('/seller/preorders'),
+    });
+  const back = returns.data?.totals;
+  if (back && back.returning > 0)
+    todo.push({
+      key: 'returns',
+      icon: 'return-down-back-outline',
+      label: say(locale, ['Colis à récupérer', 'طرود للاسترجاع', 'Parcels to collect']),
+      detail:
+        back.late > 0
+          ? say(locale, [
+              `${back.late} en retard : réclamez-les`,
+              `${back.late} متأخرة: طالب بها`,
+              `${back.late} late: claim them`,
+            ])
+          : say(locale, [
+              'Non livrés, en route vers vous',
+              'لم تُسلَّم، في الطريق إليك',
+              'Not delivered, on their way to you',
+            ]),
+      count: String(back.returning),
+      warn: back.late > 0,
+      go: () => router.push('/seller/returns'),
     });
   const openQuestions = (questions.data?.items ?? []).filter(
     (item) => item.answer === null && !item.closed,

@@ -6,6 +6,7 @@ import {
   CustomerInboxController,
 } from './notifications/inbox.controller.js';
 import { LowStockController } from './commerce/low-stock.js';
+import { AdminReturnsController, SellerReturnsController } from './commerce/parcel-returns.js';
 import {
   SellerOrderOfficeController,
   ShippingOfficesController,
@@ -454,6 +455,8 @@ export class AppModule {
         LowStockController,
         ShippingOfficesController,
         SellerOrderOfficeController,
+        SellerReturnsController,
+        AdminReturnsController,
         ShopFollowersController,
         SellerReviewsController,
         AdminReviewsController,

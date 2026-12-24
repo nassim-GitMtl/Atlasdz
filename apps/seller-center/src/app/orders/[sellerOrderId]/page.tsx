@@ -8,6 +8,7 @@ import { deliveryCopy } from '@/lib/delivery-copy';
 import { ServiceState } from '@/components/states';
 import { RejectOrderForm } from '@/components/reject-order-form';
 import { OrderSteps } from '@/components/order-steps';
+import { ReturnPanel } from '@/components/return-panel';
 import { ProcessOrderForm, TrackingForm } from '@/components/process-order-form';
 import { CustomerSignalPanel } from '@/components/customer-signal';
 import { OrderNotes } from '@/components/order-notes';
@@ -19,6 +20,7 @@ import {
   listOrderNotes,
   listStopDesks,
   getSellerCarriers,
+  getReturn,
   listShippingOffices,
 } from '@/lib/api';
 import { chooseOfficeAction } from '@/app/orders/actions';
@@ -110,6 +112,11 @@ export default async function OrderDetail({
     : order?.carrier
       ? { carrier: order.carrier.label, trackingReference: '' }
       : undefined;
+  // The parcel coming back after « Échec de livraison » (owner, 2026-12-24).
+  const back =
+    order?.status === 'DELIVERY_FAILED'
+      ? await getReturn(token, sellerOrderId).catch(() => null)
+      : null;
   const parcelLink = order?.shipment
     ? trackingLink(order.shipment.carrier, order.shipment.trackingReference, order.id)
     : null;
@@ -590,6 +597,7 @@ export default async function OrderDetail({
               )}
             </>
           )}
+          {back && <ReturnPanel key={`return-${back.stage}`} value={back} locale={locale} />}
           <div id="order-parcel">
             {couriers && (
               <OrderParcel

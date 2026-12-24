@@ -209,6 +209,10 @@ function Navigator() {
                 <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
                 <Stack.Screen name="seller/preorders" options={{ title: t.seller.preorders }} />
                 <Stack.Screen
+                  name="seller/returns"
+                  options={{ title: say(locale, ['Retours', 'المرتجعات', 'Returns']) }}
+                />
+                <Stack.Screen
                   name="seller/phones"
                   options={{
                     title:

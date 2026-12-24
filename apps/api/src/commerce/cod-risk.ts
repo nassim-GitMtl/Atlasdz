@@ -17,11 +17,14 @@ const OPEN = `('AWAITING_SELLER','ACCEPTED','PREPARING','SHIPPED','DELIVERY_REPO
  * by delivery phone, so a new account with the same phone does not start clean. `$who` is the
  * account id, `$phone` the E.164 phone (either may be NULL). Counts only, never other shops.
  */
+/** A parcel the carrier failed is not the client's doing (owner, 2026-12-24). */
+const CLIENT_FAILED = `h.status = 'DELIVERY_FAILED' AND NOT EXISTS (SELECT 1
+  FROM commerce.parcel_returns pr WHERE pr.seller_order_id = h.id AND pr.reason = 'CARRIER')`;
 const HISTORY = (who: string, phone: string, status: string, recent = false) =>
   `(SELECT count(*) FROM commerce.seller_orders h
      JOIN commerce.orders ho ON ho.id = h.order_id
      JOIN commerce.checkout_quotes q ON q.id = ho.quote_id
-    WHERE h.status = '${status}'
+    WHERE ${status === 'DELIVERY_FAILED' ? CLIENT_FAILED : `h.status = '${status}'`}
       AND (ho.customer_id = ${who} OR (${phone}::text IS NOT NULL AND ${NORMALIZED_PHONE} = ${phone}))
       ${recent ? "AND h.closed_at > clock_timestamp() - interval '90 days'" : ''})`;
 
@@ -166,7 +169,7 @@ export class CodRiskService {
          (SELECT count(DISTINCT h.id) FROM commerce.seller_orders h
             JOIN commerce.orders ho ON ho.id = h.order_id
             JOIN commerce.checkout_quotes q ON q.id = ho.quote_id
-           WHERE h.status = 'DELIVERY_FAILED'
+           WHERE ${CLIENT_FAILED}
              AND h.closed_at > clock_timestamp() - interval '90 days'
              AND (ho.customer_id = $1 OR ${NORMALIZED_PHONE} IN (SELECT e164 FROM phones))) AS failed_recent,
          (SELECT count(DISTINCT h.id) FROM commerce.seller_orders h

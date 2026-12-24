@@ -3,6 +3,7 @@ export * from './catalog.js';
 export * from './cart.js';
 export * from './orders.js';
 export * from './tracking-link.js';
+export * from './returns.js';
 export * from './delivery.js';
 export * from './notifications.js';
 export * from './support.js';

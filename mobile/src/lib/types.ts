@@ -152,3 +152,9 @@ export type {
   TeamTicketStatus,
   TeamTicketTopic,
 } from '../../../packages/contracts/src/team-tickets';
+export type {
+  FailureReason,
+  ParcelReturn,
+  ParcelReturnList,
+  ReturnView,
+} from '../../../packages/contracts/src/returns';

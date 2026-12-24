@@ -13,6 +13,7 @@ export type HubTileKey =
   | 'promotions'
   | 'coupons'
   | 'preorders'
+  | 'returns'
   | 'promote'
   | 'billing'
   | 'team';
@@ -31,13 +32,13 @@ export function nextStep(steps: readonly OnboardingStep[]): NextStep | null {
 
 /** Same rules as the former Compte list: shop settings are the owner's; selling tools once approved. */
 export function hubTiles(seller: { readonly role: string; readonly status: string }): HubTileKey[] {
-  if (seller.role === 'STAFF') return ['delivery', 'preorders'];
+  if (seller.role === 'STAFF') return ['delivery', 'preorders', 'returns'];
   const approved = seller.status === 'APPROVED';
   const tiles: HubTileKey[] = ['profile'];
   if (approved || seller.status === 'PENDING_REVIEW') tiles.push('logo');
   tiles.push('phones', 'socials', 'delivery', 'holiday');
   if (approved) tiles.push('promotions', 'coupons');
-  tiles.push('preorders');
+  tiles.push('preorders', 'returns');
   if (approved) tiles.push('promote', 'billing', 'team');
   return tiles;
 }

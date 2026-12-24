@@ -278,33 +278,37 @@ export default function HomeScreen() {
           style={styles.topBar}
           onLayout={(event) => setBrandH(event.nativeEvent.layout.height)}
         >
-          <View
-            style={styles.brand}
-            accessible
-            accessibilityRole="header"
-            accessibilityLabel="atlas dz"
-          >
-            <Image source={require('../../../assets/mark.png')} style={styles.mark} />
-            <Text style={styles.wordmark}>atlas dz</Text>
+          <View style={styles.brand}>
+            <Image
+              source={require('../../../assets/mark.png')}
+              style={styles.mark}
+              accessible={false}
+            />
+            <View style={styles.brandText}>
+              <Text style={styles.wordmark} accessibilityRole="header" numberOfLines={1}>
+                atlas dz
+              </Text>
+              {/* « Livrer à » under the logo: beside it, small phones cut the name (2026-12-24). */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  commune.full
+                    ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${commune.full}`
+                    : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])
+                }
+                onPress={() => setPicking(true)}
+                hitSlop={{ top: 6, bottom: 14, left: 44, right: 12 }}
+                style={({ pressed }) => [styles.place, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="location" size={14} color={colors.amber} />
+                <Text style={styles.placeText} numberOfLines={1}>
+                  {commune.short ?? say(locale, ['Ma commune', 'بلديتي', 'My commune'])}
+                </Text>
+                <Ionicons name="chevron-down" size={13} color="#c7d0e6" />
+              </Pressable>
+            </View>
           </View>
           <View style={styles.topActions}>
-            {/* « Livrer à » beside the logo (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY). */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                commune.full
-                  ? `${say(locale, ['Livrer à', 'التوصيل إلى', 'Deliver to'])} ${commune.full}`
-                  : say(locale, ['Choisir ma commune', 'اختر بلديتي', 'Choose my commune'])
-              }
-              onPress={() => setPicking(true)}
-              style={styles.place}
-            >
-              <Ionicons name="location" size={16} color={colors.amber} />
-              <Text style={styles.placeText} numberOfLines={1}>
-                {commune.short ?? say(locale, ['Ma commune', 'بلديتي', 'My commune'])}
-              </Text>
-              <Ionicons name="chevron-down" size={14} color="#c7d0e6" />
-            </Pressable>
             {/* The bell replaces the language switch, now in Account (owner, 2026-12-18). */}
             <HeaderActions compact bell={<NotificationBell />} />
           </View>
@@ -893,18 +897,15 @@ function Heading({
 }
 
 const styles = StyleSheet.create({
-  topActions: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topActions: { flexDirection: 'row', alignItems: 'center' },
   place: {
-    flexShrink: 1,
-    minHeight: 40,
+    maxWidth: '100%',
+    minHeight: 24,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    backgroundColor: colors.navySub,
+    gap: 4,
   },
-  placeText: { flexShrink: 1, color: '#fff', fontSize: 13, fontWeight: '700' },
+  placeText: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: '#e6ebf7' },
   categories: { paddingTop: 14 },
   block: { gap: 12, marginTop: 6 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
@@ -1028,10 +1029,17 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandText: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   mark: { width: 34, height: 30, resizeMode: 'contain' },
-  wordmark: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -1 },
+  wordmark: {
+    fontSize: 19,
+    lineHeight: 23,
+    fontWeight: '800',
+    color: '#fff',
+    letterSpacing: -0.6,
+  },
   section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   sectionCount: { color: colors.muted, fontWeight: '700' },
   search: {

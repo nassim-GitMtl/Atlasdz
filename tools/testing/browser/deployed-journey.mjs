@@ -561,8 +561,8 @@ await step('seller accepts, prepares, ships and reports delivery', sp, async () 
     await sp.waitForTimeout(1500);
     // « Modifier le suivi » while the parcel travels (owner, 2026-12-24).
     if (action === 'SHIP') {
-      await sp.locator('.tracking-edit > summary').click();
-      const form = sp.locator('.tracking-edit form');
+      await sp.locator('.tracking-edit > summary', { hasText: 'Modifier le suivi' }).click();
+      const form = sp.locator('.tracking-edit form', { has: sp.locator('#ship-pick') });
       if ((await form.locator('#test-tracking').inputValue()) !== `YAL-${tag}`)
         throw new Error('the number is not ready to correct');
       await form.locator('#ship-pick').selectOption('ZR Express');
@@ -685,6 +685,109 @@ await step('a customer message waits until the shop answers or closes it', sp, a
   await sp.locator('.closed-threads').waitFor({ timeout: 15000 });
   await expectLabel('Fermée');
 });
+// --- « Retours » (owner, 2026-12-24): a second order, refused at the door ---
+const stockNow = async () => {
+  await sp.goto(`${SELLER}/offers/quick?lang=fr`, { waitUntil: 'networkidle' });
+  return Number(
+    await sp
+      .locator('main :has(input[name^="stock-"])', { hasText: sold })
+      .last()
+      .locator('input[name^="stock-"]')
+      .inputValue(),
+  );
+};
+let refusedUrl = '';
+let refusedId = '';
+let stockBefore = 0;
+await step('buyer orders again; the parcel is refused and the shop says why', sp, async () => {
+  stockBefore = await stockNow();
+  await bp.goto(`${SHOP}/search?query=${encodeURIComponent(product.fr)}`);
+  await bp.getByRole('link', { name: product.fr }).first().click();
+  await bp.waitForURL(/\/product\//, { timeout: 20000 });
+  await bp.locator('.cart-add-form button:not([type=button])').first().click();
+  await bp.locator('.added-panel__sheet').waitFor({ timeout: 15000 });
+  await bp.click('.added-panel__actions a.button--primary');
+  await bp.waitForURL((url) => url.pathname === '/checkout', { timeout: 20000 });
+  const wilaya = await bp
+    .locator('#checkout-wilaya option', { hasText: /^\s*16\b/ })
+    .first()
+    .getAttribute('value');
+  await bp.selectOption('#checkout-wilaya', wilaya);
+  await bp.selectOption('#checkout-destination', { index: 1 });
+  await bp.getByLabel('Prénom', { exact: true }).fill('Samira');
+  await bp.getByLabel('Nom', { exact: true }).fill('B.');
+  await bp.fill('#checkout-phone', '0555123456');
+  for (const box of await bp.locator('.order-form input[type=checkbox][required]').all())
+    await box.check();
+  await bp.click('.order-form button:not([type=button])');
+  await bp.waitForURL(/\/(checkout|orders)\/[0-9a-f-]{36}/, { timeout: 20000 });
+  if (bp.url().includes('/checkout/')) {
+    for (const box of await bp.locator('main form input[type=checkbox]').all()) await box.check();
+    await bp.locator('main form button:not([type=button])').first().click();
+    await bp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 20000 });
+  }
+  refusedUrl = bp.url();
+  // The newest order is this one.
+  await sp.goto(`${SELLER}/orders?lang=fr`);
+  await sp
+    .locator('.seller-order-card', { hasText: product.fr })
+    .first()
+    .getByRole('link')
+    .first()
+    .click();
+  await sp.waitForURL(/\/orders\/[0-9a-f-]{36}/, { timeout: 15000 });
+  refusedId = sp.url().match(/orders\/([0-9a-f-]{36})/)[1];
+  if (refusedId === sellerOrderId) throw new Error('the second order is not first in the list');
+  for (const action of ['ACCEPT', 'SHIP']) {
+    const button = sp.locator(`button[name=action][value=${action}]`);
+    await button.waitFor({ timeout: 15000 });
+    if (action === 'SHIP') {
+      await sp.locator('#ship-pick').selectOption('Yalidine');
+      await sp.fill('#test-tracking', `RET-${tag}`);
+    }
+    await button.click();
+    await sp.waitForTimeout(1500);
+  }
+  if ((await stockNow()) !== stockBefore - 1) throw new Error('the order did not take its piece');
+  await sp.goto(`${SELLER}/orders/${refusedId}?lang=fr`);
+  await sp.locator('summary', { hasText: 'chec de livraison' }).click();
+  await sp.selectOption('#failure-reason', 'REFUSED');
+  await sp.getByRole('button', { name: 'Confirmer l’échec' }).click();
+  await sp.locator('.return-panel').getByText('Colis refusé').waitFor({ timeout: 15000 });
+});
+await step('the buyer reads that nothing is owed, and why', bp, async () => {
+  await bp.goto(`${refusedUrl.split('?')[0]}?lang=fr`);
+  await bp.getByText('Vous n’avez rien à payer').waitFor({ timeout: 15000 });
+  await bp.getByText('Raison indiquée : Colis refusé').waitFor();
+  await bp
+    .getByRole('link', { name: /Écrire à la boutique/ })
+    .first()
+    .waitFor();
+});
+await step('the team sees the parcel coming back', st, async () => {
+  await st.goto(`${SELLER}/admin/returns?lang=fr`);
+  await st
+    .locator('.return-panel', { hasText: store })
+    .getByText('À récupérer')
+    .waitFor({ timeout: 15000 });
+  await st.goto(`${SELLER}/admin/orders/${refusedId}?lang=fr`);
+  await st.locator('.return-panel').getByText('Colis refusé').waitFor({ timeout: 15000 });
+});
+await step(
+  'the shop collects it, pays the return, and the piece is back in stock',
+  sp,
+  async () => {
+    await sp.goto(`${SELLER}/returns?lang=fr`);
+    const card = sp.locator('.return-panel', { hasText: refusedId.slice(0, 8).toUpperCase() });
+    await card.locator('summary', { hasText: 'J’ai récupéré le colis' }).click();
+    await card.getByLabel(/Frais de retour payés/).fill('250');
+    await card.getByRole('button', { name: 'Remettre en stock' }).click();
+    await card.waitFor({ state: 'detached', timeout: 15000 });
+    if ((await stockNow()) !== stockBefore) throw new Error('the piece is not back in stock');
+    await sp.goto(`${SELLER}/returns?lang=fr&view=RECEIVED`);
+    await sp.locator('.return-panel').getByText(/250/).waitFor({ timeout: 15000 });
+  },
+);
 await step(
   'sold out: buyer asks for a back-in-stock alert; the restock email arrives',
   sp,

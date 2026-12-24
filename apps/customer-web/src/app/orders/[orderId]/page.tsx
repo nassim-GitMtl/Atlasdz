@@ -1,7 +1,15 @@
 import { PreorderSteps } from '@/components/preorder-steps';
 import { OrderSteps } from '@/components/order-steps';
 import { TrackParcel } from '@/components/track-parcel';
-import { ownTracking, shopDelivers, shopPhoneLocal, trackingLink } from '@atlas/contracts';
+import {
+  FAILURE_LABELS,
+  failureReasonOf,
+  ownTracking,
+  shopDelivers,
+  shopPhoneLocal,
+  trackingLink,
+  type SellerOrder,
+} from '@atlas/contracts';
 import { OrderConfirmBox } from '@/components/order-confirm-box';
 import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import { OrderEdits } from '@/components/order-edits';
@@ -54,6 +62,56 @@ function autoConfirmOn(
     timeZone: 'Africa/Algiers',
   }).format(at);
 }
+/** The customer's side of a parcel that goes back to the shop: nothing owed, and a way to object. */
+function NotDelivered({ order, locale }: { readonly order: SellerOrder; readonly locale: Locale }) {
+  const reason = failureReasonOf(order.history);
+  const deposit = order.preorderImport?.depositMinor ?? 0;
+  return (
+    <div className="notice" role="status">
+      <p>
+        {lang(
+          locale,
+          'Le colis n’a pas été livré et retourne à la boutique. Vous n’avez rien à payer.',
+          'لم يُسلَّم الطرد ويعود إلى المتجر. لا يُستحق عليك أي دفع.',
+          'The parcel was not delivered and goes back to the shop. You owe nothing.',
+        )}
+      </p>
+      {reason && (
+        <p>
+          {lang(locale, 'Raison indiquée', 'السبب المذكور', 'Reason given')} :{' '}
+          {lang(
+            locale,
+            FAILURE_LABELS[reason].fr,
+            FAILURE_LABELS[reason].ar,
+            FAILURE_LABELS[reason].en,
+          )}
+        </p>
+      )}
+      {deposit > 0 && (
+        <p>
+          {lang(
+            locale,
+            'Votre acompte est chez la boutique, voyez avec elle',
+            'عربونك لدى المتجر، تواصل معه',
+            'Your deposit is with the shop, ask them about it',
+          )}{' '}
+          : <strong>{formatMoney(deposit, locale)}</strong>
+        </p>
+      )}
+      <p>
+        <Link href={localizedHref(`/messages/${order.id}`, locale)}>
+          {lang(
+            locale,
+            'Ce n’est pas exact ? Écrire à la boutique',
+            'هذا غير صحيح؟ راسل المتجر',
+            'Not right? Message the shop',
+          )}
+        </Link>
+      </p>
+    </div>
+  );
+}
+
 /** The carrier's own page, or nothing (unknown carrier, no number, the shop delivers). */
 function ParcelLink({
   sellerOrderId,
@@ -271,6 +329,10 @@ export default async function OrderDetail({
                       version={seller.version}
                       locale={locale}
                     />
+                  )}
+                  {seller.status === 'DELIVERY_FAILED' && (
+                    // The parcel goes back to the shop (owner, 2026-12-24).
+                    <NotDelivered order={seller} locale={locale} />
                   )}
                   {seller.rejectionReason && (
                     <p>

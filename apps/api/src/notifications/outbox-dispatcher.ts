@@ -1,4 +1,4 @@
-import type { CustomerOrder, SellerOrder } from '@atlas/contracts';
+import { RETURN_LATE_DAYS, type CustomerOrder, type SellerOrder } from '@atlas/contracts';
 import { PostgresStockAlertRepository } from '@atlas/commerce';
 import { PostgresOutboxQueue, type OutboxClaim } from '@atlas/database';
 import type { WhatsAppNotifier } from './whatsapp.js';
@@ -378,6 +378,42 @@ export class OutboxDispatcher {
     return processed;
   }
 
+  /**
+   * A parcel the customer did not take, still not back after RETURN_LATE_DAYS (owner,
+   * 2026-12-24): the shop is told once. The mark is released when the e-mail fails.
+   */
+  public async lateReturns(): Promise<number> {
+    if (this.notifier === null) return 0;
+    const due = await this.pool.query<{
+      id: string;
+      seller_id: string;
+      carrier: string;
+      days: number;
+    }>(
+      `UPDATE commerce.parcel_returns r SET reminded_at = clock_timestamp()
+       FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
+       WHERE so.id = r.seller_order_id AND o.payment_state = 'CASH_ON_DELIVERY'
+         AND r.stage = 'RETURNING' AND r.reminded_at IS NULL
+         AND r.opened_at < clock_timestamp() - make_interval(days => $1)
+       RETURNING so.id, so.seller_id, so.shipment->>'carrier' AS carrier,
+         extract(day FROM clock_timestamp() - r.opened_at)::int AS days`,
+      [RETURN_LATE_DAYS],
+    );
+    let sent = 0;
+    for (const row of due.rows)
+      try {
+        await this.notifier.lateReturn(row.seller_id, row);
+        sent += 1;
+      } catch {
+        await this.pool.query(
+          'UPDATE commerce.parcel_returns SET reminded_at = NULL WHERE seller_order_id = $1',
+          [row.id],
+        );
+        this.logger.warn({ code: 'LATE_RETURN_FAILED' }, 'late return e-mail failed; will retry');
+      }
+    return sent;
+  }
+
   /** New items waiting for the Atlas DZ team, pushed to its phones (when push is set up). */
   public async staffAlerts(): Promise<number> {
     return (await this.push?.staffInbox()) ?? 0;
@@ -556,6 +592,7 @@ export class OutboxDispatcher {
           await this.staffAlerts();
           if (reminderHour()) await this.cartReminders();
           await this.lowStock();
+          if (reminderHour()) await this.lateReturns();
         }
       };
       this.running = work()

@@ -41,6 +41,8 @@ import { colors } from '@/lib/theme';
 import type {
   CarrierChoice,
   CustomerSignal,
+  FailureReason,
+  ParcelReturn,
   SellerCarriers,
   SellerOrder,
   ShippingOffice,
@@ -62,6 +64,9 @@ import {
   type ShipDraft,
 } from '@/lib/ship';
 import { ShipFields } from '@/components/ship-fields';
+import { OptionChips } from '@/components/option-chips';
+import { ReturnCard } from '@/components/return-card';
+import { FAILURE_LABELS, FAILURE_REASONS } from '@/lib/returns';
 import { TrackParcel } from '@/components/track-parcel';
 import { ImportStep } from '@/components/import-step';
 
@@ -107,6 +112,8 @@ export default function SellerOrderScreen() {
   // « Expédier » and « Modifier le suivi »: null until the shop changes something.
   const [typedShip, setTypedShip] = useState<ShipDraft | null>(null);
   const [reason, setReason] = useState<Reason>('OUT_OF_STOCK');
+  // Why the parcel was not delivered (owner, 2026-12-24).
+  const [failureReason, setFailureReason] = useState<FailureReason | null>(null);
   // 2+ failed deliveries in 90 days (account or phone): warning and free cancel (2026-12-20).
   const risky = (signal.data?.recentFailedDeliveries ?? 0) >= 2;
   // Confirming a reported delivery: the shop ticks that it checked it (owner, 2026-12-11).
@@ -172,6 +179,7 @@ export default function SellerOrderScreen() {
                 }
               : {}),
             ...(action === 'CONFIRM_DELIVERY' ? { verified: true } : {}),
+            ...(action === 'REPORT_DELIVERY_FAILED' && failureReason ? { failureReason } : {}),
             ...(action === 'ACCEPT' && isPreorderOrder(data)
               ? { depositMinor: depositMinor(data) ?? 0 }
               : {}),
@@ -254,6 +262,10 @@ export default function SellerOrderScreen() {
       await order.reload();
     }
   }
+  // The parcel coming back after « Échec de livraison » (owner, 2026-12-24).
+  const back = useRequest(data?.status === 'DELIVERY_FAILED' ? `seller-return:${id}` : null, () =>
+    session.request<ParcelReturn>(`/api/v1/seller/returns/${encodeURIComponent(id)}`),
+  );
   const officeWords = (fr: string, ar: string, en: string) =>
     locale === 'ar' ? ar : locale === 'en' ? en : fr;
   // A pre-order still abroad has an import step first, not « Expédier ».
@@ -339,6 +351,32 @@ export default function SellerOrderScreen() {
                       draft={shipDraft}
                       onChange={setTypedShip}
                     />
+                  ) : null}
+                  {pending === 'REPORT_DELIVERY_FAILED' ? (
+                    <>
+                      <Text style={text.heading}>
+                        {words(
+                          'Pourquoi le colis n’est pas livré ?',
+                          'لماذا لم يُسلَّم الطرد؟',
+                          'Why was it not delivered?',
+                        )}
+                      </Text>
+                      <OptionChips
+                        variants={FAILURE_REASONS.map((id) => ({
+                          id,
+                          label: say(locale, FAILURE_LABELS[id]),
+                        }))}
+                        selected={failureReason}
+                        onSelect={(id) => setFailureReason(id as FailureReason)}
+                      />
+                      <Text style={text.muted}>
+                        {words(
+                          'Le colis passe dans « Retours » : vous le remettrez en stock en le récupérant.',
+                          'ينتقل الطرد إلى «المرتجعات»: تعيده إلى المخزون عند استرجاعه.',
+                          'The parcel goes to “Returns”: you put it back in stock when you collect it.',
+                        )}
+                      </Text>
+                    </>
                   ) : null}
                   {pending === 'CONFIRM_DELIVERY' ? (
                     <>
@@ -490,7 +528,8 @@ export default function SellerOrderScreen() {
                         chosenCarrier().kind === 'OTHER' &&
                         (chosenCarrier() as { name: string }).name.length < 2) ||
                       ((pending === 'SHIP' || pending === 'TRACKING') && shipMissing !== null) ||
-                      (pending === 'CONFIRM_DELIVERY' && !verified)
+                      (pending === 'CONFIRM_DELIVERY' && !verified) ||
+                      (pending === 'REPORT_DELIVERY_FAILED' && failureReason === null)
                     }
                     why={pending === 'SHIP' || pending === 'TRACKING' ? shipMissing : null}
                     onPress={() => void confirm(data, pending)}
@@ -634,6 +673,11 @@ export default function SellerOrderScreen() {
                   ) : null}
                 </Card>
               ) : null}
+            </Section>
+          ) : null}
+          {back.data ? (
+            <Section title={words('Retour du colis', 'إرجاع الطرد', 'Parcel return')}>
+              <ReturnCard value={back.data} onDone={back.reload} />
             </Section>
           ) : null}
           <Section title={words('Articles et paiement', 'المنتجات والدفع', 'Items and payment')}>

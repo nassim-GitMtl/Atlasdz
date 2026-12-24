@@ -1,4 +1,5 @@
 import {
+  ArrowUUpLeft,
   Bell,
   ChatCircleText,
   ChatsCircle,
@@ -75,6 +76,7 @@ import type { OrderNotification, StaffInboxItem } from '@atlas/contracts';
 const SHOP_ACCESS: Record<string, string> = {
   '/orders': 'order.read',
   '/preorders': 'order.read',
+  '/returns': 'order.read',
   '/offers': 'offer.read',
   '/coupons': 'shop.coupons.view',
   '/promotions': 'offer.update',
@@ -98,6 +100,7 @@ const STAFF_ACCESS: Record<string, string> = {
   '/moderation/products': 'admin.products.view',
   '/moderation': 'admin.offers.view',
   '/admin/orders': 'admin.orders.view',
+  '/admin/returns': 'admin.orders.view',
   '/support': 'admin.support.view',
   '/admin/help': 'admin.support.view',
   '/admin/reports': 'admin.moderation.view',
@@ -400,6 +403,12 @@ export async function Shell({
       label: lang(locale, 'Précommandes', 'الطلبات المسبقة', 'Pre-orders'),
       Icon: Package,
     },
+    // Undelivered parcels coming back (owner, 2026-12-24).
+    {
+      path: '/returns',
+      label: lang(locale, 'Retours', 'المرتجعات', 'Returns'),
+      Icon: ArrowUUpLeft,
+    },
     // Order messages with customers (owner, 2026-12-10).
     {
       path: '/messages',
@@ -470,6 +479,11 @@ export async function Shell({
       title: g.support,
       items: [
         { path: '/admin/orders', label: g.orders, Icon: Receipt, prefix: true },
+        {
+          path: '/admin/returns',
+          label: lang(locale, 'Retours', 'المرتجعات', 'Returns'),
+          Icon: ArrowUUpLeft,
+        },
         // Sellers already reach support from their own menu.
         ...(kind === 'staff' ? [{ path: '/support', label: g.escalations, Icon: Lifebuoy }] : []),
         {

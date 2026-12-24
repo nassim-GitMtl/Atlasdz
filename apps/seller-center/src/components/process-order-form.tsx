@@ -16,7 +16,7 @@ import { orderNextStep } from '@/lib/order-next-step';
 import { fill } from '@/lib/dashboard-copy';
 import { keepFields } from '@/lib/keep-fields';
 import { COMPANIES, MYSELF, OTHER, draftOf, shipChoices, type ShipDraft } from '@/lib/ship';
-import { DELIVERY_AUTO_CONFIRM_DAYS } from '@atlas/contracts';
+import { DELIVERY_AUTO_CONFIRM_DAYS, FAILURE_LABELS, FAILURE_REASONS } from '@atlas/contracts';
 /** When a reported delivery is confirmed automatically (7 days after the shop's report). */
 function autoConfirmDate(order: SellerOrder, locale: Locale) {
   const reported = [...order.history].reverse().find((h) => h.status === 'DELIVERY_REPORTED');
@@ -46,6 +46,7 @@ export function ProcessOrderForm({
   readonly carriers?: SellerCarriers | null;
 }) {
   const [state, action, pending] = useActionState(processOrderAction, {});
+  const [failure, setFailure] = useState<string>('REFUSED');
   const live = order.dataClass === 'live';
   const t = orderText(locale, live);
   const next = orderNextStep(order.status);
@@ -112,17 +113,6 @@ export function ProcessOrderForm({
       <button className="button" name="action" value={next} type="submit" disabled={pending}>
         {pending ? t.busy : t[next]}
       </button>
-      {next === 'REPORT_DELIVERY' && (
-        <button
-          className="button secondary"
-          name="action"
-          value="REPORT_DELIVERY_FAILED"
-          type="submit"
-          disabled={pending}
-        >
-          {t.REPORT_DELIVERY_FAILED}
-        </button>
-      )}
       {state.error && (
         <div className="notice error" role="alert">
           <p>{copy[locale][state.error]}</p>
@@ -130,6 +120,54 @@ export function ProcessOrderForm({
             {state.error === 'unauthorized' ? copy[locale].reconnect : copy[locale].retry}
           </a>
         </div>
+      )}
+      {next === 'REPORT_DELIVERY' && (
+        // Its own reason, then the parcel is followed in « Retours » (owner, 2026-12-24).
+        <details className="tracking-edit">
+          <summary>{t.REPORT_DELIVERY_FAILED}</summary>
+          <label htmlFor="failure-reason">
+            {lang(
+              locale,
+              'Pourquoi le colis n’est pas livré ?',
+              'لماذا لم يُسلَّم الطرد؟',
+              'Why was it not delivered?',
+            )}
+          </label>
+          <select
+            id="failure-reason"
+            name="failureReason"
+            value={failure}
+            onChange={(event) => setFailure(event.target.value)}
+          >
+            {FAILURE_REASONS.map((reason) => (
+              <option key={reason} value={reason}>
+                {lang(
+                  locale,
+                  FAILURE_LABELS[reason].fr,
+                  FAILURE_LABELS[reason].ar,
+                  FAILURE_LABELS[reason].en,
+                )}
+              </option>
+            ))}
+          </select>
+          <small className="muted">
+            {lang(
+              locale,
+              'Le colis passe dans « Retours » : vous le remettrez en stock en le récupérant.',
+              'ينتقل الطرد إلى «المرتجعات»: تعيده إلى المخزون عند استرجاعه.',
+              'The parcel goes to “Returns”: you put it back in stock when you collect it.',
+            )}
+          </small>
+          <button
+            className="button secondary"
+            name="action"
+            value="REPORT_DELIVERY_FAILED"
+            type="submit"
+            disabled={pending}
+          >
+            {lang(locale, 'Confirmer l’échec', 'تأكيد الفشل', 'Confirm the failure')}
+          </button>
+        </details>
       )}
     </form>
   );

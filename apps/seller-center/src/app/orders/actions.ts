@@ -4,6 +4,7 @@ import {
   EditSellerOrderInputSchema,
   RejectSellerOrderInputSchema,
   ChangeShipmentInputSchema,
+  ReceiveReturnInputSchema,
   ProcessSellerOrderInputSchema,
   UuidSchema,
 } from '@atlas/contracts';
@@ -15,6 +16,8 @@ import {
   confirmForCustomer,
   rejectSellerOrder,
   changeShipment,
+  loseReturn,
+  receiveReturn,
   processSellerOrder,
   chooseOrderOffice,
   setPreorderStage,
@@ -113,6 +116,8 @@ export async function processOrderAction(
       : {}),
     // The shop confirms a reported delivery only after ticking that it checked it.
     ...(action === 'CONFIRM_DELIVERY' && form.get('verified') === 'yes' ? { verified: true } : {}),
+    // Why the parcel was not delivered (owner, 2026-12-24).
+    ...(action === 'REPORT_DELIVERY_FAILED' ? { failureReason: form.get('failureReason') } : {}),
     // A pre-order is accepted with the deposit received, in DA (owner, 2026-12-20).
     ...(action === 'ACCEPT' && form.get('deposit') !== null
       ? { depositMinor: parseDinars(String(form.get('deposit'))) ?? 0 }
@@ -282,4 +287,62 @@ export async function editShopOrderAction(
   revalidatePath('/orders');
   revalidatePath(`/orders/${id.data}`);
   redirect(href(`/orders/${id.data}`, localeFrom(String(form.get('lang') ?? ''))));
+}
+
+/**
+ * « Colis récupéré » (owner, 2026-12-24): one parcel with its pieces, or several at once with
+ * everything back in stock. What was paid for the return is always said.
+ */
+export async function receiveReturnAction(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const ids = form.getAll('sellerOrderId').map(String);
+  const feeMinor = parseDinars(String(form.get('fee') ?? ''));
+  const note = String(form.get('note') ?? '').trim();
+  if (ids.length === 0 || ids.length > 200 || feeMinor === undefined) return { error: 'invalid' };
+  try {
+    for (const id of ids) {
+      // « offerId=pieces », one per product sent.
+      const input = ReceiveReturnInputSchema.safeParse({
+        items: form.getAll(`items-${id}`).map((offerId) => ({
+          offerId,
+          restocked: Number(form.get(`good-${id}-${String(offerId)}`)),
+        })),
+        feeMinor,
+        ...(note ? { note } : {}),
+      });
+      if (!UuidSchema.safeParse(id).success || !input.success) return { error: 'invalid' };
+      await receiveReturn(token, id, input.data);
+    }
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  } finally {
+    revalidatePath('/returns');
+    for (const id of ids) revalidatePath(`/orders/${id}`);
+  }
+  return {};
+}
+
+/** « Colis perdu »: nothing goes back in stock. */
+export async function loseReturnAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const h = await headers();
+  if (!trustedMutationOrigin(process.env, h.get('origin'), h.get('host'))) return { error: 'csrf' };
+  const token = await accessToken();
+  if (!token) return { error: 'unauthorized' };
+  const id = UuidSchema.safeParse(form.get('sellerOrderId'));
+  const note = String(form.get('note') ?? '').trim();
+  if (!id.success) return { error: 'invalid' };
+  try {
+    await loseReturn(token, id.data, note ? { note: note.slice(0, 300) } : {});
+  } catch (error) {
+    return { error: error instanceof SellerApiError ? error.code : 'unavailable' };
+  }
+  revalidatePath('/returns');
+  revalidatePath(`/orders/${id.data}`);
+  return {};
 }

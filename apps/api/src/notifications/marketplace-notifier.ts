@@ -24,6 +24,7 @@ import {
   cartReminderMail,
   dealsMail,
   lowStockMail,
+  lateReturnMail,
   sellerInvitationMail,
   teamTicketReplyMail,
   contactReplyMail,
@@ -313,6 +314,22 @@ export class MarketplaceNotifier {
   }
 
   /** Offers that fell to the shop's low-stock threshold (owner, 2026-12-18): one e-mail. */
+  public async lateReturn(
+    sellerId: string,
+    parcel: { readonly id: string; readonly carrier: string; readonly days: number },
+  ): Promise<void> {
+    const contact = await this.sellerContact(sellerId);
+    if (!contact) return;
+    await this.mailer.send(
+      lateReturnMail(
+        contact.email,
+        contact.locale,
+        { ...parcel, ref: parcel.id.slice(0, 8).toUpperCase() },
+        this.sellerLink(parcel.id, contact.locale),
+      ),
+    );
+  }
+
   public async lowStock(
     sellerId: string,
     items: readonly {

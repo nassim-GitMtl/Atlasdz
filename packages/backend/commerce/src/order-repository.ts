@@ -30,6 +30,7 @@ import {
   type SellerOrderSnapshot,
   type ProcessSellerOrderInput,
   type ChangeShipmentInput,
+  failureHistoryReason,
   type SellerRejectionReason,
   type SetSellerDeliveryRateInput,
   type SetAllWilayaRatesInput,
@@ -1910,6 +1911,17 @@ export class PostgresOrderRepository {
            VALUES ($1,$2,$3)`,
           [current.id, owner.seller_id, input.command.depositMinor],
         );
+      // The parcel comes back: followed until received or lost, so nothing is lost (2026-12-24).
+      const failure =
+        input.command.action === 'REPORT_DELIVERY_FAILED'
+          ? (input.command.failureReason ?? 'OTHER')
+          : null;
+      if (failure !== null)
+        await client.query(
+          `INSERT INTO commerce.parcel_returns (seller_order_id, seller_id, reason, opened_at)
+           VALUES ($1,$2,$3,$4)`,
+          [current.id, owner.seller_id, failure, now],
+        );
       await client.query(
         'UPDATE commerce.seller_orders SET status=$2,row_version=row_version+1,shipment=$3,closed_at=$4 WHERE id=$1',
         [
@@ -1928,7 +1940,7 @@ export class PostgresOrderRepository {
         updated,
         input.actor,
         input.correlationId,
-        input.reason ?? input.command.action,
+        input.reason ?? (failure === null ? input.command.action : failureHistoryReason(failure)),
       );
       return (await readSellerOrder(client, owner.seller_id, current.id)) as SellerOrder;
     });

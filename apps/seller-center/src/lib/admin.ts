@@ -3,6 +3,9 @@ import {
   StaffInboxSchema,
   type SellerLegal,
   type SellerTermsInput,
+  ParcelReturnListSchema,
+  ParcelReturnSchema,
+  type ReturnView,
 } from '@atlas/contracts';
 import {
   PlacesSchema,
@@ -820,3 +823,9 @@ export const sendAnnouncement = (
     token,
     input,
   );
+
+/** « Retours » (owner, 2026-12-24): every shop's undelivered parcels, read-only. */
+export const getAdminReturns = (token: string, view: ReturnView) =>
+  call(`/api/v1/admin/returns?view=${view}`, ParcelReturnListSchema, token);
+export const getAdminReturn = (token: string, sellerOrderId: string) =>
+  call(`/api/v1/admin/returns/${encodeURIComponent(sellerOrderId)}`, ParcelReturnSchema, token);

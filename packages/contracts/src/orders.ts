@@ -7,6 +7,7 @@ import {
   SellerLegalSchema,
 } from './catalog.js';
 import { IsoTimestampSchema, UuidSchema } from './primitives.js';
+import { FailureReasonSchema } from './returns.js';
 import { OrderCourierPickupSchema, OrderCourierStatusSchema } from './couriers.js';
 import {
   CodCollectorSchema,
@@ -191,7 +192,11 @@ export const ProcessSellerOrderInputSchema = z.discriminatedUnion('action', [
     shipment: TestShipmentSchema,
   }).strict(),
   CloseSellerOrderInputSchema.extend({ action: z.literal('REPORT_DELIVERY') }).strict(),
-  CloseSellerOrderInputSchema.extend({ action: z.literal('REPORT_DELIVERY_FAILED') }).strict(),
+  CloseSellerOrderInputSchema.extend({
+    action: z.literal('REPORT_DELIVERY_FAILED'),
+    /** Why (owner, 2026-12-24); absent on an older app: « another reason ». */
+    failureReason: FailureReasonSchema.optional(),
+  }).strict(),
   // The shop confirms a reported delivery itself, after checking it (owner, 2026-12-11).
   CloseSellerOrderInputSchema.extend({
     action: z.literal('CONFIRM_DELIVERY'),

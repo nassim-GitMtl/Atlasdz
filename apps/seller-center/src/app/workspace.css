@@ -3815,6 +3815,13 @@ fieldset,
   margin: 0;
   padding-inline-end: 16px;
 }
+.return-panel {
+  margin-top: 12px;
+}
+.return-panel p,
+.return-panel ul {
+  margin-block: 0 8px;
+}
 .closed-threads > summary,
 .tracking-edit > summary {
   min-height: 44px;

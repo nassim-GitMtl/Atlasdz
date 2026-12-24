@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
-import { AdminApiError, getAdminOrder } from '@/lib/admin';
+import { ReturnSummary } from '@/components/return-panel';
+import { AdminApiError, getAdminOrder, getAdminReturn } from '@/lib/admin';
 import { adminOrdersCopy, statusTone } from '@/lib/admin-orders-copy';
 import {
   href,
@@ -38,6 +39,10 @@ export default async function AdminOrder({
     .then((data) => ({ data, error: undefined }))
     .catch((error: unknown) => ({ data: undefined, error }));
   if (result.error instanceof AdminApiError && result.error.code === 'invalid') notFound();
+  const back =
+    result.data?.order.status === 'DELIVERY_FAILED'
+      ? await getAdminReturn(token, sellerOrderId).catch(() => null)
+      : null;
   const statusLabel = (status: string) => t.statuses[status as keyof typeof t.statuses] ?? status;
   return (
     <Shell locale={locale} currentPath="/admin/orders" signedIn>
@@ -77,6 +82,12 @@ export default async function AdminOrder({
                   {order.dataClass !== 'live' && <span className="badge">{t.test}</span>}
                 </div>
               </div>
+              {back && (
+                <section className="panel panel--pad return-panel">
+                  <h2>{lang(locale, 'Retour du colis', 'إرجاع الطرد', 'Parcel return')}</h2>
+                  <ReturnSummary value={back} locale={locale} />
+                </section>
+              )}
               <div className="admin-grid">
                 <section className="panel panel--pad" aria-labelledby="order-items">
                   <h2 id="order-items" className="panel-title">
