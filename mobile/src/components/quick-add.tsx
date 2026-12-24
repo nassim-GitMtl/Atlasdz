@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
+import { announceAdded } from '@/lib/added-to-cart';
 import { useCart } from '@/lib/cart';
 import { localized } from '@/lib/format';
 import { useHidden } from '@/lib/hidden';
@@ -14,14 +15,17 @@ import type { CatalogProduct } from '@/lib/types';
 
 /**
  * « + » on a card (owner, 2026-12-23): adds the product when there is nothing to choose; with
- * sizes, colours, packs or a pre-order it opens the product instead of guessing.
+ * sizes, colours, packs or a pre-order it opens the product instead of guessing. The cart then
+ * opens in a popup, unless the screen shows the cart already (`onAdded`).
  */
 export function QuickAdd({
   product,
   onOpen,
+  onAdded,
 }: {
   readonly product: CatalogProduct;
   readonly onOpen?: (() => void) | undefined;
+  readonly onAdded?: (() => void) | undefined;
 }) {
   const { locale } = useI18n();
   const cart = useCart();
@@ -45,6 +49,8 @@ export function QuickAdd({
     try {
       await cart.add(offerId, 1, product.slug);
       setState('added');
+      if (onAdded) onAdded();
+      else announceAdded(offerId);
     } catch {
       // Sold out or changed meanwhile: the product page says what is left.
       setState('idle');

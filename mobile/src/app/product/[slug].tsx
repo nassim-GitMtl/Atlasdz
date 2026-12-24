@@ -555,7 +555,7 @@ export default function ProductScreen() {
                   contentContainerStyle={styles.similar}
                 >
                   {sameShop.map((other) => (
-                    <ProductCard key={other.id} product={other} compact />
+                    <ProductCard key={other.id} product={other} compact quick />
                   ))}
                 </ScrollView>
               </>

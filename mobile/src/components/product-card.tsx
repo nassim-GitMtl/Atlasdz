@@ -25,6 +25,7 @@ export function ProductCard({
   compact = false,
   quick = false,
   onOpen,
+  onAdded,
 }: {
   readonly product: CatalogProduct;
   readonly compact?: boolean;
@@ -32,12 +33,22 @@ export function ProductCard({
   readonly quick?: boolean;
   /** Called as the card opens the product (a sponsored card counts its click). */
   readonly onOpen?: () => void;
+  /** After the « + »; without it the cart opens in a popup. */
+  readonly onAdded?: () => void;
 }) {
   const hidden = useHidden();
   // Every offer from a shop this customer blocked: the product does not show.
   if (product.offers.length > 0 && product.offers.every((o) => hidden.sellerBlocked(o.seller.id)))
     return null;
-  return <VisibleProductCard product={product} compact={compact} quick={quick} onOpen={onOpen} />;
+  return (
+    <VisibleProductCard
+      product={product}
+      compact={compact}
+      quick={quick}
+      onOpen={onOpen}
+      onAdded={onAdded}
+    />
+  );
 }
 
 function VisibleProductCard({
@@ -45,11 +56,13 @@ function VisibleProductCard({
   compact,
   quick,
   onOpen,
+  onAdded,
 }: {
   readonly product: CatalogProduct;
   readonly compact: boolean;
   readonly quick: boolean;
   readonly onOpen?: (() => void) | undefined;
+  readonly onAdded?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const inStock = product.offers.some(offerAvailable);
@@ -81,7 +94,11 @@ function VisibleProductCard({
       compact={compact}
       autoPercent={product.offers.find((offer) => offer.autoDiscount)?.autoDiscount?.percentOff}
       importWindow={product.offers.find((offer) => offer.preorder)?.preorder ?? null}
-      action={quick && inStock ? <QuickAdd product={product} onOpen={onOpen} /> : undefined}
+      action={
+        quick && inStock ? (
+          <QuickAdd product={product} onOpen={onOpen} onAdded={onAdded} />
+        ) : undefined
+      }
       tile={quick}
       onOpen={onOpen}
     />
@@ -156,7 +173,14 @@ export function SummaryCard({
           {/* On the photo: the « + » takes the corner below. */}
           {tile ? importBadge : null}
         </View>
-        <View style={[styles.body, tile && styles.tileBody, action ? styles.withAction : null]}>
+        <View
+          style={[
+            styles.body,
+            tile && styles.tileBody,
+            action ? styles.withAction : null,
+            action && compact ? styles.under : null,
+          ]}
+        >
           <Text style={styles.title} numberOfLines={2}>
             {title}
           </Text>
@@ -166,7 +190,15 @@ export function SummaryCard({
             {meta ? <Text style={styles.meta}>{meta}</Text> : null}
           </View>
           <Text
-            style={[styles.price, cut !== null && styles.dealPrice, action ? styles.beside : null]}
+            // One line, never cut in two: a narrow card has its « + » under the price.
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={[
+              styles.price,
+              cut !== null && styles.dealPrice,
+              action && !compact ? styles.beside : null,
+            ]}
           >
             {from
               ? fill(t.home.from, { price: formatMoney(item.priceMinor, locale) })
@@ -228,6 +260,7 @@ const styles = StyleSheet.create({
   tileBody: { paddingHorizontal: 10, paddingBottom: 12 },
   // The price keeps clear of the button at the corner.
   withAction: { minHeight: 112 },
+  under: { minHeight: 166 },
   beside: { paddingEnd: 44, minHeight: 44, textAlignVertical: 'center' },
   clear: { paddingEnd: 40 },
   action: { position: 'absolute', end: 8, bottom: 8 },

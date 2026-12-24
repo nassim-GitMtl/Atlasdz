@@ -356,7 +356,16 @@ export default function CartScreen() {
                     contentContainerStyle={styles.rail}
                   >
                     {more.map((product) => (
-                      <ProductCard key={product.id} product={product} compact />
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        compact
+                        quick
+                        // The cart is on screen: the line appears above, no popup.
+                        onAdded={() => {
+                          if (signedIn) void reload();
+                        }}
+                      />
                     ))}
                   </ScrollView>
                 </View>

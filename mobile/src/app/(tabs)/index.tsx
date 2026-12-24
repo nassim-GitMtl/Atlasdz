@@ -471,11 +471,12 @@ export default function HomeScreen() {
                     </View>
                     <View style={styles.universeGrid}>
                       {items.slice(0, items.length >= 4 ? 4 : 2).map((product) => (
-                        <Photo
-                          key={product.id}
-                          uri={imageUri(product.imageUrl, 'small')}
-                          style={styles.universeImage}
-                        />
+                        <View key={product.id} style={styles.universePart}>
+                          <Photo
+                            uri={imageUri(product.imageUrl, 'small')}
+                            style={styles.universeImage}
+                          />
+                        </View>
                       ))}
                     </View>
                   </Pressable>
@@ -931,9 +932,11 @@ const styles = StyleSheet.create({
     color: colors.amberInk,
   },
   universeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  // The part takes the width and the photo follows it: growing on the photo itself left it
+  // empty on phones (fine on the web).
+  universePart: { flexGrow: 1, flexBasis: '45%' },
   universeImage: {
-    flexGrow: 1,
-    flexBasis: '45%',
+    width: '100%',
     aspectRatio: 1,
     borderRadius: 12,
     backgroundColor: colors.card,

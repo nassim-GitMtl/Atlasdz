@@ -20,7 +20,8 @@ export function Popup({
   readonly visible: boolean;
   readonly title: string;
   readonly body?: string | undefined;
-  readonly decline: string;
+  /** The way out as a line of text; left out when the content has its own button. */
+  readonly decline?: string | undefined;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -46,9 +47,11 @@ export function Popup({
         </View>
         {body ? <Text style={styles.body}>{body}</Text> : null}
         {children}
-        <Pressable accessibilityRole="button" onPress={onClose} style={styles.decline}>
-          <Text style={styles.declineText}>{decline}</Text>
-        </Pressable>
+        {decline ? (
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.decline}>
+            <Text style={styles.declineText}>{decline}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Modal>
   );
