@@ -62,11 +62,13 @@ export function OrderLink({
           {number}
         </Text>
         {order ? (
-          <Text style={text.muted}>{formatMoney(order.snapshot.totalMinor, locale)}</Text>
+          <View style={styles.state}>
+            <Text style={text.muted}>{formatMoney(order.snapshot.totalMinor, locale)}</Text>
+            <Badge label={t.status[order.status]} tone={statusTone(order.status)} />
+          </View>
         ) : null}
         <Text style={styles.open}>{open}</Text>
       </View>
-      {order ? <Badge label={t.status[order.status]} tone={statusTone(order.status)} /> : null}
       <Ionicons name={rtl ? 'chevron-back' : 'chevron-forward'} size={20} color={colors.muted} />
     </Pressable>
   );
@@ -94,6 +96,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.soft,
   },
   grow: { flex: 1, gap: 2 },
+  state: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   number: { fontSize: 15, fontWeight: '700', color: colors.ink },
   open: { fontSize: 14, fontWeight: '700', color: colors.primary },
 });
