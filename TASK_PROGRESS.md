@@ -511,5 +511,5 @@ Shop: support.manage seller_user; staff: support.escalations. Template: shop-cha
 
 - [x] R « Retours »: live 2026-12-24 (000131, API afcf2d86, seller d14c6935, app installed)
 - [x] B « Bilan »: live 2026-12-24 (000132, API b99b3170, seller 57c33e17, app installed)
-- [~] A Late orders built: e-mail + phone reminder at 2 h then daily (9–21 h), team e-mail on day 2, « Appeler / WhatsApp / e-mail » in the admin. Waits for the API + seller deploy
+- [x] A Late orders: live 2026-12-24; first reminders seen sent at 15:43 (Algiers). Production runs vercel.ts tick, not main.ts: every timed job must go through dispatcher.reminders() or the tick
 - [~] M Account e-mails (confirmation, passwords, invitations) through Resend with fallback to the usual SMTP: owner verifies atlasdz.shop in Resend, runs tools/deployment/account-mail-key.mjs, then API deploy
