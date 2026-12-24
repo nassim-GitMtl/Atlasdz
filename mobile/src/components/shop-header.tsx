@@ -1,10 +1,10 @@
-import * as WebBrowser from 'expo-web-browser';
+import { router } from 'expo-router';
 import { Share, StyleSheet, View } from 'react-native';
 
 import { Photo } from '@/components/photo';
 import { Text } from '@/components/text';
 import { Button } from '@/components/ui';
-import { imageUri, shareLink, webPage } from '@/lib/config';
+import { imageUri, shareLink } from '@/lib/config';
 import { useI18n } from '@/lib/i18n';
 import { nextStep, setupProgress, type NextStep, type OnboardingStep } from '@/lib/seller-hub';
 import { colors, gap } from '@/lib/theme';
@@ -127,7 +127,8 @@ export function ShopHeader({
             <Button
               variant="strong"
               label={words('Voir ma boutique', 'عرض متجري', 'View my shop')}
-              onPress={() => void WebBrowser.openBrowserAsync(webPage(path, locale))}
+              // The shop as its clients see it, in the app (owner, 2026-12-24).
+              onPress={() => router.push(`/store/${seller.slug ?? ''}`)}
             />
           </View>
           <View style={styles.action}>

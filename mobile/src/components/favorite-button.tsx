@@ -5,6 +5,7 @@ import type { ProductSummary } from '@/lib/collections';
 import { useI18n } from '@/lib/i18n';
 import { useLibrary } from '@/lib/library';
 import { favoriteChanged } from '@/lib/price-alerts';
+import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 
 /** Heart toggle; favorites stay on this phone. */
@@ -18,6 +19,9 @@ export function FavoriteButton({
   const { t } = useI18n();
   const library = useLibrary();
   const active = library.isFavorite(item.slug);
+  // Favourites are the clients' (a shop may be looking at its own page).
+  const seller = useSession().actor === 'seller';
+  if (seller) return null;
   return (
     <Pressable
       accessibilityRole="button"

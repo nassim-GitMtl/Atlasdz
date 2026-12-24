@@ -144,7 +144,7 @@ export default function StoreScreen() {
                       >
                         <Ionicons name="share-outline" size={23} color="#fff" />
                       </Pressable>
-                      {blocked ? null : (
+                      {blocked || !visitor ? null : (
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={t.moderation.blockShop}

@@ -9,6 +9,7 @@ import { localized } from '@/lib/format';
 import { useHidden } from '@/lib/hidden';
 import { quickOffer } from '@/lib/home-feed';
 import { useI18n } from '@/lib/i18n';
+import { useSession } from '@/lib/session';
 import { say } from '@/lib/notification-copy';
 import { colors } from '@/lib/theme';
 import type { CatalogProduct } from '@/lib/types';
@@ -30,6 +31,7 @@ export function QuickAdd({
   const { locale } = useI18n();
   const cart = useCart();
   const hidden = useHidden();
+  const seller = useSession().actor === 'seller';
   const [state, setState] = useState<'idle' | 'busy' | 'added'>('idle');
   useEffect(() => {
     if (state !== 'added') return;
@@ -58,6 +60,8 @@ export function QuickAdd({
     }
   }
 
+  // A shop looking at its own page does not buy (owner, 2026-12-24).
+  if (seller) return null;
   return (
     <Pressable
       accessibilityRole="button"
