@@ -1,11 +1,11 @@
-import { HomePromotions } from '@/components/home-promotions';
+import { ForYou } from '@/components/for-you';
+import { HomeBanners } from '@/components/home-banners';
+import { HomeRow } from '@/components/home-row';
 import { FennouSeason } from '@/components/fennou-season';
 import type { Metadata } from 'next';
 import { localeOf, pageMetadata } from '@/lib/page-meta';
-import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import Image from 'next/image';
+import { Airplane, CaretRight } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { COMMUNE_COOKIE, readCommune } from '@/lib/commune-cookie';
 import { pretty } from '@/lib/place-name';
@@ -15,11 +15,14 @@ import { RecentStrip } from '@/components/recent-strip';
 import { jsonForScript, websiteJsonLd } from '@/lib/structured-data';
 import { SiteChrome } from '@/components/site-chrome';
 import { EmptyState } from '@/components/states';
-import { ImportRequestCard } from '@/components/import-request-card';
-import { categoryImage } from '@/lib/catalog-view';
+import { bestOffer, formatMoney } from '@/lib/catalog-view';
+import { homeSlides, SMALL_PRICE_MINOR } from '@/lib/home-feed';
+import { startingChoice } from '@/lib/packs';
+import { listPromotions } from '@/lib/promotions';
 import {
   getCategories,
   getFeaturedShops,
+  getImportShop,
   getProductPage,
   getSponsoredProducts,
 } from '@/lib/catalog-api';
@@ -42,39 +45,15 @@ export async function generateMetadata({
   });
 }
 
-const editorial = {
-  fr: {
-    title: 'Achetez chez des vendeurs algériens, payez à la livraison',
-    body: 'Chaque vendeur prépare et livre sa commande, au tarif de votre commune',
-    phones: 'Smartphones et écouteurs',
-    beauty: 'Le rituel beauté',
-    kitchen: 'Le coin cuisine',
-    all: 'Tout le catalogue',
-  },
-  en: {
-    title: 'Buy from Algerian sellers, pay on delivery',
-    body: 'Each seller prepares and delivers its order, at your commune’s rate',
-    phones: 'Smartphones and earbuds',
-    beauty: 'The beauty routine',
-    kitchen: 'The kitchen corner',
-    all: 'All products',
-  },
-  ar: {
-    title: 'اشترِ من بائعين جزائريين وادفع عند الاستلام',
-    body: 'كل بائع يحضّر ويوصل طلبه، بسعر التوصيل إلى بلديتك',
-    phones: 'هواتف ذكية وسماعات',
-    beauty: 'روتين الجمال',
-    kitchen: 'ركن المطبخ',
-    all: 'كل الكتالوج',
-  },
-} as const;
-
 const FEATURED_ORDER = ['beaute-soins', 'electronique', 'maison-cuisine', 'mode-vetements'];
 const featuredRank = (slug: string) => {
   const rank = FEATURED_ORDER.indexOf(slug);
   return rank === -1 ? FEATURED_ORDER.length : rank;
 };
+/** The app's « Nos univers » colours. */
+const UNIVERSE_TINTS = ['#fbdfe8', '#ffe7bd', '#d5f0e4', '#dfe5fb'] as const;
 
+/** The home, row by row as in the app (owner, 2026-12-24). */
 export default async function HomePage({
   searchParams,
 }: {
@@ -82,27 +61,34 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const locale = resolveLocale(params.lang);
-  const c = editorial[locale];
-  const [page, categories, sponsored, shops, promos] = await Promise.all([
-    getProductPage({ limit: 12 }, 'homepage'),
-    getCategories(),
-    // Paid placements (approved canvas EDjqPJg5qiN7FN6SWesqmN), always marked "Sponsorisé".
-    getSponsoredProducts('HOME'),
-    getFeaturedShops(),
-    // Promotions section (owner, 2026-12-23): every running price promotion.
-    getProductPage({ promo: true, limit: 24 }).catch(() => null),
-  ]);
-  // « Près de chez vous » (owner, 2026-12-19): from the commune chosen on this browser.
+  // « Livraison gratuite chez vous » (owner, 2026-12-19): from the commune of this browser.
   const home = readCommune((await cookies()).get(COMMUNE_COOKIE)?.value);
-  const [freeNear, localShops] = home
-    ? await Promise.all(
-        (['FREE_SHIPPING', 'LOCAL_SHOPS'] as const).map((near) =>
-          getProductPage({ deliversTo: home.id, near, limit: 6 }).catch(() => null),
-        ),
-      )
-    : [null, null];
-  // Redesign R2 (canvas approved 2026-12-12): four department tiles with real product photos,
-  // then rows in white cards. Only real data: no invented "best sellers".
+  const near = (kind: 'FREE_SHIPPING' | 'LOCAL_SHOPS') =>
+    home ? getProductPage({ deliversTo: home.id, near: kind, limit: 8 }).catch(() => null) : null;
+  const [page, categories, ads, shops, promos, small, imports, importShop, freeNear, localShops] =
+    await Promise.all([
+      getProductPage({ limit: 24 }, 'homepage'),
+      getCategories(),
+      // Paid placements (approved canvas EDjqPJg5qiN7FN6SWesqmN), always marked "Sponsorisé".
+      getSponsoredProducts('HOME'),
+      getFeaturedShops(),
+      getProductPage({ promo: true, limit: 12 }).catch(() => null),
+      getProductPage({
+        available: true,
+        sort: 'price-asc',
+        maxPrice: SMALL_PRICE_MINOR,
+        limit: 6,
+      }).catch(() => null),
+      getProductPage({ importOnly: true, limit: 10 }).catch(() => null),
+      getImportShop(),
+      near('FREE_SHIPPING'),
+      near('LOCAL_SHOPS'),
+    ]);
+  // Real price cuts only, the soonest end first.
+  const deals = listPromotions(promos?.items ?? [], { sort: 'ending' });
+  const { slides, rest } = homeSlides(ads);
+  const smallItems = small?.items ?? [];
+  // The four busiest categories, each with four of its real products.
   const departments = [...categories]
     .filter((category) => category.productCount > 0)
     .sort(
@@ -112,93 +98,41 @@ export default async function HomePage({
         a.slug.localeCompare(b.slug),
     )
     .slice(0, 4);
-  const [tiles, newest] = await Promise.all([
-    Promise.all(
+  const universes = (
+    await Promise.all(
       departments.map((category) =>
         getProductPage({ category: category.slug, limit: 4 }, 'homepage')
           .then((result) => ({ category, products: result.items }))
           .catch(() => ({ category, products: [] })),
       ),
-    ),
-    Promise.all(
-      departments.slice(0, 2).map((category) =>
-        getProductPage({ category: category.slug, sort: 'newest', limit: 6 }, 'homepage')
-          .then((result) => ({ category, products: result.items }))
-          .catch(() => ({ category, products: [] })),
-      ),
-    ),
-  ]);
+    )
+  ).filter(({ products }) => products.length > 1);
   const sellerCenter = process.env['SELLER_CENTER_ORIGIN'];
+  const place = pretty(home?.name ?? '');
   return (
     <SiteChrome locale={locale} pathname="/" searchParams={params}>
-      <div className="home-shell home-shell--r2">
-        <h1 className="sr-only">{c.title}</h1>
-        <p className="home-payment">{c.title}</p>
+      <div className="home-shell home-shell--app">
+        <h1 className="sr-only">
+          {lang(
+            locale,
+            'Achetez chez des vendeurs algériens, payez à la livraison',
+            'اشترِ من بائعين جزائريين وادفع عند الاستلام',
+            'Buy from Algerian sellers, pay on delivery',
+          )}
+        </h1>
         <FennouSeason locale={locale} />
-        {/* Promotions right under the banner (canvas QMz1gBAU1oMFZ5rHyQ6cPY). The shops'
-            automatic discounts come from the promotions and the newest products. */}
-        <HomePromotions
-          products={[...(promos?.items ?? []), ...page.items]}
-          total={promos?.total ?? 0}
-          locale={locale}
-        />
-        {tiles.length > 0 && (
-          <section
-            className="home-tiles"
-            aria-label={lang(locale, 'Rayons', 'الأقسام', 'Departments')}
+        <HomeBanners slides={slides} locale={locale} />
+        {deals.length > 0 && (
+          <HomeRow
+            id="deals-title"
+            title={lang(locale, 'Promos du moment', 'عروض الآن', 'Deals right now')}
+            more={localizedHref('/promotions', locale)}
+            moreLabel={`${lang(locale, 'Tout voir', 'عرض الكل', 'See all')} · ${promos?.total ?? deals.length}`}
+            locale={locale}
           >
-            {tiles.map(({ category, products }) => (
-              <Link
-                key={category.slug}
-                className="home-tile"
-                href={localizedHref(`/category/${category.slug}`, locale)}
-              >
-                <h2>{text(category.title, locale)}</h2>
-                <div className="home-tile__grid">
-                  {(products.length ? products : [null]).slice(0, 4).map((product, index) =>
-                    product ? (
-                      <span className="home-tile__part" key={product.slug}>
-                        <ProductPhoto
-                          src={product.imageUrl}
-                          alt=""
-                          width={240}
-                          height={240}
-                          sizes="(max-width: 760px) 40vw, 12vw"
-                        />
-                        <span>{text(product.title, locale)}</span>
-                      </span>
-                    ) : (
-                      <span className="home-tile__part" key={index}>
-                        <Image src={categoryImage(category.slug)} alt="" width={240} height={240} />
-                      </span>
-                    ),
-                  )}
-                </div>
-                <span className="home-tile__cta">
-                  {lang(locale, 'Découvrir', 'اكتشف', 'Discover')} {text(category.title, locale)}
-                </span>
-              </Link>
-            ))}
-          </section>
+            <ProductGrid locale={locale} products={deals} rail />
+          </HomeRow>
         )}
-        {/* « On peut l'importer pour vous » (owner, 2026-12-23). */}
-        <ImportRequestCard locale={locale} />
-        {/* Paid placement, as sold to sellers (canvas 3aACCQeZwK9xED3GoxDK39). */}
-        <FeaturedShops shops={shops} locale={locale} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: jsonForScript(
-              websiteJsonLd(process.env['CUSTOMER_WEB_ORIGIN'] ?? '', 'atlas dz'),
-            ),
-          }}
-        />
-        <RecentStrip locale={locale} />
-        <SponsoredProducts
-          items={sponsored}
-          locale={locale}
-          title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
-        />
         {freeNear && freeNear.items.length > 0 && (
           <HomeRow
             id="near-free-title"
@@ -210,16 +144,134 @@ export default async function HomePage({
             )}
             hint={lang(
               locale,
-              `Dès un article, vers ${pretty(home?.name ?? '')}`,
-              `ابتداءً من منتج واحد، إلى ${pretty(home?.name ?? '')}`,
-              `From one item, to ${pretty(home?.name ?? '')}`,
+              `Dès un article, vers ${place}`,
+              `ابتداءً من منتج واحد، إلى ${place}`,
+              `From one item, to ${place}`,
             )}
-            more={null}
             locale={locale}
           >
-            <ProductGrid locale={locale} products={freeNear.items} />
+            <ProductGrid locale={locale} products={freeNear.items} rail />
           </HomeRow>
         )}
+        <ForYou locale={locale} />
+        {smallItems.length >= 3 && (
+          <HomeRow
+            id="small-title"
+            title={lang(locale, 'Petits prix', 'أسعار صغيرة', 'Small prices')}
+            more={localizedHref('/search', locale, { maxPrice: '2000', sort: 'price-asc' })}
+            moreLabel={lang(locale, 'Moins de 2 000 DA', 'أقل من 2.000 د.ج', 'Under 2,000 DA')}
+            locale={locale}
+          >
+            <ul className="small-prices">
+              {smallItems.slice(0, smallItems.length >= 6 ? 6 : 3).map((product) => (
+                <li key={product.id}>
+                  <Link prefetch={false} href={localizedHref(`/product/${product.slug}`, locale)}>
+                    <ProductPhoto
+                      src={product.imageUrl}
+                      alt=""
+                      width={320}
+                      height={320}
+                      sizes="(max-width: 760px) 30vw, 200px"
+                    />
+                    <strong>
+                      <bdi>
+                        {formatMoney(startingChoice(bestOffer(product)).priceMinor, locale)}
+                      </bdi>
+                    </strong>
+                    <span>{text(product.title, locale)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </HomeRow>
+        )}
+        {universes.length > 0 && (
+          <HomeRow
+            id="universes-title"
+            title={lang(locale, 'Nos univers', 'أقسامنا', 'Our departments')}
+            locale={locale}
+          >
+            <div className="universes">
+              {universes.map(({ category, products }, at) => (
+                <Link
+                  key={category.slug}
+                  className="universe"
+                  style={{ background: UNIVERSE_TINTS[at % UNIVERSE_TINTS.length] }}
+                  href={localizedHref(`/category/${category.slug}`, locale)}
+                >
+                  <h3>
+                    {text(category.title, locale)}
+                    <CaretRight aria-hidden="true" size={18} weight="bold" className="flip-rtl" />
+                  </h3>
+                  <span className="universe__photos">
+                    {products.slice(0, products.length >= 4 ? 4 : 2).map((product) => (
+                      <ProductPhoto
+                        key={product.id}
+                        src={product.imageUrl}
+                        alt=""
+                        width={240}
+                        height={240}
+                        sizes="(max-width: 760px) 22vw, 150px"
+                      />
+                    ))}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </HomeRow>
+        )}
+        {(imports?.items.length ?? 0) > 0 && (
+          <HomeRow
+            id="imports-title"
+            title={lang(locale, 'Importation', 'استيراد', 'Import')}
+            hint={lang(
+              locale,
+              'Sur commande, délai affiché sur chaque produit',
+              'حسب الطلب، المدة ظاهرة على كل منتج',
+              'Made to order, the delay shows on each product',
+            )}
+            more={localizedHref('/search', locale, { import: '1' })}
+            locale={locale}
+          >
+            <ProductGrid locale={locale} products={imports?.items ?? []} rail />
+          </HomeRow>
+        )}
+        {importShop && (
+          <Link className="import-bar" href={localizedHref('/import-request', locale)}>
+            <span className="import-bar__icon" aria-hidden="true">
+              <Airplane size={24} weight="fill" />
+            </span>
+            <span>
+              <strong>
+                {lang(locale, 'Importer un produit', 'استيراد منتج', 'Import a product')}
+              </strong>
+              <small>
+                {lang(
+                  locale,
+                  'Un lien ou une description suffit',
+                  'رابط أو وصف يكفي',
+                  'A link or a few words is enough',
+                )}
+              </small>
+            </span>
+            <CaretRight aria-hidden="true" size={20} weight="bold" className="flip-rtl" />
+          </Link>
+        )}
+        {/* Paid placement, as sold to sellers (canvas 3aACCQeZwK9xED3GoxDK39). */}
+        <FeaturedShops shops={shops} locale={locale} />
+        <SponsoredProducts
+          items={rest}
+          locale={locale}
+          title={lang(locale, 'Produits sponsorisés', 'منتجات مموّلة', 'Sponsored products')}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: jsonForScript(
+              websiteJsonLd(process.env['CUSTOMER_WEB_ORIGIN'] ?? '', 'atlas dz'),
+            ),
+          }}
+        />
         {localShops && localShops.items.length > 0 && (
           <HomeRow
             id="near-shops-title"
@@ -229,39 +281,15 @@ export default async function HomePage({
               'متاجر ولايتك',
               'Shops in your wilaya',
             )}
-            hint={lang(
-              locale,
-              'Expédié depuis votre wilaya',
-              'يُشحن من ولايتك',
-              'Shipped from your wilaya',
-            )}
-            more={null}
             locale={locale}
           >
-            <ProductGrid locale={locale} products={localShops.items} />
+            <ProductGrid locale={locale} products={localShops.items} rail />
           </HomeRow>
         )}
-        {newest
-          .filter((row) => row.products.length > 0)
-          .map((row) => (
-            <HomeRow
-              key={row.category.slug}
-              id={`new-${row.category.slug}`}
-              title={lang(
-                locale,
-                `Nouveautés en ${text(row.category.title, locale)}`,
-                `جديد ${text(row.category.title, locale)}`,
-                `New in ${text(row.category.title, locale)}`,
-              )}
-              more={localizedHref(`/category/${row.category.slug}`, locale)}
-              locale={locale}
-            >
-              <ProductGrid locale={locale} products={row.products} />
-            </HomeRow>
-          ))}
+        <RecentStrip locale={locale} />
         <HomeRow
           id="catalog-title"
-          title={`${c.all} · ${page.total}`}
+          title={`${lang(locale, 'À découvrir', 'اكتشف', 'Discover')} · ${page.total}`}
           more={page.total > page.items.length ? localizedHref('/search', locale) : null}
           locale={locale}
         >
@@ -293,38 +321,5 @@ export default async function HomePage({
         </section>
       </div>
     </SiteChrome>
-  );
-}
-
-/** A white card row with its title and « Voir plus » (redesign R2). */
-function HomeRow({
-  id,
-  title,
-  hint,
-  more,
-  locale,
-  children,
-}: {
-  readonly id: string;
-  readonly title: string;
-  readonly hint?: string;
-  readonly more: string | null;
-  readonly locale: 'fr' | 'ar' | 'en';
-  readonly children: ReactNode;
-}) {
-  return (
-    <section className="home-row" aria-labelledby={id}>
-      <div className="home-row__head">
-        <h2 id={id}>{title}</h2>
-        {hint && <span>{hint}</span>}
-        {more && (
-          <Link href={more}>
-            {lang(locale, 'Voir plus', 'عرض المزيد', 'See more')}
-            <ArrowRight aria-hidden="true" size={16} className="flip-rtl" />
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
   );
 }

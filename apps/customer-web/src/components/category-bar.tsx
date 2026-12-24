@@ -1,4 +1,5 @@
 import {
+  Airplane,
   Baby,
   Barbell,
   Books,
@@ -20,7 +21,7 @@ import {
 
 type Icon = typeof Tag;
 import Link from 'next/link';
-import { CategoryChips, CategoryMenu } from '@/components/category-menu';
+import { CategoryMenu } from '@/components/category-menu';
 import { getCategories } from '@/lib/catalog-api';
 import { lang, localizedHref, text, type Locale } from '@/lib/i18n';
 
@@ -44,10 +45,89 @@ const ICONS: readonly [RegExp, Icon][] = [
 export const categoryIcon = (slug: string): Icon =>
   ICONS.find(([test]) => test.test(slug))?.[1] ?? Tag;
 
+/** Pastel squares, each icon at least 4.5:1 on its own; the app's colours. */
+const TINTS = [
+  { background: '#f3e8ff', color: '#7e3bb5' },
+  { background: '#dcf5ee', color: '#0b6b57' },
+  { background: '#ffefd6', color: '#8a4b00' },
+  { background: '#e3ebff', color: '#1e40c8' },
+  { background: '#ffe4e6', color: '#b3122c' },
+  { background: '#e3f2fa', color: '#13698f' },
+] as const;
+
 /**
- * The categories bar (approved 2026-12-10): « Toutes les catégories » opens every category with
- * its icon and number of products; beside it, chips for the busiest categories (scrolled with
- * arrows), the current one highlighted.
+ * The app's coloured squares under the header (owner, 2026-12-24): all categories, the deals,
+ * the imports, then the categories with the most products.
+ */
+export async function CategoryTiles({
+  locale,
+  pathname,
+  imports,
+}: {
+  readonly locale: Locale;
+  readonly pathname: string;
+  /** The page shows the imports: their square is marked. */
+  readonly imports: boolean;
+}) {
+  const categories = await getCategories().catch(() => []);
+  const busiest = [...categories]
+    .filter((category) => category.productCount > 0)
+    .sort((a, b) => b.productCount - a.productCount)
+    .slice(0, 10);
+  const tiles = [
+    {
+      key: 'all',
+      href: localizedHref('/categories', locale),
+      label: lang(locale, 'Toutes', 'الكل', 'All'),
+      Icon: SquaresFour,
+      tint: { background: '#0e1730', color: '#fff' },
+      on: false,
+    },
+    {
+      key: 'deals',
+      href: localizedHref('/promotions', locale),
+      label: lang(locale, 'Promos', 'عروض', 'Deals'),
+      Icon: Tag,
+      tint: { background: '#ffe4e6', color: '#b3122c' },
+      on: false,
+    },
+    {
+      key: 'import',
+      href: localizedHref('/search', locale, { import: '1' }),
+      label: lang(locale, 'Importation', 'استيراد', 'Import'),
+      Icon: Airplane,
+      tint: { background: '#dfe6fb', color: '#0e1730' },
+      on: imports,
+    },
+    ...busiest.map((category, at) => ({
+      key: category.slug,
+      href: localizedHref(`/category/${category.slug}`, locale),
+      label: text(category.title, locale),
+      Icon: categoryIcon(category.slug),
+      tint: TINTS[at % TINTS.length] ?? TINTS[0],
+      on: pathname === `/category/${category.slug}`,
+    })),
+  ];
+  return (
+    <nav
+      className="category-tiles"
+      aria-label={lang(locale, 'Catégories populaires', 'الفئات الشائعة', 'Popular categories')}
+    >
+      {tiles.map(({ key, href, label, Icon, tint, on }) => (
+        <Link key={key} href={href} aria-current={on ? 'page' : undefined}>
+          <span aria-hidden="true" style={tint}>
+            <Icon size={26} weight={key === 'deals' || key === 'import' ? 'fill' : 'regular'} />
+          </span>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * The bar of the header on a computer (approved 2026-12-10): « Toutes les catégories » opens
+ * every category with its icon and number of products.
  */
 export async function CategoryBar({
   locale,
@@ -57,10 +137,6 @@ export async function CategoryBar({
   readonly pathname: string;
 }) {
   const categories = await getCategories().catch(() => []);
-  const busiest = [...categories]
-    .filter((category) => category.productCount > 0)
-    .sort((a, b) => b.productCount - a.productCount)
-    .slice(0, 10);
   const alphabetical = [...categories].sort((a, b) =>
     text(a.title, locale).localeCompare(text(b.title, locale), locale),
   );
@@ -107,40 +183,20 @@ export async function CategoryBar({
           <span aria-hidden="true">→</span>
         </Link>
       </CategoryMenu>
-      <CategoryChips
-        label={lang(locale, 'Catégories populaires', 'الفئات الشائعة', 'Popular categories')}
-        previous={lang(locale, 'Catégories précédentes', 'الفئات السابقة', 'Previous categories')}
-        next={lang(locale, 'Catégories suivantes', 'الفئات التالية', 'Next categories')}
+      {/* Every running promotion and the imports, on every page (owner, 2026-12-23). */}
+      <nav
+        className="category-links"
+        aria-label={lang(locale, 'À la une', 'أبرز الأقسام', 'Highlights')}
       >
-        {/* Every running promotion, first (owner, 2026-12-23, canvas QMz1gBAU1oMFZ5rHyQ6cPY). */}
-        <Link
-          className="category-chip category-chip--promo"
-          href={localizedHref('/promotions', locale)}
-        >
-          <span className="category-chip__flag">{lang(locale, 'PROMOS', 'عروض', 'DEALS')}</span>
-          {lang(locale, 'Toutes les promotions', 'كل العروض', 'All deals')}
+        <Link href={localizedHref('/promotions', locale)}>
+          <Tag aria-hidden="true" size={18} weight="fill" />
+          {lang(locale, 'Promos', 'عروض', 'Deals')}
         </Link>
-        {/* Imports to order, first and always visible (owner, 2026-12-21). */}
-        <Link className="category-chip" href={localizedHref('/search', locale, { import: '1' })}>
-          <span aria-hidden="true">✈️</span>
-          {lang(locale, 'Import sur commande', 'استيراد حسب الطلب', 'Import to order')}
+        <Link href={localizedHref('/search', locale, { import: '1' })}>
+          <Airplane aria-hidden="true" size={18} weight="fill" />
+          {lang(locale, 'Importation', 'استيراد', 'Import')}
         </Link>
-        {busiest.map((category) => {
-          const CategoryIcon = categoryIcon(category.slug);
-          const href = `/category/${category.slug}`;
-          return (
-            <Link
-              key={category.slug}
-              className="category-chip"
-              href={localizedHref(href, locale)}
-              aria-current={pathname === href ? 'page' : undefined}
-            >
-              <CategoryIcon aria-hidden="true" size={18} />
-              {text(category.title, locale)}
-            </Link>
-          );
-        })}
-      </CategoryChips>
+      </nav>
     </div>
   );
 }

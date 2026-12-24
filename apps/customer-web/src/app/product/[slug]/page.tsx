@@ -423,7 +423,7 @@ export default async function ProductPage({
                 'More deals from this shop',
               )}
             </h2>
-            <ProductGrid products={shopDeals} locale={locale} showEnds />
+            <ProductGrid products={shopDeals} locale={locale} />
           </section>
         )}
         {related.length > 0 && (

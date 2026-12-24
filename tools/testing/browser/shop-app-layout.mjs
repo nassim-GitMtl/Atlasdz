@@ -1,6 +1,6 @@
 // The shop on phones works like an app (local stack: shop 3001 or ATLAS_SHOP_URL, API 3003;
 // local demo customer). Phone: slim top bar, no row running off screen, bottom tabs (Accueil,
-// Catégories, Panier, Commandes, Compte), the Compte sheet with Messages, language…; the
+// Favoris, Panier, Commandes, Compte), the Compte sheet with Messages, language…; the
 // Catégories tab lists every category. Computer: the header is unchanged and no tab bar.
 // Axe; no sideways scroll.
 import { chromium } from 'playwright';
@@ -74,14 +74,14 @@ try {
     await page.screenshot({ path: 'shop-app-sheet.png' });
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'hidden' });
-    await tabs.getByRole('link', { name: 'Catégories' }).click();
-    await page.waitForURL(/\/categories/);
-    await page.locator('.categories-page__grid a').nth(2).waitFor({ timeout: 15000 });
+    await tabs.getByRole('link', { name: 'Favoris' }).click();
+    await page.waitForURL(/\/favorites/);
     expect(
-      (await tabs.getByRole('link', { name: 'Catégories' }).getAttribute('aria-current')) ===
-        'page',
+      (await tabs.getByRole('link', { name: 'Favoris' }).getAttribute('aria-current')) === 'page',
       'tab not marked',
     );
+    await page.goto(`${SHOP}/categories?lang=fr`, { waitUntil: 'load' });
+    await page.locator('.categories-page__grid a').nth(2).waitFor({ timeout: 15000 });
     await clean(page, 'categories');
     await page.screenshot({ path: 'shop-app-categories.png', fullPage: true });
     await context.close();

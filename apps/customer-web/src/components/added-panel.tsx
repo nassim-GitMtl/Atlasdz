@@ -8,6 +8,7 @@ import { Fennou } from '@/components/fennou';
 import { formatMoney } from '@/lib/catalog-view';
 import { savedCommune } from '@/lib/commune-cookie';
 import { lang, localizedHref, type Locale } from '@/lib/i18n';
+import { wayFeeMinor, type ShopFee } from '@/lib/shop-fee';
 
 const copy = {
   fr: {
@@ -66,7 +67,6 @@ const copy = {
   },
 } as const;
 
-type Fee = { sellerId: string; available: boolean; shippingFeeMinor: number | null };
 /** The register writes French names in capitals: « MOSTAGANEM » reads « Mostaganem ». */
 const pretty = (name: string) =>
   name === name.toUpperCase()
@@ -104,7 +104,7 @@ export function AddedPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const [place] = useState(() => savedCommune());
   // The delivery to the remembered commune is asked at once; "loading" until it answers.
-  const [fees, setFees] = useState<Fee[] | 'loading' | null>(() =>
+  const [fees, setFees] = useState<ShopFee[] | 'loading' | null>(() =>
     savedCommune() && cart.sellerIds.length > 0 ? 'loading' : null,
   );
   // Fennou cheers the first add of the visit only; later adds keep the plain tick.
@@ -132,14 +132,20 @@ export function AddedPanel({
     });
     fetch(`/delivery-fees?${query.toString()}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('fees'))))
-      .then((data: { items: Fee[] }) => setFees(data.items))
+      .then((data: { items: ShopFee[] }) => setFees(data.items))
       .catch(() => setFees(null));
   }, [place, cart.sellerIds]);
   const known = Array.isArray(fees) ? fees : null;
   const allKnown = known !== null && known.every((fee) => fee.available);
   const delivery =
     known !== null && allKnown
-      ? known.reduce((sum, fee) => sum + (fee.shippingFeeMinor ?? 0), 0)
+      ? // One shop: its free shipping counts at once. Several: only free from the first item, the
+        // cart's amount per shop is not known here (the order page works it out).
+        known.reduce(
+          (sum, fee) =>
+            sum + (wayFeeMinor(fee, known.length === 1 ? cart.subtotalMinor : 0, 'HOME') ?? 0),
+          0,
+        )
       : null;
   const total = cart.subtotalMinor + (delivery ?? 0);
   // Rendered at the end of the page, so the product page's own styles never reach it.

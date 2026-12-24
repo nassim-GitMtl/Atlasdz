@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-  cartSavings,
-  endsInLabel,
-  listPromotions,
-  promoPercent,
-  splitPromotions,
-} from './promotions.ts';
+import { cartSavings, endsInLabel, listPromotions, promoPercent } from './promotions.ts';
 
 const NOW = Date.parse('2026-12-23T10:00:00Z');
 const hours = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
@@ -34,38 +28,6 @@ test('endsInLabel counts down to the real end, in days and hours or hours and mi
   assert.equal(endsInLabel(hours(0.5), 'en', NOW), '30 min');
   assert.equal(endsInLabel(hours(-1), 'fr', NOW), null);
   assert.equal(endsInLabel(null, 'fr', NOW), null);
-});
-
-test('splitPromotions: soonest end first, biggest cut first, shops with an automatic discount', () => {
-  const a = product('a', [
-    { priceMinor: 900, regularPriceMinor: 1000, promotionEndsAt: hours(30), seller: shop('1') },
-  ]);
-  const b = product('b', [
-    { priceMinor: 500, regularPriceMinor: 1000, promotionEndsAt: hours(3), seller: shop('2') },
-  ]);
-  const c = product('c', [
-    {
-      priceMinor: 800,
-      seller: shop('3'),
-      autoDiscount: { percentOff: 10, minSubtotalMinor: 0, endsAt: null },
-    },
-  ]);
-  const ended = product('d', [
-    { priceMinor: 500, regularPriceMinor: 1000, promotionEndsAt: hours(-2), seller: shop('4') },
-  ]);
-  const split = splitPromotions([a, b, c, ended, b], NOW);
-  assert.deepEqual(
-    split.ending.map((p) => p.slug),
-    ['b', 'a'],
-  );
-  assert.deepEqual(
-    split.reduced.map((p) => p.slug),
-    ['b', 'a'],
-  );
-  assert.deepEqual(
-    split.shops.map((s) => [s.shop.id, s.discount.percentOff, s.product.slug]),
-    [['3', 10, 'c']],
-  );
 });
 
 test('listPromotions filters by real cut and end, and sorts four ways', () => {

@@ -2,12 +2,8 @@ import { ShopWhatsapp } from '@/components/shop-whatsapp';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SOCIAL_NETWORKS, socialUrl, type CatalogSeller } from '@atlas/contracts';
-import {
-  FacebookLogo,
-  InstagramLogo,
-  Storefront,
-  TiktokLogo,
-} from '@phosphor-icons/react/dist/ssr';
+import { FacebookLogo, InstagramLogo, TiktokLogo } from '@phosphor-icons/react/dist/ssr';
+import { initials } from '@/components/shop-mark';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { ProductGrid } from '@/components/product-card';
 import { ProductPhoto } from '@/components/product-photo';
@@ -153,7 +149,7 @@ export default async function StorePage({
                     <ProductPhoto src={seller.logoUrl} alt="" width={96} height={96} />
                   </span>
                 ) : (
-                  <Storefront size={56} weight="duotone" aria-hidden="true" />
+                  <strong aria-hidden="true">{initials(seller.name)}</strong>
                 )}
               </div>
               <div className="store-card__id">
@@ -241,7 +237,7 @@ export default async function StorePage({
                 className="button button--secondary"
                 href={localizedHref(`/messages/shop/${seller.slug}`, locale)}
               >
-                {lang(locale, 'Écrire à la boutique', 'راسل المتجر', 'Message the shop')}
+                {lang(locale, 'Écrire', 'راسل المتجر', 'Message')}
               </Link>
               <ShopWhatsapp number={seller.whatsapp} locale={locale} />
               <ShareButton

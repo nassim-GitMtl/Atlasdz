@@ -47,12 +47,19 @@ try {
     ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, locale: 'fr-FR' }],
     ['computer', { viewport: { width: 1366, height: 900 }, locale: 'fr-FR' }],
   ]) {
-    await check(`${label}: the shop's categories menu and chips`, async () => {
+    await check(`${label}: the shop's categories menu and squares`, async () => {
       const context = await browser.newContext(options);
       const page = await context.newPage();
       await page.goto(`${SHOP}/?lang=fr`, { waitUntil: 'load' });
-      await page.locator('.category-chip').first().waitFor({ timeout: 15000 });
+      await page.locator('.category-tiles a').first().waitFor({ timeout: 15000 });
       await clean(page, 'home');
+      // Phones: « Toutes » opens the categories page, as in the app.
+      if (label === 'phone') {
+        await page.locator('.category-tiles a').first().click();
+        await page.waitForURL(/\/categories/, { timeout: 15000 });
+        await context.close();
+        return;
+      }
       await page.locator('.category-menu__button').click();
       const panel = page.locator('.category-menu__panel');
       await panel.waitFor();
@@ -65,8 +72,8 @@ try {
       await page.waitForURL(/\/category\//, { timeout: 15000 });
       expect(!(await panel.isVisible()), 'panel still open');
       const slug = href?.split('?')[0];
-      const marked = page.locator(`.category-chip[aria-current=page]`);
-      if ((await page.locator(`.category-chip[href^="${slug}"]`).count()) > 0)
+      const marked = page.locator(`.category-tiles a[aria-current=page]`);
+      if ((await page.locator(`.category-tiles a[href^="${slug}"]`).count()) > 0)
         await marked.first().waitFor({ timeout: 5000 });
       await page.screenshot({ path: `category-bar-${label}.png` });
       await context.close();

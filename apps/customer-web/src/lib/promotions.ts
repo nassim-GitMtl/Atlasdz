@@ -71,43 +71,6 @@ export function promoOffer<O extends PromoOffer>(
   return best;
 }
 
-/**
- * The three tabs: promotions ending soonest first, all reduced prices biggest cut first, and
- * one entry per shop with an automatic discount (with one of its products to link to).
- */
-export function splitPromotions<P extends PromoProduct>(
-  products: readonly P[],
-  now: number = Date.now(),
-) {
-  const seen = new Set<string>();
-  const unique = products.filter((p) => !seen.has(p.slug) && seen.add(p.slug));
-  const running = unique
-    .map((product) => ({ product, offer: promoOffer(product.offers, now) }))
-    .filter((row): row is { product: P; offer: P['offers'][number] } => row.offer !== null);
-  const end = (row: (typeof running)[number]) =>
-    row.offer.promotionEndsAt ? Date.parse(row.offer.promotionEndsAt) : Infinity;
-  const ending = running
-    .filter((row) => row.offer.promotionEndsAt)
-    .sort((a, b) => end(a) - end(b))
-    .map((row) => row.product);
-  const reduced = [...running]
-    .sort((a, b) => (promoPercent(b.offer) ?? 0) - (promoPercent(a.offer) ?? 0) || end(a) - end(b))
-    .map((row) => row.product);
-  const shopSeen = new Set<string>();
-  const shops: {
-    shop: P['offers'][number]['seller'];
-    discount: NonNullable<PromoOffer['autoDiscount']>;
-    product: P;
-  }[] = [];
-  for (const product of unique)
-    for (const offer of product.offers)
-      if (offer.autoDiscount && !shopSeen.has(offer.seller.id)) {
-        shopSeen.add(offer.seller.id);
-        shops.push({ shop: offer.seller, discount: offer.autoDiscount, product });
-      }
-  return { ending, reduced, shops };
-}
-
 export type PromoSort = 'ending' | 'percent' | 'saving' | 'price';
 
 /**

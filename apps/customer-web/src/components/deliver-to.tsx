@@ -1,5 +1,5 @@
 'use client';
-import { MapPin } from '@phosphor-icons/react';
+import { CaretDown, MapPin } from '@phosphor-icons/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { rememberCommune, type SavedCommune } from '@/lib/commune-cookie';
@@ -15,6 +15,7 @@ const copy = {
   fr: {
     to: 'Livrer à',
     choose: 'Choisir ma commune',
+    mine: 'Ma commune',
     title: 'Où livrer ?',
     hint: 'Vos frais de livraison s’affichent ensuite sur chaque produit et au panier.',
     wilaya: 'Wilaya',
@@ -31,6 +32,7 @@ const copy = {
   en: {
     to: 'Deliver to',
     choose: 'Choose my commune',
+    mine: 'My commune',
     title: 'Where to deliver?',
     hint: 'Your delivery prices then show on every product and in the cart.',
     wilaya: 'Wilaya',
@@ -47,6 +49,7 @@ const copy = {
   ar: {
     to: 'التوصيل إلى',
     choose: 'اختر بلديتي',
+    mine: 'بلديتي',
     title: 'أين نوصل؟',
     hint: 'تظهر بعدها رسوم التوصيل على كل منتج وفي السلة.',
     wilaya: 'الولاية',
@@ -113,18 +116,20 @@ export function DeliverTo({
         className="deliver-to__button"
         aria-expanded={open}
         aria-controls="deliver-to-panel"
+        aria-label={saved ? `${t.to} ${pretty(saved.name)}` : t.choose}
         onClick={show}
       >
-        <MapPin aria-hidden="true" size={18} weight={saved ? 'fill' : 'regular'} />
+        <MapPin aria-hidden="true" size={18} weight="fill" />
         <span>
           {saved ? (
             <>
               <small>{t.to}</small> <strong>{pretty(saved.name)}</strong>
             </>
           ) : (
-            t.choose
+            <strong>{t.mine}</strong>
           )}
         </span>
+        <CaretDown aria-hidden="true" size={14} />
       </button>
       {open && (
         <div id="deliver-to-panel" className="deliver-to__panel" role="group" aria-label={t.title}>

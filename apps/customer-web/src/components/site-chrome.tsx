@@ -1,5 +1,5 @@
 import { AccountSheet } from './mobile-tabs';
-import { CategoryBar } from './category-bar';
+import { CategoryBar, CategoryTiles } from './category-bar';
 import {
   Bell,
   House,
@@ -313,8 +313,8 @@ export function SiteChrome({
               <MagnifyingGlass aria-hidden="true" size={20} weight="bold" />
             </button>
           </form>
-          {/* Its own slot: beside the icons on a computer, a full line under the search on a phone. */}
-          <div className="header-deliver desktop-only">
+          {/* Beside the logo on a phone, as in the app (owner, 2026-12-24). */}
+          <div className="header-deliver">
             <Suspense fallback={null}>
               <DeliverToSlot locale={locale} />
             </Suspense>
@@ -362,7 +362,7 @@ export function SiteChrome({
               </strong>
             </Link>
             <Link
-              className="desktop-only header-two-line"
+              className="desktop-only header-two-line header-orders"
               href={localizedHref('/orders', locale)}
               aria-current={current('/orders')}
             >
@@ -370,7 +370,7 @@ export function SiteChrome({
               <strong>{lang(locale, 'et commandes', 'والطلبات', '& orders')}</strong>
             </Link>
             <Link
-              className="nav-cart"
+              className="nav-cart desktop-only"
               href={localizedHref('/cart', locale)}
               aria-current={current('/cart')}
             >
@@ -418,6 +418,16 @@ export function SiteChrome({
           </nav>
         </div>
       </header>
+      {/* The app's categories, where products are looked for (owner, 2026-12-24). */}
+      {pathname === '/' || pathname === '/search' || pathname.startsWith('/category/') ? (
+        <Suspense fallback={<div className="category-tiles" />}>
+          <CategoryTiles
+            locale={locale}
+            pathname={pathname}
+            imports={searchParams['import'] === '1'}
+          />
+        </Suspense>
+      ) : null}
       <main id="main-content">{children}</main>
       {/* Phones (approved 2026-12-10): the shop works like an app, with a bottom tab bar. */}
       <nav className="mobile-tabs" aria-label={lang(locale, 'Navigation', 'التنقل', 'Navigation')}>
@@ -427,13 +437,11 @@ export function SiteChrome({
         </Link>
         <Link
           className="mobile-tab"
-          href={localizedHref('/categories', locale)}
-          aria-current={
-            pathname === '/categories' || pathname.startsWith('/category/') ? 'page' : undefined
-          }
+          href={localizedHref('/favorites', locale)}
+          aria-current={current('/favorites')}
         >
-          <SquaresFour aria-hidden="true" size={24} />
-          <span>{lang(locale, 'Catégories', 'الفئات', 'Categories')}</span>
+          <Heart aria-hidden="true" size={24} />
+          <span>{nav.favorites}</span>
         </Link>
         <Link
           className="mobile-tab"
@@ -471,7 +479,11 @@ export function SiteChrome({
                 ['/account', UserCircle, nav.account],
                 ['/messages', ChatCircleText, lang(locale, 'Messages', 'الرسائل', 'Messages')],
                 ['/notifications', Bell, nav.notifications],
-                ['/favorites', Heart, nav.favorites],
+                [
+                  '/categories',
+                  SquaresFour,
+                  lang(locale, 'Toutes les catégories', 'كل الفئات', 'All categories'),
+                ],
                 ['/support', Lifebuoy, nav.help],
               ] as const
             ).map(([path, Icon, name]) => (
@@ -483,11 +495,6 @@ export function SiteChrome({
               </li>
             ))}
           </ul>
-          <div className="mobile-sheet__deliver">
-            <Suspense fallback={null}>
-              <DeliverToSlot locale={locale} />
-            </Suspense>
-          </div>
           <p className="mobile-sheet__label">{lang(locale, 'Langue', 'اللغة', 'Language')}</p>
           <div className="mobile-sheet__languages">
             {locales.map((option) => (

@@ -1,3 +1,4 @@
+import { CheckCircle } from '@phosphor-icons/react/dist/ssr';
 import { lang } from '@/lib/i18n';
 import { localeOf } from '@/lib/page-meta';
 import type { Metadata } from 'next';
@@ -32,7 +33,29 @@ export default async function Login({
   return (
     <SiteChrome locale={locale} pathname="/login" searchParams={params}>
       <section className="page-container auth-page">
-        <h1>{t.title}</h1>
+        {/* The app's welcome card (owner, 2026-12-24). */}
+        <header className="auth-welcome">
+          <h1>
+            {lang(locale, 'Bienvenue sur atlas dz', 'مرحبًا بك في atlas dz', 'Welcome to atlas dz')}
+          </h1>
+          <ul>
+            {[
+              lang(
+                locale,
+                'Commandez et payez à la livraison',
+                'اطلب وادفع عند الاستلام',
+                'Order and pay on delivery',
+              ),
+              lang(locale, 'Suivez vos commandes', 'تابع طلباتك', 'Follow your orders'),
+              lang(locale, 'Écrivez aux boutiques', 'راسل المتاجر', 'Write to the shops'),
+            ].map((line) => (
+              <li key={line}>
+                <CheckCircle aria-hidden="true" size={20} weight="fill" />
+                {line}
+              </li>
+            ))}
+          </ul>
+        </header>
         <div className="auth-grid">
           <div className="cart-empty">
             <h2>{t.signIn}</h2>

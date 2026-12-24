@@ -4,6 +4,8 @@ import type { CatalogProduct } from '@atlas/contracts';
 import { ProductPhoto } from './product-photo';
 import { FavoriteToggle } from './favorite-toggle';
 import { PromoPrice } from './promo-price';
+import { QuickAdd } from './quick-add';
+import { quickOffer } from '@/lib/home-feed';
 import { AutoDiscountBadge, autoDiscountLine } from './auto-discount';
 import { UnlessBlocked } from './hidden-context';
 import { bestOffer, formatMoney } from '@/lib/catalog-view';
@@ -11,15 +13,13 @@ import { copy, localizedHref, text, type Locale, lang } from '@/lib/i18n';
 import { offerAvailable, packLabel, startingChoice } from '@/lib/packs';
 import { endsInLabel, promoPercent } from '@/lib/promotions';
 
+/** A white card with the photo to its edges and « + », as in the app (owner, 2026-12-24). */
 export function ProductCard({
   product,
   locale,
-  showEnds = false,
 }: {
   readonly product: CatalogProduct;
   readonly locale: Locale;
-  /** In the home Promotions section: « Se termine dans … » from the real end date. */
-  readonly showEnds?: boolean;
 }) {
   const t = copy[locale];
   const offer = bestOffer(product);
@@ -31,7 +31,9 @@ export function ProductCard({
     offer.autoDiscount ?? product.offers.find((item) => item.autoDiscount)?.autoDiscount;
   // A running price promotion (owner, 2026-12-23): red « −25 % » on the photo, red price.
   const cut = choice.size === 1 ? promoPercent(offer) : null;
-  const endsIn = showEnds && cut !== null ? endsInLabel(offer.promotionEndsAt, locale) : null;
+  const endsIn = cut !== null ? endsInLabel(offer.promotionEndsAt, locale) : null;
+  const quick = quickOffer(product);
+  const shown = quick ?? offer;
   return (
     <article className="product-card">
       <div className="product-card__visual">
@@ -54,6 +56,13 @@ export function ProductCard({
             <span className="deal-badge">−{cut} %</span>
           ) : (
             discount && <AutoDiscountBadge discount={discount} />
+          )}
+          {/* Imports to order show their window (owner, 2026-12-21). */}
+          {offer.preorder && (
+            <span className="import-tag">
+              ✈️ {lang(locale, 'Import', 'استيراد', 'Import')} · {offer.preorder.minDays}–
+              {offer.preorder.maxDays} {lang(locale, 'j', 'يوم', 'd')}
+            </span>
           )}
         </Link>
         <FavoriteToggle slug={product.slug} title={title} locale={locale} />
@@ -93,16 +102,22 @@ export function ProductCard({
           )}
           {endsIn && (
             <span className="product-card__ends">
-              {lang(locale, 'Se termine dans', 'ينتهي خلال', 'Ends in')} <bdi>{endsIn}</bdi>
+              {lang(locale, 'Fin dans', 'ينتهي خلال', 'Ends in')} <bdi>{endsIn}</bdi>
             </span>
           )}
-          <span className="product-card__handling">
-            {offer.preorder
-              ? // Imports to order show their window (owner, 2026-12-21).
-                `✈️ ${lang(locale, 'Import', 'استيراد', 'Import')} · ${offer.preorder.minDays}–${offer.preorder.maxDays} ${lang(locale, 'j', 'يوم', 'd')}`
-              : `${t.preparation} ${offer.handlingDays} ${offer.handlingDays === 1 ? t.day : t.days}`}
-          </span>
         </div>
+        <QuickAdd
+          offerId={quick?.id ?? null}
+          slug={product.slug}
+          locale={locale}
+          item={{
+            name: title,
+            imageUrl: product.imageUrl ?? null,
+            priceMinor: shown.priceMinor,
+            sellerName: shown.seller.name,
+            regularPriceMinor: shown.regularPriceMinor ?? null,
+          }}
+        />
       </div>
     </article>
   );
@@ -110,17 +125,18 @@ export function ProductCard({
 export function ProductGrid({
   products,
   locale,
-  showEnds = false,
+  rail = false,
 }: {
   readonly products: readonly CatalogProduct[];
   readonly locale: Locale;
-  readonly showEnds?: boolean;
+  /** One line scrolled sideways, as the app's rows. */
+  readonly rail?: boolean;
 }) {
   return (
-    <div className="product-grid">
+    <div className={rail ? 'product-rail' : 'product-grid'}>
       {products.map((product) => (
         <UnlessBlocked key={product.id} sellerIds={product.offers.map((o) => o.seller.id)}>
-          <ProductCard product={product} locale={locale} showEnds={showEnds} />
+          <ProductCard product={product} locale={locale} />
         </UnlessBlocked>
       ))}
     </div>

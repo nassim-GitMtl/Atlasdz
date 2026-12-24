@@ -25,7 +25,7 @@ export function FollowButton({
         className="button button--secondary"
         href={localizedHref('/login', locale, { next: `/store/${shop}` })}
       >
-        {lang(locale, 'Suivre la boutique', 'تابع المتجر', 'Follow the shop')}
+        {lang(locale, 'Suivre', 'تابع المتجر', 'Follow')}
       </a>
     );
   return (
@@ -45,7 +45,7 @@ export function FollowButton({
       >
         {on
           ? lang(locale, 'Suivie ✓', 'متابَع ✓', 'Following ✓')
-          : lang(locale, 'Suivre la boutique', 'تابع المتجر', 'Follow the shop')}
+          : lang(locale, 'Suivre', 'تابع المتجر', 'Follow')}
       </button>
       {state.error && (
         <span role="alert" className="form-error">

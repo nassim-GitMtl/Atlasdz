@@ -199,7 +199,7 @@ export default async function Promotions({
               )}
             </div>
             {shown.length > 0 ? (
-              <ProductGrid locale={locale} products={shown} showEnds />
+              <ProductGrid locale={locale} products={shown} />
             ) : (
               <EmptyState locale={locale} />
             )}
