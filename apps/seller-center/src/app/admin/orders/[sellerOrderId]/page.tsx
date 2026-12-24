@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { ServiceState } from '@/components/states';
+import { CallShop } from '@/components/call-shop';
 import { ReturnSummary } from '@/components/return-panel';
 import { AdminApiError, getAdminOrder, getAdminReturn } from '@/lib/admin';
 import { adminOrdersCopy, statusTone } from '@/lib/admin-orders-copy';
@@ -82,6 +83,32 @@ export default async function AdminOrder({
                   {order.dataClass !== 'live' && <span className="badge">{t.test}</span>}
                 </div>
               </div>
+              {order.status === 'AWAITING_SELLER' && (
+                <section className="panel panel--pad return-panel">
+                  <h2>
+                    {lang(
+                      locale,
+                      'La boutique n’a pas encore répondu',
+                      'لم يرد المتجر بعد',
+                      'The shop has not answered yet',
+                    )}
+                  </h2>
+                  <p>
+                    {t.deadline} : {orderDate(order.acceptanceDeadline, locale)}
+                  </p>
+                  <CallShop
+                    phone={seller.phone}
+                    email={seller.email}
+                    order={{
+                      id: order.id,
+                      totalMinor: order.snapshot.totalMinor,
+                      acceptanceDeadline: order.acceptanceDeadline,
+                    }}
+                    origin={process.env['SELLER_WEB_ORIGIN'] ?? 'https://vendeur.atlasdz.shop'}
+                    locale={locale}
+                  />
+                </section>
+              )}
               {back && (
                 <section className="panel panel--pad return-panel">
                   <h2>{lang(locale, 'Retour du colis', 'إرجاع الطرد', 'Parcel return')}</h2>

@@ -674,7 +674,12 @@ const AdminOrderRow = z.object({
   acceptanceDeadline: z.string(),
   late: z.boolean(),
   totalMinor: z.number(),
-  seller: z.object({ id: z.string(), name: z.string(), slug: z.string() }),
+  seller: z.object({
+    id: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    phone: z.string().nullish(),
+  }),
   buyer: z.object({
     email: z.string().nullable(),
     name: z.string().nullable(),
@@ -703,7 +708,13 @@ export const getAdminOrder = (token: string, sellerOrderId: string) =>
     `/api/v1/admin/orders/${encodeURIComponent(sellerOrderId)}`,
     z.object({
       order: SellerOrderSchema,
-      seller: z.object({ id: z.string(), name: z.string(), slug: z.string() }),
+      seller: z.object({
+        id: z.string(),
+        name: z.string(),
+        slug: z.string(),
+        phone: z.string().nullish(),
+        email: z.string().nullish(),
+      }),
       buyerEmail: z.string().nullable(),
       late: z.boolean(),
     }),

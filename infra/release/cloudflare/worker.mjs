@@ -25,6 +25,8 @@ export class AtlasService extends DurableObject {
         env: {
           ...env,
           ...(this.env.DATABASE_POOL_MAX ? { DATABASE_POOL_MAX: this.env.DATABASE_POOL_MAX } : {}),
+          // Its own secret (Resend), so it changes without rebuilding RUNTIME_JSON.
+          ...(this.env.ACCOUNT_SMTP_URL ? { ACCOUNT_SMTP_URL: this.env.ACCOUNT_SMTP_URL } : {}),
           NODE_ENV: 'production',
           HOSTNAME: '0.0.0.0',
           PORT: '3000',

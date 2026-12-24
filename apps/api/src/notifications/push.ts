@@ -165,6 +165,7 @@ const staffBody = (locale: Locale, counts: StaffCounts): string =>
 const copy = {
   fr: {
     newOrder: 'Nouvelle commande',
+    orderWaits: 'Un client attend votre réponse',
     staffTitle: 'Atlas DZ · à traiter',
     newOrderBody: (total: string, date: string) =>
       `Commande de ${total} DA à accepter avant le ${date}.`,
@@ -189,6 +190,7 @@ const copy = {
   },
   ar: {
     newOrder: 'طلب جديد',
+    orderWaits: 'زبون ينتظر ردّك',
     staffTitle: 'Atlas DZ · للمعالجة',
     newOrderBody: (total: string, date: string) => `طلب بقيمة ${total} دج، اقبله قبل ${date}.`,
     statusTitle: 'طلبك',
@@ -209,6 +211,7 @@ const copy = {
   },
   en: {
     newOrder: 'New order',
+    orderWaits: 'A customer is waiting for you',
     staffTitle: 'Atlas DZ · to handle',
     newOrderBody: (total: string, date: string) =>
       `Order of ${total} DZD to accept before ${date}.`,
@@ -255,7 +258,16 @@ export class PushNotifier {
     private readonly logger: Logger,
   ) {}
 
-  public async newSellerOrder(order: SellerOrder): Promise<void> {
+  public newSellerOrder(order: SellerOrder): Promise<void> {
+    return this.orderToAccept(order, 'newOrder');
+  }
+
+  /** Still not answered: once a day until the deadline (owner, 2026-12-24). */
+  public sellerOrderReminder(order: SellerOrder): Promise<void> {
+    return this.orderToAccept(order, 'orderWaits');
+  }
+
+  private async orderToAccept(order: SellerOrder, title: 'newOrder' | 'orderWaits'): Promise<void> {
     await this.safely(async () => {
       const devices = await this.pool.query<{ token: string; locale: string }>(
         `SELECT d.token, d.locale FROM identity.push_devices d ${LIVE_DEVICE}
@@ -269,7 +281,7 @@ export class PushNotifier {
         const locale = asLocale(device.locale);
         return {
           to: device.token,
-          title: copy[locale].newOrder,
+          title: copy[locale][title],
           body: copy[locale].newOrderBody(
             formatDzd(order.snapshot.totalMinor),
             formatDate(order.acceptanceDeadline, locale),

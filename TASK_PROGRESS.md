@@ -510,5 +510,6 @@ Shop: support.manage seller_user; staff: support.escalations. Template: shop-cha
 ## Retours + Bilan vendeur (owner, 2026-12-24)
 
 - [x] R « Retours »: live 2026-12-24 (000131, API afcf2d86, seller d14c6935, app installed)
-- [~] B « Bilan » built and tested (staging 33/33): purchase prices, expenses (one-off or monthly), return fees, losses, Atlas bill, profit by month and product, 6-month chart, CSV; also fixes « 0 » as a return fee in the Seller Center. Needs migration 000132 (owner), then API + seller deploy and app install
-- [ ] A Late orders: repeat reminders (e-mail + phone) and call/WhatsApp for the team (9 of 26 orders expired; 6 of 10 shops have no phone saved)
+- [x] B « Bilan »: live 2026-12-24 (000132, API b99b3170, seller 57c33e17, app installed)
+- [~] A Late orders built: e-mail + phone reminder at 2 h then daily (9–21 h), team e-mail on day 2, « Appeler / WhatsApp / e-mail » in the admin. Waits for the API + seller deploy
+- [~] M Account e-mails (confirmation, passwords, invitations) through Resend with fallback to the usual SMTP: owner verifies atlasdz.shop in Resend, runs tools/deployment/account-mail-key.mjs, then API deploy

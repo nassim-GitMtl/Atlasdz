@@ -18,6 +18,7 @@ const OPEN = ['AWAITING_SELLER', 'ACCEPTED', 'PREPARING', 'SHIPPED', 'DELIVERY_R
 const CLOSED = ['REJECTED', 'CANCELLED', 'EXPIRED'];
 const STATUSES = [...OPEN, 'DELIVERED', 'DELIVERY_FAILED', ...CLOSED];
 const PAGE = 50;
+const SHOP_PHONE = 'COALESCE(s.phone_1, s.whatsapp_phone, s.contact_phone)';
 
 export interface AdminOrderRow {
   readonly sellerOrderId: string;
@@ -27,7 +28,13 @@ export interface AdminOrderRow {
   readonly acceptanceDeadline: string;
   readonly late: boolean;
   readonly totalMinor: number;
-  readonly seller: { readonly id: string; readonly name: string; readonly slug: string };
+  /** `phone`: the shop's own number, to call it; null when it saved none. */
+  readonly seller: {
+    readonly id: string;
+    readonly name: string;
+    readonly slug: string;
+    readonly phone: string | null;
+  };
   readonly buyer: {
     readonly email: string | null;
     readonly name: string | null;
@@ -109,6 +116,7 @@ export class AdminOrdersDesk {
       seller_id: string;
       seller_name: string;
       seller_slug: string;
+      seller_phone: string | null;
       email: string | null;
       name: string | null;
       phone: string | null;
@@ -119,7 +127,7 @@ export class AdminOrdersDesk {
            AND so.created_at < clock_timestamp() - make_interval(hours => ${add(LATE_AFTER_HOURS)})) AS late,
          so.snapshot->>'totalMinor' AS total_minor,
          s.id AS seller_id, s.name AS seller_name, s.slug AS seller_slug,
-         c.email, cq.snapshot->'deliveryContact'->>'recipientName' AS name,
+         ${SHOP_PHONE} AS seller_phone, c.email, cq.snapshot->'deliveryContact'->>'recipientName' AS name,
          cq.snapshot->'deliveryContact'->>'phone' AS phone,
          o.payment_state = 'CASH_ON_DELIVERY' AS live
        FROM commerce.seller_orders so
@@ -140,7 +148,12 @@ export class AdminOrdersDesk {
       acceptanceDeadline: row.acceptance_deadline.toISOString(),
       late: row.late,
       totalMinor: Number(row.total_minor ?? 0),
-      seller: { id: row.seller_id, name: row.seller_name, slug: row.seller_slug },
+      seller: {
+        id: row.seller_id,
+        name: row.seller_name,
+        slug: row.seller_slug,
+        phone: row.seller_phone,
+      },
       buyer: { email: row.email, name: row.name, phone: row.phone },
       live: row.live,
     }));
@@ -158,10 +171,17 @@ export class AdminOrdersDesk {
       seller_id: string;
       seller_name: string;
       seller_slug: string;
+      seller_phone: string | null;
+      seller_email: string | null;
       email: string | null;
       late: boolean;
     }>(
       `SELECT s.id AS seller_id, s.name AS seller_name, s.slug AS seller_slug, c.email,
+         ${SHOP_PHONE} AS seller_phone,
+         (SELECT k.email FROM identity.user_role_assignments a
+            JOIN identity.password_credentials k ON k.user_id = a.user_id
+          WHERE a.scope_type = 'SELLER' AND a.scope_id = s.id AND a.revoked_at IS NULL
+          ORDER BY a.valid_from LIMIT 1) AS seller_email,
          (so.status = 'AWAITING_SELLER'
            AND so.created_at < clock_timestamp() - make_interval(hours => $2)) AS late
        FROM commerce.seller_orders so
@@ -236,7 +256,13 @@ export class AdminOrdersController {
     await this.desk.recordView(sellerOrderId, staffId, request.correlationId);
     return {
       order,
-      seller: { id: context.seller_id, name: context.seller_name, slug: context.seller_slug },
+      seller: {
+        id: context.seller_id,
+        name: context.seller_name,
+        slug: context.seller_slug,
+        phone: context.seller_phone,
+        email: context.seller_email,
+      },
       buyerEmail: context.email,
       late: context.late,
     };

@@ -1,3 +1,4 @@
+import { CallShop } from '@/components/call-shop';
 import { MagnifyingGlass, Receipt } from '@phosphor-icons/react/dist/ssr';
 import { EmptyState } from '@/components/status-badge';
 import Link from 'next/link';
@@ -116,7 +117,21 @@ export default async function AdminOrders({
                         {row.sellerOrderId.slice(0, 8)}
                       </Link>
                     </td>
-                    <td data-label={t.shop}>{row.seller.name}</td>
+                    <td data-label={t.shop}>
+                      <span>
+                        {row.seller.name}
+                        {row.late && (
+                          <CallShop
+                            phone={row.seller.phone}
+                            order={{ ...row, id: row.sellerOrderId }}
+                            origin={
+                              process.env['SELLER_WEB_ORIGIN'] ?? 'https://vendeur.atlasdz.shop'
+                            }
+                            locale={locale}
+                          />
+                        )}
+                      </span>
+                    </td>
                     <td data-label={t.buyer}>
                       <span>
                         {row.buyer.name ?? '—'}

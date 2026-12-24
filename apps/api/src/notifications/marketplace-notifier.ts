@@ -25,6 +25,7 @@ import {
   dealsMail,
   lowStockMail,
   lateReturnMail,
+  lateOrderTeamMail,
   sellerInvitationMail,
   teamTicketReplyMail,
   contactReplyMail,
@@ -208,6 +209,28 @@ export class MarketplaceNotifier {
         formatDate(order.acceptanceDeadline, contact.locale),
       ),
     );
+  }
+
+  /** The team: an order a shop has not answered since the day before, with its number to call. */
+  public async lateOrderForTeam(
+    emails: readonly string[],
+    order: SellerOrder,
+    phone: string | null,
+  ): Promise<void> {
+    const origin = this.links.sellerWebOrigin ?? '';
+    for (const email of emails)
+      deliver(
+        this.mailer,
+        this.logger,
+        lateOrderTeamMail(email, {
+          shop: order.snapshot.sellerName,
+          phone,
+          ref: order.id.slice(0, 8).toUpperCase(),
+          totalDzd: formatDzd(order.snapshot.totalMinor),
+          deadline: formatDate(order.acceptanceDeadline, 'fr'),
+          link: `${origin}/admin/orders/${order.id}?lang=fr`,
+        }),
+      );
   }
 
   /** Staff approved (reason null) or refused one of the seller's offers. */

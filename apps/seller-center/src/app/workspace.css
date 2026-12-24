@@ -5557,3 +5557,12 @@ label:has(> .label-hint) {
 .costs-form li > span {
   min-width: 130px;
 }
+
+/* A shop to call about an order it has not answered (admin). */
+.call-shop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}

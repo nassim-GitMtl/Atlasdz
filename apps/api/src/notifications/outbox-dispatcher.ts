@@ -16,8 +16,9 @@ export interface DispatcherOrders {
   getCustomerOrder(customerId: string, id: string): Promise<CustomerOrder | null>;
 }
 
-/** Sellers get one reminder when an order still waits after this long. */
+/** Sellers are reminded of an order still waiting after this long, then once a day. */
 export const REMINDER_AFTER_HOURS = 2;
+export const REMINDER_EVERY_HOURS = 20;
 /** Clients are reminded of a cart that waited this long (owner, 2026-12-18). */
 export const CART_REMINDER_AFTER_HOURS = 24;
 /** Then once a day while it waits, this many days at most (owner, 2026-12-24). */
@@ -420,42 +421,91 @@ export class OutboxDispatcher {
   }
 
   /**
-   * One reminder per live order still awaiting the seller after REMINDER_AFTER_HOURS (and
-   * before its deadline). The row is claimed first, and released if the email fails.
+   * An order still awaiting the seller: e-mail and phone after REMINDER_AFTER_HOURS, then once a
+   * day until its deadline (owner, 2026-12-24: 9 of the first 26 orders expired after a single
+   * e-mail). From the second one, the team is told once so that somebody calls the shop. Each
+   * reminder is claimed first, and released when the e-mail fails.
    */
-  public async remind(afterHours = REMINDER_AFTER_HOURS): Promise<number> {
+  public async remind(
+    afterHours = REMINDER_AFTER_HOURS,
+    everyHours = REMINDER_EVERY_HOURS,
+  ): Promise<number> {
     if (this.notifier === null) return 0;
-    const due = await this.pool.query<{ id: string; seller_id: string }>(
-      `SELECT so.id, so.seller_id FROM commerce.seller_orders so
-       JOIN commerce.orders o ON o.id = so.order_id
+    const due = await this.pool.query<{
+      id: string;
+      seller_id: string;
+      /** As text: a JavaScript date would drop the microseconds and never match again. */
+      previous: string | null;
+      second: boolean;
+    }>(
+      `SELECT so.id, so.seller_id, r.sent_at::text AS previous,
+         -- The one before was the first: sent on the day the order came (or the next morning).
+         COALESCE(r.sent_at < so.created_at + interval '20 hours', false) AS second
+       FROM commerce.seller_orders so JOIN commerce.orders o ON o.id = so.order_id
+       LEFT JOIN commerce.seller_order_reminders r ON r.seller_order_id = so.id
        WHERE so.status = 'AWAITING_SELLER' AND o.payment_state = 'CASH_ON_DELIVERY'
          AND so.created_at < clock_timestamp() - make_interval(hours => $1)
          AND so.acceptance_deadline > clock_timestamp()
-         AND NOT EXISTS (SELECT 1 FROM commerce.seller_order_reminders r WHERE r.seller_order_id = so.id)
+         AND (r.sent_at IS NULL OR r.sent_at < clock_timestamp() - make_interval(hours => $2))
        ORDER BY so.created_at LIMIT 20`,
-      [afterHours],
+      [afterHours, everyHours],
     );
     let sent = 0;
     for (const row of due.rows) {
       const claimed = await this.pool.query(
-        `INSERT INTO commerce.seller_order_reminders (seller_order_id) VALUES ($1)
-         ON CONFLICT DO NOTHING`,
-        [row.id],
+        `INSERT INTO commerce.seller_order_reminders AS r (seller_order_id) VALUES ($1)
+         ON CONFLICT (seller_order_id) DO UPDATE SET sent_at = clock_timestamp()
+           WHERE r.sent_at = $2::timestamptz`,
+        [row.id, row.previous],
       );
       if (claimed.rowCount !== 1) continue;
       try {
         const order = await this.orders.getSellerOrder(row.seller_id, row.id);
-        if (order?.status === 'AWAITING_SELLER') await this.notifier.sellerOrderReminder(order);
+        if (order?.status === 'AWAITING_SELLER') {
+          await this.notifier.sellerOrderReminder(order);
+          await this.push?.sellerOrderReminder(order);
+          if (row.second) await this.tellTeam(order);
+        }
         sent += 1;
       } catch {
-        await this.pool.query(
-          'DELETE FROM commerce.seller_order_reminders WHERE seller_order_id = $1',
-          [row.id],
-        );
+        await (row.previous === null
+          ? this.pool.query(
+              'DELETE FROM commerce.seller_order_reminders WHERE seller_order_id = $1',
+              [row.id],
+            )
+          : this.pool.query(
+              'UPDATE commerce.seller_order_reminders SET sent_at = $2::timestamptz WHERE seller_order_id = $1',
+              [row.id, row.previous],
+            ));
         this.logger.warn({ code: 'REMINDER_FAILED' }, 'seller reminder failed; will retry');
       }
     }
     return sent;
+  }
+
+  /** The team members who see orders get the shop's number, to call it before the order expires. */
+  private async tellTeam(order: SellerOrder): Promise<void> {
+    const [team, shop] = await Promise.all([
+      this.pool.query<{ email: string }>(
+        `SELECT DISTINCT c.email FROM identity.user_role_assignments a
+         JOIN identity.role_permissions rp ON rp.role_id = a.role_id AND rp.revoked_at IS NULL
+         JOIN identity.permissions p ON p.id = rp.permission_id AND p.code = 'admin.orders.view'
+         JOIN identity.users u ON u.id = a.user_id AND u.status = 'ACTIVE'
+         JOIN identity.password_credentials c ON c.user_id = a.user_id
+         WHERE a.actor_type = 'staff' AND a.revoked_at IS NULL
+           AND (a.valid_until IS NULL OR a.valid_until > clock_timestamp()) LIMIT 20`,
+      ),
+      this.pool.query<{ phone: string | null }>(
+        `SELECT COALESCE(phone_1, whatsapp_phone, contact_phone) AS phone
+         FROM sellers.sellers WHERE id = $1`,
+        [order.snapshot.sellerId],
+      ),
+    ]);
+    await this.notifier?.lateOrderForTeam(
+      team.rows.map((row) => row.email),
+      order,
+      shop.rows[0]?.phone ?? null,
+    );
   }
 
   /**
@@ -588,7 +638,7 @@ export class OutboxDispatcher {
       const work = async () => {
         await this.drain();
         if (ticks % Math.max(1, Math.round(60_000 / intervalMs)) === 0) {
-          await this.remind();
+          if (reminderHour()) await this.remind();
           await this.staffAlerts();
           if (reminderHour()) await this.cartReminders();
           await this.lowStock();

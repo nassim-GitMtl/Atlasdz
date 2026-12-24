@@ -2668,8 +2668,35 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
       'ExponentPushToken[buyer-phone-01]',
       'ExponentPushToken[seller-phone-1]',
     ]);
+    const pushedBefore = pushes.length;
     assert.equal(await dispatcher.remind(0), 1);
     assert.equal(await dispatcher.remind(0), 0);
+    {
+      // By phone too, then once a day; the team is told once, on the second day (2026-12-24).
+      const asked = () =>
+        pushes.slice(pushedBefore).filter((p) => p.title === 'Un client attend votre réponse');
+      assert.deepEqual(
+        asked().map((p) => p.to),
+        ['ExponentPushToken[seller-phone-1]'],
+      );
+      const toTeam = () => mailer.sent.filter((m) => /À appeler : /.test(m.subject));
+      assert.equal(toTeam().length, 0);
+      const nextDay = () =>
+        pool.query(
+          "UPDATE commerce.seller_order_reminders SET sent_at = sent_at - interval '21 hours'",
+        );
+      await nextDay();
+      assert.equal(await dispatcher.remind(0), 1);
+      await settle(() => toTeam().length > 0);
+      const told = toTeam().length;
+      assert.match(toTeam()[0]?.text ?? '', /\/admin\/orders\//);
+      assert.equal(asked().length, 2);
+      await pool.query(
+        "UPDATE commerce.seller_order_reminders SET sent_at = clock_timestamp() + interval '1 day'",
+      );
+      assert.equal(await dispatcher.remind(0, -48), 1);
+      assert.equal(toTeam().length, told);
+    }
 
     // « Changer d'espace »: client ⇄ shop without signing out; the shop asks for the code
     // unless this sign-in already gave it; the old sign-in ends.
@@ -2804,7 +2831,7 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
         (mail) =>
           mail.to === 'boutique@example.dz' && /Rappel : commande à accepter/.test(mail.subject),
       ).length,
-      1,
+      3,
     );
 
     // Cart reminders (owner, 2026-12-18): one e-mail and one push for a cart that waited,

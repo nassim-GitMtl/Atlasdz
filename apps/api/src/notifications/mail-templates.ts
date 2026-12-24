@@ -11,17 +11,20 @@ export function sellerInvitationMail(
   if (locale === 'en')
     return {
       to,
+      account: true,
       subject: `Atlas DZ — Join the ${storeName} team`,
       text: `Hello,\n\nThe owner of the shop "${storeName}" invited you to help with its orders on Atlas DZ Seller Center.\nChoose your password with this link (valid for 7 days, single use), then set up two-step sign-in:\n${link}\n\nIf you do not know this shop, ignore this message.\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
+        account: true,
         subject: `أطلس دي زد — انضم إلى فريق ${storeName}`,
         text: `مرحبًا،\n\nدعاك صاحب المتجر «${storeName}» لمساعدته في معالجة الطلبات على فضاء البائع في أطلس دي زد.\nاختر كلمة المرور من هذا الرابط (صالح 7 أيام، ويُستعمل مرة واحدة)، ثم فعّل التحقق بخطوتين:\n${link}\n\nإذا كنت لا تعرف هذا المتجر، تجاهل هذه الرسالة.\n\nأطلس دي زد`,
       }
     : {
         to,
+        account: true,
         subject: `Atlas DZ — Rejoignez l’équipe de ${storeName}`,
         text: `Bonjour,\n\nLe propriétaire de la boutique « ${storeName} » vous invite à l’aider à traiter ses commandes sur l’Espace vendeur Atlas DZ.\nChoisissez votre mot de passe avec ce lien (valable 7 jours, à usage unique), puis activez la connexion en deux étapes :\n${link}\n\nSi vous ne connaissez pas cette boutique, ignorez ce message.\n\nAtlas DZ`,
       };
@@ -31,17 +34,20 @@ export function passwordResetMail(to: string, locale: Locale, link: string): Mai
   if (locale === 'en')
     return {
       to,
+      account: true,
       subject: 'Atlas DZ — Password reset',
       text: `Hello,\n\nA password reset was requested for your account. Open this link within 30 minutes:\n${link}\n\nIf you did not ask for this, ignore this message: your password has not changed.\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
+        account: true,
         subject: 'أطلس دي زد — إعادة تعيين كلمة المرور',
         text: `مرحبًا،\n\nطُلب إعادة تعيين كلمة مرور حسابك. افتح الرابط التالي خلال 30 دقيقة:\n${link}\n\nإذا لم تطلب ذلك، تجاهل هذه الرسالة؛ كلمة مرورك لم تتغير.\n\nأطلس دي زد`,
       }
     : {
         to,
+        account: true,
         subject: 'Atlas DZ — Réinitialisation du mot de passe',
         text: `Bonjour,\n\nUne réinitialisation du mot de passe de votre compte a été demandée. Ouvrez ce lien dans les 30 minutes :\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe n’a pas changé.\n\nAtlas DZ`,
       };
@@ -51,17 +57,20 @@ export function guestAccountMail(to: string, locale: Locale, link: string): Mail
   if (locale === 'en')
     return {
       to,
+      account: true,
       subject: 'Atlas DZ — Your account is ready',
       text: `Hello,\n\nThank you for your order. We created your account with this email address so you can follow your orders.\nChoose your password with this link (valid for 7 days, single use):\n${link}\n\nIf you did not order anything, ignore this message.\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
+        account: true,
         subject: 'أطلس دي زد — حسابك جاهز',
         text: `مرحبًا،\n\nشكرًا على طلبك. أنشأنا لك حسابًا بهذا البريد الإلكتروني لتتابع طلباتك.\nاختر كلمة المرور من هذا الرابط (صالح 7 أيام، ويُستعمل مرة واحدة):\n${link}\n\nإذا لم تطلب شيئًا، تجاهل هذه الرسالة.\n\nأطلس دي زد`,
       }
     : {
         to,
+        account: true,
         subject: 'Atlas DZ — Votre compte est prêt',
         text: `Bonjour,\n\nMerci pour votre commande. Nous avons créé votre compte avec cette adresse pour que vous puissiez suivre vos commandes.\nChoisissez votre mot de passe avec ce lien (valable 7 jours, à usage unique) :\n${link}\n\nSi vous n’avez rien commandé, ignorez ce message.\n\nAtlas DZ`,
       };
@@ -178,17 +187,20 @@ export function verifyEmailMail(to: string, locale: Locale, link: string): MailM
   if (locale === 'en')
     return {
       to,
+      account: true,
       subject: 'Atlas DZ — Confirm your email address',
       text: `Hello,\n\nTo confirm your email address and be able to order, open this link within 24 hours:\n${link}\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
+        account: true,
         subject: 'أطلس دي زد — تأكيد بريدك الإلكتروني',
         text: `مرحبًا،\n\nلتأكيد بريدك الإلكتروني وتفعيل الطلب، افتح هذا الرابط خلال 24 ساعة:\n${link}\n\nأطلس دي زد`,
       }
     : {
         to,
+        account: true,
         subject: 'Atlas DZ — Confirmez votre adresse e-mail',
         text: `Bonjour,\n\nPour confirmer votre adresse e-mail et pouvoir commander, ouvrez ce lien dans les 24 heures :\n${link}\n\nAtlas DZ`,
       };
@@ -464,6 +476,25 @@ export function lowStockMail(
         subject: `Atlas DZ — Stock bas : ${items.length} offre(s)`,
         text: `Bonjour,\n\nCes offres arrivent bientôt en rupture (articles restants) :\n${list}\n\nAjoutez du stock avant la rupture :\n${link}\n\nVous choisissez quand être prévenu sur la même page (0 = jamais).\n\nAtlas DZ`,
       };
+}
+
+/** The Atlas DZ team (French, as its space): a shop to call before a customer's order expires. */
+export function lateOrderTeamMail(
+  to: string,
+  order: {
+    readonly shop: string;
+    readonly phone: string | null;
+    readonly ref: string;
+    readonly totalDzd: string;
+    readonly deadline: string;
+    readonly link: string;
+  },
+): MailMessage {
+  return {
+    to,
+    subject: `Atlas DZ — À appeler : ${order.shop} n’a pas répondu à une commande`,
+    text: `Bonjour,\n\nLa boutique « ${order.shop} » n’a pas encore répondu à la commande #${order.ref} (${order.totalDzd} DA). Elle sera annulée le ${order.deadline}.\n\n${order.phone ? `Téléphone de la boutique : ${order.phone}` : 'Cette boutique n’a enregistré aucun téléphone.'}\n${order.link}\n\nAtlas DZ`,
+  };
 }
 
 /** The shop: a parcel the customer did not take is still not back (owner, 2026-12-24). */
