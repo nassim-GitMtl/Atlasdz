@@ -19,6 +19,7 @@ import { customerToken } from '@/lib/cart-api';
 import { getHiddenContent } from '@/lib/cart-client';
 import { pilotCheckoutEnabled } from '@/lib/customer-security';
 import { DEFAULT_SHARE_IMAGE } from '@/lib/share-meta';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 /** Search engines may index the shop only once real orders are open (ATLAS_LIVE_CHECKOUT). */
 export function generateMetadata(): Metadata {
@@ -103,6 +104,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
         )}
         <ServiceWorker />
         <SpeedReporter app="SHOP" />
+        <SpeedInsights />
       </body>
     </html>
   );
