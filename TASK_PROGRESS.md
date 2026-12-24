@@ -509,6 +509,6 @@ Shop: support.manage seller_user; staff: support.escalations. Template: shop-cha
 
 ## Retours + Bilan vendeur (owner, 2026-12-24)
 
-- [~] R « Retours » built and tested (staging 32/32): reason at failure, separate list, bulk collect with the fee, restock, lost, buyer notice, admin page. Needs migration 000131 (owner), then API, site, seller deploy and app install
-- [ ] B « Bilan »: the shop's purchase price per product, expenses (ads, packaging, transport…), return fees, commission → sales, costs and profit per period, per product; app + Seller Center
+- [x] R « Retours »: live 2026-12-24 (000131, API afcf2d86, seller d14c6935, app installed)
+- [~] B « Bilan » built and tested (staging 33/33): purchase prices, expenses (one-off or monthly), return fees, losses, Atlas bill, profit by month and product, 6-month chart, CSV; also fixes « 0 » as a return fee in the Seller Center. Needs migration 000132 (owner), then API + seller deploy and app install
 - [ ] A Late orders: repeat reminders (e-mail + phone) and call/WhatsApp for the team (9 of 26 orders expired; 6 of 10 shops have no phone saved)

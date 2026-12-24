@@ -1,5 +1,6 @@
 import {
   ArrowUUpLeft,
+  ChartLineUp,
   Bell,
   ChatCircleText,
   ChatsCircle,
@@ -86,6 +87,7 @@ const SHOP_ACCESS: Record<string, string> = {
   '/delivery': 'delivery.read',
   '/promote': 'shop.billing.view',
   '/billing': 'shop.billing.view',
+  '/accounts': 'shop.billing.view',
   '/reviews': 'shop.reviews.view',
   '/questions': 'shop.reviews.view',
   '/support': 'support.manage',
@@ -438,6 +440,13 @@ export async function Shell({
       path: '/promote',
       label: lang(locale, 'Mettre en avant', 'إبراز المنتجات', 'Promote'),
       Icon: Megaphone,
+    },
+    // What the shop really earns (owner, 2026-12-24).
+    {
+      path: '/accounts',
+      label: lang(locale, 'Bilan', 'الحصيلة', 'Accounts'),
+      Icon: ChartLineUp,
+      prefix: true,
     },
     {
       path: '/billing',

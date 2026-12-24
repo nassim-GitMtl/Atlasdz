@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { changedRows, parseDinars, parseStock } from './quick-edit.ts';
+import { changedRows, parseDinars, parseStock, parseCost } from './quick-edit.ts';
 
 test('prices are dinars with optional centimes', () => {
   assert.equal(parseDinars('1500'), 150000);
@@ -38,4 +38,11 @@ test('only changed rows are sent; invalid ones are reported', () => {
     { id: changed, version: 4, priceMinor: 140000, availableQuantity: 3 },
   ]);
   assert.deepEqual(result.invalid, [broken]);
+});
+
+test('a cost of 0 is an answer; a missing one is not', () => {
+  assert.equal(parseCost('0'), 0);
+  assert.equal(parseCost(' 0,00 '), 0);
+  assert.equal(parseCost('250'), 25000);
+  for (const bad of ['', 'abc', '-5']) assert.equal(parseCost(bad), undefined, bad);
 });

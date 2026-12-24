@@ -17,6 +17,8 @@ const MAIL = process.env.MAIL_API ?? 'http://127.0.0.1:8025/api/v1';
 const SHOTS = process.env.SHOTS ?? new URL('../shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 const tag = Math.random().toString(16).slice(2, 8);
+// Its own number each run: three refused parcels on one phone block cash on delivery.
+const phone = `0555${String(parseInt(tag, 16) % 1_000_000).padStart(6, '0')}`;
 // A seller discount code unique to this run (letters and digits only).
 const coupon = `JOUR${tag.toUpperCase()}`;
 const password = `Journey ${tag} horse battery`;
@@ -468,7 +470,7 @@ await step('guest checks out with delivery to Alger', bp, async () => {
   await bp.fill('#checkout-email', buyerEmail);
   await bp.getByLabel('Prénom', { exact: true }).fill('Samira');
   await bp.getByLabel('Nom', { exact: true }).fill('B.');
-  await bp.fill('#checkout-phone', '0555123456');
+  await bp.fill('#checkout-phone', phone);
   // The note and the code sit behind « + … » links on the one-page checkout.
   await bp.locator('.checkout-more summary', { hasText: 'note pour le livreur' }).click();
   await bp.fill('#checkout-note', 'Sonner deux fois, 3e étage');
@@ -716,7 +718,7 @@ await step('buyer orders again; the parcel is refused and the shop says why', sp
   await bp.selectOption('#checkout-destination', { index: 1 });
   await bp.getByLabel('Prénom', { exact: true }).fill('Samira');
   await bp.getByLabel('Nom', { exact: true }).fill('B.');
-  await bp.fill('#checkout-phone', '0555123456');
+  await bp.fill('#checkout-phone', phone);
   for (const box of await bp.locator('.order-form input[type=checkbox][required]').all())
     await box.check();
   await bp.click('.order-form button:not([type=button])');
@@ -786,6 +788,46 @@ await step(
     if ((await stockNow()) !== stockBefore) throw new Error('the piece is not back in stock');
     await sp.goto(`${SELLER}/returns?lang=fr&view=RECEIVED`);
     await sp.locator('.return-panel').getByText(/250/).waitFor({ timeout: 15000 });
+  },
+);
+// --- « Bilan » (owner, 2026-12-24): purchase price, an expense, and what is left ---
+await step(
+  'the shop gives its purchase price and an expense, and reads its profit',
+  sp,
+  async () => {
+    await sp.goto(`${SELLER}/accounts/costs?lang=fr`);
+    const cost = sp.locator('.costs-form li', { hasText: sold }).locator('input[name^="cost-"]');
+    await cost.fill('100');
+    await sp.getByRole('button', { name: 'Enregistrer' }).click();
+    await sp.getByRole('button', { name: /✓ Enregistré/ }).waitFor({ timeout: 15000 });
+    await sp.goto(`${SELLER}/accounts?lang=fr`);
+    await sp.locator('summary', { hasText: 'Ajouter une dépense' }).click();
+    await sp.selectOption('#expense-category', 'ADS');
+    await sp.fill('#expense-amount', '300');
+    await sp.fill('#expense-note', `Facebook ${tag}`);
+    await sp.getByRole('button', { name: 'Ajouter la dépense' }).click();
+    await sp.locator('.expense-list', { hasText: `Facebook ${tag}` }).waitFor({ timeout: 15000 });
+    const lines = sp.locator('.money-lines');
+    for (const wanted of [
+      /Ventes/,
+      /Achat des produits vendus/,
+      /Frais de retour/,
+      /Autres dépenses/,
+    ])
+      await lines.getByText(wanted).waitFor({ timeout: 5000 });
+    // The export adds up to the profit shown.
+    const month = new Date(Date.now() + 3_600_000).toISOString().slice(0, 7);
+    const file = await sp.request.get(`${SELLER}/accounts/export?month=${month}`);
+    const rows = (await file.text())
+      .split(/\r?\n/)
+      .filter((row) => /^\W*Bilan/.test(row))
+      .map((row) => Number(row.split(/[;,]/).at(-1).replace(/"/g, '')));
+    const profit = rows.pop();
+    const sum = rows.reduce((total, value) => total + value, 0);
+    if (!rows.length || Math.abs(sum - profit) > 0.01)
+      throw new Error(`the lines give ${sum}, the profit says ${profit}`);
+    if (!rows.includes(-250) || !rows.includes(-300) || !rows.includes(-100))
+      throw new Error(`missing cost in ${rows.join(' ')}`);
   },
 );
 await step(

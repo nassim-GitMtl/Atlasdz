@@ -99,6 +99,11 @@ export default function SellerAccountScreen() {
       label: t.seller.preorders,
       onPress: () => router.push('/seller/preorders'),
     },
+    accounts: {
+      icon: 'stats-chart-outline',
+      label: words('Bilan', 'الحصيلة', 'Accounts'),
+      onPress: () => router.push('/seller/accounts'),
+    },
     returns: {
       icon: 'return-down-back-outline',
       label: words('Retours', 'المرتجعات', 'Returns'),
@@ -150,7 +155,16 @@ export default function SellerAccountScreen() {
     ? ['profile', 'phones', 'socials', 'delivery']
     : ['profile', 'phones', 'socials', 'delivery', 'preorders', 'returns'];
   const sellMore = approved
-    ? grid(['promotions', 'promote', 'coupons', 'preorders', 'returns', 'billing', 'team'])
+    ? grid([
+        'accounts',
+        'promotions',
+        'promote',
+        'coupons',
+        'preorders',
+        'returns',
+        'billing',
+        'team',
+      ])
     : null;
   return (
     <Screen>

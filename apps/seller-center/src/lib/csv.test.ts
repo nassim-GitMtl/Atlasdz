@@ -15,3 +15,8 @@ test('CSV text starts with a BOM and uses CRLF lines', () => {
   const text = csvText(['a', 'b'], [[1, 'x']]);
   assert.ok(text.startsWith('\uFEFF"a","b"\r\n"1","x"\r\n'));
 });
+
+test('a negative number stays a number; a text that looks like a formula is guarded', () => {
+  assert.equal(cell(-250), '"-250"');
+  assert.equal(cell('-1+1'), `"'-1+1"`);
+});

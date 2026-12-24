@@ -214,6 +214,16 @@ function Navigator() {
                 <Stack.Screen name="seller/reviews" options={{ title: t.reviews.title }} />
                 <Stack.Screen name="seller/preorders" options={{ title: t.seller.preorders }} />
                 <Stack.Screen
+                  name="seller/accounts"
+                  options={{ title: say(locale, ['Bilan', 'الحصيلة', 'Accounts']) }}
+                />
+                <Stack.Screen
+                  name="seller/costs"
+                  options={{
+                    title: say(locale, ['Prix d’achat', 'أسعار الشراء', 'Purchase prices']),
+                  }}
+                />
+                <Stack.Screen
                   name="seller/returns"
                   options={{ title: say(locale, ['Retours', 'المرتجعات', 'Returns']) }}
                 />

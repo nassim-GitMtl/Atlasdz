@@ -18,6 +18,10 @@ export function parseDinars(value: string): number | undefined {
   return minor > 0 && minor <= 2_000_000_000 ? minor : undefined;
 }
 
+/** The same for a cost, where nothing paid (« 0 ») is an answer. */
+export const parseCost = (value: string): number | undefined =>
+  /^0+(?:[.,]0{1,2})?$/.test(value.trim()) ? 0 : parseDinars(value);
+
 export function parseStock(value: string): number | undefined {
   const text = value.trim();
   if (!/^\d{1,7}$/.test(text)) return undefined;

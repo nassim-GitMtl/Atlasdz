@@ -25,7 +25,7 @@ import {
   editSellerOrder,
 } from '@/lib/api';
 import { href, localeFrom } from '@/lib/i18n';
-import { parseDinars } from '@/lib/quick-edit';
+import { parseDinars, parseCost } from '@/lib/quick-edit';
 import { accessToken } from '@/lib/session';
 import { trustedMutationOrigin } from '@/lib/security';
 import { shipmentOf } from '@/lib/ship';
@@ -302,7 +302,7 @@ export async function receiveReturnAction(
   const token = await accessToken();
   if (!token) return { error: 'unauthorized' };
   const ids = form.getAll('sellerOrderId').map(String);
-  const feeMinor = parseDinars(String(form.get('fee') ?? ''));
+  const feeMinor = parseCost(String(form.get('fee') ?? ''));
   const note = String(form.get('note') ?? '').trim();
   if (ids.length === 0 || ids.length > 200 || feeMinor === undefined) return { error: 'invalid' };
   try {

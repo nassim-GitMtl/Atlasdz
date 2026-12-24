@@ -1,7 +1,10 @@
-/** One CSV cell, always quoted; a leading formula character is neutralised for spreadsheets. */
+/**
+ * One CSV cell, always quoted; a leading formula character in a text is neutralised for
+ * spreadsheets (a negative number stays a number).
+ */
 export const cell = (value: string | number) => {
   const text = String(value);
-  return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+  return `"${(typeof value === 'string' && /^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
 };
 
 /** CSV text with a BOM, so Excel reads Arabic and accented letters correctly. */

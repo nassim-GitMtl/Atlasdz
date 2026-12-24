@@ -44,6 +44,10 @@ import {
   type SupportActionInput,
   type ProcessSellerOrderInput,
   type ChangeShipmentInput,
+  AccountsSchema,
+  OfferCostListSchema,
+  type AddExpenseInput,
+  type SaveCostsInput,
   ParcelReturnListSchema,
   ParcelReturnSchema,
   type LostReturnInput,
@@ -654,6 +658,27 @@ export const setPreorderStage = (
   stage: 'BOUGHT' | 'ARRIVED',
 ) =>
   request('/api/v1/seller/preorders/stage', PreorderListSchema, token, { sellerOrderIds, stage });
+/** « Bilan » (owner, 2026-12-24): sales, costs and profit of a month; private to the shop. */
+export const getAccounts = (token: string, month?: string) =>
+  request(
+    `/api/v1/seller/accounts${month ? `?month=${encodeURIComponent(month)}` : ''}`,
+    AccountsSchema,
+    token,
+  );
+export const listOfferCosts = (token: string) =>
+  request('/api/v1/seller/accounts/costs', OfferCostListSchema, token);
+export const saveOfferCosts = (token: string, input: SaveCostsInput) =>
+  request('/api/v1/seller/accounts/costs', z.object({ saved: z.number() }), token, input);
+export const addExpense = (token: string, input: AddExpenseInput) =>
+  request('/api/v1/seller/accounts/expenses', z.object({ id: z.string() }), token, input);
+export const removeExpense = (token: string, id: string) =>
+  request(
+    `/api/v1/seller/accounts/expenses/${encodeURIComponent(id)}`,
+    z.object({ removed: z.boolean() }),
+    token,
+    undefined,
+    'DELETE',
+  );
 /** « Retours » (owner, 2026-12-24): parcels the customer did not take, back to the shop. */
 export const listReturns = (token: string, view: ReturnView) =>
   request(`/api/v1/seller/returns?view=${view}`, ParcelReturnListSchema, token);

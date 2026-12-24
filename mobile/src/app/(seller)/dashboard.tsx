@@ -8,7 +8,7 @@ import { OnboardingCard } from '@/components/onboarding-card';
 import { RatingLine } from '@/components/reviews';
 import { SalesChart } from '@/components/sales-chart';
 import { useNotificationCenter } from '@/components/notification-center';
-import { Card, ListRow, Notice, Screen, Section, text } from '@/components/ui';
+import { Button, Card, ListRow, Notice, Screen, Section, text } from '@/components/ui';
 import { sellerSummary, withVariant } from '@/lib/collections';
 import { fill, formatDate, formatMoney, formatTime, localized } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -347,6 +347,13 @@ export default function DashboardScreen() {
             <Text style={styles.sub}>· {fill(t.seller.ordersCount, { n: recent.count })}</Text>
           </Text>
           <Text style={text.muted}>{t.seller.notProfit}</Text>
+          {session.seller?.role === 'OWNER' ? (
+            <Button
+              variant="secondary"
+              label={say(locale, ['Voir mon bilan', 'عرض الحصيلة', 'See my accounts'])}
+              onPress={() => router.push('/seller/accounts')}
+            />
+          ) : null}
         </Card>
         {orders.data ? (
           <Card>

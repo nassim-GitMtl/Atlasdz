@@ -14,6 +14,7 @@ export type HubTileKey =
   | 'coupons'
   | 'preorders'
   | 'returns'
+  | 'accounts'
   | 'promote'
   | 'billing'
   | 'team';
@@ -39,6 +40,6 @@ export function hubTiles(seller: { readonly role: string; readonly status: strin
   tiles.push('phones', 'socials', 'delivery', 'holiday');
   if (approved) tiles.push('promotions', 'coupons');
   tiles.push('preorders', 'returns');
-  if (approved) tiles.push('promote', 'billing', 'team');
+  if (approved) tiles.push('accounts', 'promote', 'billing', 'team');
   return tiles;
 }
