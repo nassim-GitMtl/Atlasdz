@@ -13,6 +13,7 @@ import { useLibrary } from '@/lib/library';
 import { readJson, writeJson } from '@/lib/local-store';
 import { say } from '@/lib/notification-copy';
 import { useOpeningOver } from '@/lib/opening';
+import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import { claimPopup } from '@/lib/visit-popup';
 import type { DeliveryDestination } from '@/lib/types';
@@ -90,6 +91,8 @@ export function CommuneSheet({
   const { locale } = useI18n();
   const insets = useSafeAreaInsets();
   const library = useLibrary();
+  // Never asked to a shop looking at its own pages (owner, 2026-12-24).
+  const seller = useSession().actor === 'seller';
   const [auto, setAuto] = useState(false);
   // null = not touched yet: the pickers show the commune already chosen (owner, 2026-12-19).
   const [picked, setPicked] = useState<{ wilaya: Place | null; commune: Place | null } | null>(
@@ -148,7 +151,12 @@ export function CommuneSheet({
   };
 
   return (
-    <Modal visible={forced || auto} transparent animationType="slide" onRequestClose={close}>
+    <Modal
+      visible={forced || (auto && !seller)}
+      transparent
+      animationType="slide"
+      onRequestClose={close}
+    >
       <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="close">
         <Pressable
           style={[styles.sheet, { paddingBottom: 18 + insets.bottom }]}
