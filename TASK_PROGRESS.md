@@ -16,11 +16,11 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
   - done: 19 admin actions at phone width on staging, all pass; shop page sections wrap (needs seller deploy)
   - shop 403 on sw.js: only headless browsers (Cloudflare), 200 for an iPhone; not a bug
   - done: end-to-end journey (deployed-journey.mjs) up to date, 28/28 on staging; checkout kept the wrong commune after an error (aea8112, live)
-  - done: shop messages « À répondre » (c5db1c2), checked on staging and the app's web build; needs migration 000128 (owner), then API + seller deploy
-  - done (2026-12-24): app keyboard room on every screen (components/keyboard-room.tsx), order link in messages, calendars and day grids (day-field.tsx; seller center days-select.tsx), app pages Promotions / Mettre en avant / Abonnement et factures; seller center part waits for its deploy
-  - done (2026-12-24): free shipping « bureau gratuit, domicile = différence », by wilaya or commune (migration 000129, sellers.free_shipping_covers, wayFeeMinor); checked on staging with an order; waits for 000128 + 000129 (owner), then API + seller deploy
+  - done: shop messages « À répondre » (c5db1c2), checked on staging and the app's web build; live 2026-12-24 (API 83ddb94e, seller 78862c83)
+  - done (2026-12-24): app keyboard room on every screen (components/keyboard-room.tsx), order link in messages, calendars and day grids (day-field.tsx; seller center days-select.tsx), app pages Promotions / Mettre en avant / Abonnement et factures; live 2026-12-24
+  - done (2026-12-24): free shipping « bureau gratuit, domicile = différence », by wilaya or commune (migration 000129, sellers.free_shipping_covers, wayFeeMinor); checked on staging with an order; live 2026-12-24
   - done: office refused when free shipping covers it but the office price is empty (Atlas Import,
-    Mostaganem): fixed in resolveSellerStopDesk + test; needs the API deploy (owner's yes)
+    Mostaganem): fixed in resolveSellerStopDesk + test; live 2026-12-24
   - done (app): « + » and « Ajouter au panier » open the cart popup; order bar always shown in the cart
   - left: account, favourites, returns, app, seller pages on phones; one order page crash right after a restart, not reproduced
 - [ ] Mockups: delivery setup redesign + the audit's top fixes; wait for the owner's yes
