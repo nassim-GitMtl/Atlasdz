@@ -1,3 +1,4 @@
+import { CheckCircle, Circle } from '@phosphor-icons/react/dist/ssr';
 import type { Metadata } from 'next';
 import { requestedPreorderDepositMinor } from '@atlas/contracts';
 import { localeOf } from '@/lib/page-meta';
@@ -18,6 +19,7 @@ import { CartApiError, customerToken, getCart } from '@/lib/cart-api';
 import { cartCopy } from '@/lib/cart-copy';
 import { formatMoney } from '@/lib/catalog-view';
 import { packLabel } from '@/lib/packs';
+import { chosenLines, onlyParam, readOnly, toggleLater } from '@/lib/cart-choice';
 import { cartSavings } from '@/lib/promotions';
 import {
   localizedHref,
@@ -31,7 +33,7 @@ import {
 type CartLine = NonNullable<Awaited<ReturnType<typeof getCart>>>['items'][number];
 
 /** One block per seller, as each seller ships and is paid separately. */
-function sellerGroups(lines: readonly CartLine[]) {
+function sellerGroups(lines: readonly CartLine[], chosen: ReadonlySet<string>) {
   const groups = new Map<
     string,
     {
@@ -46,17 +48,18 @@ function sellerGroups(lines: readonly CartLine[]) {
     const key = seller?.id ?? 'unavailable';
     const group = groups.get(key) ?? { key, seller, lines: [], subtotalMinor: 0 };
     group.lines.push(line);
-    if (line.offer && line.state === 'AVAILABLE')
-      group.subtotalMinor += line.lineSubtotalMinor ?? 0;
+    if (line.offer && chosen.has(line.offerId)) group.subtotalMinor += line.lineSubtotalMinor ?? 0;
     groups.set(key, group);
   }
   return [...groups.values()].map((group) => ({
     ...group,
     depositMinor: requestedPreorderDepositMinor(
-      group.lines.map((line) => ({
-        lineSubtotalMinor: line.lineSubtotalMinor,
-        preorder: line.offer?.preorder,
-      })),
+      group.lines
+        .filter((line) => chosen.has(line.offerId))
+        .map((line) => ({
+          lineSubtotalMinor: line.lineSubtotalMinor,
+          preorder: line.offer?.preorder,
+        })),
     ),
   }));
 }
@@ -89,8 +92,19 @@ export default async function CartPage({
         .then((cart) => ({ cart, error: undefined }))
         .catch((error: unknown) => ({ cart: undefined, error }));
   const sponsored = result.cart ? await getSponsoredProducts('CART') : [];
+  // Every product is ordered unless it is unticked (owner, 2026-12-24): it stays in the cart.
+  const items = result.cart?.items ?? [];
+  const later = new Set(
+    readOnly(typeof params['later'] === 'string' ? params['later'] : undefined) ?? [],
+  );
+  const chosen = chosenLines(items, later);
+  const chosenIds = new Set(chosen.map((line) => line.offerId));
+  const chosenMinor = chosen.reduce((sum, line) => sum + (line.lineSubtotalMinor ?? 0), 0);
+  const waiting = items.length - chosen.length;
+  const only = onlyParam(items, chosen);
+  const orderHref = localizedHref('/checkout', locale, only ? { only } : {});
   // What the running promotions save on this cart (owner, 2026-12-23).
-  const saved = result.cart ? cartSavings(result.cart.items) : 0;
+  const saved = cartSavings(chosen);
   return (
     <SiteChrome locale={locale} pathname="/cart" searchParams={params}>
       <section className="page-container cart-page">
@@ -122,7 +136,17 @@ export default async function CartPage({
             ) : (
               <div className="cart-layout">
                 <div className="cart-lines">
-                  {sellerGroups(result.cart.items).map((group) => (
+                  {items.length > 1 && (
+                    <p className="cart-pick">
+                      {lang(
+                        locale,
+                        'Décochez ce que vous voulez commander plus tard.',
+                        'أزل علامة ما تريد طلبه لاحقًا.',
+                        'Untick what you want to order later.',
+                      )}
+                    </p>
+                  )}
+                  {sellerGroups(items, chosenIds).map((group) => (
                     <section className="seller-cart-group" key={group.key}>
                       <h2>
                         {group.seller ? (
@@ -137,7 +161,29 @@ export default async function CartPage({
                         )}
                       </h2>
                       {group.lines.map((line) => (
-                        <article className="cart-line" key={line.offerId}>
+                        <article
+                          className={`cart-line${chosenIds.has(line.offerId) ? '' : ' is-later'}`}
+                          key={line.offerId}
+                        >
+                          {line.state === 'AVAILABLE' && (
+                            <Link
+                              className="cart-tick"
+                              role="checkbox"
+                              aria-checked={chosenIds.has(line.offerId)}
+                              aria-label={line.product?.title[contentLocale(locale)] ?? t.title}
+                              scroll={false}
+                              replace
+                              href={localizedHref('/cart', locale, {
+                                later: toggleLater(later, line.offerId),
+                              })}
+                            >
+                              {chosenIds.has(line.offerId) ? (
+                                <CheckCircle aria-hidden="true" size={28} weight="fill" />
+                              ) : (
+                                <Circle aria-hidden="true" size={28} />
+                              )}
+                            </Link>
+                          )}
                           {line.product && (
                             <ProductPhoto
                               src={line.product.imageUrl}
@@ -205,6 +251,11 @@ export default async function CartPage({
                                 </strong>{' '}
                                 {preorderText(line.offer.preorder, locale)}
                               </p>
+                            )}
+                            {line.state === 'AVAILABLE' && !chosenIds.has(line.offerId) && (
+                              <span className="cart-later">
+                                {lang(locale, 'Pour plus tard', 'لوقت لاحق', 'For later')}
+                              </span>
                             )}
                             {line.state !== 'AVAILABLE' && (
                               <p className="cart-feedback" role="status">
@@ -358,7 +409,7 @@ export default async function CartPage({
                 <aside className="cart-summary">
                   <h2>{t.subtotal}</h2>
                   <strong>
-                    <bdi>{formatMoney(result.cart.availableSubtotalMinor, locale)}</bdi>
+                    <bdi>{formatMoney(chosenMinor, locale)}</bdi>
                   </strong>
                   {saved > 0 && (
                     <p className="cart-saving">
@@ -367,27 +418,40 @@ export default async function CartPage({
                       {lang(locale, 'grâce aux promotions', 'بفضل العروض', 'with promotions')}
                     </p>
                   )}
+                  {waiting > 0 && (
+                    <p className="cart-saving">
+                      {lang(
+                        locale,
+                        waiting > 1
+                          ? `${waiting} produits restent dans votre panier pour plus tard.`
+                          : '1 produit reste dans votre panier pour plus tard.',
+                        waiting > 1
+                          ? `تبقى ${waiting} منتجات في سلتك لوقت لاحق.`
+                          : 'يبقى منتج واحد في سلتك لوقت لاحق.',
+                        waiting > 1
+                          ? `${waiting} products stay in your cart for later.`
+                          : '1 product stays in your cart for later.',
+                      )}
+                    </p>
+                  )}
                   <p>{t.shipping}</p>
                   <p className="cart-notice">
                     {checkout ? orderText(locale, liveCheckoutEnabled()).notice : t.boundary}
                   </p>
-                  {checkout && result.cart.items.every((line) => line.state === 'AVAILABLE') && (
+                  {checkout && chosen.length > 0 && (
                     // Checkout is one page: delivery place, name and phone, then the order.
-                    <Link
-                      className="button button--primary cart-summary__order"
-                      href={localizedHref('/checkout', locale)}
-                    >
+                    <Link className="button button--primary cart-summary__order" href={orderHref}>
                       {orderText(locale, liveCheckoutEnabled()).checkoutTitle}
                     </Link>
                   )}
                 </aside>
                 {/* Phones (approved 2026-12-17): total and « Commander » stay at hand. */}
-                {checkout && result.cart.items.every((line) => line.state === 'AVAILABLE') && (
+                {checkout && chosen.length > 0 && (
                   <div className="phone-buy-bar phone-buy-bar--cart">
                     <strong>
-                      <bdi>{formatMoney(result.cart.availableSubtotalMinor, locale)}</bdi>
+                      <bdi>{formatMoney(chosenMinor, locale)}</bdi>
                     </strong>
-                    <Link className="phone-buy-bar__cta" href={localizedHref('/checkout', locale)}>
+                    <Link className="phone-buy-bar__cta" href={orderHref}>
                       {orderText(locale, liveCheckoutEnabled()).checkoutTitle}
                     </Link>
                   </div>

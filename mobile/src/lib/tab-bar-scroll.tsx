@@ -1,6 +1,8 @@
-import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
-import { Animated, View } from 'react-native';
+import { Animated } from 'react-native';
+
+import { ShopTabBar } from '@/components/shop-tab-bar';
 
 // The shop's bottom bar slides away while a product list scrolls down and
 // comes back as soon as it scrolls up, like the Amazon app (owner, 2026-12-19).
@@ -40,7 +42,8 @@ export function HidingTabBar(props: BottomTabBarProps) {
     slide(true);
   }, [route]);
 
-  if (!hides) return <BottomTabBar {...props} />;
+  // One bar for the tabs and the inner pages, with the cart in its circle.
+  if (!hides) return <ShopTabBar active={route} />;
   return (
     <Animated.View
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
@@ -50,13 +53,11 @@ export function HidingTabBar(props: BottomTabBarProps) {
         right: 0,
         bottom: 0,
         transform: [
-          { translateY: hidden.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) },
+          { translateY: hidden.interpolate({ inputRange: [0, 1], outputRange: [0, height + 30] }) },
         ],
       }}
     >
-      <View>
-        <BottomTabBar {...props} />
-      </View>
+      <ShopTabBar active={route} />
     </Animated.View>
   );
 }

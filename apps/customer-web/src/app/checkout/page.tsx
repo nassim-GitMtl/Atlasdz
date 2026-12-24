@@ -1,4 +1,5 @@
-import { requestedPreorderDepositMinor, UuidSchema } from '@atlas/contracts';
+import { readOnly } from '@/lib/cart-choice';
+import { requestedPreorderDepositMinor } from '@atlas/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { OrderForm } from '@/components/order-forms';
@@ -59,9 +60,9 @@ export default async function CheckoutPage({
     redirect(localizedHref('/cart', locale));
   const token = await customerToken();
   const cart = await (token ? getCart(token) : readGuestCart().then(guestCart)).catch(() => null);
-  // « Acheter » (owner, 2026-12-17): only that cart item; the rest stays in the cart.
-  const only = UuidSchema.safeParse(params.only);
-  const wanted = (cart?.items ?? []).filter((line) => !only.success || line.offerId === only.data);
+  // Only these products (« Acheter », or the ticked ones); the rest stays in the cart.
+  const only = readOnly(typeof params.only === 'string' ? params.only : undefined);
+  const wanted = (cart?.items ?? []).filter((line) => !only || only.includes(line.offerId));
   const lines = wanted.filter((line) => line.state === 'AVAILABLE' && line.offer);
   // Nothing to order (or something changed): the cart explains it.
   if (!cart || lines.length === 0 || lines.length !== wanted.length)
@@ -131,7 +132,7 @@ export default async function CheckoutPage({
             live={liveCheckoutEnabled()}
             kind="quote"
             version={cart.version}
-            only={only.success ? only.data : undefined}
+            only={only?.join(',')}
             locale={locale}
             destinations={destinations.items}
             guest={!token}

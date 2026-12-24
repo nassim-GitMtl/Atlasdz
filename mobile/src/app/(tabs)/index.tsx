@@ -3,7 +3,7 @@ import { ImportHero } from '@/components/ad-hero';
 import { CategoryBar } from '@/components/category-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   type FlatList,
@@ -43,6 +43,7 @@ import { summarize, type SortMode } from '@/lib/collections';
 import { imageUri } from '@/lib/config';
 import { formatMoney, localized } from '@/lib/format';
 import { bestOffer, favouriteCategory, homeSlides, SMALL_PRICE_MINOR } from '@/lib/home-feed';
+import { onHomePress } from '@/lib/home-press';
 import { useI18n } from '@/lib/i18n';
 import { byEndingSoon } from '@/lib/promotion';
 import { onListScroll } from '@/lib/tab-bar-scroll';
@@ -232,6 +233,28 @@ export default function HomeScreen() {
   const nearShops = useRequest(home ? `near-shops-${home}` : null, () =>
     api<CatalogProductList>(`/api/v1/catalog/products?deliversTo=${home}&near=LOCAL_SHOPS&limit=8`),
   );
+  // « Accueil »: the whole home again, from the top, renewed (owner, 2026-12-24).
+  const goHome = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    goHome.current = () => {
+      setDraft('');
+      setQuery('');
+      setCategory(null);
+      setKind('all');
+      setSort('relevance');
+      setFiltersOpen(false);
+      setPriceDraft({ min: '', max: '' });
+      setFilters({ inStock: false, brands: [], toggles: [] });
+      list.current?.scrollToOffset({ offset: 0, animated: true });
+      void shown.reload();
+      void promos.reload();
+      void small.reload();
+      void imports.reload();
+      void recent.reload();
+      void nearFree.reload();
+    };
+  });
+  useEffect(() => onHomePress(() => goHome.current()), []);
   const nearFreeItems = nearFree.data?.items ?? [];
   const nearRows = [
     {

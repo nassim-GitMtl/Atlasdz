@@ -18,8 +18,9 @@ const choice = (body: unknown): boolean | null =>
     : null;
 
 /**
- * Cart reminders (owner, 2026-12-18): on unless the client turns them off. One e-mail and one
- * phone notification for a cart that waited 24 hours (sent by the outbox dispatcher).
+ * Cart reminders (owner, 2026-12-18): on unless the client turns them off. One e-mail for a cart
+ * that waited 24 hours, then a phone notification a day for a week at most (sent by the outbox
+ * dispatcher).
  */
 @Controller('api/v1/account/cart-reminders')
 @RequirePermission('order.create')

@@ -10,18 +10,21 @@ import { SponsoredRow } from '@/components/sponsored-row';
 import { useSponsored } from '@/lib/sponsored';
 import { byEndingSoon } from '@/lib/promotion';
 import { PreorderPayment } from '@/components/preorder-payment';
-import { CartDestination } from '@/components/cart-destination';
+import { DeliveryBox, type DeliveryWay } from '@/components/delivery-box';
+import { useHomeCommune } from '@/components/commune-sheet';
 import {
   cartDeliveryKey,
   cartDeliveryTotal,
-  homeFeeMinor,
   sellerCartGroups,
+  wayFeeMinor,
+  waysFeeMinor,
 } from '@/lib/cart-delivery';
 import { cartDeliveryCopy } from '@/lib/cart-delivery-copy';
 import { useDeliveryFees } from '@/lib/use-delivery-fees';
-import { Badge, Button, Card, Empty, LoadState, Notice, Screen, text } from '@/components/ui';
+import { Badge, Button, Empty, LoadState, Notice, Screen, text } from '@/components/ui';
 import { api, errorCode } from '@/lib/api';
 import { useCart } from '@/lib/cart';
+import { chosenLines, onlyParam } from '@/lib/cart-choice';
 import { imageUri } from '@/lib/config';
 import { formatDeliveryDays, formatMoney, localized } from '@/lib/format';
 import { buildGuestCart } from '@/lib/guest-cart';
@@ -29,7 +32,7 @@ import { useI18n } from '@/lib/i18n';
 import { useCurrentProducts, useLibrary } from '@/lib/library';
 import { useSession } from '@/lib/session';
 import { errorMessage } from '@/lib/strings';
-import { colors, radius } from '@/lib/theme';
+import { colors } from '@/lib/theme';
 import type { CartLine, CatalogProduct, CatalogProductList, CustomerCart } from '@/lib/types';
 import { useRequest } from '@/lib/use-request';
 import { PreorderNote } from '@/components/preorder-note';
@@ -43,17 +46,11 @@ export default function CartScreen() {
   const deliveryCopy = cartDeliveryCopy[locale];
   // The last commune is chosen again (owner, 2026-12-18): this phone's, else the account's.
   const library = useLibrary();
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const destinationId = picked === undefined ? (library.delivery?.destinationId ?? null) : picked;
-  const setDestinationId = (id: string | null) => {
-    setPicked(id);
-    if (id !== null)
-      library.rememberDelivery({
-        destinationId: id,
-        wilayaId: null,
-        mode: library.delivery?.mode ?? 'HOME',
-      });
-  };
+  const destinationId = library.delivery?.destinationId ?? null;
+  const place = useHomeCommune();
+  // Taken away for now (owner, 2026-12-24): they stay in the cart, and every product is chosen
+  // again at the next opening of the app.
+  const [later, setLater] = useState<ReadonlySet<string>>(new Set());
   const [refreshKey, setRefreshKey] = useState(0);
   const session = useSession();
   const badge = useCart();
@@ -124,15 +121,38 @@ export default function CartScreen() {
     : products.data
       ? buildGuestCart(lines, products.data)
       : undefined;
-  const groups = sellerCartGroups(data?.items ?? []);
-  const saved = cartSavings(data?.items ?? []);
+  const items = data?.items ?? [];
+  // After an order, what was left for later is chosen again.
+  if (later.size > 0 && items.length > 0 && items.every((line) => later.has(line.offerId)))
+    setLater(new Set());
+  const chosen = chosenLines(items, later);
+  const chosenIds = new Set(chosen.map((line) => line.offerId));
+  const groups = sellerCartGroups(items);
+  const ordered = sellerCartGroups(chosen);
+  const waiting = items.length - chosen.length;
+  const saved = cartSavings(chosen);
+  const choose = (ids: readonly string[], on: boolean) =>
+    setLater((current) => {
+      const next = new Set(current);
+      for (const id of ids)
+        if (on) next.delete(id);
+        else next.add(id);
+      return next;
+    });
   const fees = useDeliveryFees(
     destinationId,
     groups.flatMap((group) => (group.seller ? [group.id] : [])),
     cartDeliveryKey(data?.items ?? []),
     refreshKey,
   );
-  const totalMinor = cartDeliveryTotal(groups, fees.items);
+  const homeMinor = waysFeeMinor(ordered, fees.items, 'HOME');
+  const deskMinor = waysFeeMinor(ordered, fees.items, 'STOP_DESK');
+  // The last way is kept where every shop ordered from offers it.
+  const wanted = library.delivery?.mode ?? 'HOME';
+  const way: DeliveryWay =
+    deskMinor !== null && (wanted === 'STOP_DESK' || homeMinor === null) ? 'STOP_DESK' : 'HOME';
+  const deliveryMinor = way === 'HOME' ? homeMinor : deskMinor;
+  const totalMinor = cartDeliveryTotal(ordered, fees.items, way);
   // « Ajoutez au même colis » (owner, 2026-12-23, canvas 69273oBfTGCMtyCpHvBjFY): other
   // products of each shop in the cart, since a shop sends its order as one parcel.
   const shopSlugs = groups.flatMap((group) => (group.seller ? [group.seller.slug] : []));
@@ -166,7 +186,7 @@ export default function CartScreen() {
   const deals = byEndingSoon(promos.data?.items ?? []);
   const recent = useCurrentProducts(empty ? library.recent : []);
   const sponsored = useSponsored('CART', undefined, !!data);
-  const valid = groups.length > 0 && groups.every((group) => group.valid);
+  const valid = ordered.length > 0;
   // Without a commune, the checkout asks for it; with one, its delivery must be known.
   const ready =
     valid &&
@@ -174,7 +194,7 @@ export default function CartScreen() {
     !source.loading &&
     !source.error &&
     (!destinationId || (totalMinor !== null && !fees.loading && !fees.error));
-  const itemsMinor = groups.reduce((sum, group) => sum + group.subtotalMinor, 0);
+  const itemsMinor = ordered.reduce((sum, group) => sum + group.subtotalMinor, 0);
   function order() {
     if (!ready || !data) return;
     if (destinationId && !fees.isFresh()) {
@@ -182,12 +202,14 @@ export default function CartScreen() {
       return;
     }
     // Pre-order items: checkout asks the buyer to accept the widest delivery window.
-    const span = preorderSpan(data.items.map((line) => ({ preorder: line.offer?.preorder })));
+    const span = preorderSpan(chosen.map((line) => ({ preorder: line.offer?.preorder })));
     const query = new URLSearchParams(destinationId ? { destinationId } : {});
     if (span) {
       query.set('preorderMin', String(span.min));
       query.set('preorderMax', String(span.max));
     }
+    const only = onlyParam(items, chosen);
+    if (only) query.set('only', only);
     router.push(`/checkout?${query}`);
   }
   return (
@@ -287,120 +309,180 @@ export default function CartScreen() {
           </ScrollView>
         </>
       ) : null}
-      {data && data.items.length > 0 && (
-        <Card>
-          <Text style={text.heading}>{deliveryCopy.title}</Text>
-          <CartDestination value={destinationId} onChange={setDestinationId} />
-          {!destinationId && <Text style={text.muted}>{deliveryCopy.choose}</Text>}
-          <LoadState loading={fees.loading} onRetry={fees.reload} />
-          {fees.error && <Notice tone="error">{deliveryCopy.unavailable}</Notice>}
-          {destinationId && (
-            <Button
-              label={deliveryCopy.refresh}
-              variant="secondary"
-              busy={fees.loading}
-              onPress={fees.reload}
-            />
-          )}
-        </Card>
-      )}
+      {items.length > 0 ? (
+        <DeliveryBox
+          place={place.full}
+          loading={fees.loading}
+          failed={!!fees.error}
+          ways={[
+            { way: 'STOP_DESK', feeMinor: deskMinor },
+            { way: 'HOME', feeMinor: homeMinor },
+          ]}
+          value={way}
+          onWay={(mode) => {
+            if (library.delivery) library.rememberDelivery({ ...library.delivery, mode });
+          }}
+          onRetry={fees.reload}
+        />
+      ) : null}
+      {items.length > 1 ? (
+        <Text style={styles.pickHint}>
+          {say(locale, [
+            'Décochez ce que vous voulez commander plus tard.',
+            'أزل علامة ما تريد طلبه لاحقًا.',
+            'Untick what you want to order later.',
+          ])}
+        </Text>
+      ) : null}
       {groups.map((group) => {
         const fee = fees.items?.find((item) => item.sellerId === group.id);
-        const homeFee = homeFeeMinor(fee, group.subtotalMinor);
+        const part = ordered.find((item) => item.id === group.id);
+        const shipping = part ? wayFeeMinor(fee, part.subtotalMinor, way) : null;
+        const buyable = group.items.filter((line) => line.state === 'AVAILABLE');
+        const ids = buyable.map((line) => line.offerId);
+        const all = ids.length > 0 && ids.every((id) => chosenIds.has(id));
         return (
-          <Card key={group.id}>
-            <Text style={text.heading}>
-              {group.seller ? `${deliveryCopy.seller} ${group.seller.name}` : t.cart.unavailable}
-            </Text>
+          <View key={group.id} style={styles.shop}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={group.seller?.name ?? t.cart.unavailable}
+              accessibilityState={{ checked: all ? true : part ? 'mixed' : false }}
+              aria-checked={all ? true : part ? 'mixed' : false}
+              disabled={ids.length === 0}
+              onPress={() => choose(ids, !all)}
+              style={styles.shopHead}
+            >
+              <Tick state={all ? 'on' : part ? 'some' : 'off'} off={ids.length === 0} />
+              <Ionicons name="storefront" size={18} color={colors.muted} />
+              <Text style={styles.shopName} numberOfLines={1}>
+                {group.seller ? group.seller.name : t.cart.unavailable}
+              </Text>
+            </Pressable>
             {group.items
               .filter((line) => quantityOf(line) > 0)
-              .map((line) => (
-                <View style={styles.groupLine} key={line.offerId}>
-                  <View style={styles.line}>
-                    {line.product ? (
-                      <Photo uri={imageUri(line.product.imageUrl, 'small')} style={styles.thumb} />
-                    ) : null}
+              .map((line) => {
+                const on = chosenIds.has(line.offerId);
+                const usable = line.state === 'AVAILABLE';
+                const title = line.product
+                  ? withPack(
+                      withVariant(localized(line.product.title, locale), line.offer?.variantLabel),
+                      line.packSize,
+                      locale,
+                    )
+                  : '—';
+                return (
+                  <View key={line.offerId} style={styles.line}>
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={title}
+                      accessibilityState={{ checked: on, disabled: !usable }}
+                      aria-checked={on}
+                      disabled={!usable}
+                      onPress={() => choose([line.offerId], !on)}
+                      style={styles.tickHit}
+                    >
+                      <Tick state={on ? 'on' : 'off'} off={!usable} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel={title}
+                      disabled={!line.product}
+                      onPress={() => {
+                        if (line.product) router.push(`/product/${line.product.slug}`);
+                      }}
+                      style={!on && styles.dim}
+                    >
+                      {line.product ? (
+                        <Photo
+                          uri={imageUri(line.product.imageUrl, 'small')}
+                          style={styles.thumb}
+                        />
+                      ) : (
+                        <View style={styles.thumb} />
+                      )}
+                    </Pressable>
                     <View style={styles.lineBody}>
-                      <Text style={text.body} numberOfLines={2}>
-                        {line.product
-                          ? withPack(
-                              withVariant(
-                                localized(line.product.title, locale),
-                                line.offer?.variantLabel,
-                              ),
-                              line.packSize,
-                              locale,
-                            )
-                          : '—'}
-                      </Text>
-                      {line.offer ? <Text style={text.muted}>{line.offer.seller.name}</Text> : null}
-                      {line.lineSubtotalMinor !== null ? (
-                        <View style={styles.linePrice}>
-                          <Text style={[text.price, struck(line) !== null && styles.promoPrice]}>
-                            {formatMoney(line.lineSubtotalMinor, locale)}
-                          </Text>
-                          {struck(line) !== null ? (
-                            <Text style={styles.struck}>
-                              {formatMoney(struck(line) as number, locale)}
+                      <View style={!on && styles.dim}>
+                        <Text style={styles.title} numberOfLines={2}>
+                          {title}
+                        </Text>
+                        {line.lineSubtotalMinor !== null ? (
+                          <View style={styles.linePrice}>
+                            <Text
+                              style={[styles.price, struck(line) !== null && styles.promoPrice]}
+                            >
+                              {formatMoney(line.lineSubtotalMinor, locale)}
                             </Text>
-                          ) : null}
-                        </View>
-                      ) : null}
+                            {struck(line) !== null ? (
+                              <Text style={styles.struck}>
+                                {formatMoney(struck(line) as number, locale)}
+                              </Text>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </View>
                       {line.offer?.preorder ? (
                         <PreorderNote preorder={line.offer.preorder} />
                       ) : null}
                       {line.state === 'UNAVAILABLE' ? (
                         <Badge label={t.cart.unavailable} tone="bad" />
-                      ) : null}
-                      {line.state === 'INSUFFICIENT_STOCK' ? (
+                      ) : line.state === 'INSUFFICIENT_STOCK' ? (
                         <Badge label={t.cart.insufficient} tone="wait" />
+                      ) : !on ? (
+                        <Badge
+                          label={say(locale, ['Pour plus tard', 'لوقت لاحق', 'For later'])}
+                          tone="wait"
+                        />
                       ) : null}
+                      <View style={styles.controls}>
+                        <View style={styles.stepperBox}>
+                          <Stepper
+                            label={t.cart.decrease}
+                            icon="remove"
+                            disabled={false}
+                            held={busy !== null}
+                            onPress={() => void setQuantity(line, quantityOf(line) - 1)}
+                          />
+                          <Text style={styles.quantity} accessibilityLiveRegion="polite">
+                            {quantityOf(line)}
+                          </Text>
+                          <Stepper
+                            label={t.cart.increase}
+                            icon="add"
+                            disabled={
+                              quantityOf(line) >=
+                              Math.min(
+                                99,
+                                line.offer && !line.offer.preorder
+                                  ? Math.floor(line.offer.availableQuantity / line.packSize)
+                                  : 99,
+                              )
+                            }
+                            held={busy !== null}
+                            onPress={() => void setQuantity(line, quantityOf(line) + 1)}
+                          />
+                        </View>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${t.cart.remove}, ${title}`}
+                          onPress={() => void setQuantity(line, 0)}
+                          disabled={busy !== null}
+                          style={styles.remove}
+                        >
+                          <Ionicons name="trash-outline" size={21} color={colors.muted} />
+                        </Pressable>
+                      </View>
                     </View>
                   </View>
-                  <View style={styles.controls}>
-                    <Stepper
-                      label={t.cart.decrease}
-                      icon="remove"
-                      disabled={false}
-                      held={busy !== null}
-                      onPress={() => void setQuantity(line, quantityOf(line) - 1)}
-                    />
-                    <Text style={styles.quantity} accessibilityLiveRegion="polite">
-                      {quantityOf(line)}
-                    </Text>
-                    <Stepper
-                      label={t.cart.increase}
-                      icon="add"
-                      disabled={
-                        quantityOf(line) >=
-                        Math.min(
-                          99,
-                          line.offer && !line.offer.preorder
-                            ? Math.floor(line.offer.availableQuantity / line.packSize)
-                            : 99,
-                        )
-                      }
-                      held={busy !== null}
-                      onPress={() => void setQuantity(line, quantityOf(line) + 1)}
-                    />
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void setQuantity(line, 0)}
-                      disabled={busy !== null}
-                      style={styles.remove}
-                      hitSlop={8}
-                    >
-                      <Text style={text.link}>{t.cart.remove}</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             {(() => {
-              const more = group.seller
-                ? (shopMore.data?.get(group.seller.slug) ?? [])
-                    .filter((product) => !inCart.has(product.slug))
-                    .slice(0, 6)
-                : [];
+              const more =
+                group.seller && part
+                  ? (shopMore.data?.get(group.seller.slug) ?? [])
+                      .filter((product) => !inCart.has(product.slug))
+                      .slice(0, 6)
+                  : [];
               return more.length > 0 ? (
                 <View style={styles.more}>
                   <Text style={styles.moreTitle}>
@@ -431,77 +513,133 @@ export default function CartScreen() {
                 </View>
               ) : null;
             })()}
-            <View style={styles.total}>
-              <Text style={text.muted}>{t.cart.subtotal}</Text>
-              <Text style={text.body}>{formatMoney(group.subtotalMinor, locale)}</Text>
-            </View>
-            <View style={styles.total}>
-              <Text style={text.muted}>{deliveryCopy.shipping}</Text>
-              <Text style={text.body}>
-                {homeFee !== null
-                  ? homeFee === 0
-                    ? say(locale, ['Gratuite', 'مجاني', 'Free'])
-                    : formatMoney(homeFee, locale)
-                  : fee?.available === false
-                    ? deliveryCopy.invalid
-                    : deliveryCopy.unknown}
-              </Text>
-            </View>
-            {fee?.available && fee.deliveryDays ? (
-              <View style={styles.total}>
-                <Text style={text.muted}>{deliveryCopy.days}</Text>
-                <Text style={text.body}>{formatDeliveryDays(fee.deliveryDays, locale)}</Text>
+            {part && destinationId && !fees.loading && fees.items ? (
+              <View style={styles.shipping}>
+                <Ionicons
+                  name={way === 'HOME' ? 'home-outline' : 'business-outline'}
+                  size={18}
+                  color={shipping === null ? colors.danger : colors.muted}
+                />
+                <Text style={styles.shippingText}>
+                  {shipping === null
+                    ? deliveryCopy.unsupported
+                    : `${deliveryCopy.shipping}${fee?.deliveryDays ? ` · ${formatDeliveryDays(fee.deliveryDays, locale)}` : ''}`}
+                </Text>
+                {shipping !== null ? (
+                  <Text style={[styles.shippingPrice, shipping === 0 && styles.freePrice]}>
+                    {shipping === 0
+                      ? say(locale, ['Gratuite', 'مجاني', 'Free'])
+                      : formatMoney(shipping, locale)}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
-            {fee?.available === false && <Notice tone="error">{deliveryCopy.unsupported}</Notice>}
-            {group.valid && homeFee !== null && (
-              <View style={styles.total}>
-                <Text style={text.body}>{deliveryCopy.payable}</Text>
-                <Text style={text.price}>{formatMoney(group.subtotalMinor + homeFee, locale)}</Text>
-              </View>
-            )}
-            {group.hasPreorder && (
+            {part?.hasPreorder ? (
               <PreorderPayment
-                subtotalMinor={group.subtotalMinor}
-                shippingFeeMinor={homeFee}
-                depositMinor={group.depositMinor}
+                subtotalMinor={part.subtotalMinor}
+                shippingFeeMinor={shipping}
+                depositMinor={part.depositMinor}
               />
-            )}
-          </Card>
+            ) : null}
+          </View>
         );
       })}
-      {data && data.items.length > 0 ? (
-        <Card>
+      {items.length > 0 ? (
+        <View style={styles.sums}>
+          <Sum
+            label={`${say(locale, ['Articles', 'المنتجات', 'Items'])} (${chosen.reduce((sum, line) => sum + quantityOf(line), 0)})`}
+            value={formatMoney(itemsMinor, locale)}
+          />
+          <Sum
+            label={deliveryCopy.shipping}
+            value={
+              deliveryMinor === null
+                ? deliveryCopy.unknown
+                : deliveryMinor === 0
+                  ? say(locale, ['Gratuite', 'مجاني', 'Free'])
+                  : formatMoney(deliveryMinor, locale)
+            }
+            good={deliveryMinor === 0}
+          />
           {saved > 0 ? (
-            <Text style={styles.saving}>
-              {say(locale, [
-                `Vous économisez ${formatMoney(saved, locale)} grâce aux promotions`,
-                `توفّر ${formatMoney(saved, locale)} بفضل العروض`,
-                `You save ${formatMoney(saved, locale)} with promotions`,
-              ])}
-            </Text>
+            <Sum
+              label={say(locale, ['Vous économisez', 'توفّر', 'You save'])}
+              value={formatMoney(saved, locale)}
+              good
+            />
           ) : null}
+          <View style={styles.sumLine} />
           <View style={styles.total}>
             <Text style={text.heading}>
-              {groups.some((group) => group.hasPreorder)
+              {ordered.some((group) => group.hasPreorder)
                 ? t.preorder.orderTotal
-                : deliveryCopy.total}
+                : say(locale, ['Total', 'المجموع', 'Total'])}
             </Text>
             <Text testID="cart-estimated-total" style={text.price}>
-              {totalMinor === null ? deliveryCopy.unknown : formatMoney(totalMinor, locale)}
+              {totalMinor === null
+                ? formatMoney(itemsMinor, locale)
+                : formatMoney(totalMinor, locale)}
             </Text>
           </View>
           <Text style={text.muted}>
-            {groups.some((group) => group.hasPreorder)
+            {ordered.some((group) => group.hasPreorder)
               ? t.preorder.paymentHelp
-              : deliveryCopy.estimate}
+              : say(locale, [
+                  'Vous payez à la réception.',
+                  'تدفع عند الاستلام.',
+                  'You pay on delivery.',
+                ])}
           </Text>
-          {!valid && <Notice tone="error">{deliveryCopy.incomplete}</Notice>}
-        </Card>
+          {waiting > 0 ? (
+            <Notice>
+              {say(locale, [
+                waiting > 1
+                  ? `${waiting} produits restent dans votre panier pour plus tard.`
+                  : '1 produit reste dans votre panier pour plus tard.',
+                waiting > 1
+                  ? `تبقى ${waiting} منتجات في سلتك لوقت لاحق.`
+                  : 'يبقى منتج واحد في سلتك لوقت لاحق.',
+                waiting > 1
+                  ? `${waiting} products stay in your cart for later.`
+                  : '1 product stays in your cart for later.',
+              ])}
+            </Notice>
+          ) : null}
+        </View>
       ) : null}
       {/* The shops' paid promotions (owner, 2026-12-23), after the order button. */}
       <SponsoredRow items={sponsored} />
     </Screen>
+  );
+}
+
+/** A round tick: chosen, some of them, or left for later. */
+function Tick({ state, off }: { readonly state: 'on' | 'some' | 'off'; readonly off: boolean }) {
+  return (
+    <Ionicons
+      name={
+        state === 'on' ? 'checkmark-circle' : state === 'some' ? 'remove-circle' : 'ellipse-outline'
+      }
+      size={27}
+      color={off ? colors.line : state === 'off' ? colors.border : colors.primary}
+    />
+  );
+}
+
+function Sum({
+  label,
+  value,
+  good = false,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly good?: boolean;
+}) {
+  return (
+    <View style={styles.total}>
+      <Text style={text.body}>{label}</Text>
+      <Text style={[styles.sumValue, good && styles.freePrice]}>{value}</Text>
+    </View>
   );
 }
 
@@ -528,7 +666,7 @@ function Stepper({
       onPress={onPress}
       style={[styles.stepper, disabled && { opacity: 0.4 }]}
     >
-      <Ionicons name={icon} size={22} color={colors.olive} />
+      <Ionicons name={icon} size={20} color={colors.ink} />
     </Pressable>
   );
 }
@@ -569,19 +707,36 @@ const styles = StyleSheet.create({
   promoPrice: { color: '#b00d33' },
   struck: { color: colors.muted, fontSize: 13, textDecorationLine: 'line-through' },
   saving: { color: '#146c2e', fontWeight: '700', fontSize: 15 },
-  groupLine: { gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
-  line: { flexDirection: 'row', gap: 12 },
-  thumb: { width: 76, height: 76, borderRadius: radius, backgroundColor: colors.soft },
-  lineBody: { flex: 1, gap: 4 },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepper: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.soft,
-    alignItems: 'center',
-    justifyContent: 'center',
+  pickHint: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: -4 },
+  shop: {
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+    borderRadius: 20,
+    backgroundColor: colors.card,
   },
+  shopHead: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shopName: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.ink },
+  line: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.page,
+  },
+  tickHit: { width: 32, minHeight: 84, justifyContent: 'center' },
+  dim: { opacity: 0.5 },
+  thumb: { width: 84, height: 84, borderRadius: 16, backgroundColor: colors.surface },
+  lineBody: { flex: 1, gap: 6 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.ink },
+  price: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stepperBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+  },
+  stepper: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   quantity: {
     minWidth: 24,
     textAlign: 'center',
@@ -589,7 +744,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
   },
-  remove: { marginStart: 'auto' },
+  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  shipping: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+  },
+  shippingText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
+  shippingPrice: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  freePrice: { color: colors.success },
+  sums: { gap: 10, padding: 16, borderRadius: 20, backgroundColor: colors.card },
+  sumValue: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  sumLine: { height: 1, backgroundColor: colors.line },
   total: {
     flexDirection: 'row',
     flexWrap: 'wrap',

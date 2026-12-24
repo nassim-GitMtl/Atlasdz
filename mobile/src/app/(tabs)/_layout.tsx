@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationBell } from '@/components/notification-center';
 import { HeaderActions } from '@/components/space-pill';
 import { TabIcon } from '@/components/tab-icon';
-import { useCart } from '@/lib/cart';
 import { fontFor } from '@/lib/fonts';
 import { useI18n } from '@/lib/i18n';
 import { HidingTabBar } from '@/lib/tab-bar-scroll';
@@ -13,7 +12,6 @@ import { colors, tabBarStyle } from '@/lib/theme';
 export default function ShopTabs() {
   const { t, rtl } = useI18n();
   const insets = useSafeAreaInsets();
-  const cart = useCart();
   return (
     <Tabs
       tabBar={(props) => <HidingTabBar {...props} />}
@@ -55,12 +53,6 @@ export default function ShopTabs() {
         options={{
           title: t.tabs.cart,
           headerTitle: t.cart.title,
-          tabBarBadge: cart.count > 0 ? cart.count : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: colors.amber,
-            color: colors.amberInk,
-            fontFamily: fontFor(800, rtl),
-          },
           tabBarIcon: ({ color, size }) => (
             <TabIcon name="cart-outline" color={color} size={size} />
           ),

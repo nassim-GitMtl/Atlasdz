@@ -28,6 +28,7 @@ import {
   setWhatsApp,
   type OrderFailure,
 } from '@/lib/orders-api';
+import { readOnly } from '@/lib/cart-choice';
 import { localizedHref, resolveLocale } from '@/lib/i18n';
 import { readClicks, SPONSORED_COOKIE } from '@/lib/sponsored-clicks';
 import { rateShop, ReviewApiError, writeReview, type ReviewFailure } from '@/lib/reviews-api';
@@ -127,9 +128,9 @@ export async function quoteAction(
     if (!choice.success) return { error: 'invalid' };
     desks.push(choice.data);
   }
-  // « Acheter »: only this cart item is ordered.
-  const only = UuidSchema.safeParse(form.get('only'));
-  if (form.get('only') && !only.success) return { error: 'invalid' };
+  // Only these products are ordered (« Acheter », or the ticked ones in the cart).
+  const only = readOnly(String(form.get('only') ?? ''));
+  if (form.get('only') && !only) return { error: 'invalid' };
   let expectedCartVersion = input.data.expectedCartVersion;
   if (!token) {
     // Checkout without an account: the account is created now and the cookie cart moves into
@@ -160,7 +161,7 @@ export async function quoteAction(
         // The API prices it again and refuses it where a seller does not offer it.
         form.get('deliveryMode') === 'STOP_DESK' ? 'STOP_DESK' : 'HOME',
         couriers,
-        only.success ? [only.data] : [],
+        only ?? [],
         desks,
       )
     ).id;

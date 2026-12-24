@@ -20,9 +20,9 @@ export function CartReminderForm({
         {enabled
           ? lang(
               locale,
-              'Activés : un e-mail et une notification si votre panier attend depuis 24 heures, une seule fois par panier.',
-              'مفعّلة: رسالة بريد وإشعار إذا بقيت سلّتك 24 ساعة، مرة واحدة لكل سلة.',
-              'On: one e-mail and one notification when your cart has waited 24 hours, once per cart.',
+              'Activés : un e-mail quand votre panier attend depuis 24 heures, puis une notification par jour, 7 jours au plus.',
+              'مفعّلة: رسالة بريد إذا بقيت سلّتك 24 ساعة، ثم إشعار كل يوم، 7 أيام كحد أقصى.',
+              'On: one e-mail when your cart has waited 24 hours, then one notification a day, 7 days at most.',
             )
           : lang(
               locale,

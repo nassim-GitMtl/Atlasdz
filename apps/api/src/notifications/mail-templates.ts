@@ -415,18 +415,18 @@ export function cartReminderMail(
     return {
       to,
       subject: 'Atlas DZ — Your cart is waiting',
-      text: `Hello,\n\n${items === 1 ? '1 item is' : `${items} items are`} still in your cart. Prices and stock may change: finish your order when you are ready.\n${link}\n\nOne reminder per cart. To stop these reminders: ${accountLink}\n\nAtlas DZ`,
+      text: `Hello,\n\n${items === 1 ? '1 item is' : `${items} items are`} still in your cart. Prices and stock may change: finish your order when you are ready.\n${link}\n\nOne e-mail per cart. To stop these reminders: ${accountLink}\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
         subject: 'أطلس دي زد — سلّتك في انتظارك',
-        text: `مرحبًا،\n\n${items === 1 ? 'منتج واحد ما زال' : `${items} منتجات ما زالت`} في سلّتك. قد تتغير الأسعار والمخزون: أكمل طلبك متى شئت.\n${link}\n\nتذكير واحد لكل سلة. لإيقاف هذه التذكيرات: ${accountLink}\n\nأطلس دي زد`,
+        text: `مرحبًا،\n\n${items === 1 ? 'منتج واحد ما زال' : `${items} منتجات ما زالت`} في سلّتك. قد تتغير الأسعار والمخزون: أكمل طلبك متى شئت.\n${link}\n\nبريد واحد لكل سلة. لإيقاف هذه التذكيرات: ${accountLink}\n\nأطلس دي زد`,
       }
     : {
         to,
         subject: 'Atlas DZ — Votre panier vous attend',
-        text: `Bonjour,\n\n${items === 1 ? '1 article est' : `${items} articles sont`} toujours dans votre panier. Les prix et le stock peuvent changer : finalisez votre commande quand vous voulez.\n${link}\n\nUn seul rappel par panier. Pour ne plus recevoir ces rappels : ${accountLink}\n\nAtlas DZ`,
+        text: `Bonjour,\n\n${items === 1 ? '1 article est' : `${items} articles sont`} toujours dans votre panier. Les prix et le stock peuvent changer : finalisez votre commande quand vous voulez.\n${link}\n\nUn seul e-mail par panier. Pour ne plus recevoir ces rappels : ${accountLink}\n\nAtlas DZ`,
       };
 }
 

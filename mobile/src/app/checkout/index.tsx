@@ -5,7 +5,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 
-import { PlacePicker, type Place } from '@/components/place-picker';
+import { pretty } from '@/components/commune-sheet';
+import { DeliveryBox } from '@/components/delivery-box';
+import type { Place } from '@/components/place-picker';
+import { readOnly } from '@/lib/cart-choice';
 import { PreorderPayment } from '@/components/preorder-payment';
 import { requestedPreorderDepositMinor } from '@/lib/preorder';
 import { Button, Card, Checkbox, Field, LoadState, Notice, Screen, text } from '@/components/ui';
@@ -14,7 +17,7 @@ import { cartSavings } from '@/lib/promo-list';
 import { useCart } from '@/lib/cart';
 import type { SavedAddress } from '@/lib/collections';
 import { contactErrors, emptyContact, joinName, nameOk, splitName } from '@/lib/contact';
-import { fill, formatDeliveryDays, formatMoney, localized, normalizePhone } from '@/lib/format';
+import { fill, formatMoney, localized, normalizePhone } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { say } from '@/lib/notification-copy';
 import { useLibrary } from '@/lib/library';
@@ -47,10 +50,10 @@ export default function CheckoutScreen() {
     preorderMin?: string;
     preorderMax?: string;
     destinationId?: string;
-    /** « Acheter » (owner, 2026-12-17): only this cart offer is ordered. */
+    /** Only these products of the cart are ordered: « Acheter », or the ticked ones. */
     only?: string;
   }>();
-  const only = params.only && /^[0-9a-f-]{36}$/i.test(params.only) ? params.only : null;
+  const only = readOnly(params.only);
   const preorder =
     params.preorderMin && params.preorderMax
       ? { min: Number(params.preorderMin), max: Number(params.preorderMax) }
@@ -88,7 +91,7 @@ export default function CheckoutScreen() {
   const items = useMemo(() => destinations.data?.items ?? [], [destinations.data]);
   // Sellers in the cart, to show each one's delivery fee for the chosen commune.
   const sellerList = useRequest(
-    `checkout-sellers-${guest ? 'guest' : 'account'}-${only ?? 'all'}`,
+    `checkout-sellers-${guest ? 'guest' : 'account'}-${only?.join(',') ?? 'all'}`,
     async () => {
       const found = new Map<string, string>();
       // Each shop's items total, for its free shipping « dès X DA » (as on the website).
@@ -111,7 +114,7 @@ export default function CheckoutScreen() {
       if (!guest) {
         const cart = await session.request<CustomerCart>('/api/v1/cart');
         for (const line of cart.items)
-          if (line.offer && (!only || line.offerId === only)) {
+          if (line.offer && (!only || only.includes(line.offerId))) {
             found.set(line.offer.seller.id, line.offer.seller.name);
             count(line.offer.seller.id, line.lineSubtotalMinor ?? 0, line.offer.preorder);
             save(line.offer.seller.id, cartSavings([line]));
@@ -126,7 +129,7 @@ export default function CheckoutScreen() {
           ),
         );
         for (const offer of products.flatMap((product) => product?.offers ?? []))
-          if (!only || offer.id === only) {
+          if (!only || only.includes(offer.id)) {
             const line = cartState.guestLines.find((item) => item.offerId === offer.id);
             if (!line) continue;
             found.set(offer.seller.id, offer.seller.name);
@@ -155,6 +158,7 @@ export default function CheckoutScreen() {
         subtotalMinor: subtotal.get(id) ?? 0,
         hasPreorder: (paymentItems.get(id) ?? []).some((item) => !!item.preorder),
         depositMinor: requestedPreorderDepositMinor(paymentItems.get(id) ?? []),
+        lines: (paymentItems.get(id) ?? []).length,
         savedMinor: saved.get(id) ?? 0,
       }));
     },
@@ -193,14 +197,6 @@ export default function CheckoutScreen() {
       : initialDestination
         ? { id: initialDestination.id, label: localized(initialDestination.name, locale) }
         : null;
-  const communes = useMemo(
-    () =>
-      items
-        .filter((d) => (wilaya?.id === TEST_GROUP ? !d.wilaya : d.wilaya?.id === wilaya?.id))
-        .map((d) => ({ id: d.id, label: localized(d.name, locale) }))
-        .sort((a, b) => a.label.localeCompare(b.label, locale)),
-    [items, wilaya, locale],
-  );
   const sellerIds = useMemo(
     () => (sellerList.data ?? []).map((seller) => seller.id),
     [sellerList.data],
@@ -353,7 +349,7 @@ export default function CheckoutScreen() {
           destinationId: commune.id,
           deliveryContact,
           ...(code ? { couponCodes: [code] } : {}),
-          ...(only ? { onlyOfferIds: [only] } : {}),
+          ...(only ? { onlyOfferIds: only } : {}),
           ...(acceptPreorder ? { acceptPreorder: true } : {}),
           // The API prices it again and refuses it where a seller does not offer it.
           ...(chosenMode === 'STOP_DESK' ? { deliveryMode: 'STOP_DESK' } : {}),
@@ -385,8 +381,40 @@ export default function CheckoutScreen() {
     }
   }
 
+  const itemsMinor = (sellerList.data ?? []).reduce((sum, seller) => sum + seller.subtotalMinor, 0);
+  const deliveryMinor = currentFees && !blocked ? modeTotal(chosenMode) : null;
   return (
-    <Screen>
+    <Screen
+      footer={
+        destinations.data ? (
+          <View style={styles.bar}>
+            <View style={styles.barText}>
+              <Text style={styles.barLabel} numberOfLines={1}>
+                {deliveryMinor === null
+                  ? say(locale, ['Articles', 'المنتجات', 'Items'])
+                  : say(locale, [
+                      'À payer à la réception',
+                      'تدفع عند الاستلام',
+                      'To pay on delivery',
+                    ])}
+              </Text>
+              <Text style={styles.barTotal} numberOfLines={1} adjustsFontSizeToFit>
+                {formatMoney(itemsMinor + (deliveryMinor ?? 0), locale)}
+              </Text>
+            </View>
+            <View style={styles.barButton}>
+              <Button
+                variant="strong"
+                label={t.checkout.continue}
+                busy={submitting}
+                disabled={blocked || deskMissing}
+                onPress={() => void submit()}
+              />
+            </View>
+          </View>
+        ) : undefined
+      }
+    >
       <LoadState
         loading={destinations.loading && !destinations.data}
         error={destinations.data ? undefined : destinations.error}
@@ -404,279 +432,270 @@ export default function CheckoutScreen() {
               ])}
             </Notice>
           ) : null}
-          {saved.length > 0 ? (
-            <>
-              <Text style={text.heading}>{t.checkout.saved}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-              >
-                {saved.map((address) => (
-                  <Pressable
-                    key={`${address.destinationId}-${address.contact.phone}-${address.contact.addressLine}`}
-                    accessibilityRole="button"
-                    onPress={() => applyAddress(address)}
-                    style={styles.chip}
-                  >
-                    <Text style={styles.chipTitle} numberOfLines={1}>
-                      {address.contact.recipientName}
-                    </Text>
-                    <Text style={styles.chipText} numberOfLines={1}>
-                      {address.contact.addressLine
-                        ? `${address.contact.addressLine}, ${address.destinationLabel}`
-                        : address.destinationLabel}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </>
-          ) : null}
-          <PlacePicker
-            label={t.checkout.wilaya}
-            value={wilaya}
-            places={wilayas}
-            onChange={(place) => {
-              setWilaya(place);
-              setCommune(null);
+          <Step n={1} title={say(locale, ['Livraison', 'التوصيل', 'Delivery'])} />
+          <DeliveryBox
+            place={
+              commune
+                ? [...new Set([pretty(commune.label), pretty(wilayaName)])]
+                    .filter(Boolean)
+                    .join(', ')
+                : null
+            }
+            loading={fees.loading || (sellerList.loading && !sellerList.data)}
+            failed={!!fees.error}
+            ways={[
+              {
+                way: 'STOP_DESK',
+                feeMinor: stopDeskOffered && !noDesk ? modeTotal('STOP_DESK') : null,
+                note: noDesk ? deskNotice('NONE', '', wilayaName, locale) : null,
+              },
+              {
+                way: 'HOME',
+                feeMinor: currentFees && !homeBlocked ? modeTotal('HOME') : null,
+                note: onlyDifference
+                  ? say(locale, [
+                      'Vous payez seulement la différence.',
+                      'تدفع الفرق فقط.',
+                      'You pay only the difference.',
+                    ])
+                  : null,
+              },
+            ]}
+            value={chosenMode}
+            onWay={setMode}
+            onPlace={(nextWilaya, nextCommune) => {
+              setWilaya(nextWilaya);
+              setCommune(nextCommune);
             }}
-          />
-          <PlacePicker
-            label={t.checkout.commune}
-            value={commune}
-            places={communes}
-            disabled={wilaya === null}
-            onChange={(place) => {
-              setCommune(place);
-              setMode('HOME');
-            }}
+            onRetry={fees.reload}
           />
           {commune && currentFees ? (
-            <Card>
-              <Text style={text.heading}>{t.checkout.fees}</Text>
-              {(sellerList.data ?? []).map((seller) => {
-                const fee = currentFees.find((item) => item.sellerId === seller.id);
-                return (
-                  <View key={seller.id}>
-                    <View style={styles.feeRow}>
-                      <Text style={styles.feeSeller}>{seller.name}</Text>
-                      <Text
-                        style={[styles.feeValue, shopFee(seller.id) === null && styles.feeNone]}
-                      >
-                        {shopFee(seller.id) !== null
-                          ? `${seller.hasPreorder ? `${t.order.shipping}: ` : ''}${priceOrFree(shopFee(seller.id) ?? 0)}`
-                          : t.checkout.notDelivered}
-                        {fee?.available && fee.deliveryDays
-                          ? ` · ${formatDeliveryDays(fee.deliveryDays, locale)}`
-                          : ''}
-                      </Text>
-                    </View>
-                    {seller.hasPreorder && (
-                      <PreorderPayment
-                        subtotalMinor={seller.subtotalMinor}
-                        shippingFeeMinor={shopFee(seller.id)}
-                        depositMinor={seller.depositMinor}
-                      />
-                    )}
-                  </View>
-                );
-              })}
+            <>
               {blocked ? <Notice tone="error">{t.checkout.blocked}</Notice> : null}
-              {stopDeskOffered || !homeBlocked ? (
-                <>
-                  {/* Two cards, as on the website checkout (approved 2026-12-17); « À domicile »
-                      alone when no office is offered (owner, 2026-12-19: always shown). */}
-                  <Text style={text.body}>{t.checkout.mode}</Text>
-                  <View accessibilityRole="radiogroup" style={styles.modes}>
-                    {(homeBlocked
-                      ? (['STOP_DESK'] as const)
-                      : stopDeskOffered
-                        ? (['HOME', 'STOP_DESK'] as const)
-                        : (['HOME'] as const)
-                    ).map((way) => {
-                      const on = chosenMode === way;
-                      const off = way === 'STOP_DESK' && noDesk;
-                      return (
-                        <Pressable
-                          key={way}
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: on, disabled: off }}
-                          disabled={off}
-                          onPress={() => setMode(way)}
-                          style={[styles.modeCard, on && styles.modeCardOn, off && styles.modeOff]}
-                        >
-                          <Text style={[styles.modeName, off && styles.modeOffText]}>
-                            {way === 'HOME' ? t.checkout.home : t.checkout.stopDesk}
-                          </Text>
-                          {off ? (
-                            <Text style={styles.modeOffText}>
-                              {deskNotice('NONE', '', wilayaName, locale)}
-                            </Text>
-                          ) : (
-                            <Text style={[styles.modePrice, modeTotal(way) === 0 && styles.free]}>
-                              {priceOrFree(modeTotal(way))}
-                            </Text>
-                          )}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {stopDeskOffered && !homeBlocked && !noDesk && onlyDifference ? (
-                    <Text style={text.muted}>
-                      {locale === 'ar'
-                        ? 'المكتب مجاني؛ وإلى المنزل تدفع الفرق فقط.'
-                        : locale === 'en'
-                          ? 'The office is free; at home you pay only the difference.'
-                          : 'Le bureau est gratuit ; à domicile, vous payez seulement la différence.'}
-                    </Text>
-                  ) : null}
-                  {stopDeskOffered && commune
-                    ? (sellerList.data ?? []).map((seller) => (
-                        <View
-                          key={seller.id}
-                          style={chosenMode === 'STOP_DESK' ? undefined : styles.hidden}
-                        >
-                          <ShopDeskPicker
-                            sellerId={seller.id}
-                            title={sellerIds.length > 1 ? seller.name : null}
-                            destinationId={commune.id}
-                            commune={commune.label}
-                            wilaya={wilayaName}
-                            locale={locale}
-                            value={pickedDesks[seller.id]}
-                            onChange={(deskId) =>
-                              setDeskPicks({
-                                commune: deskCommune,
-                                desks: { ...pickedDesks, [seller.id]: deskId },
-                              })
-                            }
-                            onLoaded={(found) =>
-                              setDeskRead((all) => ({
-                                ...all,
-                                [`${seller.id}:${commune.id}`]: found,
-                              }))
-                            }
-                          />
-                        </View>
-                      ))
-                    : null}
-                  {!stopDeskOffered && currentFees
-                    ? ((why) => (why ? <Text style={text.muted}>{why}</Text> : null))(
-                        noOfficeNote(
-                          (sellerList.data ?? [])
-                            .filter(
-                              (seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor !== 'number',
-                            )
-                            .map((seller) => seller.name),
-                          locale,
-                        ),
-                      )
-                    : null}
-                  {stopDeskOffered && sellerIds.some((id) => !deskLists[id]?.connected) ? (
-                    <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
-                  ) : null}
-                </>
+              {deskMissing ? (
+                <Text style={styles.deskAsk}>
+                  {say(locale, ['Choisissez votre bureau :', 'اختر مكتبك:', 'Choose your office:'])}
+                </Text>
               ) : null}
-            </Card>
+              {stopDeskOffered && commune
+                ? (sellerList.data ?? []).map((seller) => (
+                    <View
+                      key={seller.id}
+                      style={chosenMode === 'STOP_DESK' ? undefined : styles.hidden}
+                    >
+                      <ShopDeskPicker
+                        sellerId={seller.id}
+                        title={sellerIds.length > 1 ? seller.name : null}
+                        destinationId={commune.id}
+                        commune={commune.label}
+                        wilaya={wilayaName}
+                        locale={locale}
+                        value={pickedDesks[seller.id]}
+                        onChange={(deskId) =>
+                          setDeskPicks({
+                            commune: deskCommune,
+                            desks: { ...pickedDesks, [seller.id]: deskId },
+                          })
+                        }
+                        onLoaded={(found) =>
+                          setDeskRead((all) => ({
+                            ...all,
+                            [`${seller.id}:${commune.id}`]: found,
+                          }))
+                        }
+                      />
+                    </View>
+                  ))
+                : null}
+              {!stopDeskOffered && currentFees
+                ? ((why) => (why ? <Text style={text.muted}>{why}</Text> : null))(
+                    noOfficeNote(
+                      (sellerList.data ?? [])
+                        .filter((seller) => typeof feeOf(seller.id)?.stopDeskFeeMinor !== 'number')
+                        .map((seller) => seller.name),
+                      locale,
+                    ),
+                  )
+                : null}
+              {chosenMode === 'STOP_DESK' && sellerIds.some((id) => !deskLists[id]?.connected) ? (
+                <Text style={text.muted}>{t.checkout.stopDeskHint}</Text>
+              ) : null}
+            </>
           ) : null}
-          <Text style={text.heading}>{t.checkout.contact}</Text>
-          {guest ? (
-            <Field
-              label={t.checkout.email}
-              hint={t.checkout.emailHint}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              textContentType="emailAddress"
-              error={showErrors && !emailValid}
-            />
+          <Step n={2} title={t.checkout.contact} />
+          {saved.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+            >
+              {saved.map((address) => (
+                <Pressable
+                  key={`${address.destinationId}-${address.contact.phone}-${address.contact.addressLine}`}
+                  accessibilityRole="button"
+                  onPress={() => applyAddress(address)}
+                  style={styles.chip}
+                >
+                  <Text style={styles.chipTitle} numberOfLines={1}>
+                    {address.contact.recipientName}
+                  </Text>
+                  <Text style={styles.chipText} numberOfLines={1}>
+                    {address.contact.addressLine
+                      ? `${address.contact.addressLine}, ${address.destinationLabel}`
+                      : address.destinationLabel}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           ) : null}
-          <View style={styles.nameRow}>
-            <View style={styles.namePart}>
+          <Card>
+            {guest ? (
               <Field
-                label={say(locale, ['Prénom', 'الاسم', 'First name'])}
-                value={names.first}
-                onChangeText={setName('first')}
-                autoComplete="given-name"
-                textContentType="givenName"
-                error={showErrors && !nameOk(names.first)}
+                label={t.checkout.email}
+                hint={t.checkout.emailHint}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                error={showErrors && !emailValid}
               />
+            ) : null}
+            <View style={styles.nameRow}>
+              <View style={styles.namePart}>
+                <Field
+                  label={say(locale, ['Prénom', 'الاسم', 'First name'])}
+                  value={names.first}
+                  onChangeText={setName('first')}
+                  autoComplete="given-name"
+                  textContentType="givenName"
+                  error={showErrors && !nameOk(names.first)}
+                />
+              </View>
+              <View style={styles.namePart}>
+                <Field
+                  label={say(locale, ['Nom', 'اللقب', 'Last name'])}
+                  value={names.last}
+                  onChangeText={setName('last')}
+                  autoComplete="family-name"
+                  textContentType="familyName"
+                  error={showErrors && !nameOk(names.last)}
+                />
+              </View>
             </View>
-            <View style={styles.namePart}>
+            <Field
+              label={t.checkout.phone}
+              hint={t.checkout.phoneHint}
+              value={contact.phone}
+              onChangeText={set('phone')}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              error={showErrors && errors.has('phone')}
+            />
+            {/* Address and city dropped (owner, 2026-12-18): the commune is enough, like the site. */}
+            {couponOpen || coupon !== '' ? (
               <Field
-                label={say(locale, ['Nom', 'اللقب', 'Last name'])}
-                value={names.last}
-                onChangeText={setName('last')}
-                autoComplete="family-name"
-                textContentType="familyName"
-                error={showErrors && !nameOk(names.last)}
+                label={t.checkout.coupon}
+                hint={t.checkout.couponHint}
+                value={coupon}
+                onChangeText={setCoupon}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={20}
+                error={coupon.trim() !== '' && !/^[A-Za-z0-9]{4,20}$/.test(coupon.trim())}
               />
-            </View>
-          </View>
-          <Field
-            label={t.checkout.phone}
-            hint={t.checkout.phoneHint}
-            value={contact.phone}
-            onChangeText={set('phone')}
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            error={showErrors && errors.has('phone')}
-          />
-          {/* Address and city dropped (owner, 2026-12-18): the commune is enough, like the site. */}
-          {couponOpen || coupon !== '' ? (
-            <Field
-              label={t.checkout.coupon}
-              hint={t.checkout.couponHint}
-              value={coupon}
-              onChangeText={setCoupon}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={20}
-              error={coupon.trim() !== '' && !/^[A-Za-z0-9]{4,20}$/.test(coupon.trim())}
-            />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setCouponOpen(true)}
-              style={styles.noteToggle}
-            >
-              <Text style={styles.noteToggleText}>+ {t.checkout.coupon}</Text>
-            </Pressable>
-          )}
-          {/* WhatsApp updates on for every order (owner, 2026-12-22): the customer is told here. */}
-          <Text style={text.muted}>
-            {locale === 'ar'
-              ? 'متابعة الطلب عبر واتساب على هذا الرقم.'
-              : locale === 'en'
-                ? 'Order updates on WhatsApp at this number.'
-                : 'Suivi de la commande par WhatsApp à ce numéro.'}
-          </Text>
-          {noteOpen || contact.note ? (
-            <Field
-              label={t.checkout.note}
-              hint={t.checkout.noteHint}
-              value={contact.note ?? ''}
-              onChangeText={set('note')}
-              maxLength={200}
-              error={showErrors && errors.has('note')}
-            />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setNoteOpen(true)}
-              style={styles.noteToggle}
-            >
-              <Text style={styles.noteToggleText}>
-                {locale === 'ar'
-                  ? '+ إضافة ملاحظة لعامل التوصيل'
-                  : locale === 'en'
-                    ? '+ Add a note for the courier'
-                    : '+ Ajouter une note pour le livreur'}
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setCouponOpen(true)}
+                style={styles.noteToggle}
+              >
+                <Text style={styles.noteToggleText}>+ {t.checkout.coupon}</Text>
+              </Pressable>
+            )}
+            {/* WhatsApp updates on for every order (owner, 2026-12-22): the customer is told here. */}
+            <Text style={text.muted}>
+              {locale === 'ar'
+                ? 'متابعة الطلب عبر واتساب على هذا الرقم.'
+                : locale === 'en'
+                  ? 'Order updates on WhatsApp at this number.'
+                  : 'Suivi de la commande par WhatsApp à ce numéro.'}
+            </Text>
+            {noteOpen || contact.note ? (
+              <Field
+                label={t.checkout.note}
+                hint={t.checkout.noteHint}
+                value={contact.note ?? ''}
+                onChangeText={set('note')}
+                maxLength={200}
+                error={showErrors && errors.has('note')}
+              />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setNoteOpen(true)}
+                style={styles.noteToggle}
+              >
+                <Text style={styles.noteToggleText}>
+                  {locale === 'ar'
+                    ? '+ إضافة ملاحظة لعامل التوصيل'
+                    : locale === 'en'
+                      ? '+ Add a note for the courier'
+                      : '+ Ajouter une note pour le livreur'}
+                </Text>
+              </Pressable>
+            )}
+          </Card>
+          <Step n={3} title={say(locale, ['Récapitulatif', 'الملخص', 'Summary'])} />
+          <View style={styles.sums}>
+            {(sellerList.data ?? []).map((seller) => (
+              <View key={seller.id} style={styles.feeRow}>
+                <Text style={styles.feeSeller} numberOfLines={1}>
+                  {seller.name}
+                  <Text style={text.muted}>
+                    {' · '}
+                    {say(locale, [
+                      seller.lines > 1 ? `${seller.lines} produits` : '1 produit',
+                      seller.lines === 1 ? 'منتج واحد' : `${seller.lines} منتجات`,
+                      seller.lines > 1 ? `${seller.lines} products` : '1 product',
+                    ])}
+                  </Text>
+                </Text>
+                <Text style={styles.feeValue}>{formatMoney(seller.subtotalMinor, locale)}</Text>
+              </View>
+            ))}
+            <View style={styles.feeRow}>
+              <Text style={styles.feeSeller}>
+                {say(locale, ['Livraison', 'التوصيل', 'Delivery'])}
               </Text>
-            </Pressable>
-          )}
+              <Text style={[styles.feeValue, deliveryMinor === 0 && styles.free]}>
+                {deliveryMinor === null
+                  ? say(locale, ['À calculer', 'لم تحسب بعد', 'To work out'])
+                  : priceOrFree(deliveryMinor)}
+              </Text>
+            </View>
+            {savedMinor > 0 ? (
+              <View style={styles.feeRow}>
+                <Text style={styles.feeSeller}>
+                  {say(locale, ['Vous économisez', 'توفّر', 'You save'])}
+                </Text>
+                <Text style={[styles.feeValue, styles.free]}>
+                  {formatMoney(savedMinor, locale)}
+                </Text>
+              </View>
+            ) : null}
+            {(sellerList.data ?? [])
+              .filter((seller) => seller.hasPreorder)
+              .map((seller) => (
+                <PreorderPayment
+                  key={seller.id}
+                  subtotalMinor={seller.subtotalMinor}
+                  shippingFeeMinor={shopFee(seller.id)}
+                  depositMinor={seller.depositMinor}
+                />
+              ))}
+          </View>
           {preorder ? (
             <Checkbox
               checked={acceptPreorder}
@@ -699,29 +718,50 @@ export default function CheckoutScreen() {
           ) : failure ? (
             <Notice tone="error">{errorMessage(t, failure)}</Notice>
           ) : null}
-          {savedMinor > 0 ? (
-            <Text style={styles.saving}>
-              {locale === 'ar'
-                ? `توفّر ${formatMoney(savedMinor, locale)} بفضل العروض`
-                : locale === 'en'
-                  ? `You save ${formatMoney(savedMinor, locale)} with promotions`
-                  : `Vous économisez ${formatMoney(savedMinor, locale)} grâce aux promotions`}
-            </Text>
-          ) : null}
-          <Button
-            label={t.checkout.continue}
-            busy={submitting}
-            disabled={blocked || deskMissing}
-            onPress={() => void submit()}
-          />
         </>
       ) : null}
     </Screen>
   );
 }
 
+function Step({ n, title }: { readonly n: number; readonly title: string }) {
+  return (
+    <View style={styles.step} accessibilityRole="header">
+      <View style={styles.stepDot}>
+        <Text style={styles.stepNumber}>{n}</Text>
+      </View>
+      <Text style={text.heading}>{title}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  saving: { color: '#146c2e', fontWeight: '700', fontSize: 15 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  stepDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.navy,
+  },
+  stepNumber: { fontSize: 14, fontWeight: '800', color: colors.amber },
+  deskAsk: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  sums: { gap: 8, padding: 16, borderRadius: 20, backgroundColor: colors.card },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.card,
+  },
+  barText: { flex: 1, gap: 1 },
+  barLabel: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  barTotal: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: colors.ink },
+  barButton: { minWidth: 150 },
   nameRow: { flexDirection: 'row', gap: 10 },
   namePart: { flex: 1 },
   feeRow: {
@@ -733,25 +773,8 @@ const styles = StyleSheet.create({
   },
   feeSeller: { flex: 1, fontSize: 15, color: colors.ink },
   feeValue: { fontSize: 15, fontWeight: '800', color: colors.ink },
-  feeNone: { color: colors.danger },
   chips: { gap: 10, paddingVertical: 2 },
-  modes: { flexDirection: 'row', gap: 10 },
-  modeCard: {
-    flex: 1,
-    minHeight: 64,
-    gap: 4,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  modeCardOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.soft },
-  modeOff: { borderStyle: 'dashed', backgroundColor: colors.page },
-  modeOffText: { fontSize: 13, color: colors.muted },
   hidden: { display: 'none' },
-  modeName: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  modePrice: { fontSize: 15, fontWeight: '800', color: colors.ink },
   free: { color: colors.success },
   noteToggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   noteToggleText: { fontSize: 15, fontWeight: '700', color: colors.primary },

@@ -86,8 +86,8 @@ export const CreateCheckoutQuoteInputSchema = z
     courierChoices: z.array(CourierChoiceSchema).max(20).optional(),
     /** Per shop: the office the customer picked (STOP_DESK only, checked by the API). */
     deskChoices: z.array(DeskChoiceSchema).max(20).optional(),
-    /** « Acheter » (owner, 2026-12-17): order only these cart offers; the rest stays in the cart. */
-    onlyOfferIds: z.array(UuidSchema).min(1).max(10).optional(),
+    /** Order only these cart offers (« Acheter », or the ticked ones); the rest stays in the cart. */
+    onlyOfferIds: z.array(UuidSchema).min(1).max(100).optional(),
   })
   .strict();
 export const CloseSellerOrderInputSchema = z
@@ -308,7 +308,7 @@ export const CheckoutQuoteSchema = z
     preorderAccepted: z.boolean().optional(),
     cartVersion: z.number().int().min(1),
     /** Only these cart offers are ordered (« Acheter »); absent: the whole cart. */
-    onlyOfferIds: z.array(UuidSchema).max(10).optional(),
+    onlyOfferIds: z.array(UuidSchema).max(100).optional(),
     createdAt: IsoTimestampSchema,
     expiresAt: IsoTimestampSchema,
     currency: z.literal('DZD'),

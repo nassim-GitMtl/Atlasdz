@@ -70,10 +70,9 @@ export function useHomeCommune() {
   const id = library.delivery?.destinationId ?? null;
   const place = items.find((d) => d.id === id);
   const short = place ? pretty(localized(place.name, locale)) : null;
-  const full =
-    place && short
-      ? `${short}${place.wilaya ? `, ${pretty(localized(place.wilaya.name, locale))}` : ''}`
-      : null;
+  const wilaya = place?.wilaya ? pretty(localized(place.wilaya.name, locale)) : null;
+  // « Mostaganem », not « Mostaganem, Mostaganem ».
+  const full = short && wilaya && wilaya !== short ? `${short}, ${wilaya}` : short;
   return { id, short, full };
 }
 
@@ -83,9 +82,14 @@ export function useHomeCommune() {
  */
 export function CommuneSheet({
   forced = false,
+  asks = true,
+  onPick,
   onClose,
 }: {
   readonly forced?: boolean;
+  /** Also asks by itself at the first opening (the home and the product page). */
+  readonly asks?: boolean;
+  readonly onPick?: (wilaya: Place | null, commune: Place) => void;
   readonly onClose?: () => void;
 }) {
   const { locale } = useI18n();
@@ -117,14 +121,14 @@ export function CommuneSheet({
   // Never over Fennou's opening: the question comes once it has faded into the app.
   const opened = useOpeningOver();
   useEffect(() => {
-    if (!needed || !opened || shownThisLaunch) return;
+    if (!asks || !needed || !opened || shownThisLaunch) return;
     shownThisLaunch = true;
     void readJson<number>(ASKED, 0).then((asked) => {
       if (asked >= 2 || !claimPopup()) return;
       void writeJson(ASKED, asked + 1);
       setAuto(true);
     });
-  }, [needed, opened]);
+  }, [asks, needed, opened]);
 
   const communes = useMemo(
     () =>
@@ -147,6 +151,7 @@ export function CommuneSheet({
       mode: library.delivery?.mode ?? 'HOME',
     });
     void writeJson(ASKED, 2);
+    onPick?.(wilaya, commune);
     close();
   };
 

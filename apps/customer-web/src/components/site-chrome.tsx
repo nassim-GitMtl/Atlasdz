@@ -444,7 +444,7 @@ export function SiteChrome({
           <span>{nav.favorites}</span>
         </Link>
         <Link
-          className="mobile-tab"
+          className="mobile-tab mobile-tab--cart"
           href={localizedHref('/cart', locale)}
           aria-current={current('/cart')}
         >

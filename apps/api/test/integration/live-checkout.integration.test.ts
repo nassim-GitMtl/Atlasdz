@@ -2819,6 +2819,30 @@ describe('LIVE cash-on-delivery marketplace journey', () => {
     );
     // Later checks read the buyer’s next order notification first.
     pushes.splice(pushesBeforeCart);
+    // Once a day after that (owner, 2026-12-24): a notification, without a second e-mail.
+    // (The cart itself is of today: this buyer has ordered since any earlier date.)
+    const age = (hours: number) =>
+      pool.query(
+        `UPDATE commerce.carts SET reminded_at = clock_timestamp() - make_interval(hours => $1)
+         WHERE customer_id = (SELECT user_id FROM identity.password_credentials
+           WHERE email = 'client@example.dz')`,
+        [hours],
+      );
+    const daily = async () => {
+      const [mails, before] = [mailer.sent.length, pushes.length];
+      await dispatcher.cartReminders(0);
+      return {
+        mails: mailer.sent.slice(mails).filter((mail) => mail.to === 'client@example.dz').length,
+        pushes: pushes
+          .splice(before)
+          .filter((push) => push.to === 'ExponentPushToken[buyer-phone-01]').length,
+      };
+    };
+    await age(24);
+    assert.deepEqual(await daily(), { mails: 0, pushes: 1 });
+    assert.deepEqual(await daily(), { mails: 0, pushes: 0 });
+    await age(20);
+    assert.deepEqual(await daily(), { mails: 0, pushes: 0 });
 
     // Deals list (owner, 2026-12-20): on by default; a DEALS announcement reaches every client
     // who has not turned it off (inbox + e-mail with how to stop); ALL still reaches everyone.

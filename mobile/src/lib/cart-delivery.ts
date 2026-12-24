@@ -94,22 +94,38 @@ export function wayFeeMinor(
   return free.modes === 'DESK' ? (free.homeFeeMinor ?? base) : base;
 }
 
-/** A shop's home delivery fee for its items, as at checkout. */
-export const homeFeeMinor = (
-  fee: DeliveryFees['items'][number] | undefined,
-  subtotalMinor: number,
-) => wayFeeMinor(fee, subtotalMinor, 'HOME');
+/** One way's fee for every shop ordered from; null when one of them does not offer it. */
+export function waysFeeMinor(
+  groups: readonly { readonly id: string; readonly subtotalMinor: number }[],
+  fees: DeliveryFees['items'] | undefined,
+  way: 'HOME' | 'STOP_DESK',
+): number | null {
+  if (!fees || groups.length === 0) return null;
+  let total = 0;
+  for (const group of groups) {
+    const fee = wayFeeMinor(
+      fees.find((item) => item.sellerId === group.id),
+      group.subtotalMinor,
+      way,
+    );
+    if (fee === null) return null;
+    total += fee;
+  }
+  return total;
+}
 
 export function cartDeliveryTotal(
   groups: readonly SellerCartGroup[],
   fees: DeliveryFees['items'] | undefined,
+  way: 'HOME' | 'STOP_DESK' = 'HOME',
 ): number | null {
   if (!groups.length || !fees || groups.some((group) => !group.valid || !group.seller)) return null;
   let total = 0;
   for (const group of groups) {
-    const fee = homeFeeMinor(
+    const fee = wayFeeMinor(
       fees.find((item) => item.sellerId === group.id),
       group.subtotalMinor,
+      way,
     );
     if (fee === null || !Number.isSafeInteger(fee) || fee < 0) return null;
     total += group.subtotalMinor + fee;
