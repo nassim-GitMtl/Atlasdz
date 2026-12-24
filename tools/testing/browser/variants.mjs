@@ -140,7 +140,7 @@ await check('the offer form requires the size; one offer for M, one for L', asyn
     await option.selectOption({ label: size });
     await sc.fill('#price', price);
     await sc.fill('#quantity', '5');
-    await sc.fill('#handlingDays', '2');
+    await sc.selectOption('#handlingDays', '2');
     await sc.fill('#deliveryFee', '0');
     await sc.getByRole('button', { name: 'Envoyer pour validation' }).click();
     await sc.waitForURL(/created=1/, { timeout: 15000 });
