@@ -248,7 +248,11 @@ function DeliveryBody({
             enabled: freeOn,
             minSubtotalMinor: minimum ?? 0,
             modes,
-            ...chosenPlaces,
+            wilayaIds: chosenPlaces.wilayaIds,
+            // A server from before 2026-12-24 refuses the key: sent once it knows the communes.
+            ...(free.communeIds || chosenPlaces.communeIds.length > 0
+              ? { communeIds: chosenPlaces.communeIds }
+              : {}),
           },
         });
       }
