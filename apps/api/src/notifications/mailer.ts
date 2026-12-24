@@ -11,7 +11,7 @@ export interface MailMessage {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
-  /** Opens or recovers an account (address confirmation, password link): it must arrive at once. */
+  /** Address confirmation and forgotten password: Resend and the Atlas DZ look. */
   readonly account?: true;
 }
 
@@ -43,22 +43,25 @@ export class SmtpMailer implements Mailer {
   }
 
   public async send(message: MailMessage): Promise<void> {
-    const { to, subject, text } = message;
+    const { to, subject, text, account } = message;
     await this.transport.sendMail({
       from: this.from,
       to,
       subject,
       // The plain text stays: some readers show only it, and it helps the message arrive.
       text,
-      html: mailHtml(message),
-      attachments: [
-        {
-          filename: 'atlas-dz.png',
-          content: MAIL_LOGO,
-          cid: LOGO_CID,
-          contentDisposition: 'inline',
-        },
-      ],
+      // The Atlas DZ look, for these two e-mails only for now (owner, 2026-12-24).
+      ...(account && {
+        html: mailHtml(message),
+        attachments: [
+          {
+            filename: 'atlas-dz.png',
+            content: MAIL_LOGO,
+            cid: LOGO_CID,
+            contentDisposition: 'inline' as const,
+          },
+        ],
+      }),
     });
   }
 }

@@ -13,15 +13,18 @@ import { AccountMailer, LogMailer, type Mailer } from '../src/notifications/mail
 const logger = pino({ level: 'silent' });
 const link = 'https://shop.example/x';
 
-test('only the e-mails that open an account are marked, in every language', () => {
+test('only address confirmation and forgotten password are marked, in every language', () => {
   for (const locale of ['fr', 'ar', 'en'] as const) {
     for (const mail of [
       verifyEmailMail('a@example.dz', locale, link),
       passwordResetMail('a@example.dz', locale, link),
+    ])
+      assert.equal(mail.account, true, mail.subject);
+    for (const mail of [
       guestAccountMail('a@example.dz', locale, link),
       sellerInvitationMail('a@example.dz', locale, 'Boutique', link),
     ])
-      assert.equal(mail.account, true, mail.subject);
+      assert.equal(mail.account, undefined, mail.subject);
     assert.equal(
       newSellerOrderMail('a@example.dz', locale, link, '100', 'demain').account,
       undefined,

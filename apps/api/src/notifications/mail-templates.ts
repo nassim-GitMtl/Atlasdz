@@ -11,20 +11,17 @@ export function sellerInvitationMail(
   if (locale === 'en')
     return {
       to,
-      account: true,
       subject: `Atlas DZ — Join the ${storeName} team`,
       text: `Hello,\n\nThe owner of the shop "${storeName}" invited you to help with its orders on Atlas DZ Seller Center.\nChoose your password with this link (valid for 7 days, single use), then set up two-step sign-in:\n${link}\n\nIf you do not know this shop, ignore this message.\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
-        account: true,
         subject: `أطلس دي زد — انضم إلى فريق ${storeName}`,
         text: `مرحبًا،\n\nدعاك صاحب المتجر «${storeName}» لمساعدته في معالجة الطلبات على فضاء البائع في أطلس دي زد.\nاختر كلمة المرور من هذا الرابط (صالح 7 أيام، ويُستعمل مرة واحدة)، ثم فعّل التحقق بخطوتين:\n${link}\n\nإذا كنت لا تعرف هذا المتجر، تجاهل هذه الرسالة.\n\nأطلس دي زد`,
       }
     : {
         to,
-        account: true,
         subject: `Atlas DZ — Rejoignez l’équipe de ${storeName}`,
         text: `Bonjour,\n\nLe propriétaire de la boutique « ${storeName} » vous invite à l’aider à traiter ses commandes sur l’Espace vendeur Atlas DZ.\nChoisissez votre mot de passe avec ce lien (valable 7 jours, à usage unique), puis activez la connexion en deux étapes :\n${link}\n\nSi vous ne connaissez pas cette boutique, ignorez ce message.\n\nAtlas DZ`,
       };
@@ -57,20 +54,17 @@ export function guestAccountMail(to: string, locale: Locale, link: string): Mail
   if (locale === 'en')
     return {
       to,
-      account: true,
       subject: 'Atlas DZ — Your account is ready',
       text: `Hello,\n\nThank you for your order. We created your account with this email address so you can follow your orders.\nChoose your password with this link (valid for 7 days, single use):\n${link}\n\nIf you did not order anything, ignore this message.\n\nAtlas DZ`,
     };
   return locale === 'ar'
     ? {
         to,
-        account: true,
         subject: 'أطلس دي زد — حسابك جاهز',
         text: `مرحبًا،\n\nشكرًا على طلبك. أنشأنا لك حسابًا بهذا البريد الإلكتروني لتتابع طلباتك.\nاختر كلمة المرور من هذا الرابط (صالح 7 أيام، ويُستعمل مرة واحدة):\n${link}\n\nإذا لم تطلب شيئًا، تجاهل هذه الرسالة.\n\nأطلس دي زد`,
       }
     : {
         to,
-        account: true,
         subject: 'Atlas DZ — Votre compte est prêt',
         text: `Bonjour,\n\nMerci pour votre commande. Nous avons créé votre compte avec cette adresse pour que vous puissiez suivre vos commandes.\nChoisissez votre mot de passe avec ce lien (valable 7 jours, à usage unique) :\n${link}\n\nSi vous n’avez rien commandé, ignorez ce message.\n\nAtlas DZ`,
       };

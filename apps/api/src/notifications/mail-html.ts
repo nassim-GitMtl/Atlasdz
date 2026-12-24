@@ -36,7 +36,7 @@ function buttonLabel(link: string, locale: Locale): string {
 }
 
 /**
- * The Atlas DZ look of every e-mail (owner, 2026-12-24), made from its plain text, which is always
+ * The Atlas DZ look of an e-mail (owner, 2026-12-24), made from its plain text, which is always
  * sent next to it: navy header with the logo, the subject as title, and the last link as a button.
  * Tables and inline styles only: that is what mail programs read.
  */
