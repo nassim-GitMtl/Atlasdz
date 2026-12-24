@@ -19,6 +19,7 @@ Visual changes wait for owner approval (mockups). Bugs found are fixed directly 
   - done: shop messages « À répondre » (c5db1c2), checked on staging and the app's web build; live 2026-12-24 (API 83ddb94e, seller 78862c83)
   - done (2026-12-24): app keyboard room on every screen (components/keyboard-room.tsx), order link in messages, calendars and day grids (day-field.tsx; seller center days-select.tsx), app pages Promotions / Mettre en avant / Abonnement et factures; live 2026-12-24
   - done (2026-12-24): free shipping « bureau gratuit, domicile = différence », by wilaya or commune (migration 000129, sellers.free_shipping_covers, wayFeeMinor); checked on staging with an order; live 2026-12-24
+  - done (2026-12-24), NOT on main: the site in the app's look (app-theme.css, home rows, « + », tabs) and cart ticks (`later` / `only`); pushed to cloudflare-migration only, waits for the owner's yes (main deploys the shop). Daily cart reminder (outbox-dispatcher, 7 days at most) waits for the API deploy; ship both together
   - done: office refused when free shipping covers it but the office price is empty (Atlas Import,
     Mostaganem): fixed in resolveSellerStopDesk + test; live 2026-12-24
   - done (app): « + » and « Ajouter au panier » open the cart popup; order bar always shown in the cart
